@@ -112,3 +112,87 @@ for (const { name, responses, message } of listingFailures) {
     }
   });
 }
+
+const invalidReportShapes = [
+  {
+    name: 'rejects null JSON root with app and root diagnostic',
+    responses: { api: { output: 'null' } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: root must be a JSON object.',
+  },
+  {
+    name: 'rejects scalar string JSON root',
+    responses: { web: { output: '"not-an-object"' } },
+    expected: '[third-party-notices] apps/web: pnpm license listing returned invalid report: root must be a JSON object.',
+  },
+  {
+    name: 'rejects scalar number JSON root',
+    responses: { api: { output: '42' } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: root must be a JSON object.',
+  },
+  {
+    name: 'rejects array JSON root',
+    responses: { web: { output: '[]' } },
+    expected: '[third-party-notices] apps/web: pnpm license listing returned invalid report: root must be a JSON object.',
+  },
+  {
+    name: 'rejects non-array license group object or null',
+    responses: { api: { output: JSON.stringify({ MIT: { name: 'a' } }) } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: license group "MIT" (packages) must be an array.',
+  },
+  {
+    name: 'rejects non-object package entry inside license array',
+    responses: { web: { output: JSON.stringify({ MIT: [null] }) } },
+    expected: '[third-party-notices] apps/web: pnpm license listing returned invalid report: entry MIT[0] must be an object.',
+  },
+  {
+    name: 'rejects package missing non-empty name',
+    responses: { api: { output: JSON.stringify({ ISC: [{ name: '   ', versions: ['1.0.0'] }] }) } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: ISC[0].name must be a non-empty string.',
+  },
+  {
+    name: 'rejects package with omitted name property',
+    responses: { web: { output: JSON.stringify({ ISC: [{ versions: ['1.0.0'] }] }) } },
+    expected: '[third-party-notices] apps/web: pnpm license listing returned invalid report: ISC[0].name must be a non-empty string.',
+  },
+  {
+    name: 'rejects package with omitted versions property',
+    responses: { api: { output: JSON.stringify({ MIT: [{ name: 'fixture-pkg' }] }) } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: MIT[0].versions must be an array of non-empty strings.',
+  },
+  {
+    name: 'rejects package with string versions instead of array',
+    responses: { web: { output: JSON.stringify({ MIT: [{ name: 'fixture-pkg', versions: '1.0.0' }] }) } },
+    expected: '[third-party-notices] apps/web: pnpm license listing returned invalid report: MIT[0].versions must be an array of non-empty strings.',
+  },
+  {
+    name: 'rejects package with empty versions array',
+    responses: { api: { output: JSON.stringify({ MIT: [{ name: 'fixture-pkg', versions: [] }] }) } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: MIT[0].versions must be an array of non-empty strings.',
+  },
+  {
+    name: 'rejects package with non-string or blank version item',
+    responses: { web: { output: JSON.stringify({ MIT: [{ name: 'fixture-pkg', versions: [123] }] }) } },
+    expected: '[third-party-notices] apps/web: pnpm license listing returned invalid report: MIT[0].versions must be an array of non-empty strings.',
+  },
+  {
+    name: 'rejects package with blank whitespace version string',
+    responses: { api: { output: JSON.stringify({ MIT: [{ name: 'fixture-pkg', versions: ['   '] }] }) } },
+    expected: '[third-party-notices] apps/api: pnpm license listing returned invalid report: MIT[0].versions must be an array of non-empty strings.',
+  },
+];
+
+for (const { name, responses, expected } of invalidReportShapes) {
+  test(`license report shape check: ${name}`, (t) => {
+    const { run, noticePath } = setupNotices(t, responses);
+    const existing = Buffer.from('Preserved existing notice bytes\r\n', 'utf8');
+    writeFileSync(noticePath, existing);
+
+    for (const args of [[], ['--check']]) {
+      const result = run(...args);
+      assert.equal(result.status, 1);
+      assert.equal(result.stderr.trim(), expected);
+      assert.equal(result.stdout, '');
+      assert.deepEqual(readFileSync(noticePath), existing);
+    }
+  });
+}

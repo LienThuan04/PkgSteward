@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -25,6 +26,7 @@ function setupFakeLauncher(t, cliSource) {
   const launcher = join(root, 'scripts', 'run-apps.mjs');
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(cli, cliSource);
   return { launcher, cli, eventsFile };
@@ -402,6 +404,7 @@ test('root launcher installs missing app dependencies before running tasks and a
   const launcher = join(root, 'scripts', 'run-apps.mjs');
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(
     cli,
@@ -580,5 +583,372 @@ test('root launcher identifies an invalid app manifest before running a task', (
     assert.equal(result.status, 1);
     assert.match(result.stderr, /^\[run-apps\] Invalid apps\/web\/package\.json:/);
     assert.doesNotMatch(result.stdout, /unexpected command/);
+  }
+});
+
+test('root launcher rejects missing or unsupported package manager context before invoking any CLI', (t) => {
+  const { launcher, cli, eventsFile } = setupFakeLauncher(
+    t,
+    "require('node:fs').appendFileSync(process.env.TEST_EVENTS_FILE, 'invoked\\n'); process.exit(99);",
+  );
+  const cases = [
+    { label: 'missing npm_execpath', npm_config_user_agent: 'pnpm/11.0.0', npm_execpath: undefined },
+    { label: 'empty npm_execpath', npm_config_user_agent: 'npm/11.0.0', npm_execpath: '' },
+    { label: 'missing npm_config_user_agent', npm_config_user_agent: undefined, npm_execpath: cli },
+    { label: 'empty npm_config_user_agent', npm_config_user_agent: '', npm_execpath: cli },
+    { label: 'unsupported manager bun', npm_config_user_agent: 'bun/1.2.0', npm_execpath: cli },
+  ];
+
+  for (const mode of ['dev', 'build', 'start']) {
+    for (const item of cases) {
+      writeFileSync(eventsFile, '');
+      const env = { ...process.env, TEST_EVENTS_FILE: eventsFile };
+      if (item.npm_config_user_agent === undefined) delete env.npm_config_user_agent;
+      else env.npm_config_user_agent = item.npm_config_user_agent;
+      if (item.npm_execpath === undefined) delete env.npm_execpath;
+      else env.npm_execpath = item.npm_execpath;
+
+      const result = spawnSync(process.execPath, [launcher, mode], { env, encoding: 'utf8', timeout: 5000 });
+      assert.equal(result.error, undefined, `${mode}/${item.label}`);
+      assert.equal(result.status, 1, `${mode}/${item.label}`);
+      const expectedNpm = `npm run ${mode}`;
+      assert.equal(
+        result.stderr.trim(),
+        `[run-apps] Run "${expectedNpm}", "pnpm ${mode}" or "yarn ${mode}" at the repository root.`,
+        `${mode}/${item.label}`,
+      );
+      assert.equal(result.stdout, '', `${mode}/${item.label}`);
+      assert.equal(readFileSync(eventsFile, 'utf8'), '', `${mode}/${item.label}`);
+    }
+  }
+});
+
+test('root dependency repair preserves supported explicit Yarn flags and ignores invalid metadata', (t) => {
+  const createRepairFixture = (failInstallApp, leaveMissing) => {
+    const root = mkdtempSync(join(tmpdir(), 'pkgsteward-run-repair-flags-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    for (const folder of ['scripts', 'apps/api', 'apps/web']) {
+      mkdirSync(join(root, folder), { recursive: true });
+    }
+    const launcher = join(root, 'scripts', 'run-apps.mjs');
+    const cli = join(root, 'cli.cjs');
+    const eventsFile = join(root, 'events.log');
+    copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+    copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
+    writeFileSync(
+      join(root, 'apps', 'api', 'package.json'),
+      JSON.stringify({ dependencies: { 'fixture-api': '1.0.0' } }),
+    );
+    writeFileSync(
+      join(root, 'apps', 'web', 'package.json'),
+      JSON.stringify({ dependencies: { 'fixture-web': '1.0.0' } }),
+    );
+    writeFileSync(
+      cli,
+      [
+        "const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs');",
+        "const { basename, join } = require('node:path');",
+        'const app = basename(process.cwd());',
+        'const args = process.argv.slice(2);',
+        'appendFileSync(process.env.TEST_EVENTS_FILE, JSON.stringify({ app, args }) + "\\n");',
+        "if (args[0] === 'install') {",
+        `  if (${JSON.stringify(failInstallApp)} === app) process.exit(8);`,
+        `  if (!${JSON.stringify(leaveMissing)}) {`,
+        "    const dep = app === 'api' ? 'fixture-api' : 'fixture-web';",
+        "    mkdirSync(join(process.cwd(), 'node_modules', dep), { recursive: true });",
+        "    writeFileSync(join(process.cwd(), 'node_modules', dep, 'package.json'), '{}');",
+        '  }',
+        '}',
+      ].join('\n'),
+    );
+    return { root, launcher, cli, eventsFile };
+  };
+
+  const cases = [
+    ['yarn', '{"original":["install","--non-interactive"]}', ['install', '--non-interactive']],
+    ['yarn', '{"original":["install","--offline"]}', ['install', '--offline']],
+    [
+      'yarn',
+      '{"original":["build","--offline","--non-interactive","--ignore-scripts"]}',
+      ['install', '--non-interactive', '--offline'],
+    ],
+    ['yarn', '{"original":["install","--offline=false"]}', ['install']],
+    ['yarn', 'invalid JSON', ['install']],
+    ['npm', '{"original":["install","--offline","--non-interactive"]}', ['install']],
+    ['pnpm', '{"original":["install","--offline","--non-interactive"]}', ['install']],
+  ];
+
+  for (const [manager, argv, expectedInstallArgs] of cases) {
+    const { launcher, cli, eventsFile } = createRepairFixture('', false);
+    writeFileSync(eventsFile, '');
+    const result = spawnSync(process.execPath, [launcher, 'build'], {
+      env: {
+        ...process.env,
+        npm_execpath: cli,
+        npm_config_user_agent: `${manager}/1.22.0`,
+        npm_config_argv: argv,
+        TEST_EVENTS_FILE: eventsFile,
+      },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(result.error, undefined, `${manager}: ${argv}`);
+    assert.equal(result.status, 0, result.stderr);
+    const events = readFileSync(eventsFile, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line));
+    assert.deepEqual(
+      events,
+      [
+        { app: 'api', args: expectedInstallArgs },
+        { app: 'web', args: expectedInstallArgs },
+        { app: 'api', args: ['run', 'build'] },
+        { app: 'web', args: ['run', 'build'] },
+      ],
+      `${manager}: ${argv}`,
+    );
+  }
+
+  // Flagged Yarn repair still fails cleanly if dependency stays missing after install.
+  {
+    const { launcher, cli, eventsFile } = createRepairFixture('', true);
+    writeFileSync(eventsFile, '');
+    const result = spawnSync(process.execPath, [launcher, 'build'], {
+      env: {
+        ...process.env,
+        npm_execpath: cli,
+        npm_config_user_agent: 'yarn/1',
+        npm_config_argv: '{"original":["build","--offline"]}',
+        TEST_EVENTS_FILE: eventsFile,
+      },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /apps\/api: fixture-api is still missing after yarn install/);
+    const events = readFileSync(eventsFile, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line));
+    assert.deepEqual(events, [{ app: 'api', args: ['install', '--offline'] }]);
+  }
+
+  // Flagged Yarn repair still propagates install failures before invoking web or tasks.
+  {
+    const { launcher, cli, eventsFile } = createRepairFixture('api', false);
+    writeFileSync(eventsFile, '');
+    const result = spawnSync(process.execPath, [launcher, 'build'], {
+      env: {
+        ...process.env,
+        npm_execpath: cli,
+        npm_config_user_agent: 'yarn/1',
+        npm_config_argv: '{"original":["build","--non-interactive","--offline"]}',
+        TEST_EVENTS_FILE: eventsFile,
+      },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 8);
+    assert.match(result.stderr, /yarn install failed in apps\/api \(exit code 8\)/);
+    const events = readFileSync(eventsFile, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => JSON.parse(line));
+    assert.deepEqual(events, [{ app: 'api', args: ['install', '--non-interactive', '--offline'] }]);
+  }
+});
+
+test('root launcher reports child spawn errors without launching web or hanging startup timer', (t) => {
+  const { launcher, eventsFile } = setupFakeLauncher(t, "console.log('should never execute');");
+  const missingCliBinary = join(dirname(launcher), '..', 'missing-cli-binary');
+  assert.equal(existsSync(missingCliBinary), false);
+
+  for (const mode of ['dev', 'start']) {
+    writeFileSync(eventsFile, '');
+    const startMs = Date.now();
+    const result = spawnSync(process.execPath, [launcher, mode], {
+      env: {
+        ...process.env,
+        npm_execpath: missingCliBinary,
+        npm_config_user_agent: 'pnpm/11',
+        PKGSTEWARD_NO_BROWSER: '1',
+        PKGSTEWARD_STARTUP_TIMEOUT_MS: '5000',
+        TEST_EVENTS_FILE: eventsFile,
+      },
+      encoding: 'utf8',
+      timeout: 4500,
+    });
+    const elapsedMs = Date.now() - startMs;
+    assert.equal(result.error, undefined, mode);
+    assert.equal(result.signal, null, mode);
+    assert.equal(result.status, 1, mode);
+    assert.match(result.stderr, /\[run-apps\] apps\/api:/, mode);
+    assert.match(result.stderr, /\[run-apps\] apps\/api stopped \(exit code 1\)\./, mode);
+    assert.doesNotMatch(result.stderr, /did not become ready/, mode);
+    assert.doesNotMatch(result.stdout, /in apps\/web/, mode);
+    assert.ok(elapsedMs < 3500, `${mode} took ${elapsedMs}ms, readyTimer should not linger`);
+  }
+});
+
+test('root start selects OS browser opener once after both apps are ready and validates loopback URLs', (t) => {
+  const { launcher, cli } = setupFakeLauncher(
+    t,
+    [
+      "const { basename } = require('node:path');",
+      "const app = basename(process.cwd());",
+      "console.log('TEST PID: ' + process.pid);",
+      "if (app === 'api') {",
+      "  console.log('Application is running on: http://127.0.0.1:24681/api/v1');",
+      "  setTimeout(() => { process.exit(99); }, 5000);",
+      '} else {',
+      "  console.log('Local: ' + process.env.TEST_WEB_URL);",
+      "  console.log('Ready in 10 ms');",
+      "  console.log('Ready in 15 ms');",
+      '  setTimeout(() => process.exit(4), 120);',
+      '}',
+    ].join('\n'),
+  );
+  const preload = join(dirname(launcher), 'mock-browser-opener.cjs');
+  const openerLog = join(dirname(launcher), 'opener.log');
+  writeFileSync(
+    preload,
+    [
+      "const cp = require('node:child_process');",
+      "const { EventEmitter } = require('node:events');",
+      "const fs = require('node:fs');",
+      "const { syncBuiltinESMExports } = require('node:module');",
+      'const realPlatform = process.platform;',
+      'if (process.env.TEST_OPENER_PLATFORM) {',
+      "  Object.defineProperty(process, 'platform', { value: process.env.TEST_OPENER_PLATFORM, configurable: true });",
+      '}',
+      'const origSpawn = cp.spawn;',
+      'const origSpawnSync = cp.spawnSync;',
+      'cp.spawn = function (cmd, args, opts) {',
+      "  if (['explorer.exe', 'open', 'xdg-open'].includes(cmd)) {",
+      '    fs.appendFileSync(',
+      '      process.env.TEST_OPENER_LOG,',
+      "      JSON.stringify({ cmd, args, platform: process.platform, detached: opts?.detached, windowsHide: opts?.windowsHide }) + '\\n',",
+      '    );',
+      '    const child = new EventEmitter();',
+      '    child.unref = () => {};',
+      "    if (process.env.TEST_OPENER_FAIL === '1') {",
+      "      queueMicrotask(() => child.emit('error', new Error('mock opener failed')));",
+      '    }',
+      '    return child;',
+      '  }',
+      '  return origSpawn.call(this, cmd, args, opts);',
+      '};',
+      'cp.spawnSync = function (cmd, args, opts) {',
+      "  if (cmd === 'taskkill' && realPlatform !== 'win32') {",
+      "    const pidIdx = Array.isArray(args) ? args.indexOf('/PID') : -1;",
+      '    const pid = pidIdx >= 0 ? Number(args[pidIdx + 1]) : NaN;',
+      '    if (Number.isInteger(pid) && pid > 0) {',
+      "      try { process.kill(pid, 'SIGTERM'); } catch {}",
+      '    }',
+      '    return { status: 0, error: undefined };',
+      '  }',
+      '  return origSpawnSync.call(this, cmd, args, opts);',
+      '};',
+      'syncBuiltinESMExports();',
+    ].join('\n'),
+  );
+
+  const validPlatformCases = [
+    ['win32', 'http://127.0.0.1:24680', 'explorer.exe', 'http://127.0.0.1:24680/'],
+    ['darwin', 'http://localhost:24680', 'open', 'http://localhost:24680/'],
+    ['linux', 'http://[::1]:24680', 'xdg-open', 'http://[::1]:24680/'],
+  ];
+
+  for (const [platform, rawUrl, expectedCmd, expectedHref] of validPlatformCases) {
+    writeFileSync(openerLog, '');
+    const env = {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_OPENER_LOG: openerLog,
+      TEST_OPENER_PLATFORM: platform,
+      TEST_WEB_URL: rawUrl,
+    };
+    delete env.PKGSTEWARD_NO_BROWSER;
+    delete env.TEST_OPENER_FAIL;
+
+    const result = spawnSync(process.execPath, ['--require', preload, launcher, 'start'], {
+      env,
+      encoding: 'utf8',
+      timeout: 6000,
+    });
+    assert.equal(result.error, undefined, platform);
+    assert.equal(result.status, 4, `${platform}: ${result.stderr}`);
+    const entries = readFileSync(openerLog, 'utf8')
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    assert.deepEqual(entries, [
+      { cmd: expectedCmd, args: [expectedHref], platform, detached: true, windowsHide: true },
+    ]);
+    assert.ok(result.stdout.includes(`[run-apps] Opening ${expectedHref} in your browser`));
+    const apiPid = result.stdout.match(/\[api\] TEST PID: (\d+)/)?.[1];
+    assert.ok(apiPid);
+    assert.throws(() => process.kill(Number(apiPid), 0), { code: 'ESRCH' });
+  }
+
+  for (const invalidUrl of [
+    'https://127.0.0.1:24680',
+    'http://0.0.0.0:24680',
+    'http://example.com:24680',
+    'file:///C:/index.html',
+    'not-a-valid-url',
+  ]) {
+    writeFileSync(openerLog, '');
+    const env = {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_OPENER_LOG: openerLog,
+      TEST_WEB_URL: invalidUrl,
+    };
+    delete env.PKGSTEWARD_NO_BROWSER;
+    delete env.TEST_OPENER_FAIL;
+
+    const result = spawnSync(process.execPath, ['--require', preload, launcher, 'start'], {
+      env,
+      encoding: 'utf8',
+      timeout: 6000,
+    });
+    assert.equal(result.error, undefined, invalidUrl);
+    assert.equal(result.status, 4, invalidUrl);
+    assert.equal(readFileSync(openerLog, 'utf8'), '', `${invalidUrl} must not invoke opener`);
+    assert.match(result.stdout, /Both apps are ready; open the web UI in your browser\./, invalidUrl);
+  }
+
+  // Opener spawn error logs user-friendly fallback URL cleanly.
+  {
+    writeFileSync(openerLog, '');
+    const env = {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_OPENER_LOG: openerLog,
+      TEST_OPENER_PLATFORM: 'linux',
+      TEST_OPENER_FAIL: '1',
+      TEST_WEB_URL: 'http://127.0.0.1:24680',
+    };
+    delete env.PKGSTEWARD_NO_BROWSER;
+
+    const result = spawnSync(process.execPath, ['--require', preload, launcher, 'start'], {
+      env,
+      encoding: 'utf8',
+      timeout: 6000,
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 4);
+    assert.match(result.stdout, /\[run-apps\] Could not open a browser; open http:\/\/127\.0\.0\.1:24680\/ yourself\./);
   }
 });

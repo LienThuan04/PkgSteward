@@ -42,6 +42,39 @@ function failListing(dir, reason) {
   process.exit(1);
 }
 
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function validateLicenseReport(dir, report) {
+  if (!isPlainObject(report)) {
+    failListing(dir, 'pnpm license listing returned invalid report: root must be a JSON object.');
+  }
+  for (const [license, pkgs] of Object.entries(report)) {
+    const label = oneLine(license);
+    if (!Array.isArray(pkgs)) {
+      failListing(dir, `pnpm license listing returned invalid report: license group "${label}" (packages) must be an array.`);
+    }
+    for (let index = 0; index < pkgs.length; index += 1) {
+      const pkg = pkgs[index];
+      if (!isPlainObject(pkg)) {
+        failListing(dir, `pnpm license listing returned invalid report: entry ${label}[${index}] must be an object.`);
+      }
+      if (typeof pkg.name !== 'string' || pkg.name.trim() === '') {
+        failListing(dir, `pnpm license listing returned invalid report: ${label}[${index}].name must be a non-empty string.`);
+      }
+      if (
+        !Array.isArray(pkg.versions) ||
+        pkg.versions.length === 0 ||
+        pkg.versions.some((version) => typeof version !== 'string' || version.trim() === '')
+      ) {
+        failListing(
+          dir,
+          `pnpm license listing returned invalid report: ${label}[${index}].versions must be an array of non-empty strings.`,
+        );
+      }
+    }
+  }
+}
+
 const listLicenses = (dir) => {
   let out;
   try {
@@ -55,11 +88,14 @@ const listLicenses = (dir) => {
   } catch (error) {
     failListing(dir, `pnpm license listing failed: ${describeListingFailure(error)}`);
   }
+  let parsed;
   try {
-    return JSON.parse(out);
+    parsed = JSON.parse(out);
   } catch {
     failListing(dir, 'pnpm license listing returned invalid JSON.');
   }
+  validateLicenseReport(dir, parsed);
+  return parsed;
 };
 
 // Escape "\" too, so a value ending in "\" cannot escape the next "|".
