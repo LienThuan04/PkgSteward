@@ -229,3 +229,33 @@ test('the root installer flushes debounced interactive prompts, skips split chun
   assert.notEqual(missingCliRes.status, 0);
   assert.match(missingCliRes.stderr, /pnpm install failed in apps\/api/);
 });
+
+test('the root installer sets PKGSTEWARD_ROOT_MANAGED=1 for child processes in plain, verbose, and compact modes', (t) => {
+  const envCaptureInstall = createInstallerFixture(
+    t,
+    "console.log('ROOT_MANAGED=' + String(process.env.PKGSTEWARD_ROOT_MANAGED));",
+  );
+
+  const plainRes = envCaptureInstall('pnpm', '{"original":["install"]}');
+  assert.equal(plainRes.status, 0, plainRes.stderr);
+  assert.equal(plainRes.stdout.match(/ROOT_MANAGED=1/g)?.length, 2);
+
+  const verboseRes = envCaptureInstall('pnpm', '{"original":["install"]}', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    PKGSTEWARD_VERBOSE: '1',
+    WT_SESSION: '1',
+  });
+  assert.equal(verboseRes.status, 0, verboseRes.stderr);
+  assert.equal(verboseRes.stdout.match(/ROOT_MANAGED=1/g)?.length, 2);
+
+  const failCompactInstall = createInstallerFixture(
+    t,
+    "console.log('ROOT_MANAGED=' + String(process.env.PKGSTEWARD_ROOT_MANAGED)); process.exit(5);",
+  );
+  const compactFailRes = failCompactInstall('pnpm', '{"original":["install"]}', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+  });
+  assert.equal(compactFailRes.status, 5);
+  assert.ok(compactFailRes.stdout.includes('ROOT_MANAGED=1'));
+});

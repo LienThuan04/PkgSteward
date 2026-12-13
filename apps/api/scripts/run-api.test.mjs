@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { stripFormatting } from '../../../scripts/console-ui.mjs';
+
+function createRunApiFixture(t, { nestCliSource, distMainSource, includeSharedUi = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'pkgsteward-run-api-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const apiDir = join(root, 'apps', 'api');
+  mkdirSync(join(apiDir, 'scripts'), { recursive: true });
+  copyFileSync(new URL('./run-api.mjs', import.meta.url), join(apiDir, 'scripts', 'run-api.mjs'));
+  writeFileSync(join(apiDir, 'package.json'), JSON.stringify({ name: '@pkgsteward/api', version: '1.0.0' }));
+
+  if (includeSharedUi) {
+    mkdirSync(join(root, 'scripts'), { recursive: true });
+    copyFileSync(new URL('../../../scripts/console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+    copyFileSync(new URL('../../../scripts/package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+  }
+
+  if (nestCliSource !== undefined) {
+    const nestPkgDir = join(apiDir, 'node_modules', '@nestjs', 'cli');
+    mkdirSync(join(nestPkgDir, 'bin'), { recursive: true });
+    writeFileSync(
+      join(nestPkgDir, 'package.json'),
+      JSON.stringify({ name: '@nestjs/cli', version: '0.0.0-fixture', main: './bin/nest.js' }),
+    );
+    writeFileSync(join(nestPkgDir, 'bin', 'nest.js'), nestCliSource);
+  }
+
+  if (distMainSource !== undefined) {
+    mkdirSync(join(apiDir, 'dist'), { recursive: true });
+    writeFileSync(join(apiDir, 'dist', 'main.js'), distMainSource);
+  }
+
+  const runApi = (modeArgs, extraEnv = {}, nodeArgs = []) => {
+    const args = Array.isArray(modeArgs) ? modeArgs : [modeArgs];
+    return spawnSync(process.execPath, [...nodeArgs, join(apiDir, 'scripts', 'run-api.mjs'), ...args], {
+      cwd: apiDir,
+      env: { ...process.env, ...extraEnv },
+      encoding: 'utf8',
+      shell: false,
+      timeout: 6000,
+    });
+  };
+
+  return { root, apiDir, runApi };
+}
+
+test('run-api rejects unsupported modes and missing start:prod build before emitting any UI', (t) => {
+  const { runApi } = createRunApiFixture(t, { nestCliSource: "console.log('should-not-run');" });
+
+  for (const args of [[], ['unknown'], ['toString']]) {
+    const res = runApi(args, { PKGSTEWARD_CONSOLE_UI: 'branded', WT_SESSION: '1' });
+    assert.equal(res.status, 1);
+    assert.equal(res.stdout, '');
+    assert.match(res.stderr, /\[run-api\] Mode must be one of:/);
+  }
+
+  const missingProd = runApi('start:prod', { PKGSTEWARD_CONSOLE_UI: 'branded', WT_SESSION: '1' });
+  assert.equal(missingProd.status, 1);
+  assert.equal(missingProd.stdout, '');
+  assert.match(missingProd.stderr, /dist[\\/]main\.js/);
+});
+
+test('run-api postinstall renders standalone Style C setup card, supports ASCII fallback, and stays silent when root-managed or plain', (t) => {
+  const { runApi } = createRunApiFixture(t, { nestCliSource: '' });
+
+  const branded = runApi('postinstall', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+  });
+  assert.equal(branded.status, 0, branded.stderr);
+  const plainBranded = stripFormatting(branded.stdout);
+  assert.ok(plainBranded.includes('SETUP'));
+  assert.ok(plainBranded.includes('Backend API Ready'));
+  assert.ok(plainBranded.includes('dev'));
+  assert.ok(plainBranded.includes('build'));
+
+  const ascii = runApi('postinstall', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    NO_COLOR: '1',
+    TERM: 'dumb',
+    COLUMNS: '96',
+    WT_SESSION: '',
+    TERM_PROGRAM: '',
+    ConEmuPID: '',
+    ALACRITTY_LOG: '',
+    WEZTERM_EXECUTABLE: '',
+  });
+  assert.equal(ascii.status, 0, ascii.stderr);
+  assert.doesNotMatch(ascii.stdout, /[^\x00-\x7F]/);
+  assert.ok(ascii.stdout.includes('Backend API Ready'));
+
+  const managed = runApi('postinstall', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    PKGSTEWARD_ROOT_MANAGED: '1',
+    WT_SESSION: '1',
+  });
+  assert.equal(managed.status, 0);
+  assert.equal(managed.stdout, '');
+
+  const plain = runApi('postinstall', { PKGSTEWARD_CONSOLE_UI: 'plain' });
+  assert.equal(plain.status, 0);
+  assert.equal(plain.stdout, '');
+});
+
+test('run-api build forwards args to Nest CLI cleanly and adapts between branded standalone and root-managed modes', (t) => {
+  const { root, runApi } = createRunApiFixture(t, {
+    nestCliSource: [
+      "const { writeFileSync } = require('node:fs');",
+      "const { join } = require('node:path');",
+      "console.log('NEST_STDOUT:' + JSON.stringify(process.argv.slice(2)));",
+      "if (process.env.TEST_OUT) writeFileSync(process.env.TEST_OUT, JSON.stringify(process.argv.slice(2)));",
+      "if (process.env.TEST_FAIL === '1') process.exit(17);",
+    ].join('\n'),
+  });
+  const outFile = join(root, 'nest-args.json');
+
+  const managed = runApi(['build', '--path', 'tsconfig.build.json'], {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    PKGSTEWARD_ROOT_MANAGED: '1',
+    WT_SESSION: '1',
+    TEST_OUT: outFile,
+  });
+  assert.equal(managed.status, 0, managed.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(outFile, 'utf8')), ['build', '--path', 'tsconfig.build.json']);
+  assert.doesNotMatch(stripFormatting(managed.stdout), /API Build Ready/);
+
+  const standalone = runApi('build', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+  });
+  assert.equal(standalone.status, 0, standalone.stderr);
+  const plainStandalone = stripFormatting(standalone.stdout);
+  assert.ok(plainStandalone.includes('BUILD'));
+  assert.ok(plainStandalone.includes('API Build Ready'));
+  assert.ok(plainStandalone.includes('start:prod'));
+
+  const failed = runApi('build', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    TEST_FAIL: '1',
+  });
+  assert.equal(failed.status, 17);
+  assert.match(failed.stderr, /build failed \(exit code 17\)/);
+});
+
+test('run-api dev and start:prod render branded live cards, deduplicate watch reloads, guard OSC-8 loopback, and clean up on SIGINT', (t) => {
+  const { apiDir, runApi } = createRunApiFixture(t, {
+    nestCliSource: [
+      "const { appendFileSync } = require('node:fs');",
+      "if (process.env.TEST_EVENTS_FILE) appendFileSync(process.env.TEST_EVENTS_FILE, 'nest:' + process.pid + ':' + process.argv.slice(2).join(',') + '\\n');",
+      "console.log('Application is running on: ' + (process.env.TEST_API_URL || 'http://127.0.0.1:37771/api/v1'));",
+      "setTimeout(() => console.log('Application is running on: ' + (process.env.TEST_API_URL || 'http://127.0.0.1:37771/api/v1')), 40);",
+      "if (process.env.TEST_SWAGGER_URL) console.log('Swagger is running on: ' + process.env.TEST_SWAGGER_URL);",
+      "setTimeout(() => process.exit(0), Number(process.env.TEST_EXIT_MS || 5000));",
+    ].join('\n'),
+    distMainSource: [
+      "console.log('Application is running on: http://127.0.0.1:37781/api/v1');",
+      "setTimeout(() => process.exit(0), 80);",
+    ].join('\n'),
+  });
+
+  const eventsFile = join(apiDir, 'events.log');
+  const preload = join(apiDir, 'interrupt.cjs');
+  writeFileSync(preload, [
+    "const write = process.stdout.write.bind(process.stdout);",
+    "let interrupted = false;",
+    "process.stdout.write = function (chunk, ...args) {",
+    "  const res = write(chunk, ...args);",
+    "  if (!interrupted && String(chunk).includes('Backend API Live')) {",
+    "    interrupted = true;",
+    "    setTimeout(() => process.emit('SIGINT'), 80);",
+    "  }",
+    "  return res;",
+    "};",
+  ].join('\n'));
+
+  // Standalone dev mode with watch reload + SIGINT cleanup
+  writeFileSync(eventsFile, '');
+  const devRes = runApi(
+    'dev',
+    {
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      WT_SESSION: '1',
+      COLUMNS: '96',
+      TEST_EVENTS_FILE: eventsFile,
+    },
+    ['--require', preload],
+  );
+  assert.equal(devRes.status, 0, devRes.stderr);
+  const plainDev = stripFormatting(devRes.stdout);
+  assert.ok(plainDev.includes('DEV'));
+  assert.ok(plainDev.includes('API ▕'));
+  assert.ok(plainDev.includes('http://127.0.0.1:37771/api/v1'));
+  assert.ok(plainDev.includes('http://127.0.0.1:37771/swagger'));
+  assert.equal(plainDev.match(/Backend API Live/g)?.length, 1);
+  assert.ok(plainDev.includes('Backend API stopped cleanly'));
+  const pidMatch = readFileSync(eventsFile, 'utf8').match(/nest:(\d+):start,--watch/);
+  assert.ok(pidMatch);
+  assert.throws(() => process.kill(Number(pidMatch[1]), 0), { code: 'ESRCH' });
+
+  // start:prod renders PROD hero and omits unmounted /swagger link unless explicitly logged
+  const prodRes = runApi('start:prod', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+  });
+  assert.equal(prodRes.status, 0, prodRes.stderr);
+  const plainProd = stripFormatting(prodRes.stdout);
+  assert.ok(plainProd.includes('PROD'));
+  assert.ok(plainProd.includes('http://127.0.0.1:37781/api/v1'));
+  assert.doesNotMatch(plainProd, /\/swagger/);
+
+  // Non-loopback URLs never wrap in OSC-8 hyperlinks
+  const evilRes = runApi('dev', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+    TEST_API_URL: 'https://evil.example.com/api/v1',
+    TEST_EXIT_MS: '80',
+  });
+  assert.equal(evilRes.status, 0, evilRes.stderr);
+  assert.ok(evilRes.stdout.includes('Backend API Live'));
+  assert.doesNotMatch(evilRes.stdout, /\x1b\]8;;/);
+});
+
+test('run-api operates cleanly when shared console-ui module is unavailable', (t) => {
+  const { runApi } = createRunApiFixture(t, {
+    nestCliSource: "console.log('FALLBACK_OK');",
+    includeSharedUi: false,
+  });
+
+  const devRes = runApi('dev', { PKGSTEWARD_CONSOLE_UI: 'branded', WT_SESSION: '1' });
+  assert.equal(devRes.status, 0, devRes.stderr);
+  assert.ok(devRes.stdout.includes('FALLBACK_OK'));
+
+  const postRes = runApi('postinstall', { PKGSTEWARD_CONSOLE_UI: 'branded', WT_SESSION: '1' });
+  assert.equal(postRes.status, 0);
+  assert.equal(postRes.stdout, '');
+});

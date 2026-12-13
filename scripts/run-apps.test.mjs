@@ -1105,3 +1105,71 @@ test('branded build renders BUILD hero, step timings, Production Build Ready Car
   assert.ok(asciiRes.stdout.includes('Production Build Ready'));
   assert.ok(asciiRes.stdout.includes('pnpm start'));
 });
+
+test('root launcher sets PKGSTEWARD_ROOT_MANAGED=1 across dependency repair, sequential build, and live services', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pkgsteward-root-managed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const folder of ['scripts', 'apps/api/dist', 'apps/web/.next']) {
+    mkdirSync(join(root, folder), { recursive: true });
+  }
+  writeFileSync(join(root, 'apps/api/dist/main.js'), '');
+  writeFileSync(join(root, 'apps/web/.next/BUILD_ID'), 'fixture');
+  const launcher = join(root, 'scripts', 'run-apps.mjs');
+  const cli = join(root, 'cli.cjs');
+  const eventsFile = join(root, 'events.log');
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+  copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
+  writeFileSync(join(root, 'apps/api/package.json'), JSON.stringify({ dependencies: { depA: '1.0.0' } }));
+  writeFileSync(join(root, 'apps/web/package.json'), '{}');
+  writeFileSync(
+    cli,
+    [
+      "const { appendFileSync, mkdirSync, writeFileSync } = require('node:fs');",
+      "const { basename, join } = require('node:path');",
+      "const app = basename(process.cwd());",
+      "const args = process.argv.slice(2);",
+      "appendFileSync(process.env.TEST_EVENTS_FILE, JSON.stringify({ app, args, rootManaged: process.env.PKGSTEWARD_ROOT_MANAGED }) + '\\n');",
+      "if (args[0] === 'install') {",
+      "  mkdirSync(join(process.cwd(), 'node_modules', 'depA'), { recursive: true });",
+      "  writeFileSync(join(process.cwd(), 'node_modules', 'depA', 'package.json'), '{}');",
+      "  process.exit(0);",
+      "}",
+      "if (app === 'api' && args[1] === 'dev') {",
+      "  console.log('Application is running on: http://127.0.0.1:38991/api/v1');",
+      "  setTimeout(() => process.exit(0), 2000);",
+      "} else if (app === 'web' && args[1] === 'dev') {",
+      "  console.log('Local: http://127.0.0.1:38990');",
+      "  console.log('Ready in 5 ms');",
+      "  process.exit(0);",
+      "}",
+    ].join('\n'),
+  );
+
+  writeFileSync(eventsFile, '');
+  const buildRes = spawnSync(process.execPath, [launcher, 'build'], {
+    env: { ...process.env, npm_execpath: cli, npm_config_user_agent: 'pnpm/11', TEST_EVENTS_FILE: eventsFile },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(buildRes.status, 0, buildRes.stderr);
+  const buildEvents = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.deepEqual(buildEvents.map((e) => e.rootManaged), ['1', '1', '1']);
+
+  writeFileSync(eventsFile, '');
+  const devRes = spawnSync(process.execPath, [launcher, 'dev'], {
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_NO_BROWSER: '1',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_EVENTS_FILE: eventsFile,
+    },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(devRes.status, 1, devRes.stderr);
+  const devEvents = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.deepEqual(devEvents.map((e) => e.rootManaged), ['1', '1']);
+});
