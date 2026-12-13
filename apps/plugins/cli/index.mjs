@@ -17,6 +17,14 @@ import {
 const cliDir = dirname(fileURLToPath(import.meta.url));
 const defaultHarnessDir = findHarnessDir(cliDir);
 
+async function loadConsoleUi() {
+  try {
+    return await import('../../../scripts/console-ui.mjs');
+  } catch {
+    return null;
+  }
+}
+
 function parseCliArgs(argv) {
   const positionals = [];
   const flags = {
@@ -62,7 +70,7 @@ function parseCliArgs(argv) {
   return { command: positionals[0] ?? 'help', rest: positionals.slice(1), flags };
 }
 
-function printHelp() {
+function printPlainHelp() {
   console.log(`PkgSteward Plugin Harness CLI
 
 Usage:
@@ -92,15 +100,227 @@ Options:
 `);
 }
 
+function printBrandedHeader(ui, caps, subtitle, meta) {
+  console.log('');
+  console.log(
+    ui.renderHeroBanner({
+      modeBadge: 'PLUGINS',
+      subtitle,
+      version: ui.readRootVersion(),
+      meta: meta ?? `Node ${process.version} · Plugin Harness CLI`,
+      caps,
+    }),
+  );
+  console.log('');
+  console.log(ui.renderDivider(caps));
+  console.log('');
+}
+
+function printBrandedHelp(ui, caps) {
+  printBrandedHeader(ui, caps, 'Plugin Harness CLI', `Node ${process.version} · Zero-Dep Extension Store`);
+  console.log(
+    ui.renderCard({
+      title: 'Plugin Harness CLI',
+      tone: 'success',
+      prefixFirst: '  ',
+      prefixRest: '  ',
+      rows: [
+        ui.formatCommandHint('pnpm plugins:setup', 'Sync default bundled catalog plugins', 20, caps),
+        ui.formatCommandHint('pnpm plugin catalog', 'List bundled catalog packages', 20, caps),
+        ui.formatCommandHint('pnpm plugin list', 'List installed plugins and status', 20, caps),
+        ui.formatCommandHint('pnpm plugin install', 'Install catalog, dir, .tgz, URL, or npm:<pkg>', 20, caps),
+        ui.formatCommandHint('pnpm plugin init', 'Scaffold a new plugin template', 20, caps),
+        ui.formatCommandHint('pnpm plugin pack', 'Pack a plugin directory into a .tgz', 20, caps),
+        ui.formatCommandHint('pnpm plugin doctor', 'Validate catalog, schema & runtime folder', 20, caps),
+      ],
+      footer: 'Add --json to any command for pure machine-readable output',
+      caps,
+    }),
+  );
+  console.log('');
+}
+
+function renderBrandedResult(command, result, ui, caps, flags = {}) {
+  const subtitles = {
+    setup: 'Workspace Plugin Setup',
+    catalog: 'Bundled Extension Catalog',
+    list: 'Installed Plugins',
+    install: 'Plugin Installation',
+    enable: 'Enable Plugin',
+    disable: 'Disable Plugin',
+    uninstall: 'Uninstall Plugin',
+    init: 'Plugin Scaffold',
+    pack: 'Package Plugin Archive',
+    doctor: 'Harness Diagnostics',
+  };
+  printBrandedHeader(ui, caps, subtitles[command] ?? 'Plugin Harness CLI');
+
+  if (command === 'setup') {
+    const locationLabel = result.pluginsDir ? 'Directory:' : 'API Target:';
+    const locationVal = result.pluginsDir ?? flags.apiUrl ?? 'loopback API';
+    console.log(
+      ui.renderCard({
+        title: 'Plugins Setup',
+        rightText: `${result.installed.length} installed`,
+        tone: 'success',
+        prefixFirst: '  ',
+        prefixRest: '  ',
+        rows: [
+          `${ui.styleText(locationLabel, 'muted', caps)} ${locationVal}`,
+          `${ui.styleText('Installed:', 'success', caps, { bold: true })} ${result.installed.join(', ') || 'none'}`,
+          `${ui.styleText('Upgraded: ', 'api', caps, { bold: true })} ${result.upgraded.join(', ') || 'none'}`,
+          `${ui.styleText('Skipped:  ', 'muted', caps)} ${result.skippedRemoved.join(', ') || 'none'}`,
+        ],
+        footer: 'Use --restore-all to reinstall previously removed default plugins',
+        caps,
+      }),
+    );
+    console.log('');
+    return;
+  }
+
+  if (command === 'catalog') {
+    const idWidth = Math.max(12, ...result.packages.map((p) => p.id.length)) + 2;
+    console.log(
+      ui.renderCard({
+        title: 'Bundled Catalog',
+        rightText: `${result.packages.length} packages`,
+        tone: 'success',
+        prefixFirst: '  ',
+        prefixRest: '  ',
+        rows: result.packages.map((p) => {
+          const defLabel = (p.defaultPreinstalled ? 'default' : 'optional').padEnd(9, ' ');
+          const defMark = p.defaultPreinstalled ? ui.styleText(defLabel, 'success', caps) : ui.styleText(defLabel, 'muted', caps);
+          return `${ui.styleText(p.id.padEnd(idWidth, ' '), 'white', caps, { bold: true })} ${ui.styleText(`v${p.version}`.padEnd(8, ' '), 'api', caps)} ${defMark} · ${p.category}/${p.ecosystems.join(',')}`;
+        }),
+        footer: `Catalog: ${result.harnessDir}`,
+        caps,
+      }),
+    );
+    console.log('');
+    return;
+  }
+
+  if (command === 'list') {
+    const idWidth = Math.max(12, ...result.discovered.map((p) => p.id.length)) + 2;
+    const enabledCount = result.discovered.filter((p) => p.enabled).length;
+    const dotOn = caps.unicode ? '●' : '*';
+    const dotOff = caps.unicode ? '○' : '-';
+    const rows = result.discovered.length > 0
+      ? result.discovered.map((p) => {
+          const badge = p.enabled
+            ? ui.styleText(`${dotOn} enabled`, 'success', caps, { bold: true })
+            : ui.styleText(`${dotOff} disabled`, 'muted', caps);
+          return `${ui.styleText(p.id.padEnd(idWidth, ' '), 'white', caps, { bold: true })} ${ui.styleText(`v${p.version}`.padEnd(8, ' '), 'api', caps)} ${badge}`;
+        })
+      : [ui.styleText('No plugins installed yet. Run "pnpm plugins:setup" to sync defaults.', 'muted', caps)];
+    console.log(
+      ui.renderCard({
+        title: 'Installed Plugins',
+        rightText: `${enabledCount}/${result.discovered.length} active`,
+        tone: 'success',
+        prefixFirst: '  ',
+        prefixRest: '  ',
+        rows,
+        footer: `Directory: ${result.pluginsDir}`,
+        caps,
+      }),
+    );
+    console.log('');
+    return;
+  }
+
+  if (command === 'doctor') {
+    const checkIcon = (status) => {
+      if (caps.unicode) return status === 'ok' ? '✔' : status === 'warn' ? '⚠' : '✖';
+      return status === 'ok' ? '[OK]' : status === 'warn' ? '[!]' : '[ERR]';
+    };
+    const toneFor = (status) => (status === 'ok' ? 'success' : status === 'warn' ? 'warn' : 'error');
+    const rows = (result.checks ?? []).map((chk) => {
+      const tag = ui.styleText(`${checkIcon(chk.status)} ${chk.scope.padEnd(8, ' ')}`, toneFor(chk.status), caps, { bold: true });
+      return `${tag} ${chk.message}`;
+    });
+    const outputCard = ui.renderCard({
+      title: 'Plugin Doctor',
+      rightText: result.ok ? 'healthy' : 'issues found',
+      tone: result.ok ? 'success' : 'error',
+      prefixFirst: '  ',
+      prefixRest: '  ',
+      rows,
+      caps,
+    });
+    if (result.ok) console.log(outputCard);
+    else console.error(outputCard);
+    console.log('');
+    return;
+  }
+
+  if (command === 'install') {
+    const riskLevel = result.risk?.level ?? 'low';
+    const riskTone = riskLevel === 'high' ? 'error' : riskLevel === 'medium' ? 'warn' : 'success';
+    const reasons = result.risk?.reasons ?? [];
+    const rows = [
+      `${ui.styleText('Plugin: ', 'muted', caps)} ${result.pluginId ?? '(unknown)'}${result.version ? ` v${result.version}` : ''}`,
+      `${ui.styleText('Mode:   ', 'muted', caps)} ${result.dryRun ? 'dry-run preview (no files modified)' : (result.mode ?? 'installed')}`,
+      `${ui.styleText('Risk:   ', 'muted', caps)} ${ui.styleText(riskLevel, riskTone, caps, { bold: true })}`,
+    ];
+    for (const reason of reasons) {
+      rows.push(`${ui.styleText(`  ${reason.code}:`, 'warn', caps, { bold: true })} ${reason.message}`);
+    }
+    const ackCodes = reasons.map((r) => r.code).filter(Boolean);
+    const footer = result.dryRun && ackCodes.length > 0
+      ? `Re-run without --dry-run (add --ack-high-risk ${ackCodes.join(',')} if prompted)`
+      : (result.pluginsDir ? `Directory: ${result.pluginsDir}` : '');
+    console.log(
+      ui.renderCard({
+        title: result.dryRun ? 'Plugin Install Preview' : 'Plugin Installed',
+        rightText: result.dryRun ? 'dry-run' : riskLevel,
+        tone: result.dryRun && riskLevel === 'high' ? 'warn' : 'success',
+        prefixFirst: '  ',
+        prefixRest: '  ',
+        rows,
+        footer,
+        caps,
+      }),
+    );
+    console.log('');
+    return;
+  }
+
+  const rows = Object.entries(result)
+    .filter(([, val]) => val !== undefined)
+    .slice(0, 8)
+    .map(([key, val]) => {
+      const display = typeof val === 'object' ? JSON.stringify(val) : String(val);
+      return `${ui.styleText(`${key}:`, 'muted', caps)} ${display}`;
+    });
+  console.log(
+    ui.renderCard({
+      title: `Plugin ${command}`,
+      tone: 'success',
+      prefixFirst: '  ',
+      prefixRest: '  ',
+      rows,
+      caps,
+    }),
+  );
+  console.log('');
+}
+
 async function main() {
   const { command, rest, flags } = parseCliArgs(process.argv.slice(2));
   const harnessDir = flags.harnessDir ?? defaultHarnessDir;
-  if (!harnessDir && command !== 'help') {
+  const ui = flags.json ? null : await loadConsoleUi();
+  const caps = ui ? ui.detectTerminalCapabilities() : null;
+  const useBranded = Boolean(!flags.json && ui && caps?.mode === 'branded');
+
+  if (!harnessDir && command !== 'help' && command !== '--help' && command !== '-h') {
     throw new Error('Could not locate apps/plugins/catalog.json harness directory.');
   }
 
   if (command === 'help' || command === '--help' || command === '-h') {
-    printHelp();
+    if (useBranded) printBrandedHelp(ui, caps);
+    else printPlainHelp();
     return;
   }
 
@@ -198,7 +418,8 @@ async function main() {
         dataDir: runtimeData.dataDir,
       });
       if (!result.ok && !flags.json) {
-        console.error(JSON.stringify(result, null, 2));
+        if (useBranded) renderBrandedResult('doctor', result, ui, caps, flags);
+        else console.error(JSON.stringify(result, null, 2));
         process.exit(1);
       }
       break;
@@ -208,6 +429,11 @@ async function main() {
 
   if (flags.json) {
     console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  if (useBranded) {
+    renderBrandedResult(command, result, ui, caps, flags);
     return;
   }
 
@@ -230,7 +456,16 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(`[plugin-cli] ${error instanceof Error ? error.message : String(error)}`);
+main().catch(async (error) => {
+  const message = error instanceof Error ? error.message : String(error);
+  const hasJsonFlag = process.argv.includes('--json');
+  if (!hasJsonFlag) {
+    const ui = await loadConsoleUi();
+    const errCaps = ui?.detectTerminalCapabilities({ stream: process.stderr });
+    if (ui && errCaps?.mode === 'branded') {
+      console.error(ui.renderErrorLine('plugin-cli', message, errCaps));
+    }
+  }
+  console.error(`[plugin-cli] ${message}`);
   process.exit(1);
 });

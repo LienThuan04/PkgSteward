@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { extname } from 'node:path';
 
 const SUPPORTED_MANAGERS = new Set(['npm', 'pnpm', 'yarn']);
@@ -9,7 +10,8 @@ const SUPPORTED_YARN_INSTALL_FLAGS = ['--non-interactive', '--offline'];
  * from lifecycle environment variables (`npm_config_user_agent` and `npm_execpath`).
  */
 export function resolvePackageManagerContext({ scriptLabel, commandForManager, env = process.env }) {
-  const manager = (env.npm_config_user_agent ?? '').split('/')[0];
+  const firstToken = (env.npm_config_user_agent ?? '').trim().split(/\s+/)[0] ?? '';
+  const [manager, managerVersion = ''] = firstToken.split('/');
   const cli = env.npm_execpath;
   if (!SUPPORTED_MANAGERS.has(manager) || !cli?.trim()) {
     return {
@@ -21,6 +23,7 @@ export function resolvePackageManagerContext({ scriptLabel, commandForManager, e
   return {
     ok: true,
     manager,
+    managerVersion,
     cli,
     isScript,
     command: isScript ? process.execPath : cli,
@@ -57,4 +60,16 @@ export function buildInstallArgs(manager, isScript, cli, env = process.env) {
  */
 export function buildRunArgs(script, isScript, cli) {
   return isScript ? [cli, 'run', script] : ['run', script];
+}
+
+/**
+ * Terminates a spawned package-manager child and any nested wrapper subtree.
+ */
+export function stopProcessTree(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  } else {
+    child.kill('SIGTERM');
+  }
 }
