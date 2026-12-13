@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { stripFormatting } from "../../../scripts/console-ui.mjs"
 
 const frontendDirectory = fileURLToPath(new URL("../", import.meta.url))
 const scriptPath = fileURLToPath(new URL("./run-next.mjs", import.meta.url))
@@ -247,4 +248,131 @@ test("run-next distinguishes unreadable env files, reports child spawn and exit 
     assert.equal(sigRes.error, undefined)
     assert.equal(sigRes.status, 1)
   }
+})
+
+function createBrandedRunNextFixture(t, nextCliSource) {
+  const root = mkdtempSync(join(tmpdir(), "pkgsteward-run-next-branded-"))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+
+  const webDir = join(root, "apps", "web")
+  mkdirSync(join(root, "scripts"), { recursive: true })
+  mkdirSync(join(webDir, "scripts"), { recursive: true })
+  mkdirSync(join(webDir, "lib", "config"), { recursive: true })
+
+  copyFileSync(new URL("../../../scripts/console-ui.mjs", import.meta.url), join(root, "scripts", "console-ui.mjs"))
+  copyFileSync(new URL("../../../scripts/package-manager.mjs", import.meta.url), join(root, "scripts", "package-manager.mjs"))
+  copyFileSync(new URL("./run-next.mjs", import.meta.url), join(webDir, "scripts", "run-next.mjs"))
+  copyFileSync(new URL("./node-runtime.mjs", import.meta.url), join(webDir, "scripts", "node-runtime.mjs"))
+  copyFileSync(
+    new URL("../lib/config/server-address.mjs", import.meta.url),
+    join(webDir, "lib", "config", "server-address.mjs")
+  )
+  writeFileSync(join(webDir, "package.json"), JSON.stringify({ name: "@pkgsteward/web", version: "1.0.0" }))
+
+  const nextPkgDir = join(webDir, "node_modules", "next")
+  mkdirSync(join(nextPkgDir, "dist", "bin"), { recursive: true })
+  writeFileSync(
+    join(nextPkgDir, "package.json"),
+    JSON.stringify({ name: "next", version: "0.0.0-fixture", main: "./dist/bin/next.js" })
+  )
+  writeFileSync(join(nextPkgDir, "dist", "bin", "next.js"), nextCliSource)
+
+  const runBranded = (mode, overrides = {}, nodeArgs = []) => {
+    const env = { ...process.env }
+    delete env.PORT
+    delete env.HOST
+    delete env.PKGSTEWARD_ROOT_MANAGED
+    Object.assign(env, overrides)
+    return spawnSync(
+      process.execPath,
+      [...nodeArgs, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", join(webDir, "scripts", "run-next.mjs"), mode],
+      {
+        cwd: webDir,
+        env,
+        encoding: "utf8",
+        shell: false,
+        timeout: 6000,
+      }
+    )
+  }
+
+  return { root, webDir, runBranded }
+}
+
+test("standalone run-next renders branded DEV/PROD UI, suppresses under PKGSTEWARD_ROOT_MANAGED=1, and cleans up on SIGINT", (t) => {
+  const { webDir, runBranded } = createBrandedRunNextFixture(
+    t,
+    [
+      'const { appendFileSync } = require("node:fs");',
+      'if (process.env.TEST_EVENTS_FILE) appendFileSync(process.env.TEST_EVENTS_FILE, "next:" + process.pid + ":" + process.argv.slice(2).join(",") + "\\n");',
+      'console.log("Local:   " + (process.env.TEST_LOCAL_URL || "http://localhost:39111"));',
+      'console.log("Ready in 18 ms");',
+      'setTimeout(() => console.log("Ready in 22 ms"), 30);',
+      'setTimeout(() => process.exit(0), Number(process.env.TEST_EXIT_MS || 5000));',
+    ].join("\n")
+  )
+  const eventsFile = join(webDir, "events.log")
+  const preload = join(webDir, "interrupt.cjs")
+  writeFileSync(
+    preload,
+    [
+      "const write = process.stdout.write.bind(process.stdout);",
+      "let interrupted = false;",
+      "process.stdout.write = function (chunk, ...args) {",
+      "  const res = write(chunk, ...args);",
+      '  if (!interrupted && String(chunk).includes("Web Studio Live")) {',
+      "    interrupted = true;",
+      '    setTimeout(() => process.emit("SIGINT"), 60);',
+      "  }",
+      "  return res;",
+      "};",
+    ].join("\n")
+  )
+
+  // Standalone branded dev mode renders Web Studio Live once and kills Next child on SIGINT
+  writeFileSync(eventsFile, "")
+  const devRes = runBranded(
+    "dev",
+    {
+      PKGSTEWARD_CONSOLE_UI: "branded",
+      WT_SESSION: "1",
+      COLUMNS: "96",
+      PORT: "39111",
+      HOST: "localhost",
+      TEST_EVENTS_FILE: eventsFile,
+    },
+    ["--require", preload]
+  )
+  assert.equal(devRes.status, 0, devRes.stderr)
+  const plainDev = stripFormatting(devRes.stdout)
+  assert.ok(plainDev.includes("DEV"))
+  assert.ok(plainDev.includes("WEB ▕"))
+  assert.ok(plainDev.includes("http://localhost:39111"))
+  assert.equal(plainDev.match(/Web Studio Live/g)?.length, 1)
+  assert.ok(plainDev.includes("Web Studio stopped cleanly"))
+  const pidMatch = readFileSync(eventsFile, "utf8").match(/next:(\d+):dev/)
+  assert.ok(pidMatch)
+  assert.throws(() => process.kill(Number(pidMatch[1]), 0), { code: "ESRCH" })
+
+  // Root-managed runs suppress standalone hero/cards completely
+  const managedRes = runBranded("start", {
+    PKGSTEWARD_CONSOLE_UI: "branded",
+    PKGSTEWARD_ROOT_MANAGED: "1",
+    WT_SESSION: "1",
+    TEST_EXIT_MS: "50",
+  })
+  assert.equal(managedRes.status, 0, managedRes.stderr)
+  assert.doesNotMatch(stripFormatting(managedRes.stdout), /Web Studio Live/)
+
+  // Non-loopback Local URL never emits OSC-8 hyperlink
+  const nonLoopbackRes = runBranded("dev", {
+    PKGSTEWARD_CONSOLE_UI: "branded",
+    WT_SESSION: "1",
+    COLUMNS: "96",
+    TEST_LOCAL_URL: "https://evil.example.com:39111",
+    TEST_EXIT_MS: "60",
+  })
+  assert.equal(nonLoopbackRes.status, 0, nonLoopbackRes.stderr)
+  assert.ok(nonLoopbackRes.stdout.includes("Web Studio Live"))
+  assert.doesNotMatch(nonLoopbackRes.stdout, /\x1b\]8;;/)
 })
