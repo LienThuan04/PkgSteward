@@ -33,7 +33,9 @@ describe('plugin-harness-catalog', () => {
   const workspaceHarnessDir = resolve(__dirname, '../../../../plugins');
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'pkgsteward-harness-cat-')));
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'pkgsteward-harness-cat-')),
+    );
   });
 
   afterEach(() => {
@@ -213,7 +215,7 @@ describe('plugin-harness-catalog', () => {
     const lstatMock = fsPromises.lstat as jest.MockedFunction<
       typeof fsPromises.lstat
     >;
-    const cssPath = realpathSync(join(pkgDir, 'assets', 'style.css'));
+    const cssPath = await actual.realpath(join(pkgDir, 'assets', 'style.css'));
     const cssCmp = toComparable(cssPath, platform);
     lstatMock.mockImplementation(async (p, ...rest) => {
       if (toComparable(String(p), platform) === cssCmp) {

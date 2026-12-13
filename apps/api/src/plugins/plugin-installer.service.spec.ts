@@ -148,7 +148,9 @@ describe('PluginInstallerService', () => {
   };
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'pkgsteward-installer-'));
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'pkgsteward-installer-')),
+    );
     pluginsDir = join(root, 'plugins');
     cacheDir = join(root, 'cache');
     mkdirSync(pluginsDir, { recursive: true });
@@ -1539,7 +1541,9 @@ describe('PluginInstallerService', () => {
       typeof fsPromises.lstat
     >;
     const platform = toPathPlatform();
-    const ecoReal = realpathSync(join(localPluginDir, 'ecosystem.json'));
+    const ecoReal = await actual.realpath(
+      join(localPluginDir, 'ecosystem.json'),
+    );
     const ecoCmp = toComparable(ecoReal, platform);
     lstatMock.mockImplementation(async (p, ...rest) => {
       if (toComparable(String(p), platform) === ecoCmp) {

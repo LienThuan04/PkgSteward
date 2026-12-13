@@ -128,7 +128,9 @@ describe('PluginsService & PluginsModule', () => {
   };
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'pkgsteward-plugins-svc-')));
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'pkgsteward-plugins-svc-')),
+    );
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
