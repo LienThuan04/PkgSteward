@@ -158,15 +158,23 @@ test('run-api build forwards args to Nest CLI cleanly and adapts between branded
   assert.match(failed.stderr, /build failed \(exit code 17\)/);
 });
 
-test('run-api dev and start:prod render branded live cards, deduplicate watch reloads, guard OSC-8 loopback, and clean up on SIGINT', (t) => {
+test('run-api dev and start:prod render branded live cards, strip clear-screen, compact boot, and clean up on SIGINT', (t) => {
   const { apiDir, runApi } = createRunApiFixture(t, {
     nestCliSource: [
       "const { appendFileSync } = require('node:fs');",
       "if (process.env.TEST_EVENTS_FILE) appendFileSync(process.env.TEST_EVENTS_FILE, 'nest:' + process.pid + ':' + process.argv.slice(2).join(',') + '\\n');",
-      "console.log('Application is running on: ' + (process.env.TEST_API_URL || 'http://127.0.0.1:37771/api/v1'));",
-      "setTimeout(() => console.log('Application is running on: ' + (process.env.TEST_API_URL || 'http://127.0.0.1:37771/api/v1')), 40);",
-      "if (process.env.TEST_SWAGGER_URL) console.log('Swagger is running on: ' + process.env.TEST_SWAGGER_URL);",
-      "setTimeout(() => process.exit(0), Number(process.env.TEST_EXIT_MS || 5000));",
+      "if (process.env.TEST_CRASH_PRE_READY === '1') {",
+      "  console.log('Early TS compilation context');",
+      "  setTimeout(() => process.exit(14), 20);",
+      "} else {",
+      "  console.log('\\x1b[2J\\x1b[3J\\x1b[H');",
+      "  console.log('[Nest] 101 LOG [RouterExplorer] Mapped {/api/v1/health, GET} route');",
+      "  console.log('Application is running on: ' + (process.env.TEST_API_URL || 'http://127.0.0.1:37771/api/v1'));",
+      "  setTimeout(() => console.log('GET /api/v1/health 200'), 20);",
+      "  setTimeout(() => console.log('Application is running on: ' + (process.env.TEST_API_URL || 'http://127.0.0.1:37771/api/v1')), 40);",
+      "  if (process.env.TEST_SWAGGER_URL) console.log('Swagger is running on: ' + process.env.TEST_SWAGGER_URL);",
+      "  setTimeout(() => process.exit(0), Number(process.env.TEST_EXIT_MS || 5000));",
+      "}",
     ].join('\n'),
     distMainSource: [
       "console.log('Application is running on: http://127.0.0.1:37781/api/v1');",
@@ -177,19 +185,22 @@ test('run-api dev and start:prod render branded live cards, deduplicate watch re
   const eventsFile = join(apiDir, 'events.log');
   const preload = join(apiDir, 'interrupt.cjs');
   writeFileSync(preload, [
+    "const { stripVTControlCharacters } = require('node:util');",
     "const write = process.stdout.write.bind(process.stdout);",
     "let interrupted = false;",
+    "let captured = '';",
     "process.stdout.write = function (chunk, ...args) {",
     "  const res = write(chunk, ...args);",
-    "  if (!interrupted && String(chunk).includes('Backend API Live')) {",
+    "  captured += stripVTControlCharacters(String(chunk));",
+    "  if (!interrupted && captured.includes('Backend API Live') && captured.includes('GET /api/v1/health 200')) {",
     "    interrupted = true;",
-    "    setTimeout(() => process.emit('SIGINT'), 80);",
+    "    setTimeout(() => process.emit('SIGINT'), 30);",
     "  }",
     "  return res;",
     "};",
   ].join('\n'));
 
-  // Standalone dev mode with watch reload + SIGINT cleanup
+  // Standalone dev mode passes --preserveWatchOutput, suppresses boot chatter, streams runtime logs, and cleans up on SIGINT
   writeFileSync(eventsFile, '');
   const devRes = runApi(
     'dev',
@@ -202,16 +213,41 @@ test('run-api dev and start:prod render branded live cards, deduplicate watch re
     ['--require', preload],
   );
   assert.equal(devRes.status, 0, devRes.stderr);
+  assert.doesNotMatch(devRes.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/);
   const plainDev = stripFormatting(devRes.stdout);
   assert.ok(plainDev.includes('DEV'));
+  assert.doesNotMatch(plainDev, /Mapped \{\/api\/v1\/health/);
   assert.ok(plainDev.includes('API ▕'));
+  assert.ok(plainDev.includes('GET /api/v1/health 200'));
   assert.ok(plainDev.includes('http://127.0.0.1:37771/api/v1'));
   assert.ok(plainDev.includes('http://127.0.0.1:37771/swagger'));
   assert.equal(plainDev.match(/Backend API Live/g)?.length, 1);
   assert.ok(plainDev.includes('Backend API stopped cleanly'));
-  const pidMatch = readFileSync(eventsFile, 'utf8').match(/nest:(\d+):start,--watch/);
-  assert.ok(pidMatch);
+  const pidMatch = readFileSync(eventsFile, 'utf8').match(/nest:(\d+):start,--watch,--preserveWatchOutput/);
+  assert.ok(pidMatch, 'dev must pass --preserveWatchOutput to nest start --watch');
   assert.throws(() => process.kill(Number(pidMatch[1]), 0), { code: 'ESRCH' });
+
+  // Pre-ready failure flushes buffered startup logs
+  const crashRes = runApi('dev', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+    TEST_CRASH_PRE_READY: '1',
+  });
+  assert.equal(crashRes.status, 14);
+  assert.ok(stripFormatting(crashRes.stdout).includes('Early TS compilation context'));
+
+  // PKGSTEWARD_VERBOSE=1 streams startup chatter immediately while still stripping clear-screen codes
+  const verboseRes = runApi('dev', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    PKGSTEWARD_VERBOSE: '1',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+    TEST_EXIT_MS: '80',
+  });
+  assert.equal(verboseRes.status, 0, verboseRes.stderr);
+  assert.doesNotMatch(verboseRes.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/);
+  assert.ok(stripFormatting(verboseRes.stdout).includes('Mapped {/api/v1/health, GET}'));
 
   // start:prod renders PROD hero and omits unmounted /swagger link unless explicitly logged
   const prodRes = runApi('start:prod', {

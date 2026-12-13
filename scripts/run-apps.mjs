@@ -11,12 +11,15 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import {
+  createLogRingBuffer,
+  createSpinner,
   detectTerminalCapabilities,
   formatCardTag,
   formatCommandHint,
   formatDuration,
   formatServicePrefix,
   hyperlink,
+  isBootDiagnosticLine,
   parseManagerDisplay,
   readRootVersion,
   renderCard,
@@ -28,6 +31,7 @@ import {
   renderRailStart,
   renderRailStep,
   renderShutdownLine,
+  sanitizeChildOutputLine,
 } from './console-ui.mjs';
 import {
   buildInstallArgs,
@@ -297,6 +301,11 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
   const env = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
   if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) env.FORCE_COLOR = '1';
 
+  const compactBoot = caps.mode === 'branded' && process.env.PKGSTEWARD_VERBOSE !== '1';
+  const spinner = compactBoot && process.stdout.isTTY ? createSpinner(process.stdout, caps) : null;
+  const bootBuffers = new Map();
+  const streamSeparator = caps.mode === 'branded' ? '  ' : ' ';
+
   const bootStart = performance.now();
   const appStartTimes = new Map();
   let exitCode;
@@ -304,6 +313,7 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
   let stoppingPrinted = false;
   let browserOpened = false;
   let dashboardPrinted = false;
+  let streamingLive = !compactBoot;
   let apiUrl;
   let swaggerUrl;
   let webUrl;
@@ -319,14 +329,34 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
     for (const child of running) stopProcessTree(child);
   };
 
+  const flushBootBuffer = (app) => {
+    const buffer = bootBuffers.get(app);
+    if (!buffer) return;
+    const unprinted = buffer.getEntries().filter((entry) => !entry.printed);
+    if (unprinted.length === 0) return;
+    const prefix = formatServicePrefix(app, caps);
+    if (caps.mode === 'branded') console.log(renderRailGap(caps));
+    if (buffer.isTruncated()) {
+      process.stderr.write(`${prefix}${streamSeparator}... earlier log lines omitted (run with PKGSTEWARD_VERBOSE=1 for full output)\n`);
+    }
+    for (const entry of unprinted) {
+      const target = entry.stream === 'stderr' ? process.stderr : process.stdout;
+      target.write(`${prefix}${streamSeparator}${entry.line}\n`);
+    }
+    buffer.clear();
+  };
+
   const startApp = (index) => {
     const [app, script] = apps[index];
     if (stoppedByUser || exitCode !== undefined || started.has(app)) return;
     started.add(app);
     appStartTimes.set(app, performance.now());
+    if (compactBoot) bootBuffers.set(app, createLogRingBuffer());
 
     const label = APP_META[app]?.label ?? app;
-    if (caps.mode === 'branded') {
+    if (compactBoot && spinner) {
+      spinner.start(`Starting ${label} (apps/${app})...`);
+    } else if (caps.mode === 'branded') {
       console.log(renderRailStep('info', `Starting ${label} (apps/${app})...`, '', caps));
     } else {
       console.log(`[run-apps] ${manager} run ${script} in apps/${app}`);
@@ -342,6 +372,12 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
     const readyTimer = setTimeout(() => {
       if (stoppedByUser || exitCode !== undefined) return;
       exitCode = 1;
+      spinner?.stop();
+      if (caps.mode === 'branded' && !streamingLive) {
+        const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
+        console.log(renderRailStep('error', `${label} timed out`, appElapsed, caps));
+        flushBootBuffer(app);
+      }
       console.error(`[run-apps] apps/${app} did not become ready within ${startupTimeoutMs} ms. Stopping startup.`);
       stopAll();
     }, startupTimeoutMs);
@@ -359,6 +395,7 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
       if (!ready.has(app) && readyLines[app]?.test(text)) {
         clearTimeout(readyTimer);
         ready.add(app);
+        spinner?.stop();
 
         if (caps.mode === 'branded') {
           const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
@@ -376,6 +413,8 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
             bootElapsed: formatDuration(performance.now() - bootStart),
             openBrowser,
           });
+          bootBuffers.clear();
+          streamingLive = true;
         }
 
         if (openBrowser && !browserOpened && ready.size === apps.length) {
@@ -385,31 +424,97 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
       }
     };
 
+    const stdoutPrefix = formatServicePrefix(app, caps);
+    const stderrPrefix = formatServicePrefix(app, caps);
+
+    const writeAppLine = (target, labelPrefix, line) => {
+      if (spinner && !streamingLive) spinner.pause();
+      target.write(`${labelPrefix}${streamSeparator}${line}\n`);
+      if (spinner && !streamingLive && !stoppedByUser) spinner.resume();
+    };
+
+    const handleStdoutLine = (rawLine) => {
+      const sanitized = sanitizeChildOutputLine(rawLine);
+      if (rawLine.length > 0 && sanitized.length === 0) return;
+
+      if (streamingLive) {
+        process.stdout.write(`${stdoutPrefix}${streamSeparator}${sanitized}\n`);
+        watchLine(sanitized);
+        return;
+      }
+
+      const buffer = bootBuffers.get(app);
+      const entry = buffer?.push('stdout', sanitized);
+      const plain = stripVTControlCharacters(sanitized);
+      if (isBootDiagnosticLine(plain)) {
+        if (entry) entry.printed = true;
+        writeAppLine(process.stdout, stdoutPrefix, sanitized);
+      } else if (spinner && ready.size === index) {
+        if (app === 'api') {
+          if (/Starting compilation in watch mode/i.test(plain)) {
+            spinner.update('Compiling TypeScript (apps/api)...');
+          } else if (/Starting Nest application/i.test(plain)) {
+            spinner.update('Initializing NestJS modules (apps/api)...');
+          } else if (/\[Nest\].*\bMapped\b/.test(plain) || /RoutesResolver/i.test(plain)) {
+            spinner.update('Mapping API routes (apps/api)...');
+          }
+        } else if (app === 'web') {
+          if (/Next\.js/i.test(plain)) {
+            spinner.update('Initializing Next.js server (apps/web)...');
+          } else if (/Starting|Compiling/i.test(plain)) {
+            spinner.update('Compiling Next.js routes (apps/web)...');
+          }
+        }
+      }
+      watchLine(sanitized);
+    };
+
+    const handleStderrLine = (rawLine) => {
+      const sanitized = sanitizeChildOutputLine(rawLine);
+      if (rawLine.length > 0 && sanitized.length === 0) return;
+
+      if (streamingLive) {
+        process.stderr.write(`${stderrPrefix}${streamSeparator}${sanitized}\n`);
+        return;
+      }
+
+      const buffer = bootBuffers.get(app);
+      const entry = buffer?.push('stderr', sanitized);
+      if (entry) entry.printed = true;
+      writeAppLine(process.stderr, stderrPrefix, sanitized);
+    };
+
+    const stdoutRl = createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', handleStdoutLine);
+    const stderrRl = createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', handleStderrLine);
+
     let settled = false;
     const finish = (code) => {
       if (settled) return;
       settled = true;
       clearTimeout(readyTimer);
+      stdoutRl.close();
+      stderrRl.close();
       running.delete(child);
       if (exitCode === undefined) {
         exitCode = stoppedByUser ? 0 : (code || 1);
+        spinner?.stop();
+        if (caps.mode === 'branded' && !stoppedByUser && !streamingLive) {
+          const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
+          console.log(renderRailStep('error', `${label}   apps/${app}`, appElapsed, caps));
+          flushBootBuffer(app);
+        }
         const suffix = running.size > 0 ? '; stopping the other app.' : '.';
         if (!stoppedByUser) console.error(`[run-apps] apps/${app} stopped (exit code ${code})${suffix}`);
         stopAll();
       }
       if (running.size === 0) {
+        spinner?.stop();
         if (caps.mode === 'branded' && stoppedByUser && exitCode === 0) {
           console.log(renderShutdownLine('success', 'All services stopped cleanly — local ports released.', caps));
         }
         process.exit(exitCode);
       }
     };
-
-    const stdoutPrefix = formatServicePrefix(app, caps);
-    const stderrPrefix = formatServicePrefix(app, caps);
-    const streamSeparator = caps.mode === 'branded' ? '  ' : ' ';
-    prefixLines(child.stdout, process.stdout, stdoutPrefix, streamSeparator, watchLine);
-    prefixLines(child.stderr, process.stderr, stderrPrefix, streamSeparator);
 
     child.once('error', (error) => {
       console.error(`[run-apps] apps/${app}: ${error.message}`);
@@ -430,6 +535,7 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
     process.on(signal, () => {
       stoppedByUser = true;
+      spinner?.stop();
       if (caps.mode === 'branded' && !stoppingPrinted) {
         stoppingPrinted = true;
         console.log('');
@@ -499,13 +605,6 @@ function deriveLoopbackSwaggerUrl(apiUrl) {
   const parsed = isLoopbackHttpUrl(apiUrl);
   if (!parsed) return undefined;
   return new URL('/swagger', parsed).href;
-}
-
-function prefixLines(stream, target, label, separator, onLine) {
-  createInterface({ input: stream, crlfDelay: Infinity }).on('line', (line) => {
-    target.write(`${label}${separator}${line}\n`);
-    onLine?.(line);
-  });
 }
 
 // Opens only the loopback http URL that Next.js printed, without a shell.

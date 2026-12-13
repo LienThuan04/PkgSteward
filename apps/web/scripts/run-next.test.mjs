@@ -299,16 +299,24 @@ function createBrandedRunNextFixture(t, nextCliSource) {
   return { root, webDir, runBranded }
 }
 
-test("standalone run-next renders branded DEV/PROD UI, suppresses under PKGSTEWARD_ROOT_MANAGED=1, and cleans up on SIGINT", (t) => {
+test("standalone run-next renders branded DEV/PROD UI, strips clear-screen, compacts boot, and cleans up on SIGINT", (t) => {
   const { webDir, runBranded } = createBrandedRunNextFixture(
     t,
     [
       'const { appendFileSync } = require("node:fs");',
       'if (process.env.TEST_EVENTS_FILE) appendFileSync(process.env.TEST_EVENTS_FILE, "next:" + process.pid + ":" + process.argv.slice(2).join(",") + "\\n");',
-      'console.log("Local:   " + (process.env.TEST_LOCAL_URL || "http://localhost:39111"));',
-      'console.log("Ready in 18 ms");',
-      'setTimeout(() => console.log("Ready in 22 ms"), 30);',
-      'setTimeout(() => process.exit(0), Number(process.env.TEST_EXIT_MS || 5000));',
+      'if (process.env.TEST_CRASH_PRE_READY === "1") {',
+      '  console.log("Early Next boot context");',
+      '  setTimeout(() => process.exit(15), 20);',
+      '} else {',
+      '  console.log("\\x1b[2J\\x1b[H");',
+      '  console.log("  ▲ Next.js 16.5.0");',
+      '  console.log("Local:   " + (process.env.TEST_LOCAL_URL || "http://localhost:39111"));',
+      '  console.log("Ready in 18 ms");',
+      '  setTimeout(() => console.log("GET / 200 in 15ms"), 20);',
+      '  setTimeout(() => console.log("Ready in 22 ms"), 35);',
+      '  setTimeout(() => process.exit(0), Number(process.env.TEST_EXIT_MS || 5000));',
+      '}',
     ].join("\n")
   )
   const eventsFile = join(webDir, "events.log")
@@ -316,20 +324,23 @@ test("standalone run-next renders branded DEV/PROD UI, suppresses under PKGSTEWA
   writeFileSync(
     preload,
     [
+      'const { stripVTControlCharacters } = require("node:util");',
       "const write = process.stdout.write.bind(process.stdout);",
       "let interrupted = false;",
+      'let captured = "";',
       "process.stdout.write = function (chunk, ...args) {",
       "  const res = write(chunk, ...args);",
-      '  if (!interrupted && String(chunk).includes("Web Studio Live")) {',
+      "  captured += stripVTControlCharacters(String(chunk));",
+      '  if (!interrupted && captured.includes("Web Studio Live") && captured.includes("GET / 200 in 15ms")) {',
       "    interrupted = true;",
-      '    setTimeout(() => process.emit("SIGINT"), 60);',
+      '    setTimeout(() => process.emit("SIGINT"), 30);',
       "  }",
       "  return res;",
       "};",
     ].join("\n")
   )
 
-  // Standalone branded dev mode renders Web Studio Live once and kills Next child on SIGINT
+  // Standalone branded dev mode strips clear-screen, suppresses boot chatter, renders Web Studio Live once, and kills Next child on SIGINT
   writeFileSync(eventsFile, "")
   const devRes = runBranded(
     "dev",
@@ -344,15 +355,40 @@ test("standalone run-next renders branded DEV/PROD UI, suppresses under PKGSTEWA
     ["--require", preload]
   )
   assert.equal(devRes.status, 0, devRes.stderr)
+  assert.doesNotMatch(devRes.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/)
   const plainDev = stripFormatting(devRes.stdout)
   assert.ok(plainDev.includes("DEV"))
+  assert.doesNotMatch(plainDev, /Next\.js 16\.5\.0/)
   assert.ok(plainDev.includes("WEB ▕"))
+  assert.ok(plainDev.includes("GET / 200 in 15ms"))
   assert.ok(plainDev.includes("http://localhost:39111"))
   assert.equal(plainDev.match(/Web Studio Live/g)?.length, 1)
   assert.ok(plainDev.includes("Web Studio stopped cleanly"))
   const pidMatch = readFileSync(eventsFile, "utf8").match(/next:(\d+):dev/)
   assert.ok(pidMatch)
   assert.throws(() => process.kill(Number(pidMatch[1]), 0), { code: "ESRCH" })
+
+  // Pre-ready failure flushes buffered startup logs
+  const crashRes = runBranded("dev", {
+    PKGSTEWARD_CONSOLE_UI: "branded",
+    WT_SESSION: "1",
+    COLUMNS: "96",
+    TEST_CRASH_PRE_READY: "1",
+  })
+  assert.equal(crashRes.status, 15)
+  assert.ok(stripFormatting(crashRes.stdout).includes("Early Next boot context"))
+
+  // PKGSTEWARD_VERBOSE=1 streams startup chatter immediately while still stripping clear-screen codes
+  const verboseRes = runBranded("dev", {
+    PKGSTEWARD_CONSOLE_UI: "branded",
+    PKGSTEWARD_VERBOSE: "1",
+    WT_SESSION: "1",
+    COLUMNS: "96",
+    TEST_EXIT_MS: "80",
+  })
+  assert.equal(verboseRes.status, 0, verboseRes.stderr)
+  assert.doesNotMatch(verboseRes.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/)
+  assert.ok(stripFormatting(verboseRes.stdout).includes("Next.js 16.5.0"))
 
   // Root-managed runs suppress standalone hero/cards completely
   const managedRes = runBranded("start", {

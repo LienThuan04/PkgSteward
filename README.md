@@ -222,7 +222,7 @@ You can also run either app on its own inside `apps/api/` or `apps/web/` (for ex
 | Variable | Effect |
 |---|---|
 | `PKGSTEWARD_CONSOLE_UI` | `branded` or `plain`. Interactive terminals default to `branded`; CI, non-TTY streams, `NO_COLOR`, `FORCE_COLOR=0`, and `TERM=dumb` default to `plain`. |
-| `PKGSTEWARD_VERBOSE=1` | Streams full raw package-manager output during root `install` instead of the compact progress view. |
+| `PKGSTEWARD_VERBOSE=1` | Streams full raw package-manager and startup logs during `install`, `dev`, and `start` instead of the compact progress/boot view (still stripping destructive clear-screen escapes). |
 | `PKGSTEWARD_NO_BROWSER=1` | Skips automatic browser launch on root `start` (in PowerShell: `$env:PKGSTEWARD_NO_BROWSER = "1"`, restore with `Remove-Item Env:PKGSTEWARD_NO_BROWSER`). |
 | `PKGSTEWARD_STARTUP_TIMEOUT_MS` | Positive integer in milliseconds overriding the 2-minute per-app readiness limit on root `dev` and `start`. |
 
