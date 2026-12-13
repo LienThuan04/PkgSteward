@@ -23,7 +23,7 @@ function readEnvironment(filename) {
     return parseEnv(readFileSync(new URL(`../${filename}`, import.meta.url), "utf8"))
   } catch (error) {
     if (error.code === "ENOENT") return {}
-    throw error
+    throw new Error(`Failed to read ${filename}: ${error.message}`)
   }
 }
 

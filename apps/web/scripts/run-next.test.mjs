@@ -1,6 +1,18 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const frontendDirectory = fileURLToPath(new URL("../", import.meta.url))
@@ -58,3 +70,181 @@ for (const mode of ["dev", "start"]) {
     assert.doesNotMatch(result.stderr, /Unknown file extension|ERR_UNKNOWN_FILE_EXTENSION/)
   })
 }
+
+function createRunNextFixture(t, nextCliSource, { includeFakeNext = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "pkgsteward-run-next-test-"))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+
+  mkdirSync(join(root, "scripts"), { recursive: true })
+  mkdirSync(join(root, "lib", "config"), { recursive: true })
+  copyFileSync(new URL("./run-next.mjs", import.meta.url), join(root, "scripts", "run-next.mjs"))
+  copyFileSync(
+    new URL("./node-runtime.mjs", import.meta.url),
+    join(root, "scripts", "node-runtime.mjs")
+  )
+  copyFileSync(
+    new URL("../lib/config/server-address.mjs", import.meta.url),
+    join(root, "lib", "config", "server-address.mjs")
+  )
+
+  if (includeFakeNext) {
+    const nextPkgDir = join(root, "node_modules", "next")
+    mkdirSync(join(nextPkgDir, "dist", "bin"), { recursive: true })
+    writeFileSync(
+      join(nextPkgDir, "package.json"),
+      JSON.stringify({ name: "next", version: "0.0.0-fixture", main: "./dist/bin/next.js" })
+    )
+    writeFileSync(join(nextPkgDir, "dist", "bin", "next.js"), nextCliSource)
+  }
+
+  const runFixture = (mode, overrides = {}, nodeArgs = []) => {
+    const env = { ...process.env }
+    delete env.PORT
+    delete env.HOST
+    Object.assign(env, overrides)
+    return spawnSync(
+      process.execPath,
+      [...nodeArgs, join(root, "scripts", "run-next.mjs"), mode],
+      {
+        cwd: join(root, "scripts"),
+        env,
+        encoding: "utf8",
+        shell: false,
+        timeout: 5000,
+      }
+    )
+  }
+
+  return { root, runFixture }
+}
+
+test("dev and start forward resolved address, precedence, and frontend cwd to Next CLI", (t) => {
+  const { root, runFixture } = createRunNextFixture(
+    t,
+    [
+      'const { writeFileSync } = require("node:fs");',
+      'writeFileSync(process.env.TEST_NEXT_OUT, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd() }));',
+      'process.exit(0);',
+    ].join("\n")
+  )
+  const outFile = join(root, "next-launch.json")
+
+  // 1. Optional .env and .env.local absent -> defaults (24680 / 127.0.0.1)
+  for (const mode of ["dev", "start"]) {
+    rmSync(outFile, { force: true })
+    const res = runFixture(mode, { TEST_NEXT_OUT: outFile })
+    assert.equal(res.error, undefined, mode)
+    assert.equal(res.status, 0, `${mode}: ${res.stderr}`)
+    const payload = JSON.parse(readFileSync(outFile, "utf8"))
+    assert.deepEqual(payload.argv, [mode, "-p", "24680", "-H", "127.0.0.1"])
+    assert.equal(
+      realpathSync.native(payload.cwd).toLowerCase(),
+      realpathSync.native(root).toLowerCase()
+    )
+  }
+
+  // 2. .env applies when .env.local and process.env are unset
+  writeFileSync(join(root, ".env"), "PORT=4100\nHOST=localhost\n")
+  {
+    const res = runFixture("dev", { TEST_NEXT_OUT: outFile })
+    assert.equal(res.error, undefined)
+    assert.equal(res.status, 0, res.stderr)
+    const payload = JSON.parse(readFileSync(outFile, "utf8"))
+    assert.deepEqual(payload.argv, ["dev", "-p", "4100", "-H", "localhost"])
+  }
+
+  // 3. .env.local overrides .env
+  writeFileSync(join(root, ".env.local"), "PORT=4200\nHOST=::1\n")
+  {
+    const res = runFixture("start", { TEST_NEXT_OUT: outFile })
+    assert.equal(res.error, undefined)
+    assert.equal(res.status, 0, res.stderr)
+    const payload = JSON.parse(readFileSync(outFile, "utf8"))
+    assert.deepEqual(payload.argv, ["start", "-p", "4200", "-H", "::1"])
+  }
+
+  // 4. process.env overrides both .env.local and .env
+  {
+    const res = runFixture("dev", {
+      TEST_NEXT_OUT: outFile,
+      PORT: "4300",
+      HOST: "127.0.0.1",
+    })
+    assert.equal(res.error, undefined)
+    assert.equal(res.status, 0, res.stderr)
+    const payload = JSON.parse(readFileSync(outFile, "utf8"))
+    assert.deepEqual(payload.argv, ["dev", "-p", "4300", "-H", "127.0.0.1"])
+  }
+})
+
+test("run-next distinguishes unreadable env files, reports child spawn and exit failures cleanly", (t) => {
+  // 1. Unreadable .env and .env.local directory fixtures (EISDIR cross-platform)
+  for (const filename of [".env", ".env.local"]) {
+    const { root, runFixture } = createRunNextFixture(
+      t,
+      'require("node:fs").writeFileSync(process.env.TEST_MARKER, "launched");'
+    )
+    const marker = join(root, "launched.txt")
+    mkdirSync(join(root, filename), { recursive: true })
+    const res = runFixture("dev", { TEST_MARKER: marker })
+    assert.equal(res.error, undefined, filename)
+    assert.equal(res.status, 1, filename)
+    assert.ok(res.stderr.includes(`Failed to read ${filename}`), res.stderr)
+    assert.equal(existsSync(marker), false, filename)
+  }
+
+  // 2. Missing next/dist/bin/next fails cleanly
+  {
+    const { runFixture } = createRunNextFixture(t, "", { includeFakeNext: false })
+    const res = runFixture("start")
+    assert.equal(res.error, undefined)
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /next[\\/]dist[\\/]bin[\\/]next/)
+  }
+
+  // 3. Nonzero child exit code propagation
+  for (const [mode, code] of [
+    ["dev", 7],
+    ["start", 42],
+  ]) {
+    const { runFixture } = createRunNextFixture(t, `process.exit(${code});`)
+    const res = runFixture(mode)
+    assert.equal(res.error, undefined, mode)
+    assert.equal(res.status, code, mode)
+  }
+
+  // 4. Child spawn error and null-code signal exit fall back cleanly to exit code 1
+  {
+    const { root, runFixture } = createRunNextFixture(t, "process.exit(0);")
+    const preload = join(root, "mock-next-spawn.cjs")
+    writeFileSync(
+      preload,
+      [
+        'const cp = require("node:child_process");',
+        'const { EventEmitter } = require("node:events");',
+        'const { syncBuiltinESMExports } = require("node:module");',
+        "cp.spawn = function () {",
+        "  const child = new EventEmitter();",
+        "  queueMicrotask(() => {",
+        '    if (process.env.TEST_SPAWN_MODE === "error") {',
+        '      child.emit("error", new Error("fixture spawn EACCES"));',
+        "    } else {",
+        '      child.emit("exit", null, "SIGTERM");',
+        "    }",
+        "  });",
+        "  return child;",
+        "};",
+        "syncBuiltinESMExports();",
+      ].join("\n")
+    )
+
+    const errRes = runFixture("dev", { TEST_SPAWN_MODE: "error" }, ["--require", preload])
+    assert.equal(errRes.error, undefined)
+    assert.equal(errRes.status, 1)
+    assert.match(errRes.stderr, /fixture spawn EACCES/)
+
+    const sigRes = runFixture("start", { TEST_SPAWN_MODE: "signal" }, ["--require", preload])
+    assert.equal(sigRes.error, undefined)
+    assert.equal(sigRes.status, 1)
+  }
+})
