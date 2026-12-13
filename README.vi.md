@@ -222,7 +222,7 @@ Bạn cũng có thể chạy riêng từng ứng dụng ngay trong `apps/api/` h
 | Biến | Tác dụng |
 |---|---|
 | `PKGSTEWARD_CONSOLE_UI` | `branded` hoặc `plain`. Terminal tương tác mặc định dùng `branded`; CI, luồng non-TTY, `NO_COLOR`, `FORCE_COLOR=0` và `TERM=dumb` mặc định dùng `plain`. |
-| `PKGSTEWARD_VERBOSE=1` | Phát trực tiếp toàn bộ log gốc của trình quản lý gói khi chạy `install` ở thư mục gốc thay cho chế độ thu gọn. |
+| `PKGSTEWARD_VERBOSE=1` | Phát trực tiếp toàn bộ log gốc của trình quản lý gói và quá trình khởi động khi chạy `install`, `dev`, `start` thay cho chế độ thu gọn (vẫn lọc các mã xóa màn hình). |
 | `PKGSTEWARD_NO_BROWSER=1` | Bỏ qua tự mở trình duyệt khi chạy `start` ở thư mục gốc (PowerShell: `$env:PKGSTEWARD_NO_BROWSER = "1"`, bật lại bằng `Remove-Item Env:PKGSTEWARD_NO_BROWSER`). |
 | `PKGSTEWARD_STARTUP_TIMEOUT_MS` | Số nguyên dương tính bằng mili giây để thay đổi giới hạn 2 phút chờ mỗi ứng dụng sẵn sàng cho `dev` và `start` ở thư mục gốc. |
 

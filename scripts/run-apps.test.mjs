@@ -957,31 +957,46 @@ test('root start selects OS browser opener once after both apps are ready and va
   }
 });
 
-test('branded mode renders Live Dashboard Card with dynamic URLs, deduplicates watch reloads, styles prefixes, and cleans shutdown', (t) => {
+test('branded mode renders Live Dashboard Card with dynamic URLs, strips clear-screen, compacts boot, and cleans shutdown', (t) => {
   const { launcher, cli, eventsFile } = setupFakeLauncher(t, [
     "const { appendFileSync } = require('node:fs');",
     "const { basename } = require('node:path');",
     "const app = basename(process.cwd());",
     "appendFileSync(process.env.TEST_EVENTS_FILE, `${app}:${process.pid}\\n`);",
     "if (app === 'api') {",
-    "  console.log('Application is running on: http://127.0.0.1:38881/api/v1');",
-    "  setTimeout(() => console.log('Application is running on: http://127.0.0.1:38881/api/v1'), 40);",
-    "  setTimeout(() => process.exit(99), 10000);",
+    "  if (process.env.TEST_FAIL_BOOT === 'api') {",
+    "    console.log('Boot diagnostic context before crash');",
+    "    setTimeout(() => process.exit(12), 20);",
+    "  } else {",
+    "    console.log('\\x1b[2J\\x1b[3J\\x1b[H');",
+    "    console.log('[Nest] 101 LOG [RouterExplorer] Mapped {/api/v1/health, GET} route');",
+    "    console.log('Application is running on: http://127.0.0.1:38881/api/v1');",
+    "    const ping = setInterval(() => console.log('GET /api/v1/health 200'), 25);",
+    "    ping.unref();",
+    "    setTimeout(() => process.exit(99), 10000);",
+    "  }",
     '} else {',
+    "  console.log('\\x1b[2J\\x1b[H');",
+    "  console.log('  ▲ Next.js 16.5.0');",
     "  console.log('Local:   http://127.0.0.1:38880');",
     "  console.log('Ready in 25 ms');",
+    "  const ping = setInterval(() => console.log('GET / 200 in 12ms'), 25);",
+    "  ping.unref();",
     '  setTimeout(() => process.exit(99), 10000);',
     '}',
   ].join('\n'));
   const preload = join(dirname(launcher), 'branded-interrupt.cjs');
   writeFileSync(preload, [
+    "const { stripVTControlCharacters } = require('node:util');",
     "const write = process.stdout.write.bind(process.stdout);",
     "let interrupted = false;",
+    "let captured = '';",
     "process.stdout.write = function (chunk, ...args) {",
     "  const result = write(chunk, ...args);",
-    "  if (!interrupted && String(chunk).includes('PkgSteward Live')) {",
+    "  captured += stripVTControlCharacters(String(chunk));",
+    "  if (!interrupted && captured.includes('PkgSteward Live') && captured.includes('GET /api/v1/health 200') && captured.includes('GET / 200 in 12ms')) {",
     "    interrupted = true;",
-    "    setTimeout(() => process.emit('SIGINT'), 80);",
+    "    setTimeout(() => process.emit('SIGINT'), 10);",
     "  }",
     "  return result;",
     "};",
@@ -1006,10 +1021,15 @@ test('branded mode renders Live Dashboard Card with dynamic URLs, deduplicates w
     });
     assert.equal(result.error, undefined, mode);
     assert.equal(result.status, 0, `${mode}: ${result.stderr}`);
+    assert.doesNotMatch(result.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/, `${mode} must strip screen clears`);
     const plain = stripFormatting(result.stdout);
     assert.ok(plain.includes(mode === 'dev' ? 'DEV' : 'PROD'), plain);
+    assert.doesNotMatch(plain, /Mapped \{\/api\/v1\/health/, `${mode} compact boot must suppress route chatter`);
+    assert.doesNotMatch(plain, /Next\.js 16\.5\.0/, `${mode} compact boot must suppress Next banner chatter`);
     assert.ok(plain.includes('API ▕'), plain);
     assert.ok(plain.includes('WEB ▕'), plain);
+    assert.ok(plain.includes('GET /api/v1/health 200'), plain);
+    assert.ok(plain.includes('GET / 200 in 12ms'), plain);
     assert.ok(plain.includes('http://127.0.0.1:38880'), 'Must show dynamic Web UI URL');
     assert.ok(plain.includes('http://127.0.0.1:38881/api/v1'), 'Must show dynamic API URL');
     if (mode === 'dev') {
@@ -1025,6 +1045,49 @@ test('branded mode renders Live Dashboard Card with dynamic URLs, deduplicates w
       assert.throws(() => process.kill(Number(pid), 0), { code: 'ESRCH' });
     }
   }
+
+  // Pre-ready failure flushes buffered startup logs so diagnostics are never hidden.
+  const crashRes = spawnSync(process.execPath, [launcher, 'dev'], {
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      PKGSTEWARD_NO_BROWSER: '1',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      WT_SESSION: '1',
+      COLUMNS: '96',
+      TEST_EVENTS_FILE: eventsFile,
+      TEST_FAIL_BOOT: 'api',
+    },
+    encoding: 'utf8',
+    timeout: 6000,
+  });
+  assert.equal(crashRes.status, 12);
+  assert.ok(stripFormatting(crashRes.stdout).includes('Boot diagnostic context before crash'));
+
+  // PKGSTEWARD_VERBOSE=1 streams startup chatter immediately while still stripping clear-screen codes.
+  const verboseRes = spawnSync(process.execPath, ['--require', preload, launcher, 'dev'], {
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      PKGSTEWARD_VERBOSE: '1',
+      PKGSTEWARD_NO_BROWSER: '1',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      WT_SESSION: '1',
+      COLUMNS: '96',
+      TEST_EVENTS_FILE: eventsFile,
+    },
+    encoding: 'utf8',
+    timeout: 8000,
+  });
+  assert.equal(verboseRes.status, 0, verboseRes.stderr);
+  assert.doesNotMatch(verboseRes.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/);
+  const plainVerbose = stripFormatting(verboseRes.stdout);
+  assert.ok(plainVerbose.includes('Mapped {/api/v1/health, GET}'));
+  assert.ok(plainVerbose.includes('Next.js 16.5.0'));
 });
 
 test('branded Live Dashboard Card never wraps non-loopback URLs in OSC-8 hyperlinks', (t) => {

@@ -7,30 +7,84 @@ const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OSC8_PATTERN = /\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
 const ESCAPE_TOKEN_PATTERN = /(\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]*m)/g;
 
-/**
- * Wider 19-column 3D Isometric Package Cube + Steward Cradle emblem (Unicode blocks).
- * Mirrors the geometry of `apps/web/components/layout/logo.tsx` at 19 single-width columns.
- */
-export const EMBLEM_LINES_UNICODE = [
-  '       ▄███▄       ',
-  '   ▄███████████▄   ',
-  ' █ ▓▓▓▓▓▓█▒▒▒▒▒▒ █ ',
-  ' █ ▓▓▓▓▓▓█▒▒▒▒▒▒ █ ',
-  ' ▀█▄  ▀▀███▀▀  ▄█▀ ',
-  '   ▀███████████▀   ',
-];
+const RIS_PATTERN = /\x1bc/g;
+const DEC_PRIVATE_MODE_PATTERN = /\x1b\[\?[0-9;]*[hl]/g;
+const CSI_DESTRUCTIVE_PATTERN = /\x1b\[\??[0-9;]*[HfABCDEFGJKsu]/g;
+const BOOT_DIAGNOSTIC_PATTERN = /\berror TS\d+|\bFound [1-9]\d* error|\[Nest\].*\bERROR\b|\bEADDRINUSE\b|\bEACCES\b|\bENOENT\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bRangeError\b|\bUnhandledPromiseRejection\b|Failed to compile|\bELIFECYCLE\b/;
 
 /**
- * Pure 7-bit ASCII 19-column fallback for legacy Windows conhost terminals.
+ * Half-left + center column (13 chars x 24 rows), mirrored to 25x24 pixels
+ * matching `apps/web/components/layout/logo.tsx` and `apps/web/app/icon.svg`.
  */
-export const EMBLEM_LINES_ASCII = [
-  '       .===.       ',
-  '   .===========.   ',
-  ' | ######|:::::: | ',
-  ' | ######|:::::: | ',
-  ' +-.  --###--  .-+ ',
-  "   '==========='   ",
+const HALF = [
+  '...RRRRRRRRRR',
+  '.RRRRRRRRRRRR',
+  '.RRRRRRRRRRWW',
+  'RRRRRRRRRWWWW',
+  'RRRRRRRWWWWWW',
+  'RRRRRRWWWWWWW',
+  'RRRRRRRWWWWWW',
+  'RKKRRWRRRWWWW',
+  'RKKRRWWWRRRWW',
+  'RKKRRWWWWWRRR',
+  'RKKRRWWWWWWWR',
+  'RKKRRWWWWWWWR',
+  'RKKRRWWWWWWWR',
+  'RKKRRWWWWWWWR',
+  'RKKRRWWWWWWWR',
+  'RKKRRRRWWWWWR',
+  'RKKKRRRRRWWWR',
+  'RRKKKKRRRRRWR',
+  'RRRRKKKKRRRRR',
+  'RRRRRRKKKKRRR',
+  'RRRRRRRRKKKKR',
+  '.RRRRRRRRRKKK',
+  '.RRRRRRRRRRRR',
+  '...RRRRRRRRRR',
 ];
+
+export const EMBLEM_PIXELS = HALF.map((h) => h + [...h].slice(0, -1).reverse().join(''));
+
+// Synced to `apps/web/styles/themes/default.css` (--logo-surface: #d92a2f, --logo-cube: #ffffff, --logo-cradle: #111111).
+const RGB = { R: [217, 42, 47], W: [255, 255, 255], K: [17, 17, 17] };
+const FG16 = { R: 31, W: 97, K: 30 };
+const BG16 = { R: 41, W: 107, K: 40 };
+
+const code = (px, isBg, level) =>
+  level === 'truecolor'
+    ? `${isBg ? 48 : 38};2;${RGB[px].join(';')}`
+    : String((isBg ? BG16 : FG16)[px]);
+
+function cell(t, b, caps) {
+  const top = t === '.' ? null : t;
+  const bot = b === '.' ? null : b;
+  if (!caps.unicode) {
+    if (t === 'K' || b === 'K') return '@';
+    if (t === 'W' && b === 'W') return '#';
+    return t === 'W' || b === 'W' ? ':' : ' ';
+  }
+  if (caps.colorLevel === 'none') {
+    const on = (p) => p === 'W' || p === 'K';
+    return on(t) ? (on(b) ? '█' : '▀') : on(b) ? '▄' : ' ';
+  }
+  const lv = caps.colorLevel;
+  if (!top && !bot) return ' ';
+  if (top === bot) return `\x1b[${code(top, true, lv)}m \x1b[0m`;
+  if (!top) return `\x1b[${code(bot, false, lv)}m▄\x1b[0m`;
+  if (!bot) return `\x1b[${code(top, false, lv)}m▀\x1b[0m`;
+  return `\x1b[${code(top, false, lv)};${code(bot, true, lv)}m▀\x1b[0m`;
+}
+
+/**
+ * Renders the 25x24 half-block PkgSteward emblem (12 lines, each exact 25 visible columns).
+ */
+export function renderEmblem(caps) {
+  return Array.from({ length: EMBLEM_PIXELS.length / 2 }, (_, row) => {
+    const top = EMBLEM_PIXELS[row * 2];
+    const bot = EMBLEM_PIXELS[row * 2 + 1];
+    return [...top].map((t, x) => cell(t, bot[x], caps)).join('');
+  });
+}
 
 const WORDMARK_UNICODE = [
   { pkg: '█▀█ █▄▀ █▀▀▀', steward: '█▀▀ ▀█▀ █▀▀ █   █ ▄▀▄ █▀█ █▀▄' },
@@ -340,34 +394,66 @@ export function hyperlink(rawUrl, label, caps) {
   return `\x1b]8;;${safeHref}\x07${display}\x1b]8;;\x07`;
 }
 
-function colorizeEmblemRow(index, caps) {
-  if (!caps.unicode) {
-    const line = EMBLEM_LINES_ASCII[index];
-    if (index === 0 || index === 1) return paint(line, 'brightBrand', caps, { bold: true });
-    if (index === 2 || index === 3) {
-      return ` ${paint('|', 'cradle', caps, { bold: true })} ${paint('######', 'deepBrand', caps)}${paint('|', 'brand', caps, { bold: true })}${paint('::::::', 'coral', caps)} ${paint('|', 'cradle', caps, { bold: true })} `;
-    }
-    if (index === 4) {
-      return ` ${paint('+-.', 'cradle', caps, { bold: true })}  ${paint('--###--', 'brand', caps, { bold: true })}  ${paint('.-+', 'cradle', caps, { bold: true })} `;
-    }
-    return `   ${paint("'==========='", 'cradle', caps, { bold: true })}   `;
-  }
+/**
+ * Strips carriage returns, terminal resets (`ESC c`), DEC private screen/cursor switches,
+ * and destructive CSI cursor/erase commands while preserving SGR colors and OSC-8 links.
+ */
+export function sanitizeChildOutputLine(line) {
+  return String(line ?? '')
+    .replace(/\r/g, '')
+    .replace(RIS_PATTERN, '')
+    .replace(DEC_PRIVATE_MODE_PATTERN, '')
+    .replace(CSI_DESTRUCTIVE_PATTERN, '');
+}
 
-  const line = EMBLEM_LINES_UNICODE[index];
-  if (index === 0 || index === 1) return paint(line, 'brightBrand', caps, { bold: true });
-  if (index === 2 || index === 3) {
-    return ` ${paint('█', 'cradle', caps, { bold: true })} ${paint('▓▓▓▓▓▓', 'deepBrand', caps)}${paint('█', 'brand', caps, { bold: true })}${paint('▒▒▒▒▒▒', 'coral', caps)} ${paint('█', 'cradle', caps, { bold: true })} `;
-  }
-  if (index === 4) {
-    return ` ${paint('▀█▄', 'cradle', caps, { bold: true })}  ${paint('▀▀███▀▀', 'brand', caps, { bold: true })}  ${paint('▄█▀', 'cradle', caps, { bold: true })} `;
-  }
-  return `   ${paint('▀███████████▀', 'cradle', caps, { bold: true })}   `;
+/**
+ * Identifies high-signal compiler or runtime diagnostic lines that must surface immediately during compact boot.
+ */
+export function isBootDiagnosticLine(plainLine) {
+  return BOOT_DIAGNOSTIC_PATTERN.test(String(plainLine ?? ''));
+}
+
+/**
+ * Bounded line/byte ring buffer for retaining startup output cleanly without flooding interactive terminals.
+ */
+export function createLogRingBuffer({ maxLines = 200, maxBytes = 64 * 1024 } = {}) {
+  const entries = [];
+  let totalBytes = 0;
+  let truncated = false;
+
+  return {
+    push(stream, line) {
+      const text = String(line ?? '');
+      const byteLen = Buffer.byteLength(text, 'utf8');
+      const entry = { stream, line: text };
+      entries.push(entry);
+      totalBytes += byteLen;
+      while (entries.length > maxLines || totalBytes > maxBytes) {
+        const removed = entries.shift();
+        if (!removed) break;
+        totalBytes -= Buffer.byteLength(removed.line, 'utf8');
+        truncated = true;
+      }
+      return entry;
+    },
+    getEntries() {
+      return [...entries];
+    },
+    isTruncated() {
+      return truncated;
+    },
+    clear() {
+      entries.length = 0;
+      totalBytes = 0;
+      truncated = false;
+    },
+  };
 }
 
 /**
  * Renders the Style C Hero Banner:
- * wide 19-col 3D Cube-in-Cradle + 2-tone block wordmark (`>=72` Unicode / `>=78` ASCII),
- * or compact header when terminal width is narrow.
+ * 12-line 25-col pixel-art emblem + 5-line vertically centered block wordmark (`>=76` Unicode / `>=80` ASCII),
+ * or compact 2-line header when terminal width is narrow.
  */
 export function renderHeroBanner({
   modeBadge,
@@ -376,7 +462,7 @@ export function renderHeroBanner({
   meta = '',
   caps,
 }) {
-  const wideThreshold = caps.unicode ? 72 : 78;
+  const wideThreshold = caps.unicode ? 76 : 80;
   if (caps.columns < wideThreshold) {
     const mark = caps.unicode ? paint('◆', 'brand', caps, { bold: true }) : paint('*', 'brand', caps, { bold: true });
     const brandName = `${paint('Pkg', 'brand', caps, { bold: true })}${paint('Steward', 'white', caps, { bold: true })}`;
@@ -391,7 +477,7 @@ export function renderHeroBanner({
   }
 
   const wordmark = caps.unicode ? WORDMARK_UNICODE : WORDMARK_ASCII;
-  const rightBudget = Math.max(24, caps.columns - 24);
+  const rightBudget = Math.max(24, caps.columns - 30);
   const sep = caps.unicode ? ' · ' : ' - ';
   const row3Plain = caps.unicode
     ? `${subtitle}${sep}v${version}`
@@ -400,7 +486,8 @@ export function renderHeroBanner({
 
   const badge = paintBadge(modeBadge, caps);
   const badgeWidth = visibleWidth(badge);
-  const metaClipped = clipPlain(meta, Math.max(10, rightBudget - badgeWidth - 2), caps);
+  const metaBudget = Math.max(0, rightBudget - badgeWidth - 2);
+  const metaClipped = metaBudget >= 4 ? clipPlain(meta, metaBudget, caps) : '';
 
   const rightColumn = [
     `${paint(wordmark[0].pkg, 'brand', caps, { bold: true })}   ${paint(wordmark[0].steward, 'white', caps, { bold: true })}`,
@@ -408,14 +495,18 @@ export function renderHeroBanner({
     `${paint(wordmark[2].pkg, 'brand', caps, { bold: true })}   ${paint(wordmark[2].steward, 'white', caps, { bold: true })}`,
     paint(row3Clipped, 'subtle', caps),
     metaClipped ? `${badge}  ${paint(metaClipped, 'muted', caps)}` : badge,
-    '',
   ];
 
-  return Array.from({ length: 6 }, (_, i) => {
-    const emblem = colorizeEmblemRow(i, caps);
-    const right = rightColumn[i];
-    return right ? `  ${emblem}   ${right}` : `  ${emblem}`;
-  }).join('\n');
+  const emblemRows = renderEmblem(caps);
+  const rightStart = 4;
+
+  return emblemRows
+    .map((emblem, i) => {
+      const rightIndex = i - rightStart;
+      const right = rightIndex >= 0 && rightIndex < rightColumn.length ? rightColumn[rightIndex] : '';
+      return right ? `  ${emblem}   ${right}` : `  ${emblem}`;
+    })
+    .join('\n');
 }
 
 /**

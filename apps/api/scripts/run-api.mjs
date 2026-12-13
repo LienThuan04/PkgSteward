@@ -26,7 +26,7 @@ const MODES = {
     kind: 'service',
     badge: 'DEV',
     subtitle: 'Backend API (Development)',
-    nestArgs: ['start', '--watch'],
+    nestArgs: ['start', '--watch', '--preserveWatchOutput'],
     deriveSwaggerFallback: true,
   },
   start: {
@@ -40,14 +40,14 @@ const MODES = {
     kind: 'service',
     badge: 'DEV',
     subtitle: 'Backend API (Development)',
-    nestArgs: ['start', '--watch'],
+    nestArgs: ['start', '--watch', '--preserveWatchOutput'],
     deriveSwaggerFallback: true,
   },
   'start:debug': {
     kind: 'service',
     badge: 'DEV',
     subtitle: 'Backend API (Debug)',
-    nestArgs: ['start', '--debug', '--watch'],
+    nestArgs: ['start', '--debug', '--watch', '--preserveWatchOutput'],
     deriveSwaggerFallback: true,
   },
   'start:prod': {
@@ -88,7 +88,10 @@ if (spec.kind === 'prod') {
 } else if (spec.kind === 'build') {
   targetArgs = [resolveNestCli(), 'build', ...extraArgs];
 } else if (spec.kind === 'service') {
-  targetArgs = [resolveNestCli(), ...spec.nestArgs, ...extraArgs];
+  const filteredExtra = spec.nestArgs.includes('--preserveWatchOutput')
+    ? extraArgs.filter((arg) => arg !== '--preserveWatchOutput')
+    : extraArgs;
+  targetArgs = [resolveNestCli(), ...spec.nestArgs, ...filteredExtra];
 }
 
 const isRootManaged = process.env.PKGSTEWARD_ROOT_MANAGED === '1';
@@ -300,9 +303,21 @@ function runBuildBranded() {
 
 function runServiceBranded() {
   const bootStart = performance.now();
+  const compactBoot = process.env.PKGSTEWARD_VERBOSE !== '1';
+  const sanitizeLine = ui.sanitizeChildOutputLine ?? ((s) => s);
+  const isDiagLine = ui.isBootDiagnosticLine ?? (() => false);
+  const bootBuffer = compactBoot && ui.createLogRingBuffer ? ui.createLogRingBuffer() : null;
+  const spinner = compactBoot && process.stdout.isTTY && ui.createSpinner
+    ? ui.createSpinner(process.stdout, caps)
+    : null;
+
   printHero(`apps/api · ${mode}`);
   console.log(ui.renderRailStart(`Booting Backend API (${mode})`, caps));
-  console.log(ui.renderRailStep('info', 'Starting NestJS runtime (apps/api)...', '', caps));
+  if (spinner) {
+    spinner.start('Starting NestJS runtime (apps/api)...');
+  } else {
+    console.log(ui.renderRailStep('info', 'Starting NestJS runtime (apps/api)...', '', caps));
+  }
 
   const env = { ...process.env };
   if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) {
@@ -320,6 +335,7 @@ function runServiceBranded() {
   let apiUrl;
   let swaggerUrl;
   let dashboardPrinted = false;
+  let streamingLive = !compactBoot;
   let stoppedByUser = false;
   let stoppingPrinted = false;
   let settled = false;
@@ -342,40 +358,107 @@ function runServiceBranded() {
     }
   };
 
-  const watchLine = (line) => {
+  const prefix = ui.formatServicePrefix('api', caps);
+
+  const writePrefixed = (target, content) => {
+    if (spinner && !streamingLive) spinner.pause();
+    target.write(`${prefix}  ${content}\n`);
+    if (spinner && !streamingLive && !stoppedByUser) spinner.resume();
+  };
+
+  const flushBootBuffer = () => {
+    if (!bootBuffer) return;
+    const unprinted = bootBuffer.getEntries().filter((entry) => !entry.printed);
+    if (unprinted.length === 0) return;
+    console.log(ui.renderRailGap(caps));
+    if (bootBuffer.isTruncated()) {
+      process.stderr.write(`  ${prefix}  ... earlier log lines omitted (run with PKGSTEWARD_VERBOSE=1 for full output)\n`);
+    }
+    for (const entry of unprinted) {
+      const target = entry.stream === 'stderr' ? process.stderr : process.stdout;
+      target.write(`${prefix}  ${entry.line}\n`);
+    }
+    bootBuffer.clear();
+  };
+
+  const handleStdoutLine = (rawLine) => {
+    const sanitized = sanitizeLine(rawLine);
+    if (rawLine.length > 0 && sanitized.length === 0) return;
+
+    if (streamingLive) {
+      process.stdout.write(`${prefix}  ${sanitized}\n`);
+    }
+
     if (stoppedByUser) return;
-    const text = stripVTControlCharacters(line);
+    const text = stripVTControlCharacters(sanitized);
     if (!apiUrl) apiUrl = text.match(/Application is running on:\s+(\S+)/)?.[1];
     if (!swaggerUrl) swaggerUrl = text.match(/Swagger is running on:\s+(\S+)/)?.[1];
+
     if (/Application is running on:/.test(text) && !dashboardPrinted) {
       dashboardPrinted = true;
+      streamingLive = true;
+      spinner?.stop();
+      bootBuffer?.clear();
       const elapsed = ui.formatDuration(performance.now() - bootStart);
       console.log(ui.renderRailStep('success', 'Backend API ready', elapsed, caps));
       printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed: elapsed });
+      return;
+    }
+
+    if (!streamingLive) {
+      const entry = bootBuffer?.push('stdout', sanitized);
+      if (isDiagLine(text)) {
+        if (entry) entry.printed = true;
+        writePrefixed(process.stdout, sanitized);
+      } else if (spinner) {
+        if (/Starting compilation in watch mode/i.test(text)) {
+          spinner.update('Compiling TypeScript (apps/api)...');
+        } else if (/Starting Nest application/i.test(text)) {
+          spinner.update('Initializing NestJS modules (apps/api)...');
+        } else if (/\[Nest\].*\bMapped\b/.test(text) || /RoutesResolver/i.test(text)) {
+          spinner.update('Mapping API routes (apps/api)...');
+        }
+      }
     }
   };
 
-  const prefix = ui.formatServicePrefix('api', caps);
-  if (child.stdout) {
-    createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', (line) => {
-      process.stdout.write(`${prefix}  ${line}\n`);
-      watchLine(line);
-    });
-  }
-  if (child.stderr) {
-    createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => {
-      process.stderr.write(`${prefix}  ${line}\n`);
-    });
-  }
+  const handleStderrLine = (rawLine) => {
+    const sanitized = sanitizeLine(rawLine);
+    if (rawLine.length > 0 && sanitized.length === 0) return;
+    if (streamingLive) {
+      process.stderr.write(`${prefix}  ${sanitized}\n`);
+      return;
+    }
+    const entry = bootBuffer?.push('stderr', sanitized);
+    if (entry) entry.printed = true;
+    writePrefixed(process.stderr, sanitized);
+  };
+
+  const stdoutRl = child.stdout
+    ? createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', handleStdoutLine)
+    : null;
+  const stderrRl = child.stderr
+    ? createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', handleStderrLine)
+    : null;
 
   const finish = (code) => {
     if (settled) return;
     settled = true;
+    spinner?.stop();
+    stdoutRl?.close();
+    stderrRl?.close();
     exitCode = stoppedByUser ? 0 : (code ?? 1);
     if (stoppedByUser && exitCode === 0) {
       console.log(ui.renderShutdownLine('success', 'Backend API stopped cleanly — port released.', caps));
-    } else if (!stoppedByUser && exitCode !== 0 && errCaps?.mode === 'branded') {
-      console.error(ui.renderErrorLine('apps/api', `${mode} exited (exit code ${exitCode})`, errCaps));
+    } else if (!stoppedByUser && exitCode !== 0) {
+      if (!dashboardPrinted) {
+        const elapsed = ui.formatDuration(performance.now() - bootStart);
+        console.log(ui.renderRailStep('error', 'Backend API   apps/api', elapsed, caps));
+        flushBootBuffer();
+      }
+      if (errCaps?.mode === 'branded') {
+        console.error(ui.renderErrorLine('apps/api', `${mode} exited (exit code ${exitCode})`, errCaps));
+      }
     }
     process.exit(exitCode);
   };
@@ -389,6 +472,7 @@ function runServiceBranded() {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
     process.on(signal, () => {
       stoppedByUser = true;
+      spinner?.stop();
       if (!stoppingPrinted) {
         stoppingPrinted = true;
         console.log('');

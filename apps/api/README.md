@@ -74,6 +74,7 @@ Full list in `.env.example`.
 | `PKGSTEWARD_DATA_DIR` | (empty) | Folder for runtime data (logs, cache, `settings.json`): explicit absolute path (or relative in dev checkout/portable mode), else `PkgStewardLog` in a `.git` checkout or portable mode (`PORTABLE_EXECUTABLE_DIR` / `portable.flag`), else the OS user data folder (`%LOCALAPPDATA%\PkgSteward` on Windows, `~/Library/Application Support/PkgSteward` on macOS, `$XDG_DATA_HOME/PkgSteward` or `~/.local/share/PkgSteward` on Linux). Reports a clear error if the resolved folder is not writable |
 | `NPM_COMMAND_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop an npm or pnpm command after that long |
 | `PKGSTEWARD_CONSOLE_UI` | (auto) | `branded` or `plain` for standalone `scripts/run-api.mjs` CLI output; interactive TTY defaults to `branded`, while CI, non-TTY, `NO_COLOR`, and root-managed launches (`PKGSTEWARD_ROOT_MANAGED=1`) stay `plain` / transparent |
+| `PKGSTEWARD_VERBOSE` | (empty) | Set to `1` to stream raw startup logs during `dev` / `start` instead of the compact boot view (clear-screen escapes stay suppressed) |
 
 Optional third-party endpoint overrides (`NPM_REGISTRY_URL`, `YARN_REGISTRY_URL`, `NPM_WEB_HOSTS`,
 `GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`) default to `src/config/external-endpoints.config.json`
