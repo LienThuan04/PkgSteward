@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import {
   copyFile,
+  cp,
   lstat,
   mkdir,
   readdir,
@@ -54,12 +55,15 @@ import {
   PLUGIN_VIDEO_EXTS,
 } from '@/plugins/storage/plugin-media';
 
+export type PluginInstallSourceKind = 'file' | 'url' | 'catalog' | 'local-dir';
+
 export interface IStagedInstallPreview {
   kind: 'install';
   previewId: string;
-  sourceKind: 'file' | 'url';
+  sourceKind: PluginInstallSourceKind;
   sourceLabel: string;
   sourceUrl: string | null;
+  preinstalled?: boolean;
   manifest: IPluginManifest;
   format: PluginManifestFormat;
   stagedDir: string;
@@ -145,6 +149,156 @@ export async function sweepStalePreviewDirs(
   );
 }
 
+export function validateAndBuildPluginPreviewPackage(options: {
+  files: IExtractedArchiveFile[];
+  sourceKind: PluginInstallSourceKind;
+  sourceLabel: string;
+  fallbackBaseName: string;
+  discoveredIds: ReadonlySet<string>;
+}): {
+  files: IExtractedArchiveFile[];
+  totalBytes: number;
+  chosenFormat: PluginManifestFormat;
+  manifest: IPluginManifest;
+  willOverwrite: boolean;
+  risk: IPluginRisk;
+} {
+  const { files, sourceKind, sourceLabel, fallbackBaseName, discoveredIds } =
+    options;
+
+  const totalBytes = files.reduce((acc, { content }) => {
+    if (typeof content !== 'object' || !Buffer.isBuffer(content)) {
+      throw new ValidationException('Plugin entry content must be a Buffer');
+    }
+    return acc + content.length;
+  }, 0);
+  if (totalBytes > MAX_PLUGIN_UNCOMPRESSED_BYTES) {
+    throw new ValidationException(
+      `Extracted plugin exceeds ${MAX_PLUGIN_UNCOMPRESSED_BYTES} bytes`,
+    );
+  }
+
+  let chosenFormat: PluginManifestFormat | null = null;
+  let chosenFile: IExtractedArchiveFile | undefined;
+  for (const fmt of PLUGIN_MANIFEST_FILENAMES) {
+    const hit = files.find((f) => f.relativePath.toLowerCase() === fmt);
+    if (hit) {
+      chosenFormat = fmt;
+      chosenFile = hit;
+      break;
+    }
+  }
+  if (!chosenFormat || !chosenFile) {
+    throw new ValidationException(
+      `Plugin package must include one of: ${PLUGIN_MANIFEST_FILENAMES.join(', ')}`,
+    );
+  }
+
+  let manifest: IPluginManifest;
+  try {
+    const parsedJson = JSON.parse(
+      chosenFile.content.toString('utf8').replace(/^\uFEFF/, ''),
+    ) as unknown;
+    const parsedRecord =
+      typeof parsedJson === 'object' && parsedJson !== null
+        ? (parsedJson as Record<string, unknown>)
+        : null;
+    const explicitManifestTitle =
+      parsedRecord &&
+      typeof parsedRecord.title === 'string' &&
+      parsedRecord.title.trim()
+        ? parsedRecord.title
+        : parsedRecord &&
+            typeof parsedRecord.name === 'string' &&
+            parsedRecord.name.trim()
+          ? parsedRecord.name
+          : undefined;
+    const fallbackId = slugifyPluginId(
+      explicitManifestTitle ?? fallbackBaseName,
+    );
+    manifest = normalizeStandardPluginManifest(
+      chosenFormat,
+      parsedJson,
+      fallbackId,
+    );
+  } catch (error) {
+    throw new ValidationException(
+      `Invalid ${chosenFormat}: ${(error as Error).message}`,
+    );
+  }
+
+  const entry = manifest.entry ?? { kind: 'none', file: null };
+  if (entry.file) {
+    const hasEntryFile = files.some(
+      (f) => f.relativePath.toLowerCase() === entry.file!.toLowerCase(),
+    );
+    if (!hasEntryFile) {
+      throw new ValidationException(
+        `Manifest references missing entry file "${entry.file}"`,
+      );
+    }
+  }
+
+  const willOverwrite = discoveredIds.has(manifest.id);
+  const reasons: IPluginRiskReason[] = [];
+  if (sourceKind === 'url') {
+    reasons.push({
+      code: 'PLUGIN_INSTALL_REMOTE',
+      level: 'high',
+      message: `Downloads and extracts external plugin content from "${sourceLabel}".`,
+    });
+  }
+  if (sourceKind === 'local-dir') {
+    reasons.push({
+      code: 'PLUGIN_INSTALL_LOCAL_DIR',
+      level: 'medium',
+      message: `Copies plugin files from local folder "${sourceLabel}" into the runtime plugins directory.`,
+    });
+  }
+  if (sourceKind !== 'catalog' && entry.kind === 'web-sandbox') {
+    reasons.push({
+      code: 'PLUGIN_SANDBOX_SCRIPT',
+      level: 'high',
+      message:
+        'Plugin contains interactive HTML/JS wallpaper code executed inside an isolated null-origin iframe sandbox (connect-src none).',
+    });
+  }
+  const permissions = manifest.permissions ?? [];
+  if (
+    entry.kind === 'isolated-worker' ||
+    permissions.includes('process-spawn') ||
+    permissions.includes('network-registry')
+  ) {
+    reasons.push({
+      code: 'PLUGIN_HOST_CAPABILITY',
+      level: 'high',
+      message: `Plugin declares host capabilities (${permissions.join(', ') || 'isolated-worker'}). Confirm only for trusted extensions.`,
+    });
+  }
+  if (willOverwrite) {
+    reasons.push({
+      code: 'PLUGIN_OVERWRITE',
+      level: 'medium',
+      message: `Replaces existing plugin folder "${manifest.id}".`,
+    });
+  }
+
+  const level = reasons.some((r) => r.level === 'high')
+    ? 'high'
+    : reasons.some((r) => r.level === 'medium')
+      ? 'medium'
+      : 'low';
+
+  return {
+    files,
+    totalBytes,
+    chosenFormat,
+    manifest,
+    willOverwrite,
+    risk: { level, reasons },
+  };
+}
+
 export function extractAndValidatePluginPackage(
   fileName: string,
   buffer: Buffer,
@@ -224,119 +378,13 @@ export function extractAndValidatePluginPackage(
     throw new ValidationException((error as Error).message);
   }
 
-  const totalBytes = files.reduce((acc, { content }) => {
-    if (typeof content !== 'object' || !Buffer.isBuffer(content)) {
-      throw new ValidationException('Plugin entry content must be a Buffer');
-    }
-    return acc + content.length;
-  }, 0);
-  if (totalBytes > MAX_PLUGIN_UNCOMPRESSED_BYTES) {
-    throw new ValidationException(
-      `Extracted plugin exceeds ${MAX_PLUGIN_UNCOMPRESSED_BYTES} bytes`,
-    );
-  }
-
-  let chosenFormat: PluginManifestFormat | null = null;
-  let chosenFile: IExtractedArchiveFile | undefined;
-  for (const fmt of PLUGIN_MANIFEST_FILENAMES) {
-    const hit = files.find((f) => f.relativePath.toLowerCase() === fmt);
-    if (hit) {
-      chosenFormat = fmt;
-      chosenFile = hit;
-      break;
-    }
-  }
-  if (!chosenFormat || !chosenFile) {
-    throw new ValidationException(
-      `Plugin package must include one of: ${PLUGIN_MANIFEST_FILENAMES.join(', ')}`,
-    );
-  }
-
-  let manifest: IPluginManifest;
-  try {
-    const parsedJson = JSON.parse(
-      chosenFile.content.toString('utf8').replace(/^\uFEFF/, ''),
-    ) as unknown;
-    const parsedRecord =
-      typeof parsedJson === 'object' && parsedJson !== null
-        ? (parsedJson as Record<string, unknown>)
-        : null;
-    const explicitManifestTitle =
-      parsedRecord &&
-      typeof parsedRecord.title === 'string' &&
-      parsedRecord.title.trim()
-        ? parsedRecord.title
-        : parsedRecord &&
-            typeof parsedRecord.name === 'string' &&
-            parsedRecord.name.trim()
-          ? parsedRecord.name
-          : undefined;
-    const fallbackId = slugifyPluginId(
-      explicitManifestTitle ??
-        (basename(fileName, extname(fileName)) || 'custom-plugin'),
-    );
-    manifest = normalizeStandardPluginManifest(
-      chosenFormat,
-      parsedJson,
-      fallbackId,
-    );
-  } catch (error) {
-    throw new ValidationException(
-      `Invalid ${chosenFormat}: ${(error as Error).message}`,
-    );
-  }
-
-  const entry = manifest.entry ?? { kind: 'none', file: null };
-  if (entry.file) {
-    const hasEntryFile = files.some(
-      (f) => f.relativePath.toLowerCase() === entry.file!.toLowerCase(),
-    );
-    if (!hasEntryFile) {
-      throw new ValidationException(
-        `Manifest references missing entry file "${entry.file}"`,
-      );
-    }
-  }
-
-  const willOverwrite = discoveredIds.has(manifest.id);
-  const reasons: IPluginRiskReason[] = [];
-  if (sourceKind === 'url') {
-    reasons.push({
-      code: 'PLUGIN_INSTALL_REMOTE',
-      level: 'high',
-      message: `Downloads and extracts external plugin content from "${sourceLabel}".`,
-    });
-  }
-  if (entry.kind === 'web-sandbox') {
-    reasons.push({
-      code: 'PLUGIN_SANDBOX_SCRIPT',
-      level: 'high',
-      message:
-        'Plugin contains interactive HTML/JS wallpaper code executed inside an isolated null-origin iframe sandbox (connect-src none).',
-    });
-  }
-  if (willOverwrite) {
-    reasons.push({
-      code: 'PLUGIN_OVERWRITE',
-      level: 'medium',
-      message: `Replaces existing plugin folder "${manifest.id}".`,
-    });
-  }
-
-  const level = reasons.some((r) => r.level === 'high')
-    ? 'high'
-    : reasons.some((r) => r.level === 'medium')
-      ? 'medium'
-      : 'low';
-
-  return {
+  return validateAndBuildPluginPreviewPackage({
     files,
-    totalBytes,
-    chosenFormat,
-    manifest,
-    willOverwrite,
-    risk: { level, reasons },
-  };
+    sourceKind,
+    sourceLabel,
+    fallbackBaseName: basename(fileName, extname(fileName)) || 'custom-plugin',
+    discoveredIds,
+  });
 }
 
 export async function writeStagedPreviewFiles(
@@ -375,7 +423,7 @@ export async function commitStagedPluginInstall(options: {
   logger: Logger;
   onAfterInstall: (
     manifest: IPluginManifest,
-    wasPreinstalledRemoved: boolean,
+    wasPreinstalled: boolean,
   ) => Promise<void>;
 }): Promise<void> {
   const { pluginsDir, preview, platform, dataDirHint, logger, onAfterInstall } =
@@ -385,6 +433,17 @@ export async function commitStagedPluginInstall(options: {
   const backupDir = join(pluginsDir, `.backup-${randomUUID()}`);
   let hasBackup = false;
   let movedToTarget = false;
+  const isPreinstalled = Boolean(
+    preview.preinstalled || preview.manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID,
+  );
+  const markerSourceKind =
+    preview.sourceKind === 'catalog'
+      ? isPreinstalled
+        ? 'preinstalled'
+        : 'catalog'
+      : preview.sourceKind === 'local-dir'
+        ? 'local'
+        : preview.sourceKind;
 
   try {
     let stagedDirReal: string;
@@ -454,8 +513,8 @@ export async function commitStagedPluginInstall(options: {
       join(stagingDir, WALLPAPER_INSTALL_MARKER_FILE),
       `${JSON.stringify(
         {
-          preinstalled: preview.manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID,
-          sourceKind: preview.sourceKind,
+          preinstalled: isPreinstalled,
+          sourceKind: markerSourceKind,
           sourceUrl: preview.sourceUrl,
           installedAt: new Date().toISOString(),
         },
@@ -471,6 +530,21 @@ export async function commitStagedPluginInstall(options: {
         throw new ValidationException(
           'Existing plugin target must be a non-symlink directory',
         );
+      }
+      if (isPreinstalled) {
+        const assetsSrc = join(targetDir, 'assets');
+        try {
+          const assetsStat = await lstat(assetsSrc);
+          if (!assetsStat.isSymbolicLink() && assetsStat.isDirectory()) {
+            await cp(assetsSrc, join(stagingDir, 'assets'), {
+              recursive: true,
+            });
+          }
+        } catch (assetsErr) {
+          if ((assetsErr as NodeJS.ErrnoException).code !== 'ENOENT') {
+            throw assetsErr;
+          }
+        }
       }
       await rename(targetDir, backupDir);
       hasBackup = true;
@@ -490,10 +564,7 @@ export async function commitStagedPluginInstall(options: {
     await rename(stagingDir, targetDir);
     movedToTarget = true;
 
-    await onAfterInstall(
-      preview.manifest,
-      preview.manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID,
-    );
+    await onAfterInstall(preview.manifest, isPreinstalled);
 
     if (hasBackup) {
       await rm(backupDir, { recursive: true, force: true }).catch((e) =>

@@ -20,6 +20,7 @@ import {
   type IEndpointsSettings,
 } from '@/config/external-endpoints';
 import { AppMode, validateEnv } from '@/config/environment/env.validation';
+import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
 import {
   applyOverridesToDocument,
   createDefaultSettingsDocument,
@@ -179,6 +180,9 @@ export class SettingsStore {
     base.runtime = envBase.runtime;
     base.server = envBase.server;
     base.endpoints = envBase.endpoints;
+    if (envBase.pluginsHarnessDir !== undefined) {
+      base.plugins.harnessDirectory = envBase.pluginsHarnessDir;
+    }
     return applyOverridesToDocument(base, overrides);
   }
 
@@ -239,10 +243,14 @@ export class SettingsStore {
     runtime: IRuntimeSettings;
     server: IServerSettings;
     endpoints: IEndpointsSettings;
+    pluginsHarnessDir?: string;
   } {
     const defaults = createDefaultSettingsDocument();
     const sourceEnv = this.envSource();
     const endpointDefaults = createDefaultEndpointsSettings();
+    const envHarnessDir = hasNonBlankEnv(sourceEnv, PLUGINS_HARNESS_ENV_KEY)
+      ? sourceEnv[PLUGINS_HARNESS_ENV_KEY]!.trim()
+      : this.runtimeConfig.getPluginsHarnessDirOverride();
     try {
       const envOnly: Record<string, string | undefined> = {};
       for (const envKey of Object.values(RUNTIME_ENV_KEYS)) {
@@ -260,6 +268,9 @@ export class SettingsStore {
           envOnly[envKey] = sourceEnv[envKey];
         }
       }
+      if (envHarnessDir !== undefined) {
+        envOnly[PLUGINS_HARNESS_ENV_KEY] = envHarnessDir;
+      }
       if (Object.keys(envOnly).length === 0) {
         return {
           runtime: { ...defaults.runtime },
@@ -270,6 +281,9 @@ export class SettingsStore {
       const validated = validateEnv(envOnly, this.platform);
       const resolvedEndpoints = resolveExternalEndpoints(envOnly);
       return {
+        ...(validated.PKGSTEWARD_PLUGINS_HARNESS_DIR !== undefined
+          ? { pluginsHarnessDir: validated.PKGSTEWARD_PLUGINS_HARNESS_DIR }
+          : {}),
         runtime: {
           scanRootPaths: validated.SCAN_ROOT_PATHS ?? '*',
           maxScanDepth: validated.MAX_SCAN_DEPTH ?? 0,
@@ -305,6 +319,9 @@ export class SettingsStore {
       };
     } catch {
       return {
+        ...(envHarnessDir !== undefined
+          ? { pluginsHarnessDir: envHarnessDir }
+          : {}),
         runtime: this.runtimeConfig.getRuntimeSnapshot(),
         server: { ...this.runtimeConfig.getStartupServerConfig() },
         endpoints: endpointDefaults,

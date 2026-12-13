@@ -55,6 +55,12 @@ describe('SettingsService', () => {
         MAX_SCAN_DEPTH: env.MAX_SCAN_DEPTH ? Number(env.MAX_SCAN_DEPTH) : 0,
         HOST: env.HOST ?? '127.0.0.1',
         PORT: env.PORT ? Number(env.PORT) : 24681,
+        ...(env.PKGSTEWARD_PLUGINS_HARNESS_DIR !== undefined
+          ? {
+              PKGSTEWARD_PLUGINS_HARNESS_DIR:
+                env.PKGSTEWARD_PLUGINS_HARNESS_DIR,
+            }
+          : {}),
       }),
     );
     const pathGuard = {
@@ -751,5 +757,95 @@ describe('SettingsService', () => {
     expect(readFileMock).toHaveBeenCalledWith(
       join(root, 'data', 'settings.json'),
     );
+  });
+
+  it('validates plugins.harnessDirectory, emits PLUGINS_LOCAL_ENABLED high risk, persists via preview -> confirm, and respects PKGSTEWARD_PLUGINS_HARNESS_DIR precedence', async () => {
+    const envHarnessDir = join(root, 'env-harness');
+    const customHarnessDir = join(root, 'custom-harness');
+    mkdirSync(envHarnessDir, { recursive: true });
+    mkdirSync(customHarnessDir, { recursive: true });
+
+    const f = createFixture({
+      PKGSTEWARD_PLUGINS_HARNESS_DIR: envHarnessDir,
+    });
+
+    const initial = await f.service.getSnapshot();
+    expect(initial.document.plugins.harnessDirectory).toBe(envHarnessDir);
+
+    await expect(
+      f.service.previewUpdate({
+        plugins: { harnessDirectory: '../relative-harness' },
+      }),
+    ).rejects.toThrow(ValidationException);
+
+    await expect(
+      f.service.previewUpdate({
+        plugins: {
+          harnessDirectory:
+            process.platform === 'win32'
+              ? 'C:\\Windows\\Plugins'
+              : '/etc/windows-protected',
+        },
+      }),
+    ).rejects.toThrow(ValidationException);
+
+    const preview = await f.service.previewUpdate({
+      plugins: { harnessDirectory: customHarnessDir },
+    });
+    expect(preview.risk.level).toBe('high');
+    expect(preview.risk.reasons).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'PLUGINS_LOCAL_ENABLED',
+          level: 'high',
+        }),
+      ]),
+    );
+
+    const applied = await f.service.executePreviewedAction('update', {
+      previewId: preview.previewId,
+      confirm: true,
+      acknowledgedRisks: ['PLUGINS_LOCAL_ENABLED'],
+    });
+    expect(applied.document.plugins.harnessDirectory).toBe(customHarnessDir);
+
+    // Explicit null override preserves PKGSTEWARD_PLUGINS_HARNESS_DIR fallback consistently with runtime resolution
+    const nullPreview = await f.service.previewUpdate({
+      plugins: { harnessDirectory: null },
+    });
+    const afterNull = await f.service.executePreviewedAction('update', {
+      previewId: nullPreview.previewId,
+      confirm: true,
+      acknowledgedRisks: nullPreview.risk.reasons.map((r) => r.code),
+    });
+    expect(afterNull.document.plugins.harnessDirectory).toBe(envHarnessDir);
+
+    // TOCTOU: if customHarnessDir becomes denied/symlinked between preview and execute, executePreviewedAction rejects
+    const toctouDir = join(root, 'toctou-harness');
+    mkdirSync(toctouDir, { recursive: true });
+    const toctouPreview = await f.service.previewUpdate({
+      plugins: { harnessDirectory: toctouDir },
+    });
+    f.pathGuard.findDenyReason.mockResolvedValueOnce(
+      'junction created after preview',
+    );
+    await expect(
+      f.service.executePreviewedAction('update', {
+        previewId: toctouPreview.previewId,
+        confirm: true,
+        acknowledgedRisks: ['PLUGINS_LOCAL_ENABLED'],
+      }),
+    ).rejects.toThrow(ValidationException);
+    expect(
+      (await f.service.getSnapshot()).document.plugins.harnessDirectory,
+    ).toBe(envHarnessDir);
+
+    const resetPreview = await f.service.previewReset('plugins');
+    const afterReset = await f.service.executePreviewedAction('reset', {
+      previewId: resetPreview.previewId,
+      confirm: true,
+      acknowledgedRisks: resetPreview.risk.reasons.map((r) => r.code),
+    });
+    expect(afterReset.document.plugins.harnessDirectory).toBe(envHarnessDir);
   });
 });

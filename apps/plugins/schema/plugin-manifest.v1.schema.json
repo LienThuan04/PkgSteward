@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pkgsteward.local/schemas/plugin-manifest.v1.schema.json",
+  "title": "PkgSteward Plugin Manifest v1",
+  "description": "Standard multi-ecosystem plugin manifest contract for PkgSteward appearance, workspace analyzer, cleanup, and language ecosystem extensions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "apiVersion", "capabilities"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "apiVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 400
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "homepage": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://"
+    },
+    "minAppVersion": {
+      "type": "string",
+      "maxLength": 32
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "appearance",
+        "ecosystem",
+        "analyzer",
+        "cleanup",
+        "runner",
+        "integration",
+        "utility"
+      ]
+    },
+    "ecosystems": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "theme-preset",
+          "live-wallpaper",
+          "project-analyzer",
+          "cleanup-rule",
+          "package-ecosystem",
+          "runtime-inspector",
+          "command-runner",
+          "dashboard-widget",
+          "desktop-bridge"
+        ]
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ui-sandbox",
+          "theme-tokens",
+          "filesystem-read",
+          "cleanup-targets",
+          "network-registry",
+          "process-spawn"
+        ]
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "none",
+            "builtin-wallpaper",
+            "web-sandbox",
+            "media-image",
+            "media-video",
+            "css-theme",
+            "declarative",
+            "isolated-worker"
+          ]
+        },
+        "file": {
+          "type": ["string", "null"],
+          "maxLength": 255
+        }
+      }
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "projectDetectors": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ecosystem", "label", "manifestFiles"],
+            "properties": {
+              "ecosystem": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "manifestFiles": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+              },
+              "lockfiles": {
+                "type": "array",
+                "maxItems": 12,
+                "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+              },
+              "envDirs": {
+                "type": "array",
+                "maxItems": 12,
+                "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+              }
+            }
+          }
+        },
+        "cleanupTargets": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "folderNames", "category"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,48}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "folderNames": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+              },
+              "category": {
+                "type": "string",
+                "enum": ["dependency_store", "cache", "build_output"]
+              },
+              "ecosystems": {
+                "type": "array",
+                "maxItems": 8,
+                "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$" }
+              },
+              "requiresSignal": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "registries": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "ecosystem", "defaultUrl"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,48}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "ecosystem": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+              },
+              "defaultUrl": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "settingKey": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "settingsSchema": {
+      "type": "array",
+      "maxItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "label", "type"],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "type": {
+            "type": "string",
+            "enum": ["string", "number", "boolean"]
+          },
+          "defaultValue": {
+            "type": ["string", "number", "boolean", "null"]
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "integer": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value", "label"],
+              "properties": {
+                "value": { "type": ["string", "number", "boolean"] },
+                "label": { "type": "string", "minLength": 1, "maxLength": 80 }
+              }
+            }
+          },
+          "format": {
+            "type": "string",
+            "enum": ["text", "https-url", "hex-color", "path"]
+          }
+        }
+      }
+    }
+  }
+}

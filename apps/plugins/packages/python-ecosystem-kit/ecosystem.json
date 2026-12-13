@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "ecosystem": "python",
+  "managers": [
+    {
+      "id": "uv",
+      "executable": "uv",
+      "lockfiles": ["uv.lock"],
+      "manifestFiles": ["pyproject.toml"]
+    },
+    {
+      "id": "poetry",
+      "executable": "poetry",
+      "lockfiles": ["poetry.lock"],
+      "manifestFiles": ["pyproject.toml"]
+    },
+    {
+      "id": "pip",
+      "executable": "pip",
+      "lockfiles": ["requirements.lock"],
+      "manifestFiles": ["requirements.txt", "pyproject.toml"]
+    }
+  ],
+  "environmentMarkers": ["pyvenv.cfg", ".venv", "venv"],
+  "defaultIndexUrl": "https://pypi.org/simple"
+}

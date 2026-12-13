@@ -7,6 +7,7 @@ import {
   EXTERNAL_ENDPOINTS,
   resolveExternalEndpoints,
 } from '@/config/external-endpoints';
+import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
 import type {
   IEndpointsSettings,
   IExternalEndpoints,
@@ -38,6 +39,7 @@ export class RuntimeConfigService {
   private readonly startupServer: Readonly<IServerSettings>;
   private readonly startupEnvOnly:
     Readonly<Record<string, string | undefined>> | undefined;
+  private readonly startupPluginsHarnessDir: string | undefined;
 
   constructor(configService: ConfigService) {
     const rawStartupEnv = configService.get<unknown>(STARTUP_ENV_ONLY_KEY);
@@ -92,6 +94,15 @@ export class RuntimeConfigService {
         'ADVISORY_ALLOWED_HOSTS',
       ),
     });
+    const rawHarness = configService.get<string>(PLUGINS_HARNESS_ENV_KEY);
+    this.startupPluginsHarnessDir =
+      typeof rawHarness === 'string' && rawHarness.trim() !== ''
+        ? rawHarness.trim()
+        : undefined;
+  }
+
+  getPluginsHarnessDirOverride(): string | undefined {
+    return this.startupPluginsHarnessDir;
   }
 
   getRuntimeSnapshot(): IRuntimeSettings {

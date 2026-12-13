@@ -170,6 +170,11 @@ export class EnvironmentVariables {
   @Transform(blankToUndefined)
   @IsString()
   @IsOptional()
+  PKGSTEWARD_PLUGINS_HARNESS_DIR?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
   NPM_REGISTRY_URL?: string;
 
   @Transform(blankToUndefined)
@@ -224,6 +229,21 @@ const validatePathSettings = (
       field: 'PKGSTEWARD_DATA_DIR',
       messages: ['PKGSTEWARD_DATA_DIR must be an absolute path'],
     });
+  }
+  if (typeof config.PKGSTEWARD_PLUGINS_HARNESS_DIR === 'string') {
+    const rawHarness = config.PKGSTEWARD_PLUGINS_HARNESS_DIR;
+    if (
+      rawHarness.includes('\0') ||
+      rawHarness.split(/[\\/]+/).includes('..') ||
+      !isFullyQualifiedPath(rawHarness, platform)
+    ) {
+      errors.push({
+        field: 'PKGSTEWARD_PLUGINS_HARNESS_DIR',
+        messages: [
+          'PKGSTEWARD_PLUGINS_HARNESS_DIR must be a clean absolute path without ".." segments',
+        ],
+      });
+    }
   }
   try {
     resolveExternalEndpoints({

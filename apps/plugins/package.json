@@ -1,0 +1,16 @@
+{
+  "name": "@pkgsteward/plugins",
+  "version": "0.4.0-alpha",
+  "private": true,
+  "type": "module",
+  "description": "Decoupled zero-dependency plugin harness, JSON schema, bundled catalog, and CLI for PkgSteward.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"__tests__/*.test.mjs\"",
+    "setup": "node cli/index.mjs setup",
+    "cli": "node cli/index.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

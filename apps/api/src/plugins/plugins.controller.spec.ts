@@ -18,14 +18,22 @@ const createMockRequest = (body: unknown, fileName = 'demo.zip'): Request =>
 describe('PluginsController binary upload guard', () => {
   let controller: PluginsController;
   let pluginsService: {
+    getBundledCatalog: jest.Mock;
     previewPluginInstallFromFile: jest.Mock;
+    previewPluginInstallFromUrl: jest.Mock;
+    previewPluginInstallFromCatalog: jest.Mock;
+    previewPluginInstallFromLocalDir: jest.Mock;
     uploadWallpaperMedia: jest.Mock;
     getPluginAsset: jest.Mock;
   };
 
   beforeEach(() => {
     pluginsService = {
+      getBundledCatalog: jest.fn().mockResolvedValue([]),
       previewPluginInstallFromFile: jest.fn().mockResolvedValue({}),
+      previewPluginInstallFromUrl: jest.fn().mockResolvedValue({}),
+      previewPluginInstallFromCatalog: jest.fn().mockResolvedValue({}),
+      previewPluginInstallFromLocalDir: jest.fn().mockResolvedValue({}),
       uploadWallpaperMedia: jest.fn().mockResolvedValue({}),
       getPluginAsset: jest.fn(),
     };
@@ -137,5 +145,42 @@ describe('PluginsController binary upload guard', () => {
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     });
+  });
+
+  it('delegates getBundledCatalog and routes catalogId and localPath install previews while rejecting conflicting modes', async () => {
+    const sampleCatalog = [{ id: 'python-ecosystem-kit' }];
+    pluginsService.getBundledCatalog.mockResolvedValueOnce(sampleCatalog);
+    const catalogRes = await controller.getBundledCatalog();
+    expect(catalogRes.data).toEqual(sampleCatalog);
+
+    await controller.previewPluginInstall(
+      createMockRequest({ catalogId: ' python-ecosystem-kit ' }),
+    );
+    expect(pluginsService.previewPluginInstallFromCatalog).toHaveBeenCalledWith(
+      'python-ecosystem-kit',
+    );
+
+    await controller.previewPluginInstall(
+      createMockRequest({ localPath: 'D:\\Plugins\\my-py' }),
+    );
+    expect(
+      pluginsService.previewPluginInstallFromLocalDir,
+    ).toHaveBeenCalledWith('D:\\Plugins\\my-py');
+
+    await expect(
+      controller.previewPluginInstall(
+        createMockRequest({ url: 'https://github.com/a/b', catalogId: 'demo' }),
+      ),
+    ).rejects.toThrow(/only one source mode/);
+
+    await expect(
+      controller.previewPluginInstall(
+        createMockRequest({ catalogId: '../bad' }),
+      ),
+    ).rejects.toThrow(/valid plugin identifier/);
+
+    await expect(
+      controller.previewPluginInstall(createMockRequest({ localPath: '   ' })),
+    ).rejects.toThrow(/non-empty string/);
   });
 });

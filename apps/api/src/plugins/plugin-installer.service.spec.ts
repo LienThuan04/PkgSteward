@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -31,10 +32,15 @@ jest.mock('node:fs/promises', () => {
 import { readFileSync } from 'node:fs';
 import {
   ConflictException,
+  NotFoundException,
   ValidationException,
 } from '@/common/exceptions/app.exception';
 import { ConfigService } from '@nestjs/config';
-import type { PathPlatform } from '@/common/utils/path.util';
+import {
+  toComparable,
+  toPathPlatform,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import { createDefaultEndpointsSettings } from '@/config/external-endpoints';
 import type { AppPathsService } from '@/core/app-paths/app-paths.service';
 import type { AuditLogService } from '@/core/audit-log/audit-log.service';
@@ -142,7 +148,9 @@ describe('PluginInstallerService', () => {
   };
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'pkgsteward-installer-'));
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'pkgsteward-installer-')),
+    );
     pluginsDir = join(root, 'plugins');
     cacheDir = join(root, 'cache');
     mkdirSync(pluginsDir, { recursive: true });
@@ -150,6 +158,9 @@ describe('PluginInstallerService', () => {
     pathGuard = {
       isInsideProtectedTree: jest.fn(() => Promise.resolve(false)),
       findDenyReason: jest.fn(() => Promise.resolve(null)),
+      assertAllowed: jest.fn((p: string) =>
+        Promise.resolve({ resolvedPath: p, canonicalPath: p }),
+      ),
     } as unknown as PathGuardService;
     registry = new PluginRegistryService(appPaths, pathGuard);
     auditLog = { append: jest.fn(() => Promise.resolve()) };
@@ -1371,5 +1382,221 @@ describe('PluginInstallerService', () => {
       fetchMock.mockRestore();
       await liveInstaller.onModuleDestroy();
     }
+  });
+
+  it('previews and installs python-ecosystem-kit and nordic-frost-theme from bundled catalog and throws NotFoundException for unknown catalogId', async () => {
+    const harnessDir = join(root, 'harness');
+    const pyDir = join(harnessDir, 'packages', 'python-ecosystem-kit');
+    const themeDir = join(harnessDir, 'packages', 'nordic-frost-theme');
+    mkdirSync(pyDir, { recursive: true });
+    mkdirSync(themeDir, { recursive: true });
+    writeFileSync(
+      join(pyDir, 'ecosystem.json'),
+      '{"ecosystem":"python"}',
+      'utf8',
+    );
+    writeFileSync(
+      join(pyDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'python-ecosystem-kit',
+        name: 'Python Ecosystem Kit',
+        version: '0.1.0',
+        apiVersion: 1,
+        category: 'ecosystem',
+        ecosystems: ['python'],
+        entry: { kind: 'declarative', file: 'ecosystem.json' },
+        capabilities: ['project-analyzer', 'cleanup-rule', 'package-ecosystem'],
+        permissions: ['filesystem-read', 'cleanup-targets'],
+      }),
+      'utf8',
+    );
+    writeFileSync(
+      join(themeDir, 'theme.css'),
+      ':root { --accent: #38bdf8; }',
+      'utf8',
+    );
+    writeFileSync(
+      join(themeDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'nordic-frost-theme',
+        name: 'Nordic Frost Theme',
+        version: '1.0.0',
+        apiVersion: 1,
+        category: 'appearance',
+        entry: { kind: 'css-theme', file: 'theme.css' },
+        capabilities: ['theme-preset'],
+      }),
+      'utf8',
+    );
+    writeFileSync(
+      join(harnessDir, 'catalog.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        packages: [
+          {
+            id: 'python-ecosystem-kit',
+            packageDir: 'packages/python-ecosystem-kit',
+            defaultPreinstalled: false,
+            featured: true,
+          },
+          {
+            id: 'nordic-frost-theme',
+            packageDir: 'packages/nordic-frost-theme',
+            defaultPreinstalled: false,
+          },
+        ],
+      }),
+      'utf8',
+    );
+
+    const pluginSettings = {
+      ...DEFAULT_PLUGINS_SETTINGS,
+      enabled: true,
+      harnessDirectory: harnessDir,
+    };
+
+    await expect(
+      installer.previewInstallFromCatalog(pluginSettings, 'does-not-exist'),
+    ).rejects.toThrow(NotFoundException);
+
+    const pyPreview = await installer.previewInstallFromCatalog(
+      pluginSettings,
+      'python-ecosystem-kit',
+    );
+    expect(pyPreview.sourceKind).toBe('catalog');
+    expect(pyPreview.risk.level).toBe('low');
+    expect(pyPreview).toMatchObject({
+      pluginId: 'python-ecosystem-kit',
+      entryKind: 'declarative',
+      version: '0.1.0',
+    });
+
+    const pyResult = await installer.executeInstall(
+      pluginSettings,
+      { previewId: pyPreview.previewId, confirm: true },
+      () => Promise.resolve(),
+    );
+    expect(pyResult.pluginId).toBe('python-ecosystem-kit');
+    expect(
+      existsSync(join(pluginsDir, 'python-ecosystem-kit', 'ecosystem.json')),
+    ).toBe(true);
+    const pyCatalog = await registry.discover(pluginSettings);
+    expect(
+      pyCatalog.discovered.find((p) => p.id === 'python-ecosystem-kit')
+        ?.ecosystems,
+    ).toEqual(['python']);
+
+    const themePreview = await installer.previewInstallFromCatalog(
+      pluginSettings,
+      'nordic-frost-theme',
+    );
+    expect(themePreview).toMatchObject({
+      pluginId: 'nordic-frost-theme',
+      entryKind: 'css-theme',
+      version: '1.0.0',
+    });
+  });
+
+  it('previews and installs a local plugin directory while enforcing PathGuard, symlink checks, and PLUGIN_HOST_CAPABILITY risk ack', async () => {
+    const localPluginDir = join(root, 'local-py-tool');
+    mkdirSync(localPluginDir, { recursive: true });
+    writeFileSync(
+      join(localPluginDir, 'ecosystem.json'),
+      '{"ok":true}',
+      'utf8',
+    );
+    writeFileSync(
+      join(localPluginDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'local-py-tool',
+        name: 'Local Python Tool',
+        version: '0.2.0',
+        apiVersion: 1,
+        category: 'ecosystem',
+        ecosystems: ['python'],
+        entry: { kind: 'isolated-worker', file: 'ecosystem.json' },
+        capabilities: ['package-ecosystem'],
+        permissions: ['process-spawn'],
+      }),
+      'utf8',
+    );
+
+    const pluginSettings = { ...DEFAULT_PLUGINS_SETTINGS, enabled: true };
+    const guardMock = pathGuard as unknown as {
+      assertAllowed: jest.Mock;
+    };
+
+    // PathGuard denial blocks local folder install
+    guardMock.assertAllowed.mockRejectedValueOnce(
+      new ValidationException('Outside SCAN_ROOT_PATHS'),
+    );
+    await expect(
+      installer.previewInstallFromLocalDir(pluginSettings, localPluginDir),
+    ).rejects.toThrow(ValidationException);
+
+    // Symlink inside local plugin directory is rejected
+    const actual =
+      jest.requireActual<typeof import('node:fs/promises')>('node:fs/promises');
+    const lstatMock = fsPromises.lstat as jest.MockedFunction<
+      typeof fsPromises.lstat
+    >;
+    const platform = toPathPlatform();
+    const ecoReal = await actual.realpath(
+      join(localPluginDir, 'ecosystem.json'),
+    );
+    const ecoCmp = toComparable(ecoReal, platform);
+    lstatMock.mockImplementation(async (p, ...rest) => {
+      if (toComparable(String(p), platform) === ecoCmp) {
+        return {
+          isSymbolicLink: () => true,
+          isFile: () => false,
+          isDirectory: () => false,
+        } as Awaited<ReturnType<typeof fsPromises.lstat>>;
+      }
+      return actual.lstat(p, ...rest);
+    });
+    try {
+      await expect(
+        installer.previewInstallFromLocalDir(pluginSettings, localPluginDir),
+      ).rejects.toThrow(ValidationException);
+    } finally {
+      lstatMock.mockImplementation(actual.lstat);
+    }
+
+    // Valid local folder produces high-risk preview requiring both PLUGIN_INSTALL_LOCAL_DIR and PLUGIN_HOST_CAPABILITY
+    const preview = await installer.previewInstallFromLocalDir(
+      pluginSettings,
+      localPluginDir,
+    );
+    expect(preview.sourceKind).toBe('local-dir');
+    expect(preview.risk.level).toBe('high');
+    expect(preview.risk.reasons.map((r) => r.code)).toEqual(
+      expect.arrayContaining([
+        'PLUGIN_INSTALL_LOCAL_DIR',
+        'PLUGIN_HOST_CAPABILITY',
+      ]),
+    );
+
+    await expect(
+      installer.executeInstall(
+        pluginSettings,
+        { previewId: preview.previewId, confirm: true, acknowledgedRisks: [] },
+        () => Promise.resolve(),
+      ),
+    ).rejects.toThrow(ValidationException);
+
+    const res = await installer.executeInstall(
+      pluginSettings,
+      {
+        previewId: preview.previewId,
+        confirm: true,
+        acknowledgedRisks: ['PLUGIN_HOST_CAPABILITY'],
+      },
+      () => Promise.resolve(),
+    );
+    expect(res.pluginId).toBe('local-py-tool');
+    expect(existsSync(join(pluginsDir, 'local-py-tool', 'manifest.json'))).toBe(
+      true,
+    );
   });
 });

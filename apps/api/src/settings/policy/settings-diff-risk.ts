@@ -101,6 +101,15 @@ export function mergeOverrides(
                 : (current.plugins?.directory ?? null),
           }
         : {}),
+      ...(current.plugins?.harnessDirectory !== undefined ||
+      patch.plugins?.harnessDirectory !== undefined
+        ? {
+            harnessDirectory:
+              patch.plugins?.harnessDirectory !== undefined
+                ? patch.plugins.harnessDirectory
+                : (current.plugins?.harnessDirectory ?? null),
+          }
+        : {}),
       ...(current.plugins?.allowLocalPlugins !== undefined ||
       patch.plugins?.allowLocalPlugins !== undefined
         ? {
@@ -303,7 +312,10 @@ export function assessSettingsRisk(
   const changingPluginDir =
     afterDoc.plugins.directory !== beforeDoc.plugins.directory &&
     afterDoc.plugins.directory !== null;
-  if (enablingLocalPlugins || changingPluginDir) {
+  const changingHarnessDir =
+    afterDoc.plugins.harnessDirectory !== beforeDoc.plugins.harnessDirectory &&
+    (afterDoc.plugins.harnessDirectory ?? null) !== null;
+  if (enablingLocalPlugins || changingPluginDir || changingHarnessDir) {
     push({
       code: 'PLUGINS_LOCAL_ENABLED',
       level: 'high',

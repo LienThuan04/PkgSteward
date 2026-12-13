@@ -16,6 +16,7 @@ import {
   ValidationException,
 } from '@/common/exceptions/app.exception';
 import {
+  hasTraversalSegment,
   isSameOrInside,
   toComparable,
   toPathPlatform,
@@ -24,6 +25,7 @@ import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
 } from '@/config/external-endpoints';
+import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/plugins-harness';
 import type { IPluginsSettings } from '@/config/settings-schema';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import {
@@ -36,8 +38,10 @@ import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import {
   PLUGIN_ID_REGEX,
   type IPluginManifest,
+  type PluginManifestFormat,
 } from '@/core/plugins/plugin-catalog.types';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
+import { collectPluginDirectoryFiles } from '@/plugins/catalog/plugin-harness-catalog';
 import type {
   IPluginInstallPreviewResponse,
   IPluginRisk,
@@ -58,7 +62,10 @@ import {
   DEFAULT_WALLPAPER_PLUGIN_ID,
   ensurePreinstalledWallpaperPlugin,
 } from '@/plugins/preinstalled-wallpaper';
-import { MAX_PLUGIN_ARCHIVE_BYTES } from '@/plugins/safe-archive.util';
+import {
+  MAX_PLUGIN_ARCHIVE_BYTES,
+  type IExtractedArchiveFile,
+} from '@/plugins/safe-archive.util';
 import {
   hasMatchingMediaMagic,
   readSafePluginAssetBytes,
@@ -69,8 +76,10 @@ import {
   extractAndValidatePluginPackage,
   removePluginDirectorySafely,
   sweepStalePreviewDirs,
+  validateAndBuildPluginPreviewPackage,
   writeStagedPreviewFiles,
   type IStoredPluginPreview,
+  type PluginInstallSourceKind,
 } from '@/plugins/storage/plugin-staging';
 
 export {
@@ -125,10 +134,12 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
   async ensurePreinstalled(pluginsSettings: IPluginsSettings): Promise<void> {
     if (pluginsSettings.directory !== null) return;
     const pluginsDir = this.registry.resolvePluginsDir(pluginsSettings);
+    const harnessDir = await this.resolveGuardedHarnessDir(pluginsSettings);
     try {
       await ensurePreinstalledWallpaperPlugin(
         pluginsDir,
         pluginsSettings.removedPreinstalled ?? [],
+        harnessDir,
       );
     } catch (error) {
       if (isDataDirWriteError(error)) {
@@ -216,6 +227,98 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
       trimmed,
       downloadUrl,
     );
+  }
+
+  async previewInstallFromCatalog(
+    pluginsSettings: IPluginsSettings,
+    catalogId: string,
+  ): Promise<IPluginInstallPreviewResponse> {
+    this.assertCanModifyPlugins(pluginsSettings);
+    const trimmed = catalogId.trim();
+    if (!PLUGIN_ID_REGEX.test(trimmed)) {
+      throw new ValidationException(`Invalid catalog plugin id "${catalogId}"`);
+    }
+    const loaded = await this.registry.readBundledCatalog(pluginsSettings);
+    const pkg = loaded.packages.find((item) => item.id === trimmed);
+    if (!pkg) {
+      throw new NotFoundException('Bundled catalog plugin', trimmed);
+    }
+
+    const catalog = await this.registry.discover(pluginsSettings);
+    const discoveredIds = new Set(catalog.discovered.map((item) => item.id));
+    const parsed = validateAndBuildPluginPreviewPackage({
+      files: pkg.files,
+      sourceKind: 'catalog',
+      sourceLabel: pkg.id,
+      fallbackBaseName: pkg.id,
+      discoveredIds,
+    });
+
+    return this.storeStagedPreview({
+      ...parsed,
+      sourceKind: 'catalog',
+      sourceLabel: pkg.id,
+      sourceUrl: null,
+      preinstalled: pkg.defaultPreinstalled,
+    });
+  }
+
+  async previewInstallFromLocalDir(
+    pluginsSettings: IPluginsSettings,
+    rawLocalPath: string,
+  ): Promise<IPluginInstallPreviewResponse> {
+    this.assertCanModifyPlugins(pluginsSettings);
+    const trimmed = rawLocalPath.trim();
+    if (!trimmed || trimmed.includes('\0') || hasTraversalSegment(trimmed)) {
+      throw new ValidationException(
+        'Local plugin folder path must not be empty or contain traversal segments',
+      );
+    }
+
+    const guarded = await this.pathGuard.assertAllowed(trimmed);
+    let dirStat: Awaited<ReturnType<typeof lstat>>;
+    try {
+      dirStat = await lstat(guarded.resolvedPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new NotFoundException('Local plugin directory', trimmed);
+      }
+      throw error;
+    }
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      throw new ValidationException(
+        'Local plugin source must be a regular non-symlink directory',
+      );
+    }
+    const dirReal = await realpath(guarded.resolvedPath);
+    if (await this.pathGuard.isInsideProtectedTree(dirReal)) {
+      throw new ValidationException(
+        'Local plugin directory resolves inside a protected path',
+      );
+    }
+
+    const { files } = await collectPluginDirectoryFiles(
+      dirReal,
+      this.platform,
+      DEFAULT_PLUGINS_HARNESS_CONFIG.maxLocalDirectoryFiles,
+    );
+    const catalog = await this.registry.discover(pluginsSettings);
+    const discoveredIds = new Set(catalog.discovered.map((item) => item.id));
+    const parsed = validateAndBuildPluginPreviewPackage({
+      files,
+      sourceKind: 'local-dir',
+      sourceLabel: dirReal,
+      fallbackBaseName: basename(dirReal) || 'custom-plugin',
+      discoveredIds,
+    });
+
+    return this.storeStagedPreview({
+      ...parsed,
+      sourceKind: 'local-dir',
+      sourceLabel: dirReal,
+      sourceUrl: null,
+      preinstalled: false,
+    });
   }
 
   async executeInstall(
@@ -474,7 +577,8 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     buffer: Buffer,
   ): Promise<{ assetPath: string; mediaType: 'image' | 'video' }> {
     const pluginsDir = await this.resolveSafePluginsRoot(pluginsSettings);
-    return saveWallpaperMediaFile(pluginsDir, fileName, buffer);
+    const harnessDir = await this.resolveGuardedHarnessDir(pluginsSettings);
+    return saveWallpaperMediaFile(pluginsDir, fileName, buffer, harnessDir);
   }
 
   private currentEndpoints(): IExternalEndpoints {
@@ -503,7 +607,25 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async resolveSafePluginsRoot(
+  private async resolveGuardedHarnessDir(
+    pluginsSettings: IPluginsSettings,
+  ): Promise<string | null> {
+    if (typeof this.registry.resolveSafeHarnessDir === 'function') {
+      const safe = await this.registry.resolveSafeHarnessDir(pluginsSettings);
+      if (safe.deniedError) {
+        this.logger.warn(
+          `Blocked custom plugins harness directory: ${safe.deniedError}`,
+        );
+        return null;
+      }
+      return safe.harnessDir;
+    }
+    return typeof this.registry.resolveHarnessDir === 'function'
+      ? this.registry.resolveHarnessDir(pluginsSettings)
+      : null;
+  }
+
+  async resolveSafePluginsRoot(
     pluginsSettings: IPluginsSettings,
   ): Promise<string> {
     const pluginsDir = this.registry.resolvePluginsDir(pluginsSettings);
@@ -572,15 +694,35 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
       discoveredIds,
     );
 
+    return this.storeStagedPreview({
+      ...parsed,
+      sourceKind,
+      sourceLabel,
+      sourceUrl,
+    });
+  }
+
+  private async storeStagedPreview(options: {
+    files: IExtractedArchiveFile[];
+    totalBytes: number;
+    chosenFormat: PluginManifestFormat;
+    manifest: IPluginManifest;
+    willOverwrite: boolean;
+    risk: IPluginRisk;
+    sourceKind: PluginInstallSourceKind;
+    sourceLabel: string;
+    sourceUrl: string | null;
+    preinstalled?: boolean;
+  }): Promise<IPluginInstallPreviewResponse> {
     await this.prunePreviews();
     const previewId = randomUUID();
     const expiresAtMs = Date.now() + PREVIEW_TTL_MS;
     const stagedDir = join(this.getPreviewCacheRoot(), previewId);
-    const fileRelativePaths = parsed.files.map((file) => file.relativePath);
+    const fileRelativePaths = options.files.map((file) => file.relativePath);
 
     await writeStagedPreviewFiles(
       stagedDir,
-      parsed.files,
+      options.files,
       this.platform,
       this.appPaths?.dataDir,
     );
@@ -588,35 +730,36 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     this.previews.set(previewId, {
       kind: 'install',
       previewId,
-      sourceKind,
-      sourceLabel,
-      sourceUrl,
-      manifest: parsed.manifest,
-      format: parsed.chosenFormat,
+      sourceKind: options.sourceKind,
+      sourceLabel: options.sourceLabel,
+      sourceUrl: options.sourceUrl,
+      preinstalled: options.preinstalled,
+      manifest: options.manifest,
+      format: options.chosenFormat,
       stagedDir,
       fileRelativePaths,
-      totalBytes: parsed.totalBytes,
-      willOverwrite: parsed.willOverwrite,
-      risk: parsed.risk,
+      totalBytes: options.totalBytes,
+      willOverwrite: options.willOverwrite,
+      risk: options.risk,
       expiresAtMs,
     });
 
-    const entry = parsed.manifest.entry ?? { kind: 'none', file: null };
+    const entry = options.manifest.entry ?? { kind: 'none', file: null };
     return {
       previewId,
       action: 'install',
       expiresAt: new Date(expiresAtMs).toISOString(),
-      sourceKind,
-      sourceLabel,
-      pluginId: parsed.manifest.id,
-      pluginName: parsed.manifest.name,
-      version: parsed.manifest.version,
-      format: parsed.chosenFormat,
+      sourceKind: options.sourceKind,
+      sourceLabel: options.sourceLabel,
+      pluginId: options.manifest.id,
+      pluginName: options.manifest.name,
+      version: options.manifest.version,
+      format: options.chosenFormat,
       entryKind: entry.kind,
       fileCount: fileRelativePaths.length,
-      totalBytes: parsed.totalBytes,
-      willOverwrite: parsed.willOverwrite,
-      risk: parsed.risk,
+      totalBytes: options.totalBytes,
+      willOverwrite: options.willOverwrite,
+      risk: options.risk,
     };
   }
 

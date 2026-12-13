@@ -22,7 +22,10 @@ import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import { DRIVE_DETECTOR } from '@/platform/interfaces/drive-detector.interface';
-import type { IPluginsCatalog } from '@/core/plugins/plugin-catalog.types';
+import type {
+  IBundledCatalogPlugin,
+  IPluginsCatalog,
+} from '@/core/plugins/plugin-catalog.types';
 import type {
   IPluginInstallPreviewResponse,
   IPluginSandboxDocumentResponse,
@@ -591,5 +594,173 @@ describe('SettingsModule (e2e)', () => {
     expect(runtimeConfig.getExternalEndpoints().npmRegistryOrigin).toBe(
       'https://registry.npmjs.org',
     );
+  });
+
+  it('lists bundled catalog, installs catalogId and localPath plugins, rejects outside/protected localPath, and isolates core routes when all plugins are removed', async () => {
+    const initialSnapRes = await request(app.getHttpServer())
+      .get('/api/v1/settings')
+      .expect(200);
+    const initialSnap = (initialSnapRes.body as IApiResponse<ISettingsSnapshot>)
+      .data!;
+    if (!initialSnap.document.plugins.enabled) {
+      await request(app.getHttpServer())
+        .patch('/api/v1/settings/preferences')
+        .send({ plugins: { enabled: true } })
+        .expect(200);
+    }
+
+    const catalogRes = await request(app.getHttpServer())
+      .get('/api/v1/settings/plugins/catalog')
+      .expect(200);
+    const catalogIds =
+      (catalogRes.body as IApiResponse<IBundledCatalogPlugin[]>).data?.map(
+        (item) => item.id,
+      ) ?? [];
+    expect(catalogIds).toEqual(
+      expect.arrayContaining([
+        'wallpaper-engine',
+        'nordic-frost-theme',
+        'python-ecosystem-kit',
+      ]),
+    );
+
+    const pyPreviewRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/plugins/install/preview')
+      .send({ catalogId: 'python-ecosystem-kit' })
+      .expect(200);
+    const pyPreview = (
+      pyPreviewRes.body as IApiResponse<IPluginInstallPreviewResponse>
+    ).data!;
+    expect(pyPreview.sourceKind).toBe('catalog');
+    expect(pyPreview.pluginId).toBe('python-ecosystem-kit');
+
+    const pyInstallRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/plugins/install')
+      .send({
+        previewId: pyPreview.previewId,
+        confirm: true,
+        acknowledgedRisks: pyPreview.risk.reasons.map((r) => r.code),
+      })
+      .expect(200);
+    const pyDiscovered = (
+      pyInstallRes.body as IApiResponse<ISettingsSnapshot>
+    ).data?.plugins.discovered.find((p) => p.id === 'python-ecosystem-kit');
+    expect(pyDiscovered).toBeDefined();
+    expect(pyDiscovered?.ecosystems).toEqual(['python']);
+    expect(
+      pyDiscovered?.contributes?.projectDetectors?.length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      pyDiscovered?.contributes?.cleanupTargets?.length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(pyDiscovered?.contributes?.registries?.[0]?.id).toBe('pypi');
+
+    const configuredRoots = initialSnap.document.runtime.scanRootPaths
+      .split(';')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const activeRoot =
+      configuredRoots.find((r) => r !== '*' && existsSync(r)) ??
+      allowedProjectDir;
+
+    const protectedDir = process.platform === 'win32' ? 'C:\\Windows' : '/etc';
+    const protectedRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/plugins/install/preview')
+      .send({ localPath: protectedDir });
+    expect(protectedRes.status).toBeGreaterThanOrEqual(400);
+    expect(protectedRes.status).toBeLessThan(500);
+
+    if (configuredRoots.every((r) => r !== '*')) {
+      const outsideDir = join(tmpRoot, 'outside-scan-root');
+      mkdirSync(outsideDir, { recursive: true });
+      writeFileSync(
+        join(outsideDir, 'manifest.json'),
+        JSON.stringify({
+          id: 'outside-helper',
+          name: 'Outside Helper',
+          version: '0.1.0',
+          apiVersion: 1,
+          capabilities: ['dashboard-widget'],
+        }),
+        'utf8',
+      );
+      const outsideRes = await request(app.getHttpServer())
+        .post('/api/v1/settings/plugins/install/preview')
+        .send({ localPath: outsideDir });
+      expect(outsideRes.status).toBeGreaterThanOrEqual(400);
+      expect(outsideRes.status).toBeLessThan(500);
+    }
+
+    const localPluginDir = join(activeRoot, 'local-py-helper');
+    mkdirSync(localPluginDir, { recursive: true });
+    writeFileSync(
+      join(localPluginDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'local-py-helper',
+        name: 'Local Python Helper',
+        version: '0.1.0',
+        apiVersion: 1,
+        category: 'ecosystem',
+        ecosystems: ['python'],
+        capabilities: ['package-ecosystem'],
+      }),
+      'utf8',
+    );
+    const localPreviewRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/plugins/install/preview')
+      .send({ localPath: localPluginDir })
+      .expect(200);
+    const localPreview = (
+      localPreviewRes.body as IApiResponse<IPluginInstallPreviewResponse>
+    ).data!;
+    expect(localPreview.sourceKind).toBe('local-dir');
+    expect(localPreview.pluginId).toBe('local-py-helper');
+
+    const localInstallRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/plugins/install')
+      .send({
+        previewId: localPreview.previewId,
+        confirm: true,
+        acknowledgedRisks: localPreview.risk.reasons.map((r) => r.code),
+      })
+      .expect(200);
+    expect(
+      (
+        localInstallRes.body as IApiResponse<ISettingsSnapshot>
+      ).data?.plugins.discovered.some((p) => p.id === 'local-py-helper'),
+    ).toBe(true);
+
+    const listBeforeClear = await request(app.getHttpServer())
+      .get('/api/v1/settings/plugins')
+      .expect(200);
+    const discoveredToRemove =
+      (listBeforeClear.body as IApiResponse<IPluginsCatalog>).data
+        ?.discovered ?? [];
+    expect(discoveredToRemove.length).toBeGreaterThan(0);
+
+    for (const plugin of discoveredToRemove) {
+      const rmPreview = await request(app.getHttpServer())
+        .post('/api/v1/settings/plugins/uninstall/preview')
+        .send({ pluginId: plugin.id })
+        .expect(200);
+      const rmPreviewId = (
+        rmPreview.body as IApiResponse<IPluginUninstallPreviewResponse>
+      ).data!.previewId;
+      await request(app.getHttpServer())
+        .post('/api/v1/settings/plugins/uninstall')
+        .send({ previewId: rmPreviewId, confirm: true })
+        .expect(200);
+    }
+
+    const afterClearRes = await request(app.getHttpServer())
+      .get('/api/v1/settings/plugins')
+      .expect(200);
+    expect(
+      (afterClearRes.body as IApiResponse<IPluginsCatalog>).data?.discovered,
+    ).toEqual([]);
+
+    await request(app.getHttpServer()).get('/api/v1').expect(200);
+    await request(app.getHttpServer()).get('/api/v1/settings').expect(200);
+    await request(app.getHttpServer()).get('/api/v1/node-runtime').expect(200);
   });
 });

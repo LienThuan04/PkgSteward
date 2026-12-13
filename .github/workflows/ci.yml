@@ -188,13 +188,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
 
-      - name: Test root scripts with pnpm 11
+      - name: Test root scripts and plugin harness with pnpm 11
         if: matrix.node == '24'
         working-directory: .
         env:
           # These tests use Node built-ins and do not need a root install.
           pnpm_config_verify_deps_before_run: 'false'
-        run: pnpm test:scripts
+        run: |
+          pnpm test:scripts
+          pnpm test:plugins
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -240,6 +242,7 @@ jobs:
         run: |
           npm --version
           npm run test:scripts
+          npm run test:plugins
           npm install
           npm run build
 
@@ -270,6 +273,7 @@ jobs:
           $yarn = Join-Path $env:RUNNER_TEMP 'yarn-classic/node_modules/yarn/bin/yarn.js'
           node $yarn --version
           node $yarn test:scripts
+          node $yarn test:plugins
           node $yarn install --non-interactive
           node $yarn build
           node $yarn --cwd apps/web test

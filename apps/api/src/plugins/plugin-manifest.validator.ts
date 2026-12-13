@@ -1,19 +1,32 @@
+import { HEX_COLOR_REGEX } from '@/config/settings-schema';
 import {
   PLUGIN_API_VERSION,
   PLUGIN_CAPABILITIES,
+  PLUGIN_CATEGORIES,
+  PLUGIN_FIELD_FORMATS,
   PLUGIN_ID_REGEX,
+  PLUGIN_PERMISSIONS,
 } from '@/core/plugins/plugin-catalog.types';
 import type {
+  IPluginCleanupTargetContribution,
+  IPluginContributes,
   IPluginEntryPoint,
+  IPluginFieldOption,
   IPluginManifest,
+  IPluginProjectDetectorContribution,
+  IPluginRegistryContribution,
   IPluginSettingFieldSchema,
   PluginCapability,
+  PluginCategory,
   PluginEntryKind,
+  PluginFieldFormat,
   PluginManifestFormat,
+  PluginPermission,
 } from '@/core/plugins/plugin-catalog.types';
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MANIFEST_KEYS = new Set([
+  '$schema',
   'id',
   'name',
   'version',
@@ -21,10 +34,16 @@ const MANIFEST_KEYS = new Set([
   'description',
   'author',
   'homepage',
+  'category',
+  'ecosystems',
+  'tags',
   'capabilities',
+  'permissions',
+  'contributes',
   'minAppVersion',
   'settingsSchema',
 ]);
+const STRUCTURED_MANIFEST_KEYS = new Set([...MANIFEST_KEYS, 'entry']);
 const FIELD_KEYS = new Set([
   'key',
   'label',
@@ -32,6 +51,21 @@ const FIELD_KEYS = new Set([
   'defaultValue',
   'unit',
   'description',
+  'min',
+  'max',
+  'integer',
+  'options',
+  'format',
+]);
+const CONTRIBUTES_KEYS = new Set([
+  'projectDetectors',
+  'cleanupTargets',
+  'registries',
+]);
+const CLEANUP_TARGET_CATEGORIES = new Set([
+  'dependency_store',
+  'cache',
+  'build_output',
 ]);
 const ENTRY_KINDS = new Set<PluginEntryKind>([
   'none',
@@ -40,9 +74,14 @@ const ENTRY_KINDS = new Set<PluginEntryKind>([
   'media-image',
   'media-video',
   'css-theme',
+  'declarative',
+  'isolated-worker',
 ]);
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const ECOSYSTEM_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,31}$/;
+const FIELD_KEY_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const MAX_CAPABILITIES = 6;
+const MAX_PERMISSIONS = 6;
 const MAX_SCHEMA_FIELDS = 25;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -140,6 +179,26 @@ export const slugifyPluginId = (raw: string): string => {
   return cleaned;
 };
 
+export const comparePluginSemver = (a: string, b: string): number => {
+  const parseCore = (raw: string): [number, number, number] => {
+    const core = raw.split(/[+-]/, 1)[0] ?? '';
+    const parts = core.split('.').map((part) => Number.parseInt(part, 10));
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+      return [0, 0, 0];
+    }
+    return [parts[0], parts[1], parts[2]];
+  };
+  const pa = parseCore(a);
+  const pb = parseCore(b);
+  for (let i = 0; i < 3; i += 1) {
+    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  }
+  const aPre = a.includes('-');
+  const bPre = b.includes('-');
+  if (aPre !== bPre) return aPre ? -1 : 1;
+  return 0;
+};
+
 const extractAuthorText = (rawAuthor: unknown): string | undefined => {
   if (typeof rawAuthor === 'string') {
     return optionalText(rawAuthor, 'author', 120);
@@ -148,6 +207,23 @@ const extractAuthorText = (rawAuthor: unknown): string | undefined => {
     return optionalText(rawAuthor.name, 'author.name', 120);
   }
   return undefined;
+};
+
+const validateHttpsUrlString = (rawUrl: string, field: string): string => {
+  let url: URL;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    throw new Error(`"${field}" must be a valid https:// URL`);
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') {
+    throw new Error(
+      `"${field}" must use https:// without embedded credentials`,
+    );
+  }
+  return url.pathname === '/' && !url.search && !url.hash
+    ? url.origin
+    : url.toString();
 };
 
 const extractSafeHomepage = (rawHomepage: unknown): string | undefined => {
@@ -165,6 +241,11 @@ const extractSafeHomepage = (rawHomepage: unknown): string | undefined => {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new Error('Manifest "homepage" must use https:// or http://');
+  }
+  if (url.username !== '' || url.password !== '') {
+    throw new Error(
+      'Manifest "homepage" must not contain embedded credentials',
+    );
   }
   return url.toString();
 };
@@ -189,7 +270,7 @@ const validateSettingField = (
   assertSafeKeys(raw, FIELD_KEYS, scope);
   if (
     typeof raw.key !== 'string' ||
-    !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(raw.key) ||
+    !FIELD_KEY_REGEX.test(raw.key) ||
     FORBIDDEN_KEYS.has(raw.key)
   ) {
     throw new Error(`"${scope}.key" must be a valid field identifier`);
@@ -208,20 +289,162 @@ const validateSettingField = (
   ) {
     throw new Error(`"${scope}.type" must be string, number, or boolean`);
   }
+
+  let min: number | undefined;
+  if (raw.min !== undefined) {
+    if (typeof raw.min !== 'number' || !Number.isFinite(raw.min)) {
+      throw new Error(`"${scope}.min" must be a finite number`);
+    }
+    min = raw.min;
+  }
+
+  let max: number | undefined;
+  if (raw.max !== undefined) {
+    if (typeof raw.max !== 'number' || !Number.isFinite(raw.max)) {
+      throw new Error(`"${scope}.max" must be a finite number`);
+    }
+    max = raw.max;
+  }
+  if (min !== undefined && max !== undefined && min > max) {
+    throw new Error(`"${scope}.min" cannot exceed "${scope}.max"`);
+  }
+
+  let integer: boolean | undefined;
+  if (raw.integer !== undefined) {
+    if (typeof raw.integer !== 'boolean') {
+      throw new Error(`"${scope}.integer" must be a boolean`);
+    }
+    integer = raw.integer;
+  }
+
+  let format: PluginFieldFormat | undefined;
+  if (raw.format !== undefined) {
+    if (
+      typeof raw.format !== 'string' ||
+      !PLUGIN_FIELD_FORMATS.includes(raw.format as PluginFieldFormat)
+    ) {
+      throw new Error(
+        `"${scope}.format" must be one of: ${PLUGIN_FIELD_FORMATS.join(', ')}`,
+      );
+    }
+    format = raw.format as PluginFieldFormat;
+  }
+
+  const assertValueConstraints = (
+    val: string | number | boolean,
+    label: string,
+  ): void => {
+    if (raw.type === 'number') {
+      if (typeof val !== 'number' || !Number.isFinite(val)) {
+        throw new Error(`"${label}" must be a finite number`);
+      }
+      if (integer && !Number.isSafeInteger(val)) {
+        throw new Error(`"${label}" must be a safe integer`);
+      }
+      if (min !== undefined && val < min) {
+        throw new Error(`"${label}" is below min (${min})`);
+      }
+      if (max !== undefined && val > max) {
+        throw new Error(`"${label}" exceeds max (${max})`);
+      }
+      return;
+    }
+    if (typeof val !== raw.type) {
+      throw new Error(`"${label}" must match type "${String(raw.type)}"`);
+    }
+    if (
+      format === 'https-url' &&
+      typeof val === 'string' &&
+      val.trim() !== ''
+    ) {
+      validateHttpsUrlString(val, label);
+    }
+    if (
+      format === 'hex-color' &&
+      typeof val === 'string' &&
+      val.trim() !== '' &&
+      !HEX_COLOR_REGEX.test(val.trim())
+    ) {
+      throw new Error(`"${label}" must match #RRGGBB hex format`);
+    }
+  };
+
+  let options: IPluginFieldOption[] | undefined;
+  if (raw.options !== undefined) {
+    if (
+      !Array.isArray(raw.options) ||
+      raw.options.length === 0 ||
+      raw.options.length > 32
+    ) {
+      throw new Error(
+        `"${scope}.options" must be a non-empty array of <= 32 choices`,
+      );
+    }
+    options = raw.options.map((opt, optIdx) => {
+      if (!isRecord(opt)) {
+        throw new Error(`"${scope}.options[${optIdx}]" must be an object`);
+      }
+      assertSafeKeys(
+        opt,
+        new Set(['value', 'label']),
+        `${scope}.options[${optIdx}]`,
+      );
+      if (
+        typeof opt.value !== raw.type ||
+        (raw.type === 'number' && !Number.isFinite(opt.value))
+      ) {
+        throw new Error(
+          `"${scope}.options[${optIdx}].value" must match type "${String(raw.type)}"`,
+        );
+      }
+      assertValueConstraints(
+        opt.value as string | number | boolean,
+        `${scope}.options[${optIdx}].value`,
+      );
+      if (
+        typeof opt.label !== 'string' ||
+        opt.label.trim() === '' ||
+        opt.label.trim().length > 80
+      ) {
+        throw new Error(
+          `"${scope}.options[${optIdx}].label" must be a non-empty string`,
+        );
+      }
+      return {
+        value: opt.value as string | number | boolean,
+        label: opt.label.trim(),
+      };
+    });
+  }
+
   const rawDefault = raw.defaultValue ?? null;
   let defaultValue: string | number | boolean | null = null;
   if (rawDefault !== null) {
     if (raw.type === 'number') {
-      if (typeof rawDefault !== 'number' || !Number.isFinite(rawDefault)) {
-        throw new Error(`"${scope}.defaultValue" must be a finite number`);
-      }
-      defaultValue = rawDefault;
+      assertValueConstraints(
+        rawDefault as string | number | boolean,
+        `${scope}.defaultValue`,
+      );
+      defaultValue = rawDefault as number;
     } else if (typeof rawDefault === raw.type) {
+      assertValueConstraints(
+        rawDefault as string | boolean,
+        `${scope}.defaultValue`,
+      );
       defaultValue = rawDefault as string | boolean;
     } else {
-      throw new Error(`"${scope}.defaultValue" must match type "${raw.type}"`);
+      throw new Error(
+        `"${scope}.defaultValue" must match type "${String(raw.type)}"`,
+      );
+    }
+
+    if (options && !options.some((opt) => opt.value === defaultValue)) {
+      throw new Error(
+        `"${scope}.defaultValue" must match one of the declared options`,
+      );
     }
   }
+
   const unit = optionalText(raw.unit, `${scope}.unit`, 16);
   const description = optionalText(
     raw.description,
@@ -235,6 +458,11 @@ const validateSettingField = (
     defaultValue,
     ...(unit ? { unit } : {}),
     ...(description ? { description } : {}),
+    ...(min !== undefined ? { min } : {}),
+    ...(max !== undefined ? { max } : {}),
+    ...(integer !== undefined ? { integer } : {}),
+    ...(options ? { options } : {}),
+    ...(format ? { format } : {}),
   };
 };
 
@@ -256,6 +484,302 @@ const parseSchemaFieldsArray = (raw: unknown): IPluginSettingFieldSchema[] => {
     out.push(parsed);
   });
   return out;
+};
+
+const parseStringIdList = (
+  raw: unknown,
+  fieldName: string,
+  regex: RegExp | null,
+  maxItems: number,
+  maxLength: number,
+): string[] | undefined => {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length > maxItems) {
+    throw new Error(`"${fieldName}" must be an array of <= ${maxItems} items`);
+  }
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      throw new Error(`"${fieldName}" entries must be strings`);
+    }
+    const clean = item.trim();
+    if (!clean || clean.length > maxLength || (regex && !regex.test(clean))) {
+      throw new Error(`Invalid entry "${item}" in "${fieldName}"`);
+    }
+    if (!out.includes(clean)) {
+      out.push(clean);
+    }
+  }
+  return out;
+};
+
+const parseContributes = (raw: unknown): IPluginContributes | undefined => {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    throw new Error('Manifest "contributes" must be an object');
+  }
+  assertSafeKeys(raw, CONTRIBUTES_KEYS, 'contributes');
+  const out: IPluginContributes = {};
+
+  if (raw.projectDetectors !== undefined) {
+    if (
+      !Array.isArray(raw.projectDetectors) ||
+      raw.projectDetectors.length > 12
+    ) {
+      throw new Error(
+        '"contributes.projectDetectors" must be an array of <= 12 items',
+      );
+    }
+    out.projectDetectors = raw.projectDetectors.map(
+      (det, idx): IPluginProjectDetectorContribution => {
+        const scope = `contributes.projectDetectors[${idx}]`;
+        if (!isRecord(det)) throw new Error(`"${scope}" must be an object`);
+        assertSafeKeys(
+          det,
+          new Set([
+            'ecosystem',
+            'label',
+            'manifestFiles',
+            'lockfiles',
+            'envDirs',
+          ]),
+          scope,
+        );
+        if (
+          typeof det.ecosystem !== 'string' ||
+          !ECOSYSTEM_ID_REGEX.test(det.ecosystem)
+        ) {
+          throw new Error(`"${scope}.ecosystem" is invalid`);
+        }
+        const label = optionalText(det.label, `${scope}.label`, 80);
+        if (!label) throw new Error(`"${scope}.label" is required`);
+        const manifestFiles = parseStringIdList(
+          det.manifestFiles,
+          `${scope}.manifestFiles`,
+          null,
+          12,
+          64,
+        );
+        if (!manifestFiles || manifestFiles.length === 0) {
+          throw new Error(`"${scope}.manifestFiles" must be non-empty`);
+        }
+        const lockfiles = parseStringIdList(
+          det.lockfiles,
+          `${scope}.lockfiles`,
+          null,
+          12,
+          64,
+        );
+        const envDirs = parseStringIdList(
+          det.envDirs,
+          `${scope}.envDirs`,
+          null,
+          12,
+          64,
+        );
+        return {
+          ecosystem: det.ecosystem,
+          label,
+          manifestFiles,
+          ...(lockfiles ? { lockfiles } : {}),
+          ...(envDirs ? { envDirs } : {}),
+        };
+      },
+    );
+  }
+
+  if (raw.cleanupTargets !== undefined) {
+    if (!Array.isArray(raw.cleanupTargets) || raw.cleanupTargets.length > 20) {
+      throw new Error(
+        '"contributes.cleanupTargets" must be an array of <= 20 items',
+      );
+    }
+    out.cleanupTargets = raw.cleanupTargets.map(
+      (item, idx): IPluginCleanupTargetContribution => {
+        const scope = `contributes.cleanupTargets[${idx}]`;
+        if (!isRecord(item)) throw new Error(`"${scope}" must be an object`);
+        assertSafeKeys(
+          item,
+          new Set([
+            'id',
+            'label',
+            'folderNames',
+            'category',
+            'ecosystems',
+            'requiresSignal',
+          ]),
+          scope,
+        );
+        if (typeof item.id !== 'string' || !PLUGIN_ID_REGEX.test(item.id)) {
+          throw new Error(`"${scope}.id" is invalid`);
+        }
+        const label = optionalText(item.label, `${scope}.label`, 80);
+        if (!label) throw new Error(`"${scope}.label" is required`);
+        const folderNames = parseStringIdList(
+          item.folderNames,
+          `${scope}.folderNames`,
+          null,
+          12,
+          64,
+        );
+        if (!folderNames || folderNames.length === 0) {
+          throw new Error(`"${scope}.folderNames" must be non-empty`);
+        }
+        if (
+          typeof item.category !== 'string' ||
+          !CLEANUP_TARGET_CATEGORIES.has(item.category)
+        ) {
+          throw new Error(
+            `"${scope}.category" must be dependency_store, cache, or build_output`,
+          );
+        }
+        const ecosystems = parseStringIdList(
+          item.ecosystems,
+          `${scope}.ecosystems`,
+          ECOSYSTEM_ID_REGEX,
+          8,
+          32,
+        );
+        if (
+          item.requiresSignal !== undefined &&
+          typeof item.requiresSignal !== 'boolean'
+        ) {
+          throw new Error(`"${scope}.requiresSignal" must be a boolean`);
+        }
+        return {
+          id: item.id,
+          label,
+          folderNames,
+          category:
+            item.category as IPluginCleanupTargetContribution['category'],
+          ...(ecosystems ? { ecosystems } : {}),
+          ...(item.requiresSignal !== undefined
+            ? { requiresSignal: item.requiresSignal }
+            : {}),
+        };
+      },
+    );
+  }
+
+  if (raw.registries !== undefined) {
+    if (!Array.isArray(raw.registries) || raw.registries.length > 8) {
+      throw new Error(
+        '"contributes.registries" must be an array of <= 8 items',
+      );
+    }
+    out.registries = raw.registries.map(
+      (item, idx): IPluginRegistryContribution => {
+        const scope = `contributes.registries[${idx}]`;
+        if (!isRecord(item)) throw new Error(`"${scope}" must be an object`);
+        assertSafeKeys(
+          item,
+          new Set(['id', 'label', 'ecosystem', 'defaultUrl', 'settingKey']),
+          scope,
+        );
+        if (typeof item.id !== 'string' || !PLUGIN_ID_REGEX.test(item.id)) {
+          throw new Error(`"${scope}.id" is invalid`);
+        }
+        const label = optionalText(item.label, `${scope}.label`, 80);
+        if (!label) throw new Error(`"${scope}.label" is required`);
+        if (
+          typeof item.ecosystem !== 'string' ||
+          !ECOSYSTEM_ID_REGEX.test(item.ecosystem)
+        ) {
+          throw new Error(`"${scope}.ecosystem" is invalid`);
+        }
+        if (typeof item.defaultUrl !== 'string') {
+          throw new Error(
+            `"${scope}.defaultUrl" must be an https:// URL string`,
+          );
+        }
+        const defaultUrl = validateHttpsUrlString(
+          item.defaultUrl,
+          `${scope}.defaultUrl`,
+        );
+        let settingKey: string | undefined;
+        if (item.settingKey !== undefined) {
+          if (
+            typeof item.settingKey !== 'string' ||
+            !FIELD_KEY_REGEX.test(item.settingKey)
+          ) {
+            throw new Error(`"${scope}.settingKey" is invalid`);
+          }
+          settingKey = item.settingKey;
+        }
+        return {
+          id: item.id,
+          label,
+          ecosystem: item.ecosystem,
+          defaultUrl,
+          ...(settingKey ? { settingKey } : {}),
+        };
+      },
+    );
+  }
+
+  return Object.keys(out).length > 0 ? out : undefined;
+};
+
+const parseMetadataExtensions = (
+  raw: Record<string, unknown>,
+): Pick<
+  IPluginManifest,
+  'category' | 'ecosystems' | 'tags' | 'permissions' | 'contributes'
+> => {
+  let category: PluginCategory | undefined;
+  if (raw.category !== undefined) {
+    if (
+      typeof raw.category !== 'string' ||
+      !PLUGIN_CATEGORIES.includes(raw.category as PluginCategory)
+    ) {
+      throw new Error(
+        `Manifest "category" must be one of: ${PLUGIN_CATEGORIES.join(', ')}`,
+      );
+    }
+    category = raw.category as PluginCategory;
+  }
+
+  const ecosystems = parseStringIdList(
+    raw.ecosystems,
+    'ecosystems',
+    ECOSYSTEM_ID_REGEX,
+    12,
+    32,
+  );
+  const tags = parseStringIdList(raw.tags, 'tags', null, 16, 32);
+
+  let permissions: PluginPermission[] | undefined;
+  if (raw.permissions !== undefined) {
+    if (
+      !Array.isArray(raw.permissions) ||
+      raw.permissions.length > MAX_PERMISSIONS
+    ) {
+      throw new Error(
+        `Manifest "permissions" must be an array of <= ${MAX_PERMISSIONS} valid permissions`,
+      );
+    }
+    permissions = [];
+    for (const item of raw.permissions) {
+      if (
+        typeof item !== 'string' ||
+        !PLUGIN_PERMISSIONS.includes(item as PluginPermission)
+      ) {
+        throw new Error(`Unsupported plugin permission "${String(item)}"`);
+      }
+      if (!permissions.includes(item as PluginPermission)) {
+        permissions.push(item as PluginPermission);
+      }
+    }
+  }
+
+  const contributes = parseContributes(raw.contributes);
+  return {
+    ...(category ? { category } : {}),
+    ...(ecosystems ? { ecosystems } : {}),
+    ...(tags ? { tags } : {}),
+    ...(permissions ? { permissions } : {}),
+    ...(contributes ? { contributes } : {}),
+  };
 };
 
 const normalizeCapabilities = (
@@ -306,11 +830,14 @@ const parseEntryObject = (rawEntry: unknown): IPluginEntryPoint | undefined => {
   };
 };
 
-export function validatePluginManifest(raw: unknown): IPluginManifest {
+const validateCoreManifest = (
+  raw: unknown,
+  allowedKeys: ReadonlySet<string>,
+): IPluginManifest => {
   if (!isRecord(raw)) {
     throw new Error('Plugin manifest must be a JSON object');
   }
-  assertSafeKeys(raw, MANIFEST_KEYS, 'manifest');
+  assertSafeKeys(raw, allowedKeys, 'manifest');
 
   if (typeof raw.id !== 'string' || !PLUGIN_ID_REGEX.test(raw.id)) {
     throw new Error('Manifest "id" must match ^[a-z0-9][a-z0-9._-]{0,63}$');
@@ -357,19 +884,30 @@ export function validatePluginManifest(raw: unknown): IPluginManifest {
   const description = optionalText(raw.description, 'description', 400);
   const author = optionalText(raw.author, 'author', 120);
   const minAppVersion = optionalText(raw.minAppVersion, 'minAppVersion', 32);
+  const entry =
+    allowedKeys === STRUCTURED_MANIFEST_KEYS
+      ? parseEntryObject(raw.entry)
+      : undefined;
+  const extensions = parseMetadataExtensions(raw);
 
   return {
     id: raw.id,
     name: raw.name.trim(),
     version: raw.version,
     apiVersion: PLUGIN_API_VERSION,
+    ...(entry ? { entry } : {}),
     ...(description ? { description } : {}),
     ...(author ? { author } : {}),
     ...(homepage ? { homepage } : {}),
+    ...extensions,
     capabilities,
     ...(minAppVersion ? { minAppVersion } : {}),
     settingsSchema,
   };
+};
+
+export function validatePluginManifest(raw: unknown): IPluginManifest {
+  return validateCoreManifest(raw, MANIFEST_KEYS);
 }
 
 export function normalizeStandardPluginManifest(
@@ -388,6 +926,24 @@ export function normalizeStandardPluginManifest(
       format,
       entry: { kind: 'none', file: null },
     };
+  }
+
+  if (format === 'manifest.json') {
+    const isStructuredV1 =
+      raw.$schema !== undefined ||
+      (raw.apiVersion === PLUGIN_API_VERSION &&
+        Array.isArray(raw.capabilities) &&
+        typeof raw.id === 'string' &&
+        typeof raw.name === 'string' &&
+        typeof raw.version === 'string');
+    if (isStructuredV1) {
+      const strict = validateCoreManifest(raw, STRUCTURED_MANIFEST_KEYS);
+      return {
+        ...strict,
+        format,
+        entry: strict.entry ?? { kind: 'none', file: null },
+      };
+    }
   }
 
   if (format === 'project.json') {
@@ -429,10 +985,7 @@ export function normalizeStandardPluginManifest(
         MAX_SCHEMA_FIELDS,
       );
       for (const propKey of propKeys) {
-        if (
-          !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(propKey) ||
-          FORBIDDEN_KEYS.has(propKey)
-        ) {
+        if (!FIELD_KEY_REGEX.test(propKey) || FORBIDDEN_KEYS.has(propKey)) {
           continue;
         }
         const propDef = raw.general.properties[propKey];
@@ -540,6 +1093,7 @@ export function normalizeStandardPluginManifest(
     const author = extractAuthorText(raw.author);
     const homepage = extractSafeHomepage(raw.homepage);
     const settingsSchema = parseSchemaFieldsArray(pkgMeta.settingsSchema);
+    const extensions = parseMetadataExtensions(pkgMeta);
 
     return {
       id:
@@ -554,12 +1108,13 @@ export function normalizeStandardPluginManifest(
       ...(description ? { description } : {}),
       ...(author ? { author } : {}),
       ...(homepage ? { homepage } : {}),
+      ...extensions,
       capabilities,
       settingsSchema,
     };
   }
 
-  // Standard manifest.json (Web App / Browser / Obsidian / Generic Plugin)
+  // Flexible manifest.json (Web App / Browser / Obsidian / Generic Plugin)
   if (raw.apiVersion !== undefined && raw.apiVersion !== PLUGIN_API_VERSION) {
     const versionText =
       typeof raw.apiVersion === 'number' || typeof raw.apiVersion === 'string'
@@ -618,6 +1173,7 @@ export function normalizeStandardPluginManifest(
   const author = extractAuthorText(raw.author);
   const homepage = extractSafeHomepage(raw.homepage);
   const minAppVersion = optionalText(raw.minAppVersion, 'minAppVersion', 32);
+  const extensions = parseMetadataExtensions(raw);
 
   return {
     id,
@@ -629,6 +1185,7 @@ export function normalizeStandardPluginManifest(
     ...(description ? { description } : {}),
     ...(author ? { author } : {}),
     ...(homepage ? { homepage } : {}),
+    ...extensions,
     capabilities,
     ...(minAppVersion ? { minAppVersion } : {}),
     settingsSchema,

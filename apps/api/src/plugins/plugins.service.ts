@@ -10,9 +10,11 @@ import type { PrimitiveConfigValue } from '@/config/settings-schema';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type {
+  IBundledCatalogPlugin,
   IPluginManifest,
   IPluginsCatalog,
 } from '@/core/plugins/plugin-catalog.types';
+import { syncPreinstalledCatalogPlugins } from '@/plugins/catalog/plugin-harness-catalog';
 import type {
   IPluginInstallPreviewResponse,
   IPluginSandboxDocumentResponse,
@@ -73,6 +75,11 @@ export class PluginsService {
     return this.pluginRegistry.discover(pluginsSettings);
   }
 
+  async getBundledCatalog(): Promise<IBundledCatalogPlugin[]> {
+    const catalog = await this.getPluginsCatalog();
+    return catalog.bundledCatalog ?? [];
+  }
+
   async previewPluginInstallFromUrl(
     url: string,
   ): Promise<IPluginInstallPreviewResponse> {
@@ -92,6 +99,26 @@ export class PluginsService {
     );
   }
 
+  async previewPluginInstallFromCatalog(
+    catalogId: string,
+  ): Promise<IPluginInstallPreviewResponse> {
+    const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    return this.pluginInstaller.previewInstallFromCatalog(
+      pluginsSettings,
+      catalogId,
+    );
+  }
+
+  async previewPluginInstallFromLocalDir(
+    localPath: string,
+  ): Promise<IPluginInstallPreviewResponse> {
+    const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    return this.pluginInstaller.previewInstallFromLocalDir(
+      pluginsSettings,
+      localPath,
+    );
+  }
+
   async executePluginInstall(input: {
     previewId: string;
     confirm: boolean;
@@ -101,7 +128,7 @@ export class PluginsService {
     await this.pluginInstaller.executeInstall(
       pluginsSettings,
       input,
-      async (manifest) => {
+      async (manifest, wasPreinstalled) => {
         await this.settingsStore.updatePluginsOverrides((currentPlugins) => {
           const existingEntries = currentPlugins.entries ?? {};
           const existingEntry = existingEntries[manifest.id];
@@ -120,9 +147,11 @@ export class PluginsService {
               ...structuredClone(existingEntries),
               [manifest.id]: {
                 enabled: true,
+                version: manifest.version,
                 source:
                   existingEntry?.source ??
-                  (manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID
+                  (wasPreinstalled ||
+                  manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID
                     ? 'builtin'
                     : 'local'),
                 config: mergedConfig,
@@ -177,30 +206,54 @@ export class PluginsService {
 
   async restoreDefaultPlugins(): Promise<ISettingsSnapshot> {
     const operationId = randomUUID();
+    const initialSettings = await this.settingsStore.getPluginsSettings();
+    const loadedHarness =
+      await this.pluginRegistry.readBundledCatalog(initialSettings);
+    const defaultIds = loadedHarness.packages
+      .filter((pkg) => pkg.defaultPreinstalled)
+      .map((pkg) => pkg.id);
+    if (!defaultIds.includes(DEFAULT_WALLPAPER_PLUGIN_ID)) {
+      defaultIds.push(DEFAULT_WALLPAPER_PLUGIN_ID);
+    }
+
     await this.withMutationGate(() =>
       this.runAuditedMutation(
         {
           operation: 'plugins.restore-defaults',
           operationId,
-          targets: [DEFAULT_WALLPAPER_PLUGIN_ID],
+          targets: defaultIds,
           method: 'restore-defaults',
           risk: { level: 'low', codes: [] },
         },
         async () => {
+          const defaultSet = new Set(defaultIds);
           const targetPlugins = await this.settingsStore.updatePluginsOverrides(
             (currentPlugins) => {
               const nextEntries = currentPlugins.entries
                 ? structuredClone(currentPlugins.entries)
                 : {};
-              const existingDefault = nextEntries[DEFAULT_WALLPAPER_PLUGIN_ID];
-              nextEntries[DEFAULT_WALLPAPER_PLUGIN_ID] = {
-                enabled: true,
-                source: existingDefault?.source ?? 'builtin',
-                config: existingDefault?.config ?? {},
-              };
+              for (const id of defaultIds) {
+                const existingDefault = nextEntries[id];
+                const catalogPkg = loadedHarness.packages.find(
+                  (pkg) => pkg.id === id,
+                );
+                nextEntries[id] = {
+                  enabled: true,
+                  ...(catalogPkg
+                    ? { version: catalogPkg.manifest.version }
+                    : {}),
+                  source: existingDefault?.source ?? 'builtin',
+                  config: {
+                    ...(catalogPkg
+                      ? extractSchemaDefaults(catalogPkg.manifest)
+                      : {}),
+                    ...(existingDefault?.config ?? {}),
+                  },
+                };
+              }
               const nextRemoved = (
                 currentPlugins.removedPreinstalled ?? []
-              ).filter((id) => id !== DEFAULT_WALLPAPER_PLUGIN_ID);
+              ).filter((id) => !defaultSet.has(id));
               return {
                 ...currentPlugins,
                 removedPreinstalled: nextRemoved,
@@ -209,10 +262,25 @@ export class PluginsService {
             },
           );
 
-          await ensurePreinstalledWallpaperPlugin(
-            this.pluginRegistry.resolvePluginsDir(targetPlugins),
-            targetPlugins.removedPreinstalled,
-          );
+          const safeHarness =
+            await this.pluginRegistry.resolveSafeHarnessDir(targetPlugins);
+          if (safeHarness.deniedError !== null) {
+            throw new ValidationException(safeHarness.deniedError);
+          }
+          const pluginsDir =
+            await this.pluginInstaller.resolveSafePluginsRoot(targetPlugins);
+          const syncResult = await syncPreinstalledCatalogPlugins({
+            harnessDir: safeHarness.harnessDir,
+            pluginsDir,
+            removedPreinstalled: targetPlugins.removedPreinstalled,
+          });
+          if (!syncResult.catalogLoaded) {
+            await ensurePreinstalledWallpaperPlugin(
+              pluginsDir,
+              targetPlugins.removedPreinstalled,
+              null,
+            );
+          }
         },
       ),
     );

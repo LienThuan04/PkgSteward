@@ -1,0 +1,31 @@
+{
+  "$schema": "../../schema/plugin-manifest.v1.schema.json",
+  "id": "nordic-frost-theme",
+  "name": "Nordic Frost Theme",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "Cool arctic slate & glacial cyan CSS token preset packaged as an optional CSS theme plugin.",
+  "author": "PkgSteward",
+  "category": "appearance",
+  "ecosystems": ["multi"],
+  "tags": ["theme", "css-tokens", "nordic"],
+  "capabilities": ["theme-preset"],
+  "permissions": ["theme-tokens"],
+  "entry": {
+    "kind": "css-theme",
+    "file": "theme.css"
+  },
+  "settingsSchema": [
+    {
+      "key": "frostTintStrength",
+      "label": "Frost Tint Strength",
+      "type": "number",
+      "defaultValue": 100,
+      "min": 0,
+      "max": 100,
+      "integer": true,
+      "unit": "%",
+      "description": "Controls accent contrast weight when the Nordic Frost CSS theme slot is active."
+    }
+  ]
+}

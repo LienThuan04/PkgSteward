@@ -152,4 +152,224 @@ describe('validatePluginManifest', () => {
       }),
     ).toThrow(/traversal/);
   });
+
+  it('validates multi-ecosystem category, ecosystems, permissions, contributes, and typed settingsSchema constraints', () => {
+    const normalized = normalizeStandardPluginManifest('manifest.json', {
+      id: 'python-ecosystem-kit',
+      name: 'Python Ecosystem Kit',
+      version: '0.1.0',
+      apiVersion: 1,
+      category: 'ecosystem',
+      ecosystems: ['python'],
+      tags: ['python', 'pypi', 'venv'],
+      capabilities: ['project-analyzer', 'cleanup-rule', 'package-ecosystem'],
+      permissions: ['filesystem-read', 'cleanup-targets', 'network-registry'],
+      entry: { kind: 'declarative', file: 'ecosystem.json' },
+      contributes: {
+        projectDetectors: [
+          {
+            ecosystem: 'python',
+            label: 'Python',
+            manifestFiles: ['pyproject.toml', 'requirements.txt'],
+            lockfiles: ['uv.lock', 'poetry.lock'],
+            envDirs: ['.venv', 'venv'],
+          },
+        ],
+        cleanupTargets: [
+          {
+            id: 'python-venv',
+            label: 'Python virtualenvs',
+            folderNames: ['.venv', 'venv'],
+            category: 'dependency_store',
+            ecosystems: ['python'],
+            requiresSignal: true,
+          },
+        ],
+        registries: [
+          {
+            id: 'pypi',
+            label: 'PyPI Index',
+            ecosystem: 'python',
+            defaultUrl: 'https://pypi.org/',
+            settingKey: 'pypiIndexUrl',
+          },
+        ],
+      },
+      settingsSchema: [
+        {
+          key: 'pypiIndexUrl',
+          label: 'PyPI Index URL',
+          type: 'string',
+          format: 'https-url',
+          defaultValue: 'https://pypi.org/simple',
+        },
+        {
+          key: 'accentHex',
+          label: 'Accent Color',
+          type: 'string',
+          format: 'hex-color',
+          defaultValue: '#38bdf8',
+        },
+        {
+          key: 'scanDepth',
+          label: 'Scan Depth',
+          type: 'number',
+          min: 1,
+          max: 5,
+          integer: true,
+          defaultValue: 2,
+        },
+        {
+          key: 'preferredTool',
+          label: 'Preferred Tool',
+          type: 'string',
+          options: [
+            { value: 'uv', label: 'uv' },
+            { value: 'pip', label: 'pip' },
+          ],
+          defaultValue: 'uv',
+        },
+      ],
+    });
+
+    expect(normalized.category).toBe('ecosystem');
+    expect(normalized.ecosystems).toEqual(['python']);
+    expect(normalized.permissions).toEqual([
+      'filesystem-read',
+      'cleanup-targets',
+      'network-registry',
+    ]);
+    expect(normalized.contributes?.registries?.[0]).toEqual({
+      id: 'pypi',
+      label: 'PyPI Index',
+      ecosystem: 'python',
+      defaultUrl: 'https://pypi.org',
+      settingKey: 'pypiIndexUrl',
+    });
+    expect(normalized.settingsSchema).toHaveLength(4);
+
+    // Rejects invalid permission, non-https registry defaultUrl, min > max, non-integer default, and out-of-options default
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-perm',
+        name: 'Bad Perm',
+        version: '1.0.0',
+        capabilities: ['package-ecosystem'],
+        permissions: ['shell-exec'],
+      }),
+    ).toThrow(/Unsupported plugin permission/);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-reg',
+        name: 'Bad Reg',
+        version: '1.0.0',
+        capabilities: ['package-ecosystem'],
+        contributes: {
+          registries: [
+            {
+              id: 'insecure',
+              label: 'Insecure',
+              ecosystem: 'python',
+              defaultUrl: 'http://pypi.org',
+            },
+          ],
+        },
+      }),
+    ).toThrow(/https:\/\//);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-range',
+        name: 'Bad Range',
+        version: '1.0.0',
+        capabilities: ['dashboard-widget'],
+        settingsSchema: [
+          { key: 'n', label: 'N', type: 'number', min: 10, max: 2 },
+        ],
+      }),
+    ).toThrow(/min.*cannot exceed/);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-int',
+        name: 'Bad Int',
+        version: '1.0.0',
+        capabilities: ['dashboard-widget'],
+        settingsSchema: [
+          {
+            key: 'n',
+            label: 'N',
+            type: 'number',
+            integer: true,
+            defaultValue: 1.5,
+          },
+        ],
+      }),
+    ).toThrow(/safe integer/);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-opt',
+        name: 'Bad Opt',
+        version: '1.0.0',
+        capabilities: ['dashboard-widget'],
+        settingsSchema: [
+          {
+            key: 'tool',
+            label: 'Tool',
+            type: 'string',
+            options: [{ value: 'uv', label: 'uv' }],
+            defaultValue: 'pip',
+          },
+        ],
+      }),
+    ).toThrow(/declared options/);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-hex',
+        name: 'Bad Hex',
+        version: '1.0.0',
+        capabilities: ['theme-preset'],
+        settingsSchema: [
+          {
+            key: 'accent',
+            label: 'Accent',
+            type: 'string',
+            format: 'hex-color',
+            defaultValue: 'red',
+          },
+        ],
+      }),
+    ).toThrow(/#RRGGBB/);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-option-url',
+        name: 'Bad Option URL',
+        version: '1.0.0',
+        capabilities: ['package-ecosystem'],
+        settingsSchema: [
+          {
+            key: 'indexUrl',
+            label: 'Index URL',
+            type: 'string',
+            format: 'https-url',
+            options: [{ value: 'http://insecure.example', label: 'Insecure' }],
+          },
+        ],
+      }),
+    ).toThrow(/https:\/\//);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-homepage-creds',
+        name: 'Bad Homepage Creds',
+        version: '1.0.0',
+        homepage: 'https://user:pass@example.com/plugin',
+        capabilities: ['dashboard-widget'],
+      }),
+    ).toThrow(/embedded credentials/);
+  });
 });

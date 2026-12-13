@@ -3,7 +3,9 @@ import type { RiskLevel } from '@/core/risk/interfaces/risk.types';
 
 export type PluginRiskCode =
   | 'PLUGIN_INSTALL_REMOTE'
+  | 'PLUGIN_INSTALL_LOCAL_DIR'
   | 'PLUGIN_SANDBOX_SCRIPT'
+  | 'PLUGIN_HOST_CAPABILITY'
   | 'PLUGIN_OVERWRITE'
   | 'PLUGIN_UNINSTALL';
 
@@ -22,7 +24,7 @@ export interface IPluginInstallPreviewResponse {
   previewId: string;
   action: 'install';
   expiresAt: string;
-  sourceKind: 'file' | 'url';
+  sourceKind: 'file' | 'url' | 'catalog' | 'local-dir';
   sourceLabel: string;
   pluginId: string;
   pluginName: string;

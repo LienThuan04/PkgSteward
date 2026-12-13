@@ -19,6 +19,7 @@ import { RejectPrototypePollutionGuard } from '@/common/guards/reject-prototype-
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
 import {
   PLUGIN_ID_REGEX,
+  type IBundledCatalogPlugin,
   type IPluginsCatalog,
 } from '@/core/plugins/plugin-catalog.types';
 import {
@@ -115,7 +116,7 @@ export class PluginsController {
   @Get()
   @ApiOperation({
     summary:
-      'Discover and validate local plugin manifests (sandboxed-web mode)',
+      'Discover and validate local plugin manifests and bundled catalog entries (sandboxed-web mode)',
   })
   async getPlugins(): Promise<IApiResponse<IPluginsCatalog>> {
     return {
@@ -125,11 +126,24 @@ export class PluginsController {
     };
   }
 
+  @Get('catalog')
+  @ApiOperation({
+    summary:
+      'List bundled first-party catalog plugins from the decoupled workspace harness',
+  })
+  async getBundledCatalog(): Promise<IApiResponse<IBundledCatalogPlugin[]>> {
+    return {
+      statusCode: 200,
+      message: 'Bundled plugin catalog retrieved successfully',
+      data: await this.pluginsService.getBundledCatalog(),
+    };
+  }
+
   @Post('install/preview')
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Preview installing a plugin from an uploaded file (octet-stream or base64) or remote URL',
+      'Preview installing a plugin from an uploaded file, remote URL, bundled catalog ID, or guarded local directory',
   })
   async previewPluginInstall(
     @Req() req: Request,
@@ -143,7 +157,13 @@ export class PluginsController {
         binaryBody,
       );
     } else if (isPlainRecord(req.body)) {
-      const allowedKeys = new Set(['url', 'fileName', 'contentBase64']);
+      const allowedKeys = new Set([
+        'url',
+        'fileName',
+        'contentBase64',
+        'catalogId',
+        'localPath',
+      ]);
       for (const key of Object.getOwnPropertyNames(req.body)) {
         if (!allowedKeys.has(key)) {
           throw new ValidationException(
@@ -154,11 +174,23 @@ export class PluginsController {
       const hasUrl = req.body.url !== undefined;
       const hasFile =
         req.body.fileName !== undefined || req.body.contentBase64 !== undefined;
-      if (hasUrl && hasFile) {
+      const hasCatalog = req.body.catalogId !== undefined;
+      const hasLocalPath = req.body.localPath !== undefined;
+
+      const selectedModes = [hasUrl, hasFile, hasCatalog, hasLocalPath].filter(
+        Boolean,
+      ).length;
+      if (selectedModes === 0) {
         throw new ValidationException(
-          'Provide either "url" or "fileName"+"contentBase64", not both',
+          'Plugin install preview requires url, fileName+contentBase64, catalogId, or localPath',
         );
       }
+      if (selectedModes > 1) {
+        throw new ValidationException(
+          'Provide only one source mode: "url", "fileName"+"contentBase64", "catalogId", or "localPath"',
+        );
+      }
+
       if (hasUrl) {
         if (typeof req.body.url !== 'string' || req.body.url.length > 2048) {
           throw new ValidationException(
@@ -186,9 +218,30 @@ export class PluginsController {
           req.body.fileName,
           buffer,
         );
+      } else if (hasCatalog) {
+        if (
+          typeof req.body.catalogId !== 'string' ||
+          !PLUGIN_ID_REGEX.test(req.body.catalogId.trim())
+        ) {
+          throw new ValidationException(
+            '"catalogId" must be a valid plugin identifier',
+          );
+        }
+        preview = await this.pluginsService.previewPluginInstallFromCatalog(
+          req.body.catalogId.trim(),
+        );
       } else {
-        throw new ValidationException(
-          'Plugin install preview requires a URL or uploaded plugin package',
+        if (
+          typeof req.body.localPath !== 'string' ||
+          !req.body.localPath.trim() ||
+          req.body.localPath.length > 1024
+        ) {
+          throw new ValidationException(
+            '"localPath" must be a non-empty string <= 1024 characters',
+          );
+        }
+        preview = await this.pluginsService.previewPluginInstallFromLocalDir(
+          req.body.localPath,
         );
       }
     } else {
