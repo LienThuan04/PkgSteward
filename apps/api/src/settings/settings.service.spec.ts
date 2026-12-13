@@ -780,7 +780,12 @@ describe('SettingsService', () => {
 
     await expect(
       f.service.previewUpdate({
-        plugins: { harnessDirectory: 'C:\\Windows\\Plugins' },
+        plugins: {
+          harnessDirectory:
+            process.platform === 'win32'
+              ? 'C:\\Windows\\Plugins'
+              : '/etc/windows-protected',
+        },
       }),
     ).rejects.toThrow(ValidationException);
 

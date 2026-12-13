@@ -107,10 +107,11 @@ export const isPathStrictlyInside = (
 
 export async function collectPluginDirectoryFiles(
   dirReal: string,
-  platform: PathPlatform,
+  platform: PathPlatform = toPathPlatform(),
   maxFiles = DEFAULT_PLUGINS_HARNESS_CONFIG.maxLocalDirectoryFiles,
 ): Promise<{ files: IExtractedArchiveFile[]; totalBytes: number }> {
-  const rootComparable = toComparable(dirReal, platform);
+  const canonicalRoot = await realpath(dirReal);
+  const rootComparable = toComparable(canonicalRoot, platform);
   const files: IExtractedArchiveFile[] = [];
   let totalBytes = 0;
 
@@ -174,7 +175,7 @@ export async function collectPluginDirectoryFiles(
     }
   };
 
-  await walk(dirReal, '');
+  await walk(canonicalRoot, '');
   return { files, totalBytes };
 }
 

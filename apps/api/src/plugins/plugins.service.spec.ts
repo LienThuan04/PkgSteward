@@ -1,6 +1,12 @@
 import 'reflect-metadata';
 import { ConfigService } from '@nestjs/config';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -122,7 +128,7 @@ describe('PluginsService & PluginsModule', () => {
   };
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'pkgsteward-plugins-svc-'));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'pkgsteward-plugins-svc-')));
   });
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));

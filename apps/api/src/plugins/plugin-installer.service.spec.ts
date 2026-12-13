@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -35,7 +36,11 @@ import {
   ValidationException,
 } from '@/common/exceptions/app.exception';
 import { ConfigService } from '@nestjs/config';
-import type { PathPlatform } from '@/common/utils/path.util';
+import {
+  toComparable,
+  toPathPlatform,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import { createDefaultEndpointsSettings } from '@/config/external-endpoints';
 import type { AppPathsService } from '@/core/app-paths/app-paths.service';
 import type { AuditLogService } from '@/core/audit-log/audit-log.service';
@@ -1533,9 +1538,11 @@ describe('PluginInstallerService', () => {
     const lstatMock = fsPromises.lstat as jest.MockedFunction<
       typeof fsPromises.lstat
     >;
-    const ecoPath = join(localPluginDir, 'ecosystem.json');
+    const platform = toPathPlatform();
+    const ecoReal = realpathSync(join(localPluginDir, 'ecosystem.json'));
+    const ecoCmp = toComparable(ecoReal, platform);
     lstatMock.mockImplementation(async (p, ...rest) => {
-      if (String(p) === ecoPath) {
+      if (toComparable(String(p), platform) === ecoCmp) {
         return {
           isSymbolicLink: () => true,
           isFile: () => false,

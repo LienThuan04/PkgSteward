@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -10,6 +11,7 @@ import * as fsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ValidationException } from '@/common/exceptions/app.exception';
+import { toComparable, toPathPlatform } from '@/common/utils/path.util';
 import {
   collectPluginDirectoryFiles,
   loadBundledHarnessCatalog,
@@ -31,7 +33,7 @@ describe('plugin-harness-catalog', () => {
   const workspaceHarnessDir = resolve(__dirname, '../../../../plugins');
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'pkgsteward-harness-cat-'));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'pkgsteward-harness-cat-')));
   });
 
   afterEach(() => {
@@ -195,14 +197,15 @@ describe('plugin-harness-catalog', () => {
     writeFileSync(join(pkgDir, 'manifest.json'), '{"id":"a"}', 'utf8');
     writeFileSync(join(pkgDir, 'assets', 'style.css'), 'body{}', 'utf8');
 
-    const collected = await collectPluginDirectoryFiles(pkgDir, 'win32');
+    const platform = toPathPlatform();
+    const collected = await collectPluginDirectoryFiles(pkgDir, platform);
     expect(collected.files.map((f) => f.relativePath)).toEqual([
       'assets/style.css',
       'manifest.json',
     ]);
 
     await expect(
-      collectPluginDirectoryFiles(pkgDir, 'win32', 1),
+      collectPluginDirectoryFiles(pkgDir, platform, 1),
     ).rejects.toThrow(ValidationException);
 
     const actual =
@@ -210,9 +213,10 @@ describe('plugin-harness-catalog', () => {
     const lstatMock = fsPromises.lstat as jest.MockedFunction<
       typeof fsPromises.lstat
     >;
-    const cssPath = join(pkgDir, 'assets', 'style.css');
+    const cssPath = realpathSync(join(pkgDir, 'assets', 'style.css'));
+    const cssCmp = toComparable(cssPath, platform);
     lstatMock.mockImplementation(async (p, ...rest) => {
-      if (String(p) === cssPath) {
+      if (toComparable(String(p), platform) === cssCmp) {
         return {
           isSymbolicLink: () => true,
           isFile: () => false,
@@ -221,7 +225,7 @@ describe('plugin-harness-catalog', () => {
       }
       return actual.lstat(p, ...rest);
     });
-    await expect(collectPluginDirectoryFiles(pkgDir, 'win32')).rejects.toThrow(
+    await expect(collectPluginDirectoryFiles(pkgDir, platform)).rejects.toThrow(
       ValidationException,
     );
   });
