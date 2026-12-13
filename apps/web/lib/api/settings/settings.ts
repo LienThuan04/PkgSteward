@@ -4,6 +4,7 @@ import { apiFetchEnvelope } from "../client.ts"
 import { pluginSandboxDocumentPath, settingsPaths } from "./settings-paths.ts"
 import type { ApiResponse } from "@/lib/api/types"
 import type {
+  BundledCatalogPlugin,
   PluginInstallPreviewResponse,
   PluginsCatalog,
   PluginSandboxDocumentResponse,
@@ -74,10 +75,21 @@ export function getPluginsCatalog(signal?: AbortSignal): Promise<ApiResponse<Plu
   return apiFetchEnvelope<PluginsCatalog>(settingsPaths.plugins, { method: "GET", signal })
 }
 
+export function getBundledPluginsCatalog(
+  signal?: AbortSignal
+): Promise<ApiResponse<BundledCatalogPlugin[]>> {
+  return apiFetchEnvelope<BundledCatalogPlugin[]>(settingsPaths.pluginsCatalog, {
+    method: "GET",
+    signal,
+  })
+}
+
 export function previewPluginInstallJson(input: {
   url?: string
   fileName?: string
   contentBase64?: string
+  catalogId?: string
+  localPath?: string
 }): Promise<ApiResponse<PluginInstallPreviewResponse>> {
   return apiFetchEnvelope<PluginInstallPreviewResponse>(
     settingsPaths.pluginsInstallPreview,

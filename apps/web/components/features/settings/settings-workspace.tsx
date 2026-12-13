@@ -41,7 +41,9 @@ import {
   executeBrowserSettingsImport,
   executeBrowserSettingsReset,
   executeBrowserSettingsUpdate,
+  previewBrowserPluginInstallCatalog,
   previewBrowserPluginInstallFile,
+  previewBrowserPluginInstallLocalDir,
   previewBrowserPluginInstallUrl,
   previewBrowserPluginUninstall,
   previewBrowserSettingsImport,
@@ -330,6 +332,18 @@ export function SettingsWorkspace({
             onUpdatePreferences={updatePreferences}
             onPreviewUpdate={(patch: PrivilegedSettingsPatch) =>
               runPreview(() => previewBrowserSettingsUpdate(patch))
+            }
+            onPreviewInstallCatalog={(catalogId) =>
+              runPluginPreview(async () => ({
+                kind: "install",
+                data: await previewBrowserPluginInstallCatalog(catalogId),
+              }))
+            }
+            onPreviewInstallLocalDir={(localPath) =>
+              runPluginPreview(async () => ({
+                kind: "install",
+                data: await previewBrowserPluginInstallLocalDir(localPath),
+              }))
             }
             onPreviewInstallUrl={(url) =>
               runPluginPreview(async () => ({

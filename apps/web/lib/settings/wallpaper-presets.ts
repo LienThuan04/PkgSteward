@@ -1,4 +1,4 @@
-import type { PrimitiveConfigValue, SettingsSnapshot } from "./types.ts"
+import type { DiscoveredPlugin, PrimitiveConfigValue, SettingsSnapshot } from "./types.ts"
 
 export const DEFAULT_WALLPAPER_PLUGIN_ID = "wallpaper-engine"
 export const DEFAULT_WALLPAPER_BLUR_PX = 0
@@ -172,6 +172,23 @@ export function resolvedWallpaperEquals(a: ResolvedWallpaper, b: ResolvedWallpap
   return true
 }
 
+export function findInteractiveWallpaperPlugin(
+  discovered: readonly DiscoveredPlugin[]
+): DiscoveredPlugin | null {
+  const candidates = discovered.filter(
+    (plugin) =>
+      plugin.capabilities.includes("live-wallpaper") &&
+      (plugin.entry.kind === "builtin-wallpaper" ||
+        plugin.settingsSchema.some((field) => field.key === "mode"))
+  )
+  if (candidates.length === 0) return null
+  return (
+    candidates.find((plugin) => plugin.preinstalled) ??
+    candidates.find((plugin) => plugin.enabled) ??
+    candidates[0]
+  )
+}
+
 export function resolveActiveWallpaper(snapshot: SettingsSnapshot | null): ResolvedWallpaper {
   if (
     !snapshot ||
@@ -183,10 +200,11 @@ export function resolveActiveWallpaper(snapshot: SettingsSnapshot | null): Resol
 
   const discovered = snapshot.plugins.discovered
   const entries = snapshot.document.plugins.entries
+  const interactive = findInteractiveWallpaperPlugin(discovered)
 
   // 1. Prefer enabled external live-wallpaper plugins (web-sandbox, media-image, media-video)
   for (const plugin of discovered) {
-    if (plugin.id === DEFAULT_WALLPAPER_PLUGIN_ID) continue
+    if (interactive && plugin.id === interactive.id) continue
     const isEnabled = entries[plugin.id]?.enabled ?? plugin.enabled
     if (!isEnabled || !plugin.capabilities.includes("live-wallpaper")) continue
 
@@ -220,19 +238,18 @@ export function resolveActiveWallpaper(snapshot: SettingsSnapshot | null): Resol
     }
   }
 
-  // 2. Fall back to pre-installed Live Wallpaper Engine plugin when installed & enabled
-  const builtin = discovered.find((plugin) => plugin.id === DEFAULT_WALLPAPER_PLUGIN_ID)
-  if (!builtin) {
+  // 2. Fall back to configurable interactive Live Wallpaper plugin when installed & enabled
+  if (!interactive) {
     return { active: false }
   }
-  const builtinEnabled = entries[DEFAULT_WALLPAPER_PLUGIN_ID]?.enabled ?? builtin.enabled
-  if (!builtinEnabled) {
+  const interactiveEnabled = entries[interactive.id]?.enabled ?? interactive.enabled
+  if (!interactiveEnabled) {
     return { active: false }
   }
 
   const cfg: Record<string, PrimitiveConfigValue> = {
-    ...builtin.config,
-    ...(entries[DEFAULT_WALLPAPER_PLUGIN_ID]?.config ?? {}),
+    ...interactive.config,
+    ...(entries[interactive.id]?.config ?? {}),
   }
   const mode = typeof cfg.mode === "string" ? cfg.mode.trim().toLowerCase() : "off"
   if (mode === "off" || mode === "") {
@@ -243,7 +260,7 @@ export function resolveActiveWallpaper(snapshot: SettingsSnapshot | null): Resol
   if (mode === "aurora" || mode === "particles" || mode === "waves" || mode === "matrix" || mode === "mesh") {
     return {
       active: true,
-      sourcePluginId: builtin.id,
+      sourcePluginId: interactive.id,
       kind: "builtin-canvas",
       builtinPreset: mode,
       ...tuning,
@@ -255,13 +272,13 @@ export function resolveActiveWallpaper(snapshot: SettingsSnapshot | null): Resol
     const asset = typeof cfg.mediaAsset === "string" ? cfg.mediaAsset : ""
     const url = typeof cfg.mediaUrl === "string" ? cfg.mediaUrl : ""
     const preferredSource = resolveWallpaperMediaSource(cfg)
-    const src = isAllowedMediaRef(builtin.id, asset, url, preferredSource)
+    const src = isAllowedMediaRef(interactive.id, asset, url, preferredSource)
     if (!src) return { active: false }
     const kind =
       preferredSource === "url" ? inferMediaKindFromUrl(src) : inferMediaKindFromAsset(asset)
     return {
       active: true,
-      sourcePluginId: builtin.id,
+      sourcePluginId: interactive.id,
       kind,
       mediaUrl: src,
       mediaSource: preferredSource,

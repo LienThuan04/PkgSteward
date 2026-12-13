@@ -19,6 +19,7 @@ import {
   validateEndpointsDraftFields,
   validateMaxDepthInput,
   validatePluginConfigDraft,
+  validatePluginLocalDirInput,
   validatePluginDirectoryInput,
   validatePluginInstallUrlInput,
   validateScanRootInput,
@@ -144,18 +145,104 @@ test("plugin validators validate install URLs, directories, registries, and sche
   assert.equal(validateTrustedRegistriesInput("https://registry.npmjs.org, http://localhost:4873"), null)
   assert.equal(validateTrustedRegistriesInput("http://evil.example.com"), "PLUGIN_REGISTRIES_ORIGIN")
 
+  assert.equal(validatePluginLocalDirInput(""), "PLUGIN_LOCAL_DIR_REQUIRED")
+  assert.equal(validatePluginLocalDirInput("../evil"), "PLUGIN_DIR_TRAVERSAL")
+  assert.equal(validatePluginLocalDirInput("relative/plugin"), "PLUGIN_DIR_ABSOLUTE")
+  assert.equal(validatePluginLocalDirInput("D:\\Plugins\\my-plugin"), null)
+
   const configErrors = validatePluginConfigDraft(
     [
-      { key: "blurPx", label: "Blur", type: "number", defaultValue: 8, unit: "px" },
-      { key: "mediaUrl", label: "URL", type: "string", defaultValue: "" },
+      {
+        key: "blurPx",
+        label: "Blur",
+        type: "number",
+        defaultValue: 8,
+        min: 0,
+        max: 40,
+        integer: true,
+        unit: "px",
+      },
+      {
+        key: "steps",
+        label: "Steps",
+        type: "number",
+        defaultValue: 2,
+        integer: true,
+      },
+      {
+        key: "mode",
+        label: "Mode",
+        type: "string",
+        defaultValue: "aurora",
+        options: [
+          { value: "aurora", label: "Aurora" },
+          { value: "off", label: "Off" },
+        ],
+      },
+      {
+        key: "mediaUrl",
+        label: "URL",
+        type: "string",
+        defaultValue: "",
+        format: "https-url",
+      },
+      {
+        key: "tintHex",
+        label: "Tint",
+        type: "string",
+        defaultValue: "#0ea5e9",
+        format: "hex-color",
+      },
+      {
+        key: "toolPath",
+        label: "Tool Path",
+        type: "string",
+        defaultValue: "",
+        format: "path",
+      },
     ],
-    { blurPx: "99", mediaUrl: "http://insecure.example.com/bg.mp4" },
-    "wallpaper-engine"
+    {
+      blurPx: "99",
+      steps: "1.5",
+      mode: "invalid-mode",
+      mediaUrl: "http://insecure.example.com/bg.mp4",
+      tintHex: "not-hex",
+      toolPath: "../escape",
+    }
   )
   assert.deepEqual(configErrors, {
-    blurPx: "WALLPAPER_BLUR_RANGE",
-    mediaUrl: "WALLPAPER_URL_HTTPS",
+    blurPx: "PLUGIN_CONFIG_RANGE",
+    steps: "PLUGIN_CONFIG_INTEGER",
+    mode: "PLUGIN_CONFIG_OPTION",
+    mediaUrl: "PLUGIN_CONFIG_HTTPS_URL",
+    tintHex: "PLUGIN_CONFIG_HEX_COLOR",
+    toolPath: "PLUGIN_DIR_TRAVERSAL",
   })
+
+  const validConfigErrors = validatePluginConfigDraft(
+    [
+      { key: "blurPx", label: "Blur", type: "number", defaultValue: 8, min: 0, max: 40, integer: true },
+      { key: "pypi", label: "PyPI", type: "string", defaultValue: "https://pypi.org", format: "https-url" },
+      { key: "tint", label: "Tint", type: "string", defaultValue: "#38bdf8", format: "hex-color" },
+      {
+        key: "manager",
+        label: "Manager",
+        type: "string",
+        defaultValue: "auto",
+        options: [
+          { value: "auto", label: "Auto" },
+          { value: "uv", label: "uv" },
+        ],
+      },
+    ],
+    {
+      blurPx: "12",
+      pypi: "https://pypi.org/simple",
+      tint: "#38bdf8",
+      manager: "uv",
+    }
+  )
+  assert.deepEqual(validConfigErrors, {})
 })
 
 test("validateBackupImportText and parseImportSettingsJson reject unsafe, oversized, or malformed JSON", () => {

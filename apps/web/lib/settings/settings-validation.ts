@@ -79,9 +79,15 @@ export type PluginValidationCode =
   | "PLUGIN_URL_INVALID"
   | "PLUGIN_DIR_TRAVERSAL"
   | "PLUGIN_DIR_ABSOLUTE"
+  | "PLUGIN_LOCAL_DIR_REQUIRED"
   | "PLUGIN_REGISTRIES_MAX"
   | "PLUGIN_REGISTRIES_ORIGIN"
   | "PLUGIN_CONFIG_NUMBER"
+  | "PLUGIN_CONFIG_INTEGER"
+  | "PLUGIN_CONFIG_RANGE"
+  | "PLUGIN_CONFIG_OPTION"
+  | "PLUGIN_CONFIG_HTTPS_URL"
+  | "PLUGIN_CONFIG_HEX_COLOR"
   | "PLUGIN_CONFIG_STRING_TOO_LONG"
 
 export type BackupValidationCode =
@@ -480,6 +486,12 @@ export function validatePluginDirectoryInput(raw: string): PluginValidationCode 
   return isAbsolutePathInput(trimmed) ? null : "PLUGIN_DIR_ABSOLUTE"
 }
 
+export function validatePluginLocalDirInput(raw: string): PluginValidationCode | null {
+  const trimmed = raw.trim()
+  if (trimmed === "") return "PLUGIN_LOCAL_DIR_REQUIRED"
+  return validatePluginDirectoryInput(trimmed)
+}
+
 export function validateTrustedRegistriesInput(raw: string): PluginValidationCode | null {
   const tokens = raw
     .split(",")
@@ -500,9 +512,8 @@ export function validateTrustedRegistriesInput(raw: string): PluginValidationCod
 
 export function validatePluginConfigField(
   field: PluginSettingFieldSchema,
-  rawValue: string | boolean | PrimitiveConfigValue | undefined,
-  pluginId?: string
-): PluginValidationCode | WallpaperValidationCode | null {
+  rawValue: string | boolean | PrimitiveConfigValue | undefined
+): PluginValidationCode | null {
   if (field.type === "boolean") return null
   if (field.type === "number") {
     const rawText = rawValue === null || rawValue === undefined ? "" : String(rawValue).trim()
@@ -511,59 +522,56 @@ export function validatePluginConfigField(
     }
     const num = Number(rawText)
     if (!Number.isFinite(num)) return "PLUGIN_CONFIG_NUMBER"
-    if (pluginId === "wallpaper-engine") {
-      if (field.key === "blurPx") {
-        return validateSafeIntegerRange(
-          rawText,
-          WALLPAPER_BOUNDS.blurPx.min,
-          WALLPAPER_BOUNDS.blurPx.max,
-          "WALLPAPER_BLUR_RANGE"
-        )
-      }
-      if (field.key === "dimOpacity") {
-        return validateSafeIntegerRange(
-          rawText,
-          WALLPAPER_BOUNDS.dimOpacity.min,
-          WALLPAPER_BOUNDS.dimOpacity.max,
-          "WALLPAPER_DIM_RANGE"
-        )
-      }
-      if (field.key === "surfaceOpacity") {
-        return validateSafeIntegerRange(
-          rawText,
-          WALLPAPER_BOUNDS.surfaceOpacity.min,
-          WALLPAPER_BOUNDS.surfaceOpacity.max,
-          "WALLPAPER_SURFACE_RANGE"
-        )
-      }
-      if (field.key === "speed") {
-        return validateSafeIntegerRange(
-          rawText,
-          WALLPAPER_BOUNDS.speed.min,
-          WALLPAPER_BOUNDS.speed.max,
-          "WALLPAPER_SPEED_RANGE"
-        )
-      }
+    if (field.integer && !Number.isSafeInteger(num)) {
+      return "PLUGIN_CONFIG_INTEGER"
+    }
+    if (
+      (field.min !== undefined && num < field.min) ||
+      (field.max !== undefined && num > field.max)
+    ) {
+      return "PLUGIN_CONFIG_RANGE"
+    }
+    if (
+      field.options &&
+      field.options.length > 0 &&
+      !field.options.some((opt) => Number(opt.value) === num)
+    ) {
+      return "PLUGIN_CONFIG_OPTION"
     }
     return null
   }
 
   const textVal = rawValue === null || rawValue === undefined ? "" : String(rawValue)
   if (textVal.length > MAX_CONFIG_STRING_LENGTH) return "PLUGIN_CONFIG_STRING_TOO_LONG"
-  if (pluginId === "wallpaper-engine" && field.key === "mediaUrl") {
-    return validateWallpaperMediaUrl(textVal)
+  if (
+    field.options &&
+    field.options.length > 0 &&
+    !field.options.some((opt) => String(opt.value) === textVal)
+  ) {
+    return "PLUGIN_CONFIG_OPTION"
+  }
+  const trimmed = textVal.trim()
+  if (trimmed !== "") {
+    if (field.format === "https-url" && validateWallpaperMediaUrl(trimmed) !== null) {
+      return "PLUGIN_CONFIG_HTTPS_URL"
+    }
+    if (field.format === "hex-color" && !HEX_COLOR_REGEX.test(trimmed)) {
+      return "PLUGIN_CONFIG_HEX_COLOR"
+    }
+    if (field.format === "path" && (trimmed.includes("\0") || hasPathTraversal(trimmed))) {
+      return "PLUGIN_DIR_TRAVERSAL"
+    }
   }
   return null
 }
 
 export function validatePluginConfigDraft(
   schema: readonly PluginSettingFieldSchema[],
-  draft: Record<string, string | boolean | PrimitiveConfigValue | undefined>,
-  pluginId?: string
-): Record<string, PluginValidationCode | WallpaperValidationCode> {
-  const errors: Record<string, PluginValidationCode | WallpaperValidationCode> = {}
+  draft: Record<string, string | boolean | PrimitiveConfigValue | undefined>
+): Record<string, PluginValidationCode> {
+  const errors: Record<string, PluginValidationCode> = {}
   for (const field of schema) {
-    const err = validatePluginConfigField(field, draft[field.key], pluginId)
+    const err = validatePluginConfigField(field, draft[field.key])
     if (err) errors[field.key] = err
   }
   return errors
