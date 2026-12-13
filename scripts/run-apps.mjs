@@ -6,10 +6,11 @@
 // apps are ready.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import { buildInstallArgs, buildRunArgs, resolvePackageManagerContext } from './package-manager.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -32,18 +33,18 @@ const task = tasks[taskName];
 
 // Every supported package manager sets these for scripts:
 // npm_config_user_agent = "<name>/<version> ..." and npm_execpath = the CLI file that is running.
-const manager = (process.env.npm_config_user_agent ?? '').split('/')[0];
-const cli = process.env.npm_execpath;
-if (!['npm', 'pnpm', 'yarn'].includes(manager) || !cli) {
-  console.error(`[run-apps] Run "npm run ${taskName}", "pnpm ${taskName}" or "yarn ${taskName}" at the repository root.`);
+const context = resolvePackageManagerContext({
+  scriptLabel: 'run-apps',
+  commandForManager: (pm) => (pm === 'npm' ? `npm run ${taskName}` : `${pm} ${taskName}`),
+});
+if (!context.ok) {
+  console.error(context.message);
   process.exit(1);
 }
 
-// Call the same CLI without a shell: a JavaScript entry runs on the current Node binary.
-const isScript = ['.js', '.cjs', '.mjs'].includes(extname(cli).toLowerCase());
-const command = isScript ? process.execPath : cli;
-const installArgs = isScript ? [cli, 'install'] : ['install'];
-const runArgs = (script) => (isScript ? [cli, 'run', script] : ['run', script]);
+const { manager, cli, isScript, command } = context;
+const installArgs = buildInstallArgs(manager, isScript, cli);
+const runArgs = (script) => buildRunArgs(script, isScript, cli);
 
 function ensureProductionBuilds() {
   const expected = ['apps/api/dist/main.js', 'apps/web/.next/BUILD_ID'];
