@@ -37,16 +37,25 @@ pnpm install
 pnpm dev
 ```
 
+Standalone `postinstall`, `dev`, `build`, `start`, `start:dev`, `start:debug`, and `start:prod` run through
+`scripts/run-api.mjs`. In interactive terminals, they render PkgSteward's branded console UI (hero header,
+`API ▕` stream prefix, step status, and a live summary card with clickable loopback API and Swagger links).
+In CI, non-TTY streams, `NO_COLOR`, or when invoked via the root launcher (`PKGSTEWARD_ROOT_MANAGED=1`),
+they stay transparent without extra framing. Set `PKGSTEWARD_CONSOLE_UI=plain` or `branded` to override detection.
+
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Start in watch mode (`nest start --watch`) |
+| `pnpm dev` / `pnpm start:dev` | Start in watch mode (`nest start --watch` via `scripts/run-api.mjs`) |
+| `pnpm start` / `pnpm start:debug` | Start once / start with debugger attached (`scripts/run-api.mjs`) |
+| `pnpm build` | Compile to `dist/` (`scripts/run-api.mjs`) |
+| `pnpm start:prod` | Run the compiled `dist/main.js` build (`scripts/run-api.mjs`) |
 | `pnpm lint` | ESLint (with `--fix`) |
 | `pnpm typecheck` | Check TypeScript in the backend and its test fixtures without emitting files |
-| `pnpm build` | Compile to `dist/` |
-| `pnpm start:prod` | Run the compiled build |
 | `pnpm test` / `pnpm test:e2e` | Unit / end-to-end tests |
+
+At the repository root, `pnpm test:scripts` also runs `apps/api/scripts/run-api.test.mjs`.
 
 ## Main environment variables
 
@@ -64,6 +73,11 @@ Full list in `.env.example`.
 | `SCAN_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop a scan after that long |
 | `PKGSTEWARD_DATA_DIR` | (empty) | Folder for runtime data (logs, cache, `settings.json`): explicit absolute path (or relative in dev checkout/portable mode), else `PkgStewardLog` in a `.git` checkout or portable mode (`PORTABLE_EXECUTABLE_DIR` / `portable.flag`), else the OS user data folder (`%LOCALAPPDATA%\PkgSteward` on Windows, `~/Library/Application Support/PkgSteward` on macOS, `$XDG_DATA_HOME/PkgSteward` or `~/.local/share/PkgSteward` on Linux). Reports a clear error if the resolved folder is not writable |
 | `NPM_COMMAND_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop an npm or pnpm command after that long |
+| `PKGSTEWARD_CONSOLE_UI` | (auto) | `branded` or `plain` for standalone `scripts/run-api.mjs` CLI output; interactive TTY defaults to `branded`, while CI, non-TTY, `NO_COLOR`, and root-managed launches (`PKGSTEWARD_ROOT_MANAGED=1`) stay `plain` / transparent |
+
+Optional third-party endpoint overrides (`NPM_REGISTRY_URL`, `YARN_REGISTRY_URL`, `NPM_WEB_HOSTS`,
+`GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`) default to `src/config/external-endpoints.config.json`
+and can also be edited hot-reload under **Settings → Advanced** with preview and confirmation.
 
 See [Settings API](#settings-api) for the persisted format and how settings override environment variables.
 
@@ -76,12 +90,13 @@ browser (for example, `http://localhost:24680`). Update the frontend's `API_BASE
 
 ## Settings API
 
-`settings.json` lives in the runtime data folder. Settings saved by the app use `schemaVersion: 1`, with sections such as `runtime`, `server`, `appearance`, `behavior`, and `plugins`. Legacy flat files using environment variable names are still accepted. Settings override environment variables, which override defaults. Set `PKGSTEWARD_DATA_DIR` through the environment: the app resolves the data folder before reading settings.
+`settings.json` lives in the runtime data folder. Settings saved by the app use `schemaVersion: 1`, with sections such as `runtime`, `server`, `endpoints`, `appearance`, `behavior`, and `plugins`. Legacy flat files using environment variable names are still accepted. Settings override environment variables, which override defaults. Set `PKGSTEWARD_DATA_DIR` through the environment: the app resolves the data folder before reading settings.
 
 - `GET /settings` returns effective values, configuration sources, and server fields requiring a restart.
-- `PATCH /settings/preferences` saves appearance and behavior without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to runtime or server fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
-- Runtime settings such as scan roots, depth, and timeouts apply without restarting. Changes to the listen address, port, and other server fields take effect after restarting the API.
-- `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset have separate preview and confirmation steps. Plugin installation and removal also require preview and confirmation; the API does not run plugin lifecycle scripts or load plugin code into the backend process.
+- `PATCH /settings/preferences` saves appearance and behavior without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to runtime, server, or external endpoint fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
+- Runtime settings and third-party endpoint overrides apply without restarting. Changes to the listen address, port, and other server fields take effect after restarting the API.
+- `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset have separate preview and confirmation steps.
+- `GET /settings/plugins/catalog` lists packages from the configured bundled plugin harness directory (`apps/plugins/`); plugin installation (catalog, local folder, archive, or remote) and removal also require preview and confirmation, and the API never runs plugin lifecycle scripts or loads plugin code into the backend process.
 
 Paths above are relative to the API prefix (default `/api/v1`).
 

@@ -12,7 +12,7 @@
     "plugin": "node apps/plugins/cli/index.mjs",
     "plugins:setup": "node apps/plugins/cli/index.mjs setup",
     "test:plugins": "node --test \"apps/plugins/__tests__/*.test.mjs\"",
-    "test:scripts": "node --test \"scripts/*.test.mjs\""
+    "test:scripts": "node --test \"scripts/*.test.mjs\" \"apps/api/scripts/*.test.mjs\""
   },
   "engines": {
     "node": ">=22.18"

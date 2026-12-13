@@ -28,3 +28,5 @@ pnpm plugin doctor
 ```
 
 When the PkgSteward API server is running locally, pass `--api-url http://127.0.0.1:24681/api/v1` (or set `PKGSTEWARD_API_URL`) so installs/uninstalls run through the backend preview/confirm flow and `MutationGate`.
+
+Both `pnpm plugins:setup` and `pnpm plugin` render PkgSteward's `[ PLUGINS ]` branded console UI in interactive terminals and fall back to plain output in CI, `NO_COLOR`, non-TTY streams, or when `PKGSTEWARD_CONSOLE_UI=plain` is set. Commands invoked with `--json` always emit pure JSON.

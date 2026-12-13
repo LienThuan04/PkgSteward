@@ -1,0 +1,449 @@
+#!/usr/bin/env node
+// Wraps @pkgsteward/api CLI scripts (`dev`, `build`, `start`, `start:prod`, `postinstall`) with
+// PkgSteward Branded Console UI when run standalone inside apps/api, while staying 100% transparent
+// when managed by the root launcher (`PKGSTEWARD_ROOT_MANAGED=1`) or in plain/CI terminals.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
+
+const scriptsDir = dirname(fileURLToPath(import.meta.url));
+const apiDirectory = join(scriptsDir, '..');
+const repoRoot = join(apiDirectory, '..', '..');
+
+const MODES = {
+  build: {
+    kind: 'build',
+    badge: 'BUILD',
+    subtitle: 'Backend API Build',
+    deriveSwaggerFallback: false,
+  },
+  dev: {
+    kind: 'service',
+    badge: 'DEV',
+    subtitle: 'Backend API (Development)',
+    nestArgs: ['start', '--watch'],
+    deriveSwaggerFallback: true,
+  },
+  start: {
+    kind: 'service',
+    badge: 'DEV',
+    subtitle: 'Backend API',
+    nestArgs: ['start'],
+    deriveSwaggerFallback: true,
+  },
+  'start:dev': {
+    kind: 'service',
+    badge: 'DEV',
+    subtitle: 'Backend API (Development)',
+    nestArgs: ['start', '--watch'],
+    deriveSwaggerFallback: true,
+  },
+  'start:debug': {
+    kind: 'service',
+    badge: 'DEV',
+    subtitle: 'Backend API (Debug)',
+    nestArgs: ['start', '--debug', '--watch'],
+    deriveSwaggerFallback: true,
+  },
+  'start:prod': {
+    kind: 'prod',
+    badge: 'PROD',
+    subtitle: 'Backend API (Production)',
+    deriveSwaggerFallback: false,
+  },
+  postinstall: {
+    kind: 'postinstall',
+    badge: 'SETUP',
+    subtitle: 'Backend API Bootstrap',
+    deriveSwaggerFallback: false,
+  },
+};
+
+const mode = process.argv[2];
+const extraArgs = process.argv.slice(3);
+
+if (!Object.hasOwn(MODES, mode)) {
+  console.error(
+    `[run-api] Mode must be one of: ${Object.keys(MODES).join(', ')} (got ${JSON.stringify(mode)}).`,
+  );
+  process.exit(1);
+}
+
+const spec = MODES[mode];
+const require = createRequire(import.meta.url);
+
+let targetArgs;
+if (spec.kind === 'prod') {
+  const distMain = join(apiDirectory, 'dist', 'main.js');
+  if (!existsSync(distMain)) {
+    console.error('[run-api] Missing apps/api/dist/main.js. Run "pnpm build" inside apps/api first.');
+    process.exit(1);
+  }
+  targetArgs = [distMain, ...extraArgs];
+} else if (spec.kind === 'build') {
+  targetArgs = [resolveNestCli(), 'build', ...extraArgs];
+} else if (spec.kind === 'service') {
+  targetArgs = [resolveNestCli(), ...spec.nestArgs, ...extraArgs];
+}
+
+const isRootManaged = process.env.PKGSTEWARD_ROOT_MANAGED === '1';
+const ui = isRootManaged ? null : await loadOptional('../../../scripts/console-ui.mjs');
+const pmModule = isRootManaged ? null : await loadOptional('../../../scripts/package-manager.mjs');
+const caps = ui ? ui.detectTerminalCapabilities() : null;
+const errCaps = ui ? ui.detectTerminalCapabilities({ stream: process.stderr }) : null;
+const useBranded = Boolean(!isRootManaged && ui && caps?.mode === 'branded');
+
+if (spec.kind === 'postinstall') {
+  if (useBranded) runPostinstallBranded();
+  process.exit(0);
+}
+
+if (spec.kind === 'build') {
+  if (!useBranded) {
+    const res = spawnSync(process.execPath, targetArgs, {
+      cwd: apiDirectory,
+      stdio: 'inherit',
+      shell: false,
+    });
+    if (res.error) console.error(`[run-api] ${res.error.message}`);
+    process.exit(res.status ?? 1);
+  }
+  runBuildBranded();
+} else {
+  if (!useBranded) {
+    const child = spawn(process.execPath, targetArgs, {
+      cwd: apiDirectory,
+      stdio: 'inherit',
+      shell: false,
+    });
+    const sigHandlers = [];
+    const forwardSignal = (sig) => {
+      if (child.exitCode === null && child.signalCode === null && child.pid !== undefined) {
+        try {
+          child.kill(sig);
+        } catch {
+          // Child already exited.
+        }
+      }
+    };
+    for (const sig of ['SIGTERM', 'SIGHUP']) {
+      const handler = () => forwardSignal(sig);
+      sigHandlers.push([sig, handler]);
+      process.on(sig, handler);
+    }
+    const cleanup = () => {
+      for (const [sig, handler] of sigHandlers) process.off(sig, handler);
+    };
+    child.once('error', (error) => {
+      cleanup();
+      console.error(`[run-api] ${error.message}`);
+      process.exit(1);
+    });
+    child.once('exit', (code) => {
+      cleanup();
+      process.exit(code ?? 1);
+    });
+  } else {
+    runServiceBranded();
+  }
+}
+
+function resolveNestCli() {
+  try {
+    return require.resolve('@nestjs/cli/bin/nest.js');
+  } catch (error) {
+    console.error(`[run-api] Could not resolve @nestjs/cli/bin/nest.js: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+async function loadOptional(relPath) {
+  try {
+    return await import(relPath);
+  } catch {
+    return null;
+  }
+}
+
+function detectPackageManagerLabel() {
+  const firstToken = String(process.env.npm_config_user_agent ?? '').trim().split(/\s+/)[0] ?? '';
+  const [name, version = ''] = firstToken.split('/');
+  if (name === 'npm' || name === 'pnpm' || name === 'yarn') {
+    return {
+      name,
+      display: ui?.parseManagerDisplay(name, version) ?? name,
+    };
+  }
+  return { name: 'pnpm', display: 'pnpm' };
+}
+
+function readPackageVersion() {
+  if (ui) {
+    const rootVer = ui.readRootVersion(repoRoot);
+    if (rootVer) return rootVer;
+  }
+  try {
+    const pkg = JSON.parse(readFileSync(join(apiDirectory, 'package.json'), 'utf8'));
+    return typeof pkg?.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+}
+
+function commandFor(scriptName) {
+  const { name } = detectPackageManagerLabel();
+  if (name === 'npm') return scriptName === 'start' ? 'npm start' : `npm run ${scriptName}`;
+  return `${name} ${scriptName}`;
+}
+
+function printHero(metaDetail) {
+  const pm = detectPackageManagerLabel();
+  const osLabel = process.platform === 'win32' ? 'Windows' : process.platform;
+  console.log('');
+  console.log(
+    ui.renderHeroBanner({
+      modeBadge: spec.badge,
+      subtitle: spec.subtitle,
+      version: readPackageVersion(),
+      meta: `Node ${process.version} · ${pm.display} · ${metaDetail ?? osLabel}`,
+      caps,
+    }),
+  );
+  console.log('');
+  console.log(ui.renderDivider(caps));
+  console.log('');
+}
+
+function runPostinstallBranded() {
+  printHero('apps/api');
+  const devCmd = commandFor('dev');
+  const buildCmd = commandFor('build');
+  const startProdCmd = commandFor('start:prod');
+  const testCmd = commandFor('test');
+  const cmdWidth = Math.max(devCmd.length, buildCmd.length, startProdCmd.length, testCmd.length) + 2;
+
+  console.log(
+    ui.renderCard({
+      title: 'Backend API Ready',
+      rightText: 'apps/api',
+      tone: 'success',
+      prefixFirst: '  ',
+      prefixRest: '  ',
+      rows: [
+        ui.formatCommandHint(devCmd, 'Start NestJS API server (watch mode)', cmdWidth, caps),
+        ui.formatCommandHint(buildCmd, 'Compile TypeScript production bundle', cmdWidth, caps),
+        ui.formatCommandHint(startProdCmd, 'Run compiled production server', cmdWidth, caps),
+        ui.formatCommandHint(testCmd, 'Execute backend Jest unit tests', cmdWidth, caps),
+      ],
+      footer: 'Run from the repository root to launch API + Web together',
+      caps,
+    }),
+  );
+  console.log('');
+}
+
+function runBuildBranded() {
+  printHero('apps/api · NestJS Compiler');
+  console.log(ui.renderRailStart('Building Backend API (apps/api)', caps));
+  console.log(ui.renderRailGap(caps));
+  console.log(ui.renderProgressLine(0, 1, '0ms', caps));
+  console.log(ui.renderRailStep('active', 'Compiling TypeScript (nest build)...', '', caps));
+
+  const startMs = performance.now();
+  const result = spawnSync(process.execPath, targetArgs, {
+    cwd: apiDirectory,
+    stdio: 'inherit',
+    shell: false,
+  });
+  const elapsedText = ui.formatDuration(performance.now() - startMs);
+
+  if (result.status !== 0) {
+    const reason = result.error ? `: ${result.error.message}` : ` (exit code ${result.status})`;
+    console.log(ui.renderRailStep('error', 'Backend API   apps/api', elapsedText, caps));
+    if (errCaps?.mode === 'branded') {
+      console.error(ui.renderErrorLine('apps/api', `build failed${reason}`, errCaps));
+    }
+    console.error(`[run-api] build failed${reason}`);
+    process.exit(result.status || 1);
+  }
+
+  console.log(ui.renderRailStep('success', 'Backend API   apps/api', elapsedText, caps));
+  console.log(ui.renderRailGap(caps));
+  console.log(ui.renderProgressLine(1, 1, elapsedText, caps));
+  console.log(ui.renderRailGap(caps));
+
+  const prodCmd = commandFor('start:prod');
+  const devCmd = commandFor('dev');
+  const cmdWidth = Math.max(prodCmd.length, devCmd.length) + 2;
+  console.log(
+    ui.renderCard({
+      title: 'API Build Ready',
+      rightText: elapsedText,
+      tone: 'success',
+      prefixFirst: caps.unicode ? '  ╰─ ' : '  +- ',
+      prefixRest: '     ',
+      rows: [
+        ui.formatCommandHint(prodCmd, 'Start compiled backend server (apps/api)', cmdWidth, caps),
+        ui.formatCommandHint(devCmd, 'Return to watch development mode', cmdWidth, caps),
+      ],
+      caps,
+    }),
+  );
+  console.log('');
+  process.exit(0);
+}
+
+function runServiceBranded() {
+  const bootStart = performance.now();
+  printHero(`apps/api · ${mode}`);
+  console.log(ui.renderRailStart(`Booting Backend API (${mode})`, caps));
+  console.log(ui.renderRailStep('info', 'Starting NestJS runtime (apps/api)...', '', caps));
+
+  const env = { ...process.env };
+  if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) {
+    env.FORCE_COLOR = '1';
+  }
+
+  const child = spawn(process.execPath, targetArgs, {
+    cwd: apiDirectory,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    shell: false,
+  });
+
+  let apiUrl;
+  let swaggerUrl;
+  let dashboardPrinted = false;
+  let stoppedByUser = false;
+  let stoppingPrinted = false;
+  let settled = false;
+  let exitCode;
+
+  const stopChild = () => {
+    if (pmModule?.stopProcessTree) {
+      pmModule.stopProcessTree(child);
+      return;
+    }
+    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+        shell: false,
+      });
+    } else {
+      child.kill('SIGTERM');
+    }
+  };
+
+  const watchLine = (line) => {
+    if (stoppedByUser) return;
+    const text = stripVTControlCharacters(line);
+    if (!apiUrl) apiUrl = text.match(/Application is running on:\s+(\S+)/)?.[1];
+    if (!swaggerUrl) swaggerUrl = text.match(/Swagger is running on:\s+(\S+)/)?.[1];
+    if (/Application is running on:/.test(text) && !dashboardPrinted) {
+      dashboardPrinted = true;
+      const elapsed = ui.formatDuration(performance.now() - bootStart);
+      console.log(ui.renderRailStep('success', 'Backend API ready', elapsed, caps));
+      printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed: elapsed });
+    }
+  };
+
+  const prefix = ui.formatServicePrefix('api', caps);
+  if (child.stdout) {
+    createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', (line) => {
+      process.stdout.write(`${prefix}  ${line}\n`);
+      watchLine(line);
+    });
+  }
+  if (child.stderr) {
+    createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => {
+      process.stderr.write(`${prefix}  ${line}\n`);
+    });
+  }
+
+  const finish = (code) => {
+    if (settled) return;
+    settled = true;
+    exitCode = stoppedByUser ? 0 : (code ?? 1);
+    if (stoppedByUser && exitCode === 0) {
+      console.log(ui.renderShutdownLine('success', 'Backend API stopped cleanly — port released.', caps));
+    } else if (!stoppedByUser && exitCode !== 0 && errCaps?.mode === 'branded') {
+      console.error(ui.renderErrorLine('apps/api', `${mode} exited (exit code ${exitCode})`, errCaps));
+    }
+    process.exit(exitCode);
+  };
+
+  child.once('error', (error) => {
+    console.error(`[run-api] ${error.message}`);
+    if (child.pid === undefined) finish(1);
+  });
+  child.once('close', (code) => finish(code));
+
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
+    process.on(signal, () => {
+      stoppedByUser = true;
+      if (!stoppingPrinted) {
+        stoppingPrinted = true;
+        console.log('');
+        console.log(ui.renderShutdownLine('info', 'Stopping Backend API (apps/api)...', caps));
+      }
+      stopChild();
+    });
+  }
+}
+
+function isLoopbackHttpUrl(rawUrl) {
+  if (!rawUrl) return undefined;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return undefined;
+  }
+  if (
+    parsed.protocol !== 'http:' ||
+    parsed.username ||
+    parsed.password ||
+    !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname)
+  ) {
+    return undefined;
+  }
+  return parsed;
+}
+
+function printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed }) {
+  const rows = [];
+  if (apiUrl) {
+    const validApi = isLoopbackHttpUrl(apiUrl);
+    rows.push(`${ui.formatCardTag('API', 'api', caps)} ${validApi ? ui.hyperlink(validApi.href, apiUrl, caps) : apiUrl}`);
+    const validSwagger = isLoopbackHttpUrl(swaggerUrl)?.href
+      ?? (spec.deriveSwaggerFallback && validApi ? new URL('/swagger', validApi).href : undefined);
+    if (validSwagger) {
+      rows.push(`${ui.formatCardTag('DOCS', 'docs', caps)} ${ui.hyperlink(validSwagger, validSwagger, caps)}`);
+    }
+  } else {
+    rows.push(`${ui.formatCardTag('API', 'api', caps)} Listening cleanly (see API output above)`);
+  }
+
+  console.log(ui.renderRailGap(caps));
+  console.log(
+    ui.renderCard({
+      title: 'Backend API Live',
+      rightText: `ready in ${bootElapsed}`,
+      tone: 'success',
+      prefixFirst: caps.unicode ? '  ╰─ ' : '  +- ',
+      prefixRest: '     ',
+      rows,
+      footer: 'Ctrl+Click URL to open · Press Ctrl+C to stop cleanly',
+      caps,
+    }),
+  );
+  console.log('');
+}

@@ -35,9 +35,9 @@ manager version) safely.
 
 ## Settings
 
-Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, and display preferences. Supported runtime changes take effect without restarting; server settings are marked when a restart is required. Use **Advanced → Backup & Reset** to export, import, or reset settings. Changes to runtime and server settings use preview and confirmation.
+Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, and display preferences. Supported runtime changes take effect without restarting; server settings are marked when a restart is required. Turn on **Advanced** to edit server settings, third-party registry/endpoint overrides, or export, import, and reset settings under **Backup & Reset**. Changes to runtime, server, and endpoint settings use preview and confirmation.
 
-See the [Settings guide](apps/web/README.md#settings) for appearance and plugins.
+See the [Settings guide](apps/web/README.md#settings) for appearance and plugins, or [`apps/plugins/README.md`](apps/plugins/README.md) for the standalone Plugin Harness (`pnpm plugins:setup`, `pnpm plugin`).
 
 ## Node Runtime Inspector
 
@@ -201,10 +201,10 @@ dependencies, including development dependencies. If a package is missing, the l
 that app with the same package manager. An installation failure names the affected app and stops the command
 before either app runs. Use the install step above for initial setup and to refresh versions after lockfile changes.
 
-Both apps run in one terminal (`apps/api` starts first, then `apps/web` starts once the backend is ready; each output line starts with `[api]` or `[web]`). Press `Ctrl+C` to stop both.
+Both apps run in one terminal (`apps/api` starts first, then `apps/web` starts once the backend is ready). In interactive terminals, root `install`, `dev`, `build`, and `start` render PkgSteward's branded console UI with styled `API ▕` / `WEB ▕` prefixes, install progress, and a live summary card with clickable loopback links; in non-TTY, CI, or `NO_COLOR` environments they switch automatically to clean plain output (`[api]` / `[web]`). Press `Ctrl+C` to stop both.
 If one app stops (for example, because of an invalid `.env` value), the other one is stopped too (or `apps/web` is not launched if `apps/api` fails during startup).
 
-Root `dev` and `start` allow two minutes per app to become ready. On timeout, the command names the stalled app, stops the apps it launched, and exits with an error. Set `PKGSTEWARD_STARTUP_TIMEOUT_MS` to a positive integer in milliseconds to change the limit.
+Root `dev` and `start` allow two minutes per app to become ready. On timeout, the command names the stalled app, stops the apps it launched, and exits with an error.
 
 For production, set `MODE=production` in `apps/api/.env` (Swagger off), then run at the repository root:
 
@@ -214,9 +214,23 @@ pnpm start      # or: npm start / yarn start (starts start:prod in apps/api, the
 ```
 
 `start` opens the web UI in your default browser once both apps are ready (one tab per run; `dev` never opens one).
-Set `PKGSTEWARD_NO_BROWSER=1` to skip it. In PowerShell, run `$env:PKGSTEWARD_NO_BROWSER = "1"` before `pnpm start`. The setting lasts for the current shell. Clear it with `Remove-Item Env:PKGSTEWARD_NO_BROWSER` to restore automatic browser launch.
 
-You can still run an app on its own inside its folder, for example `cd apps/api && pnpm dev`.
+You can also run either app on its own inside `apps/api/` or `apps/web/` (for example `cd apps/api && pnpm dev` or `cd apps/web && pnpm dev`): in an interactive terminal, standalone `install`, `dev`, `build`, and `start` commands render the same branded console UI for that workspace, while automatically passing raw output through when managed by the root launcher (`PKGSTEWARD_ROOT_MANAGED=1`).
+
+#### Console UI and launcher options
+
+| Variable | Effect |
+|---|---|
+| `PKGSTEWARD_CONSOLE_UI` | `branded` or `plain`. Interactive terminals default to `branded`; CI, non-TTY streams, `NO_COLOR`, `FORCE_COLOR=0`, and `TERM=dumb` default to `plain`. |
+| `PKGSTEWARD_VERBOSE=1` | Streams full raw package-manager output during root `install` instead of the compact progress view. |
+| `PKGSTEWARD_NO_BROWSER=1` | Skips automatic browser launch on root `start` (in PowerShell: `$env:PKGSTEWARD_NO_BROWSER = "1"`, restore with `Remove-Item Env:PKGSTEWARD_NO_BROWSER`). |
+| `PKGSTEWARD_STARTUP_TIMEOUT_MS` | Positive integer in milliseconds overriding the 2-minute per-app readiness limit on root `dev` and `start`. |
+
+To preview the console layouts without starting the apps (resolving URLs from your environment or `.env` / `.env.local` files):
+
+```bash
+node scripts/console-ui.mjs --preview
+```
 
 | | URL |
 |---|---|
@@ -234,27 +248,32 @@ runtime supports Node.js 22.18 and newer.
 
 | App | Command | What it does |
 |---|---|---|
-| Root | `pnpm install` | Install both apps |
-| | `pnpm dev` | Start both apps in development mode |
-| | `pnpm build` / `pnpm start` | Build both apps / run both production builds |
-| Backend | `pnpm dev` | Start with watch mode |
-| | `pnpm build` / `pnpm start:prod` | Compile to `dist/` / run the compiled build |
-| | `pnpm lint` | ESLint (auto-fix) |
+| Root | `pnpm install` | Install both apps (`scripts/install-apps.mjs`) |
+| | `pnpm dev` | Start both apps in development mode (`scripts/run-apps.mjs`) |
+| | `pnpm build` / `pnpm start` | Build both apps / run both production builds (`scripts/run-apps.mjs`) |
+| | `pnpm plugins:setup` / `pnpm plugin` | Set up default bundled plugins / run the plugin harness CLI |
+| | `pnpm test:scripts` | Run Node tests for root and `apps/api` launcher scripts |
+| | `pnpm test:plugins` | Run Node tests for `apps/plugins` harness and CLI |
+| Backend | `pnpm dev` / `pnpm start:dev` | Start in watch mode (`scripts/run-api.mjs`) |
+| | `pnpm start` / `pnpm start:debug` | Start once / start with debugger attached (`scripts/run-api.mjs`) |
+| | `pnpm build` / `pnpm start:prod` | Compile to `dist/` / run the compiled build (`scripts/run-api.mjs`) |
+| | `pnpm lint` / `pnpm typecheck` | ESLint (auto-fix) / TypeScript type check without emit |
 | | `pnpm test` / `pnpm test:e2e` | Unit / end-to-end tests (Jest) |
-| Frontend | `pnpm dev` | Start the Next.js dev server |
-| | `pnpm build` / `pnpm start` | Production build / serve it |
+| Frontend | `pnpm dev` | Start the Next.js dev server (`scripts/run-next.mjs`) |
+| | `pnpm build` / `pnpm start` | Production build (`scripts/run-web-task.mjs`) / serve it (`scripts/run-next.mjs`) |
 | | `pnpm lint` | ESLint |
-| | `pnpm test` | Frontend unit tests (Node.js test runner) |
+| | `pnpm test` | Frontend unit and script tests (Node.js test runner) |
 | | `pnpm theme:check` | Check WCAG AA contrast of the theme tokens |
 | | `pnpm i18n:check` | Compare each locale's keys with the default locale (`vi`): extra keys fail, missing keys only warn |
 
 ## Project structure
 
 ```
-apps/api/          Backend API (NestJS 12)
-apps/web/          Web UI (Next.js 16, React 19, Tailwind CSS v4, shadcn/ui, next-intl)
-scripts/           Repository scripts (root install and run, third-party notices)
-package.json       Root scripts: install, run and build both apps
+apps/api/          Backend API (NestJS 12) + standalone CLI wrapper (`scripts/run-api.mjs`)
+apps/web/          Web UI (Next.js 16, React 19, Tailwind CSS v4, shadcn/ui, next-intl) + standalone CLI wrappers
+apps/plugins/      Plugin harness, catalog, bundled packages, and CLI
+scripts/           Repository scripts (branded console UI, root install/run, third-party notices)
+package.json       Root scripts: install, run, build, plugin setup, and script/plugin tests
 ```
 
 The two apps are independent pnpm projects, each with its own lockfile. The root `package.json` has no

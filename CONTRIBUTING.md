@@ -29,7 +29,9 @@ only pnpm keeps each app's `pnpm-lock.yaml` in sync with what CI installs.
 
 Run `pnpm dev` at the repository root to start both apps in one terminal (API on `http://localhost:24681/api/v1`,
 UI on `http://localhost:24680`), or run `pnpm dev` in `apps/api/` and in `apps/web/`, each in its own terminal. The two
-apps are independent pnpm projects with their own lockfiles.
+apps are independent pnpm projects with their own lockfiles. Interactive terminals display PkgSteward's branded console
+UI for both root and standalone commands; CI, non-TTY streams, and `NO_COLOR` automatically use clean plain logs
+(`PKGSTEWARD_CONSOLE_UI=plain` and `PKGSTEWARD_VERBOSE=1` are available for debugging).
 
 pnpm 11 only runs dependency build scripts that are listed in each app's `pnpm-workspace.yaml` (`allowBuilds`).
 If you add a dependency that needs a build script, add it there.
@@ -61,9 +63,11 @@ These rules are not negotiable; reviews will ask for changes if they are not fol
 
 ### Backend conventions (`apps/api/`)
 
-- One folder per feature: `src/<feature>/` with `dto/`, `entities/`, `interfaces/`, `<feature>.controller.ts`,
-  `<feature>.service.ts`, `<feature>.module.ts`.
-- Controllers and services implement interfaces from `interfaces/` (`import type` for interfaces).
+- One folder per feature: `src/<feature>/` with an `index.ts` public entrypoint, `dto/`, `entities/`, `interfaces/`,
+  `<feature>.controller.ts`, `<feature>.service.ts`, `<feature>.module.ts`.
+- Keep cross-feature imports pointed at `@/<feature>` (`index.ts`) only; ESLint boundary rules reject cross-feature
+  deep imports and infrastructure-to-feature inversions. Use interfaces under `interfaces/` for DI ports (real I/O and
+  cross-module contracts; `import type` for interfaces) rather than ceremonial single-class controller/service interfaces.
 - DTOs use `class-validator` + `@nestjs/swagger` decorators with clear English messages.
 - Throw the existing `AppException` subclasses from `src/common/exceptions/app.exception.ts`, never a bare `Error`.
 - Reuse `src/common/pagination/` for lists that can grow.
@@ -100,8 +104,9 @@ modifies any file.
 
 For frontend changes, also run `pnpm test` in `apps/web/` to run the unit tests.
 
-For changes to the repository scripts, run `npm run test:scripts`, `pnpm test:scripts`, or
-`yarn test:scripts` from the repository root. This suite covers root installation, startup and notice generation.
+For changes to the repository or backend launcher scripts, run `npm run test:scripts`, `pnpm test:scripts`, or
+`yarn test:scripts` from the repository root (covers `scripts/*.test.mjs` and `apps/api/scripts/*.test.mjs`).
+For changes to `apps/plugins/`, also run `pnpm test:plugins`.
 
 If you add, remove or update a production dependency, run `pnpm install` in both apps, then regenerate the
 third-party list with `node scripts/third-party-notices.mjs` and commit `THIRD_PARTY_NOTICES.md`. Check its

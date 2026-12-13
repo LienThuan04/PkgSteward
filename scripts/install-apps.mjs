@@ -64,9 +64,10 @@ if (caps.mode === 'plain') {
 }
 
 function runPlainInstall() {
+  const childEnv = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
   for (const { dir } of apps) {
     console.log(`\n[install-apps] ${manager} install in ${dir}`);
-    const result = spawnSync(command, args, { cwd: join(root, dir), stdio: 'inherit' });
+    const result = spawnSync(command, args, { cwd: join(root, dir), env: childEnv, stdio: 'inherit' });
     if (result.status !== 0) {
       const reason = result.error ? `: ${result.error.message}` : ` (exit code ${result.status})`;
       console.error(`[install-apps] ${manager} install failed in ${dir}${reason}`);
@@ -107,7 +108,11 @@ async function runBrandedInstall() {
     if (verbose) {
       console.log(renderProgressLine(i, apps.length, formatDuration(performance.now() - totalStart), caps));
       console.log(renderRailStep('active', `Installing ${target.label} (${target.dir})...`, '', caps));
-      const result = spawnSync(command, args, { cwd: join(root, target.dir), stdio: 'inherit' });
+      const result = spawnSync(command, args, {
+        cwd: join(root, target.dir),
+        env: { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' },
+        stdio: 'inherit',
+      });
       const elapsedText = formatDuration(performance.now() - stepStart);
       if (result.status !== 0) {
         const reason = result.error ? `: ${result.error.message}` : ` (exit code ${result.status})`;
@@ -219,6 +224,7 @@ function runCompactStep({ command: cmd, args: cmdArgs, cwd, dir, label, index, t
 
     const child = spawn(cmd, cmdArgs, {
       cwd,
+      env: { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' },
       stdio: ['inherit', 'pipe', 'pipe'],
       windowsHide: true,
     });

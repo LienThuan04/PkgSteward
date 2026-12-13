@@ -23,8 +23,9 @@
     "pnpm": ">=10"
   },
   "scripts": {
+    "postinstall": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-web-task.mjs postinstall",
     "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-next.mjs dev",
-    "build": "next build",
+    "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-web-task.mjs build",
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-next.mjs start",
     "test": "node --test \"lib/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
     "lint": "eslint",

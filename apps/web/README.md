@@ -31,14 +31,21 @@ pnpm install
 pnpm dev        # http://localhost:24680
 ```
 
+Standalone `postinstall` and `build` run through `scripts/run-web-task.mjs`, while `dev` and `start` run through
+`scripts/run-next.mjs`. In interactive terminals, they render PkgSteward's branded console UI (hero header,
+`WEB ▕` stream prefix, dynamic loopback `Local:` and `API_BASE_URL` links in the `Web Studio Live` card,
+and `Web Studio Ready` / `Web Build Ready` completion cards). When invoked from the repository root
+(`PKGSTEWARD_ROOT_MANAGED=1`) or in CI / non-TTY / `NO_COLOR` terminals, they pass Next.js output through
+without duplicate framing. Set `PKGSTEWARD_CONSOLE_UI=plain` or `branded` to override automatic detection.
+
 ## Scripts
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Start the dev server |
-| `pnpm build` / `pnpm start` | Production build / serve it |
+| `pnpm dev` | Start the dev server (`scripts/run-next.mjs`) |
+| `pnpm build` / `pnpm start` | Production build (`scripts/run-web-task.mjs`) / serve it (`scripts/run-next.mjs`) |
 | `pnpm lint` | ESLint (including the theme rules below) |
-| `pnpm test` | Frontend unit tests (Node.js test runner) |
+| `pnpm test` | Frontend unit and script tests (`lib/**/*.test.mjs`, `scripts/**/*.test.mjs`, Node.js test runner) |
 | `pnpm theme:check` | Check WCAG 2.1 AA contrast for every preset in `styles/themes/` |
 | `pnpm i18n:check` | Check message values and compare keys with the default locale (`vi`). Invalid values and extra keys fail. Missing keys warn. |
 
@@ -374,9 +381,9 @@ fetched only when you ask. See [Package manager pin API](../api/README.md#packag
 
 ## Settings
 
-Open **Settings** from the navigation bar. Themes, light/dark/system mode, typography, glass surfaces, layout, language, and list preferences apply as you change them. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server and backup controls. Changes to runtime and server settings require preview and confirmation; server changes that need a restart are marked.
+Open **Settings** from the navigation bar. Themes, light/dark/system mode, typography, glass surfaces, layout, language, and list preferences apply as you change them. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server, third-party endpoint overrides, and backup controls. Changes to runtime, server, and endpoint settings require preview and confirmation; server changes that need a restart are marked.
 
-The **Plugins** section manages the built-in Wallpaper Engine plugin and compatible local or downloaded plugins. Wallpaper sources include images, video, and supported HTML wallpapers, which run in a sandboxed frame. Install only plugins from sources you trust. Use the backup controls to export, import, or reset the settings document; a settings backup does not include plugin files.
+The **Plugins** section manages plugins from the bundled harness catalog (`apps/plugins/`) as well as compatible local folders, archives, or remote sources — including Wallpaper Engine, theme presets, and capability kits. Wallpaper sources include images, video, and supported HTML wallpapers, which run in a sandboxed frame. Install only plugins from sources you trust. Use the backup controls to export, import, or reset the settings document; a settings backup does not include plugin files.
 
 ## Theme system
 
@@ -423,7 +430,7 @@ i18n/, messages/      next-intl config and translations (vi, en)
 hooks/                Client hooks for scan, project analysis, disk usage (+ favorites), file ops (+ cleanup presets), runner, global packages, pins and navigation
 lib/                  Core client policy, session state machines and API helpers (api, config, disk-usage, file-ops, global-packages, npm-runner, package-managers, projects, scans, security, theme, ui)
 styles/               Theme presets and tokens
-scripts/              theme:check, i18n:check and startup/runtime guards
+scripts/              Branded standalone wrappers (run-next.mjs, run-web-task.mjs), theme:check, i18n:check and runtime guards
 ```
 
 ## Contributing

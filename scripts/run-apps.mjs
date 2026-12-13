@@ -197,7 +197,11 @@ function ensureInstalled(checks) {
     } else {
       console.log(`\n[run-apps] ${manager} install in apps/${app}`);
     }
-    const result = spawnSync(command, installArgs, { cwd: appDir, stdio: 'inherit' });
+    const result = spawnSync(command, installArgs, {
+      cwd: appDir,
+      env: { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' },
+      stdio: 'inherit',
+    });
     const elapsedText = formatDuration(performance.now() - stepStart);
     if (result.status !== 0) {
       const reason = result.error ? `: ${result.error.message}` : ` (exit code ${result.status})`;
@@ -241,7 +245,11 @@ function runSequential(apps) {
       console.log(`\n[run-apps] ${manager} run ${script} in apps/${app}`);
     }
 
-    const result = spawnSync(command, runArgs(script), { cwd: join(root, 'apps', app), stdio: 'inherit' });
+    const result = spawnSync(command, runArgs(script), {
+      cwd: join(root, 'apps', app),
+      env: { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' },
+      stdio: 'inherit',
+    });
     const elapsedText = formatDuration(performance.now() - stepStart);
     if (result.status !== 0) {
       const reason = result.error ? `: ${result.error.message}` : ` (exit code ${result.status})`;
@@ -286,7 +294,7 @@ function runSequential(apps) {
 
 function runServices(apps, openBrowser, startupTimeoutMs) {
   // Output is piped for the prefix, so children would drop colors; keep them when the terminal has colors.
-  const env = { ...process.env };
+  const env = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
   if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) env.FORCE_COLOR = '1';
 
   const bootStart = performance.now();

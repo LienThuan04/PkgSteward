@@ -36,9 +36,9 @@ từng dự án) một cách an toàn.
 
 ## Cài đặt ứng dụng
 
-Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ và tùy chọn hiển thị. Các thiết lập vận hành được hỗ trợ áp dụng ngay; thiết lập máy chủ cần khởi động lại sẽ được đánh dấu. Bật chế độ **Nâng cao** để xuất, nhập hoặc đặt lại cài đặt trong mục sao lưu. Thay đổi thiết lập vận hành và máy chủ cần xem trước và xác nhận.
+Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ và tùy chọn hiển thị. Các thiết lập vận hành được hỗ trợ áp dụng ngay; thiết lập máy chủ cần khởi động lại sẽ được đánh dấu. Bật chế độ **Nâng cao** để chỉnh thiết lập máy chủ, ghi đè URL endpoint/registry bên thứ ba, hoặc xuất, nhập và đặt lại cài đặt trong mục sao lưu. Thay đổi thiết lập vận hành, máy chủ và endpoint đều cần xem trước và xác nhận.
 
-Xem [hướng dẫn Cài đặt](apps/web/README.md#settings) để biết thêm về giao diện và plugin (tiếng Anh).
+Xem [hướng dẫn Cài đặt](apps/web/README.md#settings) để biết thêm về giao diện và plugin (tiếng Anh), hoặc [`apps/plugins/README.md`](apps/plugins/README.md) cho Plugin Harness độc lập (`pnpm plugins:setup`, `pnpm plugin`).
 
 ## Kiểm tra môi trường Node.js
 
@@ -201,10 +201,10 @@ trong từng ứng dụng, gồm cả gói dùng khi phát triển. Nếu thiế
 bằng cùng trình quản lý gói. Nếu cài thất bại, lệnh nêu tên ứng dụng gặp lỗi và dừng trước khi khởi chạy ứng dụng nào.
 Dùng bước cài đặt ở trên cho lần đầu hoặc khi cần cập nhật phiên bản gói theo lockfile mới.
 
-Hai ứng dụng chạy chung một terminal (`apps/api` khởi động trước, sau khi backend sẵn sàng mới chạy `apps/web`; mỗi dòng log bắt đầu bằng `[api]` hoặc `[web]`). Nhấn `Ctrl+C` để dừng cả hai.
+Hai ứng dụng chạy chung một terminal (`apps/api` khởi động trước, sau khi backend sẵn sàng mới chạy `apps/web`). Trong terminal tương tác, các lệnh `install`, `dev`, `build` và `start` ở thư mục gốc hiển thị giao diện console mang nhận diện riêng của PkgSteward (tiền tố `API ▕` / `WEB ▕`, tiến trình cài đặt, thẻ trạng thái và liên kết loopback bấm mở trực tiếp); trong môi trường non-TTY, CI hoặc có `NO_COLOR`, đầu ra tự chuyển sang văn bản thuần gọn nhẹ (`[api]` / `[web]`). Nhấn `Ctrl+C` để dừng cả hai.
 Nếu một ứng dụng dừng (ví dụ vì giá trị trong `.env` không hợp lệ), ứng dụng còn lại cũng được dừng theo (hoặc `apps/web` sẽ không được khởi động nếu `apps/api` lỗi lúc khởi chạy).
 
-Lệnh `dev` và `start` ở thư mục gốc chờ tối đa hai phút để mỗi ứng dụng báo sẵn sàng. Khi hết thời gian, lệnh nêu tên ứng dụng chưa sẵn sàng, dừng các ứng dụng đã khởi chạy và thoát với mã lỗi. Đặt `PKGSTEWARD_STARTUP_TIMEOUT_MS` bằng một số nguyên dương tính theo mili giây để đổi giới hạn.
+Lệnh `dev` và `start` ở thư mục gốc chờ tối đa hai phút để mỗi ứng dụng báo sẵn sàng. Khi hết thời gian, lệnh nêu tên ứng dụng chưa sẵn sàng, dừng các ứng dụng đã khởi chạy và thoát với mã lỗi.
 
 Muốn chạy production: đặt `MODE=production` trong `apps/api/.env` (tắt Swagger), rồi chạy ở thư mục gốc:
 
@@ -213,10 +213,24 @@ pnpm build      # hoặc: npm run build / yarn build (build apps/api rồi đế
 pnpm start      # hoặc: npm start / yarn start (chạy start:prod trong apps/api trước rồi đến start trong apps/web)
 ```
 
-`start` tự mở giao diện web trong trình duyệt mặc định khi cả hai ứng dụng đã sẵn sàng (mỗi lần chạy mở một tab;
-`dev` không mở). Đặt `PKGSTEWARD_NO_BROWSER=1` để bỏ qua. Trong PowerShell, chạy `$env:PKGSTEWARD_NO_BROWSER = "1"` trước `pnpm start`. Biến này có hiệu lực trong phiên PowerShell hiện tại. Chạy `Remove-Item Env:PKGSTEWARD_NO_BROWSER` để bật lại chế độ tự mở trình duyệt.
+`start` tự mở giao diện web trong trình duyệt mặc định khi cả hai ứng dụng đã sẵn sàng (mỗi lần chạy mở một tab; `dev` không mở).
 
-Bạn vẫn có thể chạy riêng từng ứng dụng trong thư mục của nó, ví dụ `cd apps/api && pnpm dev`.
+Bạn cũng có thể chạy riêng từng ứng dụng ngay trong `apps/api/` hoặc `apps/web/` (ví dụ `cd apps/api && pnpm dev` hoặc `cd apps/web && pnpm dev`): trong terminal tương tác, các lệnh `install`, `dev`, `build` và `start` chạy độc lập đều hiển thị giao diện console riêng của ứng dụng đó, đồng thời tự động chạy xuyên suốt khi được điều phối từ thư mục gốc (`PKGSTEWARD_ROOT_MANAGED=1`).
+
+#### Tùy chọn giao diện console và trình khởi chạy
+
+| Biến | Tác dụng |
+|---|---|
+| `PKGSTEWARD_CONSOLE_UI` | `branded` hoặc `plain`. Terminal tương tác mặc định dùng `branded`; CI, luồng non-TTY, `NO_COLOR`, `FORCE_COLOR=0` và `TERM=dumb` mặc định dùng `plain`. |
+| `PKGSTEWARD_VERBOSE=1` | Phát trực tiếp toàn bộ log gốc của trình quản lý gói khi chạy `install` ở thư mục gốc thay cho chế độ thu gọn. |
+| `PKGSTEWARD_NO_BROWSER=1` | Bỏ qua tự mở trình duyệt khi chạy `start` ở thư mục gốc (PowerShell: `$env:PKGSTEWARD_NO_BROWSER = "1"`, bật lại bằng `Remove-Item Env:PKGSTEWARD_NO_BROWSER`). |
+| `PKGSTEWARD_STARTUP_TIMEOUT_MS` | Số nguyên dương tính bằng mili giây để thay đổi giới hạn 2 phút chờ mỗi ứng dụng sẵn sàng cho `dev` và `start` ở thư mục gốc. |
+
+Để xem trước bố cục giao diện console mà không cần khởi chạy ứng dụng (URL tự phân giải từ biến môi trường hoặc các file `.env` / `.env.local`):
+
+```bash
+node scripts/console-ui.mjs --preview
+```
 
 | | URL |
 |---|---|
@@ -234,27 +248,32 @@ Dùng bản Node.js 24 mới để chạy bộ kiểm thử Jest của backend (
 
 | Ứng dụng | Lệnh | Việc |
 |---|---|---|
-| Thư mục gốc | `pnpm install` | Cài cả hai ứng dụng |
-| | `pnpm dev` | Chạy cả hai ứng dụng ở chế độ development |
-| | `pnpm build` / `pnpm start` | Build cả hai ứng dụng / chạy cả hai bản build production |
-| Backend | `pnpm dev` | Chạy ở chế độ watch |
-| | `pnpm build` / `pnpm start:prod` | Biên dịch ra `dist/` / chạy bản đã biên dịch |
-| | `pnpm lint` | ESLint (tự sửa) |
+| Thư mục gốc | `pnpm install` | Cài cả hai ứng dụng (`scripts/install-apps.mjs`) |
+| | `pnpm dev` | Chạy cả hai ứng dụng ở chế độ development (`scripts/run-apps.mjs`) |
+| | `pnpm build` / `pnpm start` | Build cả hai ứng dụng / chạy cả hai bản build production (`scripts/run-apps.mjs`) |
+| | `pnpm plugins:setup` / `pnpm plugin` | Thiết lập plugin mặc định có sẵn / chạy CLI plugin harness |
+| | `pnpm test:scripts` | Chạy kiểm thử Node cho script thư mục gốc và `apps/api` |
+| | `pnpm test:plugins` | Chạy kiểm thử Node cho harness và CLI của `apps/plugins` |
+| Backend | `pnpm dev` / `pnpm start:dev` | Chạy ở chế độ watch (`scripts/run-api.mjs`) |
+| | `pnpm start` / `pnpm start:debug` | Chạy một lần / chạy kèm debugger (`scripts/run-api.mjs`) |
+| | `pnpm build` / `pnpm start:prod` | Biên dịch ra `dist/` / chạy bản đã biên dịch (`scripts/run-api.mjs`) |
+| | `pnpm lint` / `pnpm typecheck` | ESLint (tự sửa) / Kiểm tra kiểu TypeScript không xuất tệp |
 | | `pnpm test` / `pnpm test:e2e` | Unit test / e2e test (Jest) |
-| Frontend | `pnpm dev` | Chạy dev server Next.js |
-| | `pnpm build` / `pnpm start` | Build production / chạy bản build |
+| Frontend | `pnpm dev` | Chạy dev server Next.js (`scripts/run-next.mjs`) |
+| | `pnpm build` / `pnpm start` | Build production (`scripts/run-web-task.mjs`) / chạy bản build (`scripts/run-next.mjs`) |
 | | `pnpm lint` | ESLint |
-| | `pnpm test` | Chạy kiểm thử đơn vị frontend bằng Node.js |
+| | `pnpm test` | Chạy kiểm thử đơn vị frontend và script bằng Node.js |
 | | `pnpm theme:check` | Kiểm tra độ tương phản WCAG AA của theme |
 | | `pnpm i18n:check` | So key của từng ngôn ngữ với ngôn ngữ mặc định (`vi`): thừa key báo lỗi, thiếu key chỉ cảnh báo |
 
 ## Cấu trúc thư mục
 
 ```
-apps/api/          API backend (NestJS 12)
-apps/web/          Giao diện web (Next.js 16, React 19, Tailwind CSS v4, shadcn/ui, next-intl)
-scripts/           Script của repo (cài và chạy từ thư mục gốc, danh sách thư viện bên thứ ba)
-package.json       Lệnh ở thư mục gốc: cài, chạy và build cả hai ứng dụng
+apps/api/          API backend (NestJS 12) + CLI wrapper chạy độc lập (`scripts/run-api.mjs`)
+apps/web/          Giao diện web (Next.js 16, React 19, Tailwind CSS v4, shadcn/ui, next-intl) + CLI wrapper chạy độc lập
+apps/plugins/      Plugin harness, danh mục, gói plugin tích hợp và CLI
+scripts/           Script của repo (giao diện console, cài/chạy từ thư mục gốc, danh sách thư viện bên thứ ba)
+package.json       Lệnh ở thư mục gốc: cài, chạy, build, thiết lập plugin và kiểm thử script/plugin
 ```
 
 Hai ứng dụng là hai dự án pnpm độc lập, mỗi bên có lockfile riêng. `package.json` ở thư mục gốc không có
