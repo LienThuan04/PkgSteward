@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { stripFormatting } from './console-ui.mjs';
 
 const startupTimeoutMs = 3000;
 
@@ -27,6 +28,7 @@ function setupFakeLauncher(t, cliSource) {
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(cli, cliSource);
   return { launcher, cli, eventsFile };
@@ -405,6 +407,7 @@ test('root launcher installs missing app dependencies before running tasks and a
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(
     cli,
@@ -634,6 +637,7 @@ test('root dependency repair preserves supported explicit Yarn flags and ignores
     const cli = join(root, 'cli.cjs');
     const eventsFile = join(root, 'events.log');
     copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+    copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
     copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
     writeFileSync(
       join(root, 'apps', 'api', 'package.json'),
@@ -951,4 +955,153 @@ test('root start selects OS browser opener once after both apps are ready and va
     assert.equal(result.status, 4);
     assert.match(result.stdout, /\[run-apps\] Could not open a browser; open http:\/\/127\.0\.0\.1:24680\/ yourself\./);
   }
+});
+
+test('branded mode renders Live Dashboard Card with dynamic URLs, deduplicates watch reloads, styles prefixes, and cleans shutdown', (t) => {
+  const { launcher, cli, eventsFile } = setupFakeLauncher(t, [
+    "const { appendFileSync } = require('node:fs');",
+    "const { basename } = require('node:path');",
+    "const app = basename(process.cwd());",
+    "appendFileSync(process.env.TEST_EVENTS_FILE, `${app}:${process.pid}\\n`);",
+    "if (app === 'api') {",
+    "  console.log('Application is running on: http://127.0.0.1:38881/api/v1');",
+    "  setTimeout(() => console.log('Application is running on: http://127.0.0.1:38881/api/v1'), 40);",
+    "  setTimeout(() => process.exit(99), 10000);",
+    '} else {',
+    "  console.log('Local:   http://127.0.0.1:38880');",
+    "  console.log('Ready in 25 ms');",
+    '  setTimeout(() => process.exit(99), 10000);',
+    '}',
+  ].join('\n'));
+  const preload = join(dirname(launcher), 'branded-interrupt.cjs');
+  writeFileSync(preload, [
+    "const write = process.stdout.write.bind(process.stdout);",
+    "let interrupted = false;",
+    "process.stdout.write = function (chunk, ...args) {",
+    "  const result = write(chunk, ...args);",
+    "  if (!interrupted && String(chunk).includes('PkgSteward Live')) {",
+    "    interrupted = true;",
+    "    setTimeout(() => process.emit('SIGINT'), 80);",
+    "  }",
+    "  return result;",
+    "};",
+  ].join('\n'));
+
+  for (const mode of ['dev', 'start']) {
+    writeFileSync(eventsFile, '');
+    const result = spawnSync(process.execPath, ['--require', preload, launcher, mode], {
+      env: {
+        ...process.env,
+        npm_execpath: cli,
+        npm_config_user_agent: 'pnpm/11',
+        PKGSTEWARD_CONSOLE_UI: 'branded',
+        PKGSTEWARD_NO_BROWSER: '1',
+        PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+        WT_SESSION: '1',
+        COLUMNS: '96',
+        TEST_EVENTS_FILE: eventsFile,
+      },
+      encoding: 'utf8',
+      timeout: 8000,
+    });
+    assert.equal(result.error, undefined, mode);
+    assert.equal(result.status, 0, `${mode}: ${result.stderr}`);
+    const plain = stripFormatting(result.stdout);
+    assert.ok(plain.includes(mode === 'dev' ? 'DEV' : 'PROD'), plain);
+    assert.ok(plain.includes('API ▕'), plain);
+    assert.ok(plain.includes('WEB ▕'), plain);
+    assert.ok(plain.includes('http://127.0.0.1:38880'), 'Must show dynamic Web UI URL');
+    assert.ok(plain.includes('http://127.0.0.1:38881/api/v1'), 'Must show dynamic API URL');
+    if (mode === 'dev') {
+      assert.ok(plain.includes('http://127.0.0.1:38881/swagger'), 'Must derive Swagger URL dynamically in dev mode');
+    } else {
+      assert.doesNotMatch(plain, /\/swagger/, 'PROD mode must not fabricate unmounted /swagger link');
+    }
+    assert.equal(plain.match(/PkgSteward Live/g)?.length, 1, 'Dashboard card must never duplicate on watch reload');
+    assert.ok(plain.includes('All services stopped cleanly'), plain);
+    const children = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => line.split(':'));
+    assert.equal(children.length, 2);
+    for (const [, pid] of children) {
+      assert.throws(() => process.kill(Number(pid), 0), { code: 'ESRCH' });
+    }
+  }
+});
+
+test('branded Live Dashboard Card never wraps non-loopback URLs in OSC-8 hyperlinks', (t) => {
+  const { launcher, cli } = setupFakeLauncher(t, [
+    "const { basename } = require('node:path');",
+    "const app = basename(process.cwd());",
+    "if (app === 'api') {",
+    "  console.log('Application is running on: https://evil.example.com/api/v1');",
+    "  setTimeout(() => process.exit(99), 5000);",
+    '} else {',
+    "  console.log('Local:   http://0.0.0.0:38880');",
+    "  console.log('Ready in 10 ms');",
+    '  setTimeout(() => process.exit(0), 60);',
+    '}',
+  ].join('\n'));
+
+  const result = spawnSync(process.execPath, [launcher, 'dev'], {
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      PKGSTEWARD_NO_BROWSER: '1',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      WT_SESSION: '1',
+      COLUMNS: '96',
+    },
+    encoding: 'utf8',
+    timeout: 6000,
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 1);
+  assert.ok(result.stdout.includes('PkgSteward Live'));
+  assert.doesNotMatch(result.stdout, /\x1b\]8;;/, 'Non-loopback URLs must never emit OSC-8 hyperlinks');
+});
+
+test('branded build renders BUILD hero, step timings, Production Build Ready Card, and ASCII fallback', (t) => {
+  const { launcher, cli } = setupFakeLauncher(t, "console.log('compiled fixture');");
+
+  const unicodeRes = spawnSync(process.execPath, [launcher, 'build'], {
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'npm/10',
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      WT_SESSION: '1',
+      COLUMNS: '96',
+    },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(unicodeRes.status, 0, unicodeRes.stderr);
+  const plainUnicode = stripFormatting(unicodeRes.stdout);
+  assert.ok(plainUnicode.includes('BUILD'));
+  assert.ok(plainUnicode.includes('Production Build Ready'));
+  assert.ok(plainUnicode.includes('npm run start'));
+
+  const asciiRes = spawnSync(process.execPath, [launcher, 'build'], {
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      NO_COLOR: '1',
+      TERM: 'dumb',
+      COLUMNS: '96',
+      WT_SESSION: '',
+      TERM_PROGRAM: '',
+      ConEmuPID: '',
+      ALACRITTY_LOG: '',
+      WEZTERM_EXECUTABLE: '',
+    },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(asciiRes.status, 0, asciiRes.stderr);
+  assert.doesNotMatch(asciiRes.stdout, /[^\x00-\x7F]/);
+  assert.ok(asciiRes.stdout.includes('Production Build Ready'));
+  assert.ok(asciiRes.stdout.includes('pnpm start'));
 });

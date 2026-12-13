@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -432,6 +432,82 @@ test('installPlugin and uninstallPlugin delegate to loopback API when --api-url 
     });
   } finally {
     await new Promise((resolvePromise) => server.close(resolvePromise));
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('plugin CLI renders branded Style C output when PKGSTEWARD_CONSOLE_UI=branded and preserves pure --json', async () => {
+  const root = makeTempDir('pkgsteward-cli-ui-');
+  const dataDir = join(root, 'data');
+  try {
+    await setupPlugins({ harnessDir, dataDir });
+
+    const brandedEnv = {
+      ...process.env,
+      PKGSTEWARD_CONSOLE_UI: 'branded',
+      WT_SESSION: '1',
+      COLUMNS: '100',
+    };
+
+    for (const [cmd, expectedText] of [
+      [['help'], 'Plugin Harness CLI'],
+      [['catalog'], 'python-ecosystem-kit'],
+      [['list', '--data-dir', dataDir], 'wallpaper-engine'],
+      [['doctor', '--data-dir', dataDir], 'Plugin Doctor'],
+      [['setup', '--data-dir', dataDir], 'Plugins Setup'],
+    ]) {
+      const res = spawnSync(process.execPath, [cliPath, ...cmd], {
+        env: brandedEnv,
+        encoding: 'utf8',
+        timeout: 5000,
+      });
+      assert.equal(res.error, undefined, cmd.join(' '));
+      assert.equal(res.status, 0, `${cmd.join(' ')}: ${res.stderr}`);
+      assert.ok(res.stdout.includes('PLUGINS'), cmd.join(' '));
+      assert.ok(res.stdout.includes(expectedText), `${cmd.join(' ')} missing "${expectedText}"`);
+    }
+
+    // Dry-run install on local directory with process-spawn risk shows explicit risk codes and preview card.
+    const riskDir = join(root, 'risky-plugin');
+    mkdirSync(riskDir, { recursive: true });
+    writeFileSync(
+      join(riskDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'risk-demo',
+        name: 'Risk Demo',
+        version: '0.1.0',
+        apiVersion: 1,
+        capabilities: ['command-runner'],
+        permissions: ['process-spawn'],
+      }),
+    );
+    const dryRunRes = spawnSync(process.execPath, [cliPath, 'install', riskDir, '--dry-run', '--data-dir', dataDir], {
+      env: brandedEnv,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(dryRunRes.status, 0, dryRunRes.stderr);
+    assert.ok(dryRunRes.stdout.includes('Plugin Install Preview'));
+    assert.ok(dryRunRes.stdout.includes('PLUGIN_HOST_CAPABILITY'));
+
+    for (const cmd of [
+      ['catalog', '--json'],
+      ['list', '--data-dir', dataDir, '--json'],
+      ['doctor', '--data-dir', dataDir, '--json'],
+    ]) {
+      const res = spawnSync(process.execPath, [cliPath, ...cmd], {
+        env: brandedEnv,
+        encoding: 'utf8',
+        timeout: 5000,
+      });
+      assert.equal(res.error, undefined, cmd.join(' '));
+      assert.equal(res.status, 0, `${cmd.join(' ')}: ${res.stderr}`);
+      assert.doesNotMatch(res.stdout, /\x1b\[/, '--json output must contain zero ANSI codes');
+      const parsed = JSON.parse(res.stdout);
+      assert.equal(typeof parsed, 'object');
+      assert.notEqual(parsed, null);
+    }
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
