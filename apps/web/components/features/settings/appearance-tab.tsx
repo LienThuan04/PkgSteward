@@ -84,13 +84,14 @@ import {
   validateWallpaperMediaUrl,
   validateWallpaperTuningDraft,
 } from "@/lib/settings/settings-validation"
+import { resolveActiveCssThemePlugin } from "@/lib/settings/plugin-theme-slot"
 import {
   buildPluginAssetUrl,
   BUILTIN_WALLPAPER_ANIMATION_MODES,
   BUILTIN_WALLPAPER_MODES,
   type BuiltinWallpaperMode,
   DEFAULT_WALLPAPER_BLUR_PX,
-  DEFAULT_WALLPAPER_PLUGIN_ID,
+  findInteractiveWallpaperPlugin,
   inferMediaKindFromAsset,
   inferMediaKindFromUrl,
   normalizeWallpaperMediaUrl,
@@ -121,6 +122,7 @@ import type {
 import { cn } from "@/lib/utils"
 
 const CustomWallpaperMediaPanel = memo(function CustomWallpaperMediaPanel({
+  pluginId,
   wpConfig,
   activeMode,
   busy,
@@ -128,6 +130,7 @@ const CustomWallpaperMediaPanel = memo(function CustomWallpaperMediaPanel({
   onUseLocalMedia,
   onApplyMediaUrl,
 }: {
+  pluginId: string
   wpConfig: Record<string, PrimitiveConfigValue>
   activeMode: BuiltinWallpaperMode
   busy: boolean
@@ -158,7 +161,7 @@ const CustomWallpaperMediaPanel = memo(function CustomWallpaperMediaPanel({
   const isCustomMediaActive = activeMode === "image" || activeMode === "video"
   const isLocalActive = isCustomMediaActive && activeSource === "local" && savedAsset !== ""
   const isUrlActive = isCustomMediaActive && activeSource === "url" && savedUrl !== ""
-  const localAssetUrl = savedAsset ? buildPluginAssetUrl(DEFAULT_WALLPAPER_PLUGIN_ID, savedAsset) : null
+  const localAssetUrl = savedAsset ? buildPluginAssetUrl(pluginId, savedAsset) : null
   const isLocalVideo = savedAsset ? inferMediaKindFromAsset(savedAsset) === "video" : false
 
   return (
@@ -1844,18 +1847,27 @@ export function AppearanceTab() {
   }, [flushPreferences])
 
   const isWallpaperActive = resolveActiveWallpaper(snapshot).active
+  const activeCssThemePlugin = resolveActiveCssThemePlugin(snapshot)
 
-  const wallpaperPlugin = snapshot?.plugins.discovered.find(
-    (plugin) => plugin.id === DEFAULT_WALLPAPER_PLUGIN_ID
+  const wallpaperPlugin = useMemo(
+    () => (snapshot ? findInteractiveWallpaperPlugin(snapshot.plugins.discovered) : null),
+    [snapshot]
   )
+  const wallpaperPluginId = wallpaperPlugin?.id ?? null
+  const wallpaperPreinstalled = wallpaperPlugin?.preinstalled ?? false
   const externalWallpaper = snapshot?.plugins.discovered.find(
-    (plugin) =>
-      plugin.id !== DEFAULT_WALLPAPER_PLUGIN_ID &&
-      plugin.enabled &&
-      plugin.capabilities.includes("live-wallpaper")
+    (plugin) => {
+      const enabled = snapshot.document.plugins.entries[plugin.id]?.enabled ?? plugin.enabled
+      return (
+        plugin.id !== wallpaperPluginId &&
+        enabled &&
+        plugin.capabilities.includes("live-wallpaper")
+      )
+    }
   )
-  const savedWpConfig =
-    snapshot?.document.plugins.entries[DEFAULT_WALLPAPER_PLUGIN_ID]?.config ?? EMPTY_WP_CONFIG
+  const savedWpConfig = wallpaperPluginId
+    ? (snapshot?.document.plugins.entries[wallpaperPluginId]?.config ?? EMPTY_WP_CONFIG)
+    : EMPTY_WP_CONFIG
   const wpConfig = useMemo<Record<string, PrimitiveConfigValue>>(
     () => ({
       ...(wallpaperPlugin?.config ?? EMPTY_WP_CONFIG),
@@ -1871,20 +1883,32 @@ export function AppearanceTab() {
     ? (rawMode as BuiltinWallpaperMode)
     : "off"
 
-  const wpStateRef = useRef({ savedWpConfig, activeMode })
+  const wpStateRef = useRef({
+    savedWpConfig,
+    activeMode,
+    wallpaperPluginId,
+    wallpaperPreinstalled,
+  })
   useEffect(() => {
-    wpStateRef.current = { savedWpConfig, activeMode }
-  }, [activeMode, savedWpConfig])
+    wpStateRef.current = {
+      savedWpConfig,
+      activeMode,
+      wallpaperPluginId,
+      wallpaperPreinstalled,
+    }
+  }, [activeMode, savedWpConfig, wallpaperPluginId, wallpaperPreinstalled])
 
   const handleSelectWallpaperMode = useCallback(
     (mode: string) => {
+      const targetPluginId = wpStateRef.current.wallpaperPluginId
+      if (!targetPluginId) return
       void updatePreferences({
         plugins: {
           enabled: true,
           entries: {
-            [DEFAULT_WALLPAPER_PLUGIN_ID]: {
+            [targetPluginId]: {
               enabled: mode !== "off",
-              source: "builtin",
+              source: wpStateRef.current.wallpaperPreinstalled ? "builtin" : "local",
               config: {
                 ...wpStateRef.current.savedWpConfig,
                 mode,
@@ -1935,14 +1959,16 @@ export function AppearanceTab() {
 
   const handleUseLocalMedia = useCallback(
     (assetPath: string) => {
+      const targetPluginId = wpStateRef.current.wallpaperPluginId
+      if (!targetPluginId) return
       const nextMode = inferMediaKindFromAsset(assetPath)
       void updatePreferences({
         plugins: {
           enabled: true,
           entries: {
-            [DEFAULT_WALLPAPER_PLUGIN_ID]: {
+            [targetPluginId]: {
               enabled: true,
-              source: "builtin",
+              source: wpStateRef.current.wallpaperPreinstalled ? "builtin" : "local",
               config: {
                 ...wpStateRef.current.savedWpConfig,
                 mode: nextMode,
@@ -1959,14 +1985,16 @@ export function AppearanceTab() {
 
   const handleApplyMediaUrl = useCallback(
     (url: string) => {
+      const targetPluginId = wpStateRef.current.wallpaperPluginId
+      if (!targetPluginId) return
       const nextMode = inferMediaKindFromUrl(url)
       void updatePreferences({
         plugins: {
           enabled: true,
           entries: {
-            [DEFAULT_WALLPAPER_PLUGIN_ID]: {
+            [targetPluginId]: {
               enabled: true,
-              source: "builtin",
+              source: wpStateRef.current.wallpaperPreinstalled ? "builtin" : "local",
               config: {
                 ...wpStateRef.current.savedWpConfig,
                 mode: nextMode,
@@ -1983,15 +2011,21 @@ export function AppearanceTab() {
 
   const handleSaveWallpaperTuning = useCallback(
     (tuning: WallpaperTuningPayload, options?: ScheduleUpdateOptions) => {
-      const { savedWpConfig: currentSavedConfig, activeMode: currentMode } = wpStateRef.current
+      const {
+        savedWpConfig: currentSavedConfig,
+        activeMode: currentMode,
+        wallpaperPluginId: targetPluginId,
+        wallpaperPreinstalled: isPreinstalled,
+      } = wpStateRef.current
+      if (!targetPluginId) return
       void updatePreferences(
         {
           plugins: {
             enabled: true,
             entries: {
-              [DEFAULT_WALLPAPER_PLUGIN_ID]: {
+              [targetPluginId]: {
                 enabled: currentMode !== "off",
-                source: "builtin",
+                source: isPreinstalled ? "builtin" : "local",
                 config: {
                   ...currentSavedConfig,
                   blurPx: tuning.blurPx,
@@ -2062,6 +2096,18 @@ export function AppearanceTab() {
           <CardDescription>{t("themeSectionDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
+          {activeCssThemePlugin && (
+            <div className="flex items-center gap-2 rounded-md border border-border bg-primary/5 p-3 text-body-sm text-foreground">
+              <SparklesIcon className="size-4 shrink-0 text-primary" aria-hidden />
+              <span>
+                {t("pluginThemeOverrideNotice", {
+                  name: activeCssThemePlugin.pluginName,
+                  version: activeCssThemePlugin.version,
+                })}
+              </span>
+            </div>
+          )}
+
           <div className="flex flex-col gap-2">
             <Label>{tTheme("label")}</Label>
             <ToggleGroup
@@ -2262,7 +2308,8 @@ export function AppearanceTab() {
                 </div>
 
                 <CustomWallpaperMediaPanel
-                  key={`${resolveWallpaperMediaSource(wpConfig)}|${String(wpConfig.mediaAsset ?? "")}|${String(wpConfig.mediaUrl ?? "")}`}
+                  key={`${wallpaperPlugin.id}|${resolveWallpaperMediaSource(wpConfig)}|${String(wpConfig.mediaAsset ?? "")}|${String(wpConfig.mediaUrl ?? "")}`}
+                  pluginId={wallpaperPlugin.id}
                   wpConfig={wpConfig}
                   activeMode={activeMode}
                   busy={wallpaperBusy}

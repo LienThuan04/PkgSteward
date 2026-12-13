@@ -2,6 +2,7 @@ import { requestApi } from "../request.ts"
 import { unwrapApiData } from "../response.ts"
 import { pluginAssetPath, pluginSandboxDocumentPath, settingsPaths } from "./settings-paths.ts"
 import type {
+  BundledCatalogPlugin,
   PluginInstallPreviewResponse,
   PluginsCatalog,
   PluginSandboxDocumentResponse,
@@ -98,11 +99,48 @@ export async function getBrowserPluginsCatalog(signal?: AbortSignal): Promise<Pl
   return unwrapApiData(await requestApi<PluginsCatalog>(`/api${settingsPaths.plugins}`, { method: "GET", signal }))
 }
 
+export async function getBrowserBundledPluginsCatalog(
+  signal?: AbortSignal
+): Promise<BundledCatalogPlugin[]> {
+  return unwrapApiData(
+    await requestApi<BundledCatalogPlugin[]>(`/api${settingsPaths.pluginsCatalog}`, {
+      method: "GET",
+      signal,
+    })
+  )
+}
+
 export async function previewBrowserPluginInstallUrl(
   url: string,
   signal?: AbortSignal
 ): Promise<PluginInstallPreviewResponse> {
   return mutate<PluginInstallPreviewResponse>(settingsPaths.pluginsInstallPreview, "POST", { url }, signal, null)
+}
+
+export async function previewBrowserPluginInstallCatalog(
+  catalogId: string,
+  signal?: AbortSignal
+): Promise<PluginInstallPreviewResponse> {
+  return mutate<PluginInstallPreviewResponse>(
+    settingsPaths.pluginsInstallPreview,
+    "POST",
+    { catalogId },
+    signal,
+    null
+  )
+}
+
+export async function previewBrowserPluginInstallLocalDir(
+  localPath: string,
+  signal?: AbortSignal
+): Promise<PluginInstallPreviewResponse> {
+  return mutate<PluginInstallPreviewResponse>(
+    settingsPaths.pluginsInstallPreview,
+    "POST",
+    { localPath },
+    signal,
+    null
+  )
 }
 
 export async function previewBrowserPluginInstallFile(

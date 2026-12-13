@@ -15,7 +15,8 @@ import { useRef, useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
-import { UnitNumberInput } from "@/components/features/settings/unit-number-input"
+import { PluginConfigFields } from "@/components/features/settings/plugins/plugin-config-fields"
+import { PluginStoreSection } from "@/components/features/settings/plugins/plugin-store-section"
 import { useSettingsBehavior } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import {
@@ -38,10 +39,10 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  resolvePluginFieldUnit,
   validatePluginConfigDraft,
   validatePluginDirectoryInput,
   validatePluginInstallUrlInput,
+  validatePluginLocalDirInput,
   validateTrustedRegistriesInput,
   validateUploadFileSize,
 } from "@/lib/settings/settings-validation"
@@ -95,7 +96,8 @@ function parseDraftToConfig(
       const trimmed = typeof raw === "string" ? raw.trim() : ""
       out[field.key] = trimmed === "" ? null : Number(trimmed)
     } else {
-      out[field.key] = typeof raw === "string" ? raw : ""
+      const strVal = typeof raw === "string" ? raw : ""
+      out[field.key] = field.format && field.format !== "text" ? strVal.trim() : strVal
     }
   }
   return out
@@ -106,6 +108,8 @@ export function PluginsTab({
   busy,
   onUpdatePreferences,
   onPreviewUpdate,
+  onPreviewInstallCatalog,
+  onPreviewInstallLocalDir,
   onPreviewInstallUrl,
   onPreviewInstallFile,
   onPreviewUninstall,
@@ -118,6 +122,8 @@ export function PluginsTab({
     plugins?: { enabled?: boolean; entries?: Record<string, PluginEntrySetting> }
   }) => Promise<unknown>
   onPreviewUpdate: (patch: PrivilegedSettingsPatch) => Promise<void>
+  onPreviewInstallCatalog: (catalogId: string) => Promise<void>
+  onPreviewInstallLocalDir: (localPath: string) => Promise<void>
   onPreviewInstallUrl: (url: string) => Promise<void>
   onPreviewInstallFile: (file: File) => Promise<void>
   onPreviewUninstall: (pluginId: string) => Promise<void>
@@ -134,12 +140,14 @@ export function PluginsTab({
   const policySig = JSON.stringify([
     pluginsState.allowLocalPlugins,
     pluginsState.directory ?? "",
+    pluginsState.harnessDirectory ?? "",
     pluginsState.trustedRegistries,
   ])
   const [policyDraft, setPolicyDraft] = useState<{
     sig: string
     allowLocalPlugins: boolean
     directoryInput: string
+    harnessDirectoryInput: string
     registriesInput: string
   } | null>(null)
 
@@ -150,10 +158,12 @@ export function PluginsTab({
           sig: policySig,
           allowLocalPlugins: pluginsState.allowLocalPlugins,
           directoryInput: pluginsState.directory ?? "",
+          harnessDirectoryInput: pluginsState.harnessDirectory ?? "",
           registriesInput: pluginsState.trustedRegistries.join(", "),
         }
   const allowLocalPlugins = activePolicy.allowLocalPlugins
   const directoryInput = activePolicy.directoryInput
+  const harnessDirectoryInput = activePolicy.harnessDirectoryInput
   const registriesInput = activePolicy.registriesInput
 
   const setAllowLocalPlugins = (next: boolean) =>
@@ -168,6 +178,12 @@ export function PluginsTab({
       sig: policySig,
       directoryInput: next,
     })
+  const setHarnessDirectoryInput = (next: string) =>
+    setPolicyDraft({
+      ...activePolicy,
+      sig: policySig,
+      harnessDirectoryInput: next,
+    })
   const setRegistriesInput = (next: string) =>
     setPolicyDraft({
       ...activePolicy,
@@ -177,6 +193,8 @@ export function PluginsTab({
 
   const [installUrlInput, setInstallUrlInput] = useState("")
   const [installUrlSubmitted, setInstallUrlSubmitted] = useState(false)
+  const [localDirInput, setLocalDirInput] = useState("")
+  const [localDirSubmitted, setLocalDirSubmitted] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -198,9 +216,14 @@ export function PluginsTab({
     installUrlInput.trim() !== "" || installUrlSubmitted
       ? validatePluginInstallUrlInput(installUrlInput)
       : null
+  const localDirError =
+    localDirInput.trim() !== "" || localDirSubmitted
+      ? validatePluginLocalDirInput(localDirInput)
+      : null
   const directoryError = validatePluginDirectoryInput(directoryInput)
+  const harnessDirectoryError = validatePluginDirectoryInput(harnessDirectoryInput)
   const registriesError = validateTrustedRegistriesInput(registriesInput)
-  const hasPolicyErrors = Boolean(directoryError || registriesError)
+  const hasPolicyErrors = Boolean(directoryError || harnessDirectoryError || registriesError)
 
   const handleSaveSecurityPolicy = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -214,6 +237,8 @@ export function PluginsTab({
       plugins: {
         allowLocalPlugins,
         directory: directoryInput.trim() === "" ? null : directoryInput.trim(),
+        harnessDirectory:
+          harnessDirectoryInput.trim() === "" ? null : harnessDirectoryInput.trim(),
         trustedRegistries: registries,
       },
     })
@@ -224,7 +249,7 @@ export function PluginsTab({
     enabled: boolean,
     draft: RawPluginDraft
   ) => {
-    const errors = validatePluginConfigDraft(plugin.settingsSchema, draft, plugin.id)
+    const errors = validatePluginConfigDraft(plugin.settingsSchema, draft)
     const config =
       Object.keys(errors).length === 0 ? parseDraftToConfig(plugin, draft) : plugin.config
     await onUpdatePreferences({
@@ -245,7 +270,7 @@ export function PluginsTab({
     enabled: boolean,
     draft: RawPluginDraft
   ) => {
-    const errors = validatePluginConfigDraft(plugin.settingsSchema, draft, plugin.id)
+    const errors = validatePluginConfigDraft(plugin.settingsSchema, draft)
     if (Object.keys(errors).length > 0) return
     await onUpdatePreferences({
       plugins: {
@@ -269,6 +294,19 @@ export function PluginsTab({
     setInstallUrlInput("")
     setInstallUrlSubmitted(false)
   }
+
+  const handleInstallLocalDirSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLocalDirSubmitted(true)
+    const err = validatePluginLocalDirInput(localDirInput)
+    if (err) return
+    await onPreviewInstallLocalDir(localDirInput.trim())
+    setLocalDirInput("")
+    setLocalDirSubmitted(false)
+  }
+
+  const storeDisabledReasonKey = resolvePluginEntryDisabledReasonKey(pluginsState)
+  const storeDisabledReason = storeDisabledReasonKey ? t(storeDisabledReasonKey) : null
 
   return (
     <div className="flex flex-col gap-6">
@@ -323,6 +361,17 @@ export function PluginsTab({
           )}
         </CardContent>
       </Card>
+
+      {/* Bundled Plugin Catalog Store */}
+      <PluginStoreSection
+        bundledCatalog={catalog.bundledCatalog ?? []}
+        discovered={catalog.discovered}
+        harnessDir={catalog.harnessDir}
+        advancedMode={behavior.advancedMode}
+        busy={busy}
+        disabledReason={storeDisabledReason}
+        onPreviewInstallCatalog={onPreviewInstallCatalog}
+      />
 
       {/* 1-step Plugin Installer */}
       <Card>
@@ -413,6 +462,45 @@ export function PluginsTab({
               </p>
             )}
           </form>
+
+          {behavior.advancedMode && (
+            <form
+              noValidate
+              onSubmit={handleInstallLocalDirSubmit}
+              className="flex flex-col gap-2 border-t border-border pt-4"
+            >
+              <Label htmlFor="install-plugin-local-dir">{t("installLocalDirLabel")}</Label>
+              <div className="flex flex-wrap gap-2">
+                <div className="relative w-full min-w-0 flex-1 sm:min-w-60">
+                  <FolderCogIcon
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <Input
+                    id="install-plugin-local-dir"
+                    value={localDirInput}
+                    onChange={(e) => {
+                      setLocalDirInput(e.target.value)
+                      if (localDirSubmitted) setLocalDirSubmitted(false)
+                    }}
+                    placeholder={t("installLocalDirPlaceholder")}
+                    aria-invalid={localDirError ? true : undefined}
+                    className="pl-9 font-mono"
+                  />
+                </div>
+                <Button type="submit" variant="secondary" disabled={busy || Boolean(localDirError)}>
+                  {t("installFromLocalDirCta")}
+                </Button>
+              </div>
+              {localDirError ? (
+                <p role="alert" className="text-caption text-destructive">
+                  {tVal(localDirError)}
+                </p>
+              ) : (
+                <p className="text-caption text-muted-foreground">{t("installLocalDirHint")}</p>
+              )}
+            </form>
+          )}
         </CardContent>
       </Card>
 
@@ -460,6 +548,28 @@ export function PluginsTab({
                 )}
                 <p className="text-caption text-muted-foreground [overflow-wrap:anywhere]">
                   {t("directoryHint", { defaultDir: snapshot.systemPaths.pluginsDir })}
+                </p>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-2">
+                <Label htmlFor="plugins-harness-dir" className="min-w-0 [overflow-wrap:anywhere]">
+                  {t("harnessDirectoryLabel")}
+                </Label>
+                <Input
+                  id="plugins-harness-dir"
+                  value={harnessDirectoryInput}
+                  onChange={(e) => setHarnessDirectoryInput(e.target.value)}
+                  placeholder={catalog.harnessDir ?? ""}
+                  aria-invalid={harnessDirectoryError ? true : undefined}
+                  className="font-mono"
+                />
+                {harnessDirectoryError && (
+                  <p role="alert" className="text-caption text-destructive">
+                    {tVal(harnessDirectoryError)}
+                  </p>
+                )}
+                <p className="text-caption text-muted-foreground [overflow-wrap:anywhere]">
+                  {t("harnessDirectoryHint")}
                 </p>
               </div>
 
@@ -545,11 +655,7 @@ export function PluginsTab({
                   savedEntry && savedEntry.sig === pluginConfigSig
                     ? savedEntry.draft
                     : buildInitialPluginDraft(plugin)
-                const configErrors = validatePluginConfigDraft(
-                  plugin.settingsSchema,
-                  draft,
-                  plugin.id
-                )
+                const configErrors = validatePluginConfigDraft(plugin.settingsSchema, draft)
                 const hasConfigErrors = Object.keys(configErrors).length > 0
                 const entryDisabledReasonKey = resolvePluginEntryDisabledReasonKey(pluginsState)
                 const entryDisabledReason = entryDisabledReasonKey ? t(entryDisabledReasonKey) : null
@@ -615,96 +721,105 @@ export function PluginsTab({
                       <p className="text-body-sm text-muted-foreground">{plugin.description}</p>
                     )}
                     <div className="flex flex-wrap gap-1.5">
+                      {plugin.category && (
+                        <Badge variant="secondary">{t(`categories.${plugin.category}`)}</Badge>
+                      )}
+                      {plugin.ecosystems?.map((eco) => (
+                        <Badge key={eco} variant="outline">
+                          {eco}
+                        </Badge>
+                      ))}
                       {plugin.capabilities.map((cap) => (
                         <Badge key={cap} variant="secondary" className="font-mono">
                           {cap}
                         </Badge>
                       ))}
+                      {plugin.permissions?.map((perm) => (
+                        <Badge key={perm} variant="outline" className="font-mono">
+                          {perm}
+                        </Badge>
+                      ))}
                     </div>
+                    {plugin.contributes &&
+                      ((plugin.contributes.projectDetectors?.length ?? 0) > 0 ||
+                        (plugin.contributes.cleanupTargets?.length ?? 0) > 0 ||
+                        (plugin.contributes.registries?.length ?? 0) > 0) && (
+                        <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/20 p-2.5 text-caption text-muted-foreground">
+                          <span className="font-semibold text-foreground">
+                            {t("contributesTitle")}
+                          </span>
+                          {plugin.contributes.projectDetectors &&
+                            plugin.contributes.projectDetectors.length > 0 && (
+                              <div className="[overflow-wrap:anywhere]">
+                                <span className="font-medium text-foreground">
+                                  {t("contributesDetectors")}:{" "}
+                                </span>
+                                {plugin.contributes.projectDetectors
+                                  .map(
+                                    (d) =>
+                                      `${d.label} (${d.manifestFiles.join(", ")})`
+                                  )
+                                  .join("; ")}
+                              </div>
+                            )}
+                          {plugin.contributes.cleanupTargets &&
+                            plugin.contributes.cleanupTargets.length > 0 && (
+                              <div className="[overflow-wrap:anywhere]">
+                                <span className="font-medium text-foreground">
+                                  {t("contributesCleanup")}:{" "}
+                                </span>
+                                {plugin.contributes.cleanupTargets
+                                  .map(
+                                    (c) => `${c.label} [${c.folderNames.join(", ")}]`
+                                  )
+                                  .join("; ")}
+                              </div>
+                            )}
+                          {plugin.contributes.registries &&
+                            plugin.contributes.registries.length > 0 && (
+                              <div className="[overflow-wrap:anywhere]">
+                                <span className="font-medium text-foreground">
+                                  {t("contributesRegistries")}:{" "}
+                                </span>
+                                {plugin.contributes.registries
+                                  .map((r) => `${r.label} (${r.defaultUrl})`)
+                                  .join("; ")}
+                              </div>
+                            )}
+                        </div>
+                      )}
                     {plugin.settingsSchema.length > 0 && (
                       <div className="mt-2 flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          {plugin.settingsSchema.map((field) => {
-                            const currentVal = draft[field.key]
-                            const fieldError = configErrors[field.key]
-                            const setField = (val: string | boolean) =>
-                              setEditedConfigs((prev) => {
-                                const currentEntry = prev[plugin.id]
-                                const baseDraft =
-                                  currentEntry && currentEntry.sig === pluginConfigSig
-                                    ? currentEntry.draft
-                                    : buildInitialPluginDraft(plugin)
-                                return {
-                                  ...prev,
-                                  [plugin.id]: {
-                                    sig: pluginConfigSig,
-                                    draft: {
-                                      ...baseDraft,
-                                      [field.key]: val,
-                                    },
+                        <PluginConfigFields
+                          plugin={plugin}
+                          draft={draft}
+                          errors={configErrors}
+                          onChangeField={(key, val) =>
+                            setEditedConfigs((prev) => {
+                              const currentEntry = prev[plugin.id]
+                              const baseDraft =
+                                currentEntry && currentEntry.sig === pluginConfigSig
+                                  ? currentEntry.draft
+                                  : buildInitialPluginDraft(plugin)
+                              return {
+                                ...prev,
+                                [plugin.id]: {
+                                  sig: pluginConfigSig,
+                                  draft: {
+                                    ...baseDraft,
+                                    [key]: val,
                                   },
-                                }
-                              })
-
-                            if (field.type === "boolean") {
-                              return (
-                                <label
-                                  key={field.key}
-                                  className="flex cursor-pointer items-center gap-2.5 text-body-sm select-none"
-                                >
-                                  <Checkbox
-                                    checked={currentVal === true}
-                                    onCheckedChange={(checked) => setField(checked === true)}
-                                  />
-                                  <span>{field.label}</span>
-                                </label>
-                              )
-                            }
-
-                            if (field.type === "number") {
-                              const resolvedUnit = resolvePluginFieldUnit(field)
-                              return (
-                                <div key={field.key} className="flex flex-col gap-1">
-                                  <Label htmlFor={`plg-${plugin.id}-${field.key}`}>{field.label}</Label>
-                                  <UnitNumberInput
-                                    id={`plg-${plugin.id}-${field.key}`}
-                                    type="number"
-                                    compact
-                                    unit={resolvedUnit}
-                                    value={typeof currentVal === "string" ? currentVal : ""}
-                                    onChange={(e) => setField(e.target.value)}
-                                    error={fieldError ? tVal(fieldError) : null}
-                                  />
-                                </div>
-                              )
-                            }
-
-                            return (
-                              <div key={field.key} className="flex flex-col gap-1">
-                                <Label htmlFor={`plg-${plugin.id}-${field.key}`}>{field.label}</Label>
-                                <Input
-                                  id={`plg-${plugin.id}-${field.key}`}
-                                  type="text"
-                                  value={typeof currentVal === "string" ? currentVal : ""}
-                                  onChange={(e) => setField(e.target.value)}
-                                  aria-invalid={fieldError ? true : undefined}
-                                  className="h-9 font-mono text-body-sm"
-                                />
-                                {fieldError && (
-                                  <p role="alert" className="text-caption text-destructive">
-                                    {tVal(fieldError)}
-                                  </p>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
+                                },
+                              }
+                            })
+                          }
+                        />
                         <div className="flex justify-end">
                           <Button
                             type="button"
                             size="sm"
                             variant="secondary"
-                            disabled={hasConfigErrors}
+                            disabled={busy || hasConfigErrors}
                             onClick={() =>
                               void handleSavePluginConfig(
                                 plugin,
@@ -738,8 +853,8 @@ export function PluginsTab({
 
           {behavior.advancedMode && (
             <div className="flex flex-col gap-2 pt-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-body-sm font-semibold text-foreground">{t("sampleManifestTitle")}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 text-body-sm font-semibold text-foreground [overflow-wrap:anywhere]">{t("sampleManifestTitle")}</span>
                 <Button
                   type="button"
                   size="sm"

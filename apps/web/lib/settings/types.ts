@@ -103,6 +103,7 @@ export interface PluginEntrySetting {
 export interface PluginsSettings {
   enabled: boolean
   directory: string | null
+  harnessDirectory?: string | null
   allowLocalPlugins: boolean
   trustedRegistries: string[]
   removedPreinstalled: string[]
@@ -150,6 +151,8 @@ export type PluginEntryKind =
   | "media-image"
   | "media-video"
   | "css-theme"
+  | "declarative"
+  | "isolated-worker"
 
 export interface PluginEntryPoint {
   kind: PluginEntryKind
@@ -157,18 +160,45 @@ export interface PluginEntryPoint {
 }
 
 export interface PluginOrigin {
-  kind: "preinstalled" | "file" | "url" | "local"
+  kind: "preinstalled" | "catalog" | "file" | "url" | "local"
   sourceUrl: string | null
   installedAt: string | null
 }
+
+export type PluginCategory =
+  | "appearance"
+  | "ecosystem"
+  | "analyzer"
+  | "cleanup"
+  | "runner"
+  | "integration"
+  | "utility"
 
 export type PluginCapability =
   | "theme-preset"
   | "live-wallpaper"
   | "project-analyzer"
   | "cleanup-rule"
+  | "package-ecosystem"
+  | "runtime-inspector"
+  | "command-runner"
   | "dashboard-widget"
   | "desktop-bridge"
+
+export type PluginPermission =
+  | "ui-sandbox"
+  | "theme-tokens"
+  | "filesystem-read"
+  | "cleanup-targets"
+  | "network-registry"
+  | "process-spawn"
+
+export type PluginFieldFormat = "text" | "https-url" | "hex-color" | "path"
+
+export interface PluginFieldOption {
+  value: PrimitiveConfigValue
+  label: string
+}
 
 export interface PluginSettingFieldSchema {
   key: string
@@ -177,6 +207,42 @@ export interface PluginSettingFieldSchema {
   defaultValue: PrimitiveConfigValue
   unit?: string
   description?: string
+  min?: number
+  max?: number
+  integer?: boolean
+  options?: PluginFieldOption[]
+  format?: PluginFieldFormat
+}
+
+export interface PluginProjectDetectorContribution {
+  ecosystem: string
+  label: string
+  manifestFiles: string[]
+  lockfiles?: string[]
+  envDirs?: string[]
+}
+
+export interface PluginCleanupTargetContribution {
+  id: string
+  label: string
+  folderNames: string[]
+  category: "dependency_store" | "cache" | "build_output"
+  ecosystems?: string[]
+  requiresSignal?: boolean
+}
+
+export interface PluginRegistryContribution {
+  id: string
+  label: string
+  ecosystem: string
+  defaultUrl: string
+  settingKey?: string
+}
+
+export interface PluginContributes {
+  projectDetectors?: PluginProjectDetectorContribution[]
+  cleanupTargets?: PluginCleanupTargetContribution[]
+  registries?: PluginRegistryContribution[]
 }
 
 export interface DiscoveredPlugin {
@@ -189,7 +255,12 @@ export interface DiscoveredPlugin {
   description: string | null
   author: string | null
   homepage: string | null
+  category?: PluginCategory
+  ecosystems?: string[]
+  tags?: string[]
   capabilities: PluginCapability[]
+  permissions?: PluginPermission[]
+  contributes?: PluginContributes
   minAppVersion: string | null
   manifestPath: string
   source: "local"
@@ -199,6 +270,26 @@ export interface DiscoveredPlugin {
   enabled: boolean
   config: Record<string, PrimitiveConfigValue>
   settingsSchema: PluginSettingFieldSchema[]
+}
+
+export interface BundledCatalogPlugin {
+  id: string
+  name: string
+  version: string
+  description: string | null
+  author: string | null
+  category: PluginCategory
+  ecosystems: string[]
+  tags: string[]
+  capabilities: PluginCapability[]
+  permissions: PluginPermission[]
+  entryKind: PluginEntryKind
+  defaultPreinstalled: boolean
+  featured: boolean
+  installed: boolean
+  installedVersion: string | null
+  updateAvailable: boolean
+  removedByUser: boolean
 }
 
 export interface InvalidPluginManifest {
@@ -220,9 +311,11 @@ export interface PluginsCatalog {
   allowLocalPlugins: boolean
   preinstalledAvailable: boolean
   pluginsDir: string
+  harnessDir?: string | null
   extensionPoints: PluginExtensionPoint[]
   discovered: DiscoveredPlugin[]
   invalid: InvalidPluginManifest[]
+  bundledCatalog?: BundledCatalogPlugin[]
 }
 
 export interface SettingsSnapshot {
@@ -242,7 +335,7 @@ export interface PluginInstallPreviewResponse {
   previewId: string
   action: "install"
   expiresAt: string
-  sourceKind: "file" | "url"
+  sourceKind: "file" | "url" | "catalog" | "local-dir"
   sourceLabel: string
   pluginId: string
   pluginName: string

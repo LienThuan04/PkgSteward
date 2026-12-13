@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  findInteractiveWallpaperPlugin,
   inferMediaKindFromUrl,
   normalizeWallpaperMediaUrl,
   resolveActiveWallpaper,
@@ -292,4 +293,81 @@ test("resolvedWallpaperEquals compares active/inactive state, scalar fields, and
     pauseWhenHidden: true,
   }
   assert.equal(resolvedWallpaperEquals(a, resolveActiveWallpaper(snapChanged)), false)
+})
+
+test("findInteractiveWallpaperPlugin discovers capability-matched plugin without hardcoded ID", () => {
+  const customWallpaper = {
+    id: "custom-backdrop-plugin",
+    name: "Custom Backdrop",
+    version: "2.0.0",
+    apiVersion: 1,
+    format: "manifest.json",
+    entry: { kind: "web-sandbox", file: "index.html" },
+    description: null,
+    author: null,
+    homepage: null,
+    enabled: true,
+    preinstalled: false,
+    origin: { kind: "local", sourceUrl: null, installedAt: null },
+    capabilities: ["live-wallpaper"],
+    settingsSchema: [
+      { key: "mode", label: "Mode", type: "string", defaultValue: "off" },
+    ],
+    config: { mode: "aurora", blurPx: 8 },
+    path: "D:\\plugins\\custom-backdrop-plugin",
+  }
+
+  assert.equal(findInteractiveWallpaperPlugin([]), null)
+  assert.equal(findInteractiveWallpaperPlugin([customWallpaper])?.id, "custom-backdrop-plugin")
+
+  const snapshot = {
+    document: {
+      schemaVersion: 1,
+      runtime: { scanRootPaths: "*", maxScanDepth: 0, scanTimeoutMs: null, npmCommandTimeoutMs: null },
+      server: {
+        mode: "development",
+        host: "127.0.0.1",
+        port: 24681,
+        globalPrefix: "api",
+        version: "1",
+        listOriginCors: [],
+        exportSwaggerApiJson: false,
+      },
+      appearance: {
+        theme: "ocean",
+        colorMode: "dark",
+      },
+      plugins: {
+        enabled: true,
+        allowLocalPlugins: true,
+        directory: null,
+        trustedRegistries: [],
+        removedPreinstalled: [],
+        entries: {
+          "custom-backdrop-plugin": {
+            enabled: true,
+            config: { mode: "aurora", blurPx: 10 },
+          },
+        },
+      },
+    },
+    plugins: {
+      discovered: [customWallpaper],
+      extensionPoints: [],
+    },
+  }
+
+  const resolved = resolveActiveWallpaper(snapshot)
+  assert.equal(resolved.active, true)
+  if (resolved.active) {
+    assert.equal(resolved.sourcePluginId, "custom-backdrop-plugin")
+    assert.equal(resolved.kind, "builtin-canvas")
+    assert.equal(resolved.builtinPreset, "aurora")
+  }
+
+  const withoutPlugins = resolveActiveWallpaper({
+    ...snapshot,
+    plugins: { discovered: [], extensionPoints: [] },
+  })
+  assert.deepEqual(withoutPlugins, { active: false })
 })

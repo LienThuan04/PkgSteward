@@ -8,6 +8,7 @@ export const settingsPaths = {
   resetPreview: "/settings/reset/preview",
   resetExecute: "/settings/reset",
   plugins: "/settings/plugins",
+  pluginsCatalog: "/settings/plugins/catalog",
   pluginsInstallPreview: "/settings/plugins/install/preview",
   pluginsInstallExecute: "/settings/plugins/install",
   pluginsUninstallPreview: "/settings/plugins/uninstall/preview",

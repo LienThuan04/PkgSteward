@@ -16,6 +16,7 @@ import { NpmRunnerProvider } from "@/components/features/npm-runner/npm-runner-p
 import { SettingsWindowModal } from "@/components/features/settings/settings-window-modal"
 import { AppShell } from "@/components/layout/app-shell"
 import { TopNav } from "@/components/layout/top-nav"
+import { PluginThemeSlot } from "@/components/settings/plugin-theme-slot"
 import { SettingsProvider } from "@/components/settings/settings-provider"
 import { WallpaperStage } from "@/components/settings/wallpaper-stage"
 import { ThemeProvider } from "@/components/theme/theme-provider"
@@ -101,6 +102,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <ThemeProvider>
             <TooltipProvider>
               <SettingsProvider initialAppearance={initialAppearance} initialLocale={locale}>
+                <PluginThemeSlot />
                 <WallpaperStage />
                 <NavigationContinuityProvider>
                   <NpmRunnerProvider>

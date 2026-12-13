@@ -41,6 +41,10 @@ function getRiskReasonText(
   switch (code) {
     case "PLUGIN_INSTALL_REMOTE":
       return tConfirm("riskReason.PLUGIN_INSTALL_REMOTE")
+    case "PLUGIN_INSTALL_LOCAL_DIR":
+      return tConfirm("riskReason.PLUGIN_INSTALL_LOCAL_DIR")
+    case "PLUGIN_HOST_CAPABILITY":
+      return tConfirm("riskReason.PLUGIN_HOST_CAPABILITY")
     case "PLUGIN_SANDBOX_SCRIPT":
       return tConfirm("riskReason.PLUGIN_SANDBOX_SCRIPT")
     case "PLUGIN_OVERWRITE":

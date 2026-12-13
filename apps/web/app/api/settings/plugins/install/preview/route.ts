@@ -20,7 +20,13 @@ export async function POST(request: Request): Promise<Response> {
       return previewPluginInstallBinary(fileNameHeader, bytes)
     }
     return previewPluginInstallJson(
-      await readJsonBody<{ url?: string; fileName?: string; contentBase64?: string }>(request)
+      await readJsonBody<{
+        url?: string
+        fileName?: string
+        contentBase64?: string
+        catalogId?: string
+        localPath?: string
+      }>(request)
     )
   })
 }
