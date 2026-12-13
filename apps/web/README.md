@@ -36,7 +36,7 @@ Standalone `postinstall` and `build` run through `scripts/run-web-task.mjs`, whi
 `WEB ▕` stream prefix, dynamic loopback `Local:` and `API_BASE_URL` links in the `Web Studio Live` card,
 and `Web Studio Ready` / `Web Build Ready` completion cards). When invoked from the repository root
 (`PKGSTEWARD_ROOT_MANAGED=1`) or in CI / non-TTY / `NO_COLOR` terminals, they pass Next.js output through
-without duplicate framing. Set `PKGSTEWARD_CONSOLE_UI=plain` or `branded` to override automatic detection.
+without duplicate framing. Set `PKGSTEWARD_CONSOLE_UI=plain` or `branded` to override automatic detection, and `PKGSTEWARD_VERBOSE=1` to stream full raw startup logs instead of compact boot.
 
 ## Scripts
 

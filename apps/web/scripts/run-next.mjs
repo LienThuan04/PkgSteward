@@ -127,6 +127,13 @@ function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, cap
     const resolvedUrl = `http://${displayHost}:${address.port}`
     const badge = mode === "dev" ? "DEV" : "PROD"
     const subtitle = mode === "dev" ? "Web Studio (Development)" : "Web Studio (Production)"
+    const compactBoot = process.env.PKGSTEWARD_VERBOSE !== "1"
+    const sanitizeLine = ui.sanitizeChildOutputLine ?? ((s) => s)
+    const isDiagLine = ui.isBootDiagnosticLine ?? (() => false)
+    const bootBuffer = compactBoot && ui.createLogRingBuffer ? ui.createLogRingBuffer() : null
+    const spinner = compactBoot && process.stdout.isTTY && ui.createSpinner
+      ? ui.createSpinner(process.stdout, caps)
+      : null
 
     console.log("")
     console.log(
@@ -142,7 +149,11 @@ function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, cap
     console.log(ui.renderDivider(caps))
     console.log("")
     console.log(ui.renderRailStart(`Booting Web Studio (${mode})`, caps))
-    console.log(ui.renderRailStep("info", "Starting Next.js runtime (apps/web)...", "", caps))
+    if (spinner) {
+      spinner.start("Starting Next.js runtime (apps/web)...")
+    } else {
+      console.log(ui.renderRailStep("info", "Starting Next.js runtime (apps/web)...", "", caps))
+    }
 
     const env = { ...process.env }
     if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) {
@@ -157,6 +168,7 @@ function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, cap
 
     let webUrl
     let dashboardPrinted = false
+    let streamingLive = !compactBoot
     let stoppedByUser = false
     let stoppingPrinted = false
     let settled = false
@@ -215,44 +227,107 @@ function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, cap
       console.log("")
     }
 
-    const watchLine = (line) => {
+    const prefix = ui.formatServicePrefix("web", caps)
+
+    const writePrefixed = (target, content) => {
+      if (spinner && !streamingLive) spinner.pause()
+      target.write(`${prefix}  ${content}\n`)
+      if (spinner && !streamingLive && !stoppedByUser) spinner.resume()
+    }
+
+    const flushBootBuffer = () => {
+      if (!bootBuffer) return
+      const unprinted = bootBuffer.getEntries().filter((entry) => !entry.printed)
+      if (unprinted.length === 0) return
+      console.log(ui.renderRailGap(caps))
+      if (bootBuffer.isTruncated()) {
+        process.stderr.write(`  ${prefix}  ... earlier log lines omitted (run with PKGSTEWARD_VERBOSE=1 for full output)\n`)
+      }
+      for (const entry of unprinted) {
+        const target = entry.stream === "stderr" ? process.stderr : process.stdout
+        target.write(`${prefix}  ${entry.line}\n`)
+      }
+      bootBuffer.clear()
+    }
+
+    const handleStdoutLine = (rawLine) => {
+      const sanitized = sanitizeLine(rawLine)
+      if (rawLine.length > 0 && sanitized.length === 0) return
+
+      if (streamingLive) {
+        process.stdout.write(`${prefix}  ${sanitized}\n`)
+      }
+
       if (stoppedByUser) return
-      const text = stripVTControlCharacters(line)
+      const text = stripVTControlCharacters(sanitized)
       if (!webUrl) webUrl = text.match(/\bLocal:\s+(\S+)/)?.[1]
+
       if (/\bReady in\b/.test(text) && !dashboardPrinted) {
         dashboardPrinted = true
+        streamingLive = true
+        spinner?.stop()
+        bootBuffer?.clear()
         const elapsed = ui.formatDuration(performance.now() - bootStart)
         console.log(ui.renderRailStep("success", "Web Studio ready", elapsed, caps))
         printWebLiveCard(elapsed)
+        return
       }
+
+      if (!streamingLive) {
+        const entry = bootBuffer?.push("stdout", sanitized)
+        if (isDiagLine(text)) {
+          if (entry) entry.printed = true
+          writePrefixed(process.stdout, sanitized)
+        } else if (spinner) {
+          if (/Next\.js/i.test(text)) {
+            spinner.update("Initializing Next.js server (apps/web)...")
+          } else if (/Starting|Compiling/i.test(text)) {
+            spinner.update("Compiling Next.js routes (apps/web)...")
+          }
+        }
+      }
+    }
+
+    const handleStderrLine = (rawLine) => {
+      const sanitized = sanitizeLine(rawLine)
+      if (rawLine.length > 0 && sanitized.length === 0) return
+      if (streamingLive) {
+        process.stderr.write(`${prefix}  ${sanitized}\n`)
+        return
+      }
+      const entry = bootBuffer?.push("stderr", sanitized)
+      if (entry) entry.printed = true
+      writePrefixed(process.stderr, sanitized)
     }
 
     let stdoutRl
     let stderrRl
-    const prefix = ui.formatServicePrefix("web", caps)
     if (child.stdout) {
-      stdoutRl = createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) => {
-        process.stdout.write(`${prefix}  ${line}\n`)
-        watchLine(line)
-      })
+      stdoutRl = createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", handleStdoutLine)
     }
     if (child.stderr) {
-      stderrRl = createInterface({ input: child.stderr, crlfDelay: Infinity }).on("line", (line) => {
-        process.stderr.write(`${prefix}  ${line}\n`)
-      })
+      stderrRl = createInterface({ input: child.stderr, crlfDelay: Infinity }).on("line", handleStderrLine)
     }
 
     const finish = (code) => {
       if (settled) return
       settled = true
+      spinner?.stop()
       cleanupSignals()
       stdoutRl?.close()
       stderrRl?.close()
       const finalCode = stoppedByUser ? 0 : (code ?? 1)
       if (stoppedByUser && finalCode === 0) {
         console.log(ui.renderShutdownLine("success", "Web Studio stopped cleanly — port released.", caps))
-      } else if (!stoppedByUser && finalCode !== 0 && errCaps?.mode === "branded") {
-        console.error(ui.renderErrorLine("apps/web", `${mode} exited (exit code ${finalCode})`, errCaps))
+      } else if (!stoppedByUser && finalCode !== 0) {
+        if (!dashboardPrinted) {
+          const elapsed = ui.formatDuration(performance.now() - bootStart)
+          console.log(ui.renderRailStep("error", "Web Studio   apps/web", elapsed, caps))
+          flushBootBuffer()
+        }
+        if (errCaps?.mode === "branded") {
+          console.error(ui.renderErrorLine("apps/web", `${mode} exited (exit code ${finalCode})`, errCaps))
+        }
       }
       process.exitCode = finalCode
       resolveRun()
@@ -267,6 +342,7 @@ function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, cap
     for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"]) {
       const handler = () => {
         stoppedByUser = true
+        spinner?.stop()
         if (!stoppingPrinted) {
           stoppingPrinted = true
           console.log("")
