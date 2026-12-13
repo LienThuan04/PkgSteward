@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { ConfigService } from '@nestjs/config';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -48,6 +48,9 @@ describe('PluginsService & PluginsModule', () => {
       reloadScanRoots: jest.fn(),
       isInsideProtectedTree: jest.fn(() => Promise.resolve(false)),
       findDenyReason: jest.fn(() => Promise.resolve(null)),
+      assertAllowed: jest.fn((p: string) =>
+        Promise.resolve({ resolvedPath: p, canonicalPath: p }),
+      ),
     };
     const auditLog = {
       append: jest.fn((record: unknown) => {
@@ -285,5 +288,191 @@ describe('PluginsService & PluginsModule', () => {
       join(root, 'data', 'plugins', 'demo', 'bg.png'),
     );
     expect(resolveAssetSpy).toHaveBeenCalled();
+  });
+
+  it('discovers bundled catalog entries, installs python-ecosystem-kit from catalogId, and restores catalog defaults', async () => {
+    const harnessDir = join(root, 'custom-harness');
+    const wpDir = join(harnessDir, 'packages', 'wallpaper-engine');
+    const pyDir = join(harnessDir, 'packages', 'python-ecosystem-kit');
+    mkdirSync(wpDir, { recursive: true });
+    mkdirSync(pyDir, { recursive: true });
+    writeFileSync(join(wpDir, 'index.html'), '<html>wallpaper</html>', 'utf8');
+    writeFileSync(
+      join(wpDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'wallpaper-engine',
+        name: 'Wallpaper Engine',
+        version: '1.1.0',
+        apiVersion: 1,
+        author: 'PkgSteward',
+        entry: { kind: 'web-sandbox', file: 'index.html' },
+        capabilities: ['live-wallpaper'],
+      }),
+      'utf8',
+    );
+    writeFileSync(
+      join(pyDir, 'ecosystem.json'),
+      '{"ecosystem":"python"}',
+      'utf8',
+    );
+    writeFileSync(
+      join(pyDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'python-ecosystem-kit',
+        name: 'Python Ecosystem Kit',
+        version: '0.1.0',
+        apiVersion: 1,
+        category: 'ecosystem',
+        ecosystems: ['python'],
+        entry: { kind: 'declarative', file: 'ecosystem.json' },
+        capabilities: ['package-ecosystem'],
+        permissions: ['filesystem-read'],
+        settingsSchema: [
+          {
+            key: 'preferredTool',
+            label: 'Tool',
+            type: 'string',
+            defaultValue: 'uv',
+          },
+        ],
+      }),
+      'utf8',
+    );
+    writeFileSync(
+      join(harnessDir, 'catalog.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        packages: [
+          {
+            id: 'wallpaper-engine',
+            packageDir: 'packages/wallpaper-engine',
+            defaultPreinstalled: true,
+            featured: true,
+          },
+          {
+            id: 'python-ecosystem-kit',
+            packageDir: 'packages/python-ecosystem-kit',
+            defaultPreinstalled: false,
+            featured: true,
+          },
+        ],
+      }),
+      'utf8',
+    );
+
+    const f = createFixture();
+    await f.moduleLifecycle.onModuleInit();
+    try {
+      await f.settingsService.updatePluginsOverrides(() => ({
+        ...DEFAULT_PLUGINS_SETTINGS,
+        enabled: true,
+        harnessDirectory: harnessDir,
+      }));
+
+      const bundled = await f.pluginsService.getBundledCatalog();
+      expect(bundled.map((b) => b.id)).toEqual([
+        'wallpaper-engine',
+        'python-ecosystem-kit',
+      ]);
+      expect(bundled[1]?.installed).toBe(false);
+
+      const pyPreview = await f.pluginsService.previewPluginInstallFromCatalog(
+        'python-ecosystem-kit',
+      );
+      expect(pyPreview.sourceKind).toBe('catalog');
+      expect(pyPreview).toMatchObject({
+        pluginId: 'python-ecosystem-kit',
+        entryKind: 'declarative',
+        version: '0.1.0',
+      });
+
+      const afterInstall = await f.pluginsService.executePluginInstall({
+        previewId: pyPreview.previewId,
+        confirm: true,
+      });
+      expect(
+        afterInstall.document.plugins.entries['python-ecosystem-kit'],
+      ).toMatchObject({
+        enabled: true,
+        version: '0.1.0',
+        config: { preferredTool: 'uv' },
+      });
+      expect(
+        afterInstall.plugins.discovered.find(
+          (p) => p.id === 'python-ecosystem-kit',
+        )?.ecosystems,
+      ).toEqual(['python']);
+
+      const restored = await f.pluginsService.restoreDefaultPlugins();
+      expect(
+        restored.plugins.discovered.some((p) => p.id === 'wallpaper-engine'),
+      ).toBe(true);
+      expect(
+        restored.plugins.discovered.find((p) => p.id === 'wallpaper-engine')
+          ?.version,
+      ).toBe('1.1.0');
+    } finally {
+      f.moduleLifecycle.onModuleDestroy();
+    }
+  });
+
+  it('blocks custom harnessDirectory whose realpath resolves inside a protected tree across readBundledCatalog, restoreDefaultPlugins, and ensurePreinstalled', async () => {
+    const safeLookingAlias = join(root, 'safe-alias-harness');
+    const resolvedProtectedTarget = 'C:\\Windows\\ProtectedHarness';
+    mkdirSync(safeLookingAlias, { recursive: true });
+
+    const baseFs = createDefaultPluginRegistryFs();
+    const realpathSpy = jest.fn((target: string) =>
+      target === safeLookingAlias
+        ? Promise.resolve(resolvedProtectedTarget)
+        : baseFs.realpath(target),
+    );
+    const f = createFixture({
+      ...baseFs,
+      realpath: realpathSpy,
+    });
+
+    const isProtected = (target: string) =>
+      target.toLowerCase().includes('windows');
+    (
+      f.pluginRegistry as unknown as { pathGuard: PathGuardService }
+    ).pathGuard.findDenyReason = jest.fn((p: string) =>
+      Promise.resolve(isProtected(p) ? 'protected system tree' : null),
+    );
+    (
+      f.pluginRegistry as unknown as { pathGuard: PathGuardService }
+    ).pathGuard.isInsideProtectedTree = jest.fn((p: string) =>
+      Promise.resolve(isProtected(p)),
+    );
+
+    await f.settingsService.updatePluginsOverrides(() => ({
+      ...DEFAULT_PLUGINS_SETTINGS,
+      enabled: true,
+      harnessDirectory: safeLookingAlias,
+    }));
+
+    const loadedCatalog = await f.pluginRegistry.readBundledCatalog({
+      ...DEFAULT_PLUGINS_SETTINGS,
+      enabled: true,
+      harnessDirectory: safeLookingAlias,
+    });
+    expect(loadedCatalog.packages).toEqual([]);
+    expect(loadedCatalog.errors[0]?.error).toMatch(
+      /resolves inside a protected tree/,
+    );
+
+    await expect(f.pluginsService.restoreDefaultPlugins()).rejects.toThrow(
+      ValidationException,
+    );
+
+    // Startup ensurePreinstalled skips blocked custom harness safely without throwing or reading it
+    await expect(
+      f.pluginInstaller.ensurePreinstalled({
+        ...DEFAULT_PLUGINS_SETTINGS,
+        enabled: true,
+        harnessDirectory: safeLookingAlias,
+      }),
+    ).resolves.toBeUndefined();
+    expect(realpathSpy).toHaveBeenCalledWith(safeLookingAlias);
   });
 });

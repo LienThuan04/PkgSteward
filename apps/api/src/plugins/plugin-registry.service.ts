@@ -12,6 +12,10 @@ import {
   toComparable,
   toPathPlatform,
 } from '@/common/utils/path.util';
+import {
+  findWorkspaceSiblingPluginsDir,
+  resolvePluginsHarnessDir,
+} from '@/config/plugins-harness';
 import type { IPluginsSettings } from '@/config/settings-schema';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
@@ -22,6 +26,7 @@ import {
   PLUGIN_CAPABILITIES,
   PLUGIN_ID_REGEX,
   PLUGIN_MANIFEST_FILENAMES,
+  type IBundledCatalogPlugin,
   type IDiscoveredPlugin,
   type IInvalidPluginManifest,
   type IPluginCatalogProvider,
@@ -31,7 +36,13 @@ import {
   type IPluginsCatalog,
   type PluginManifestFormat,
 } from '@/core/plugins/plugin-catalog.types';
+import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import {
+  loadBundledHarnessCatalog,
+  type ILoadedHarnessCatalog,
+} from '@/plugins/catalog/plugin-harness-catalog';
+import {
+  comparePluginSemver,
   normalizeStandardPluginManifest,
   sanitizeRelativeAssetRef,
 } from '@/plugins/plugin-manifest.validator';
@@ -64,14 +75,23 @@ export const createDefaultPluginRegistryFs = (): IPluginRegistryFs => ({
   createReadStream: (filePath) => createReadStream(filePath),
 });
 
+const SCHEMA_READY_CAPABILITIES = new Set<string>([
+  'live-wallpaper',
+  'theme-preset',
+  'project-analyzer',
+  'cleanup-rule',
+  'package-ecosystem',
+  'runtime-inspector',
+  'command-runner',
+]);
+
 const EXTENSION_POINTS: readonly IPluginExtensionPoint[] =
   PLUGIN_CAPABILITIES.map((capability) => ({
     capability,
     apiVersion: PLUGIN_API_VERSION,
-    status:
-      capability === 'live-wallpaper' || capability === 'theme-preset'
-        ? 'schema-ready'
-        : 'planned',
+    status: SCHEMA_READY_CAPABILITIES.has(capability)
+      ? 'schema-ready'
+      : 'planned',
   }));
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -112,29 +132,131 @@ export class PluginRegistryService implements IPluginCatalogProvider {
     @Optional()
     @Inject(PLUGIN_REGISTRY_FS)
     private readonly fsAdapter: IPluginRegistryFs = createDefaultPluginRegistryFs(),
+    @Optional()
+    private readonly runtimeConfig?: RuntimeConfigService,
   ) {}
 
   resolvePluginsDir(settings: IPluginsSettings): string {
     return settings.directory ?? this.appPaths.pluginsDir;
   }
 
+  resolveHarnessDir(settings: IPluginsSettings): string | null {
+    return resolvePluginsHarnessDir({
+      settingsHarnessDir: settings.harnessDirectory,
+      envHarnessDir: this.runtimeConfig?.getPluginsHarnessDirOverride(),
+      appRootDir: this.appPaths.appRootDir,
+      sourceCheckoutDir: this.appPaths.sourceCheckoutDir,
+      siblingFallbackDir: findWorkspaceSiblingPluginsDir(__dirname),
+      platform: this.platform,
+    });
+  }
+
   getDataDir(): string {
     return this.appPaths.dataDir;
+  }
+
+  async resolveSafeHarnessDir(
+    settings: IPluginsSettings,
+  ): Promise<{ harnessDir: string | null; deniedError: string | null }> {
+    const harnessDir = this.resolveHarnessDir(settings);
+    const isCustom = Boolean(
+      settings.harnessDirectory ??
+      this.runtimeConfig?.getPluginsHarnessDirOverride(),
+    );
+    if (!harnessDir || !isCustom) {
+      return { harnessDir, deniedError: null };
+    }
+
+    const isProtected = async (targetPath: string): Promise<boolean> =>
+      (await this.pathGuard.findDenyReason(targetPath)) !== null ||
+      (typeof this.pathGuard.isInsideProtectedTree === 'function' &&
+        (await this.pathGuard.isInsideProtectedTree(targetPath)));
+
+    if (await isProtected(harnessDir)) {
+      return {
+        harnessDir,
+        deniedError: 'Custom harness directory falls inside a protected tree',
+      };
+    }
+
+    let harnessReal: string;
+    try {
+      const dirStat = await this.fsAdapter.lstat(harnessDir);
+      if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+        return {
+          harnessDir,
+          deniedError: 'Plugins harness path must be a non-symlink directory',
+        };
+      }
+      harnessReal = await this.fsAdapter.realpath(harnessDir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return { harnessDir, deniedError: null };
+      }
+      return {
+        harnessDir,
+        deniedError: `Cannot inspect plugins harness directory: ${(error as Error).message}`,
+      };
+    }
+
+    if (await isProtected(harnessReal)) {
+      return {
+        harnessDir,
+        deniedError:
+          'Custom harness directory resolves inside a protected tree',
+      };
+    }
+
+    return { harnessDir: harnessReal, deniedError: null };
+  }
+
+  async readBundledCatalog(
+    settings: IPluginsSettings,
+  ): Promise<ILoadedHarnessCatalog> {
+    const safe = await this.resolveSafeHarnessDir(settings);
+    if (safe.deniedError) {
+      return {
+        harnessDir: safe.harnessDir,
+        packages: [],
+        errors: [
+          {
+            directoryName: '.',
+            manifestPath: safe.harnessDir ?? '.',
+            error: safe.deniedError,
+          },
+        ],
+      };
+    }
+    return loadBundledHarnessCatalog(safe.harnessDir, this.platform);
   }
 
   async discover(settings: IPluginsSettings): Promise<IPluginsCatalog> {
     const pluginsDir = this.resolvePluginsDir(settings);
     const removedList = settings.removedPreinstalled ?? [];
+    const loadedHarness = await this.readBundledCatalog(settings);
+    const defaultIds = loadedHarness.packages
+      .filter((pkg) => pkg.defaultPreinstalled)
+      .map((pkg) => pkg.id);
+    if (!defaultIds.includes(DEFAULT_WALLPAPER_PLUGIN_ID)) {
+      defaultIds.push(DEFAULT_WALLPAPER_PLUGIN_ID);
+    }
+
     const baseCatalog: IPluginsCatalog = {
       apiVersion: PLUGIN_API_VERSION,
       runtimeMode: 'sandboxed-web',
       pluginsEnabled: settings.enabled,
       allowLocalPlugins: settings.allowLocalPlugins,
-      preinstalledAvailable: removedList.includes(DEFAULT_WALLPAPER_PLUGIN_ID),
+      preinstalledAvailable: defaultIds.some((id) => removedList.includes(id)),
       pluginsDir,
+      harnessDir: loadedHarness.harnessDir,
       extensionPoints: [...EXTENSION_POINTS],
       discovered: [],
-      invalid: [],
+      invalid: [...loadedHarness.errors],
+      bundledCatalog: this.buildBundledCatalogSummary(
+        loadedHarness,
+        [],
+        removedList,
+      ),
     };
 
     if (
@@ -187,7 +309,7 @@ export class PluginRegistryService implements IPluginCatalogProvider {
     }
 
     const discovered: IDiscoveredPlugin[] = [];
-    const invalid: IInvalidPluginManifest[] = [];
+    const invalid: IInvalidPluginManifest[] = [...loadedHarness.errors];
     const subdirs = dirEntries
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -240,8 +362,16 @@ export class PluginRegistryService implements IPluginCatalogProvider {
           schemaDefaults[field.key] = field.defaultValue;
         }
 
+        const catalogMatch = loadedHarness.packages.find(
+          (pkg) => pkg.id === manifest.id,
+        );
         const isPreinstalled =
-          marker.preinstalled || manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID;
+          marker.preinstalled ||
+          manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID ||
+          Boolean(
+            catalogMatch?.defaultPreinstalled &&
+            marker.origin.kind === 'preinstalled',
+          );
 
         discovered.push({
           id: manifest.id,
@@ -253,7 +383,16 @@ export class PluginRegistryService implements IPluginCatalogProvider {
           description: manifest.description ?? null,
           author: manifest.author ?? null,
           homepage: manifest.homepage ?? null,
+          ...(manifest.category ? { category: manifest.category } : {}),
+          ...(manifest.ecosystems ? { ecosystems: manifest.ecosystems } : {}),
+          ...(manifest.tags ? { tags: manifest.tags } : {}),
           capabilities: manifest.capabilities,
+          ...(manifest.permissions
+            ? { permissions: manifest.permissions }
+            : {}),
+          ...(manifest.contributes
+            ? { contributes: manifest.contributes }
+            : {}),
           minAppVersion: manifest.minAppVersion ?? null,
           manifestPath: located.manifestPath,
           source: 'local',
@@ -282,13 +421,22 @@ export class PluginRegistryService implements IPluginCatalogProvider {
       }
     }
 
+    const preinstalledAvailable = defaultIds.some(
+      (id) =>
+        removedList.includes(id) ||
+        !discovered.some((plugin) => plugin.id === id),
+    );
+
     return {
       ...baseCatalog,
-      preinstalledAvailable:
-        removedList.includes(DEFAULT_WALLPAPER_PLUGIN_ID) ||
-        !discovered.some((plugin) => plugin.id === DEFAULT_WALLPAPER_PLUGIN_ID),
+      preinstalledAvailable,
       discovered,
       invalid,
+      bundledCatalog: this.buildBundledCatalogSummary(
+        loadedHarness,
+        discovered,
+        removedList,
+      ),
     };
   }
 
@@ -488,7 +636,6 @@ export class PluginRegistryService implements IPluginCatalogProvider {
       '<\\/script>'.replace('\\/', '/'),
     ].join('\n');
 
-    // Inject CSP + property bridge at document start (right after leading <!doctype ...> if present) so comments/early scripts cannot precede SANDBOX_CSP
     const doctypeMatch = /^\s*(<!doctype\b[^>]*>)/i.exec(html);
     if (doctypeMatch) {
       const doctypeEnd = doctypeMatch.index + doctypeMatch[0].length;
@@ -500,11 +647,43 @@ export class PluginRegistryService implements IPluginCatalogProvider {
     return { pluginId, entryFile: entryRel, html };
   }
 
+  private buildBundledCatalogSummary(
+    loadedHarness: ILoadedHarnessCatalog,
+    discovered: readonly IDiscoveredPlugin[],
+    removedList: readonly string[],
+  ): IBundledCatalogPlugin[] {
+    const installedById = new Map(discovered.map((d) => [d.id, d]));
+    return loadedHarness.packages.map((pkg) => {
+      const inst = installedById.get(pkg.id);
+      const installedVersion = inst?.version ?? null;
+      return {
+        id: pkg.id,
+        name: pkg.manifest.name,
+        version: pkg.manifest.version,
+        description: pkg.manifest.description ?? null,
+        author: pkg.manifest.author ?? null,
+        category: pkg.manifest.category ?? 'utility',
+        ecosystems: pkg.manifest.ecosystems ?? ['multi'],
+        tags: pkg.manifest.tags ?? [],
+        capabilities: pkg.manifest.capabilities,
+        permissions: pkg.manifest.permissions ?? [],
+        entryKind: pkg.manifest.entry?.kind ?? 'none',
+        defaultPreinstalled: pkg.defaultPreinstalled,
+        featured: pkg.featured,
+        installed: Boolean(inst),
+        installedVersion,
+        updateAvailable:
+          installedVersion !== null &&
+          comparePluginSemver(installedVersion, pkg.manifest.version) < 0,
+        removedByUser: !inst && removedList.includes(pkg.id),
+      };
+    });
+  }
+
   private getDiscoveredPluginDir(
     plugin: IDiscoveredPlugin,
     pluginsReal: string,
   ): string {
-    // Discovery only returns canonical manifests from regular plugin directories.
     const directory = dirname(plugin.manifestPath);
     if (!this.isInside(directory, pluginsReal)) {
       throw new NotFoundException('Plugin folder', plugin.id);
@@ -624,11 +803,13 @@ export class PluginRegistryService implements IPluginCatalogProvider {
       const kind: IPluginOrigin['kind'] =
         parsed.preinstalled || parsed.sourceKind === 'preinstalled'
           ? 'preinstalled'
-          : parsed.sourceKind === 'url'
-            ? 'url'
-            : parsed.sourceKind === 'file'
-              ? 'file'
-              : 'local';
+          : parsed.sourceKind === 'catalog'
+            ? 'catalog'
+            : parsed.sourceKind === 'url'
+              ? 'url'
+              : parsed.sourceKind === 'file'
+                ? 'file'
+                : 'local';
       return {
         preinstalled: Boolean(parsed.preinstalled),
         origin: {

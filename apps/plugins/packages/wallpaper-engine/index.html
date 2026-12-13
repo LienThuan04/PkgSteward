@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PkgSteward Live Wallpaper Engine</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        transition: filter 160ms ease;
+      }
+
+      #dim {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background: #090d14;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="dim" aria-hidden="true"></div>
+    <script>
+      (function () {
+        const canvas = document.getElementById('stage');
+        const dimEl = document.getElementById('dim');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const state = {
+          mode: 'aurora',
+          blurPx: 0,
+          dimOpacity: 30,
+          speed: 100,
+          pauseWhenHidden: true,
+          primaryColor: '#e60023',
+          ringColor: '#38bdf8',
+          foregroundColor: '#f8fafc',
+        };
+
+        let width = window.innerWidth || 1280;
+        let height = window.innerHeight || 720;
+        let particles = [];
+        let drops = [];
+        let tick = 0;
+        let animId = 0;
+        let isHidden = document.visibilityState === 'hidden';
+        const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let prefersReducedMotion = Boolean(motionMedia.matches);
+
+        function clamp(num, min, max, fallback) {
+          const parsed = Number(num);
+          if (!Number.isFinite(parsed)) return fallback;
+          return Math.min(max, Math.max(min, parsed));
+        }
+
+        function rebuildSceneBuffers() {
+          const speedFactor = clamp(state.speed, 25, 250, 100) / 100;
+          particles = Array.from({ length: 48 }, function (_, idx) {
+            return {
+              x: ((idx * 173) % 100) * (width / 100),
+              y: ((idx * 251) % 100) * (height / 100),
+              vx: (((idx % 7) - 3) * 0.22 || 0.15) * speedFactor,
+              vy: ((((idx * 3) % 7) - 3) * 0.22 || -0.15) * speedFactor,
+              radius: 1.5 + (idx % 4) * 0.9,
+            };
+          });
+          const cols = Math.max(1, Math.ceil(width / 22));
+          drops = Array.from({ length: cols }, function (_, idx) {
+            return (idx * 7) % 40;
+          });
+        }
+
+        function resize() {
+          width = window.innerWidth || 1280;
+          height = window.innerHeight || 720;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.max(1, Math.floor(width * dpr));
+          canvas.height = Math.max(1, Math.floor(height * dpr));
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          rebuildSceneBuffers();
+          renderFrame(false);
+        }
+
+        function applyVisualFilters() {
+          const softBlur =
+            state.mode === 'aurora' || state.mode === 'mesh' ? 28 : 0;
+          const totalBlur = clamp(state.blurPx, 0, 32, 0) + softBlur;
+          canvas.style.filter = totalBlur > 0 ? 'blur(' + totalBlur + 'px)' : 'none';
+          canvas.style.transform = totalBlur > 0 ? 'scale(1.08)' : 'none';
+          dimEl.style.opacity = String(clamp(state.dimOpacity, 0, 85, 30) / 100);
+        }
+
+        function renderFrame(advance) {
+          const speedFactor = clamp(state.speed, 25, 250, 100) / 100;
+          if (advance) {
+            tick += 0.014 * speedFactor;
+          }
+
+          if (state.mode === 'off') {
+            ctx.clearRect(0, 0, width, height);
+            return;
+          }
+
+          if (state.mode === 'matrix') {
+            ctx.save();
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.globalAlpha = 0.09;
+            ctx.fillStyle = state.foregroundColor;
+            ctx.fillRect(0, 0, width, height);
+            ctx.restore();
+
+            ctx.save();
+            ctx.fillStyle = state.primaryColor;
+            ctx.font = '14px monospace';
+            const glyphs = '01PKGSTEWARD{}[]';
+            for (let col = 0; col < drops.length; col += 1) {
+              const x = col * 22;
+              const y = drops[col] * 18;
+              ctx.globalAlpha = 0.48;
+              const ch = glyphs[(col + Math.floor(drops[col])) % glyphs.length];
+              ctx.fillText(ch, x, y);
+              if (advance) {
+                if (y > height && (col + tick * 10) % 13 > 11) {
+                  drops[col] = 0;
+                } else {
+                  drops[col] += 0.55 * speedFactor;
+                }
+              }
+            }
+            ctx.restore();
+            return;
+          }
+
+          ctx.clearRect(0, 0, width, height);
+
+          if (state.mode === 'aurora' || state.mode === 'mesh') {
+            const orbs =
+              state.mode === 'aurora'
+                ? [
+                    { cx: 0.28 + Math.sin(tick * 0.9) * 0.14, cy: 0.35 + Math.cos(tick * 0.7) * 0.12, r: 0.38, alpha: 0.3, color: state.primaryColor },
+                    { cx: 0.72 + Math.cos(tick * 0.8) * 0.14, cy: 0.62 + Math.sin(tick * 0.6) * 0.12, r: 0.36, alpha: 0.24, color: state.ringColor },
+                    { cx: 0.5 + Math.sin(tick * 0.5) * 0.18, cy: 0.5 + Math.cos(tick * 1.1) * 0.15, r: 0.28, alpha: 0.18, color: state.primaryColor },
+                  ]
+                : [
+                    { cx: 0.2 + Math.sin(tick * 0.6) * 0.08, cy: 0.25 + Math.cos(tick * 0.5) * 0.08, r: 0.34, alpha: 0.24, color: state.primaryColor },
+                    { cx: 0.8 + Math.cos(tick * 0.7) * 0.08, cy: 0.25 + Math.sin(tick * 0.4) * 0.08, r: 0.3, alpha: 0.2, color: state.ringColor },
+                    { cx: 0.5 + Math.sin(tick * 0.5) * 0.1, cy: 0.78 + Math.cos(tick * 0.6) * 0.08, r: 0.36, alpha: 0.22, color: state.primaryColor },
+                  ];
+            ctx.save();
+            for (let i = 0; i < orbs.length; i += 1) {
+              const orb = orbs[i];
+              ctx.beginPath();
+              ctx.arc(orb.cx * width, orb.cy * height, Math.min(width, height) * orb.r, 0, Math.PI * 2);
+              ctx.fillStyle = orb.color;
+              ctx.globalAlpha = orb.alpha;
+              ctx.fill();
+            }
+            ctx.restore();
+            return;
+          }
+
+          if (state.mode === 'waves') {
+            ctx.save();
+            for (let layer = 0; layer < 4; layer += 1) {
+              ctx.beginPath();
+              const baseY = height * (0.48 + layer * 0.11);
+              const amplitude = 24 + layer * 10;
+              const freq = 0.0045 - layer * 0.0007;
+              ctx.moveTo(0, height);
+              for (let x = 0; x <= width; x += 24) {
+                const y = baseY + Math.sin(x * freq + tick * (1.2 + layer * 0.25) + layer) * amplitude;
+                ctx.lineTo(x, y);
+              }
+              ctx.lineTo(width, height);
+              ctx.closePath();
+              ctx.fillStyle = layer % 2 === 0 ? state.primaryColor : state.ringColor;
+              ctx.globalAlpha = 0.16 - layer * 0.025;
+              ctx.fill();
+            }
+            ctx.restore();
+            return;
+          }
+
+          ctx.save();
+          for (let i = 0; i < particles.length; i += 1) {
+            const p = particles[i];
+            if (advance) {
+              p.x += p.vx;
+              p.y += p.vy;
+              if (p.x < 0) p.x = width;
+              if (p.x > width) p.x = 0;
+              if (p.y < 0) p.y = height;
+              if (p.y > height) p.y = 0;
+            }
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fillStyle = state.primaryColor;
+            ctx.globalAlpha = 0.44;
+            ctx.fill();
+
+            for (let j = i + 1; j < particles.length; j += 1) {
+              const q = particles[j];
+              const dx = p.x - q.x;
+              const dy = p.y - q.y;
+              const distSq = dx * dx + dy * dy;
+              if (distSq < 21000) {
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(q.x, q.y);
+                ctx.strokeStyle = state.ringColor;
+                ctx.globalAlpha = (1 - distSq / 21000) * 0.2;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        function shouldPause() {
+          return prefersReducedMotion || (state.pauseWhenHidden && isHidden) || state.mode === 'off';
+        }
+
+        function syncLoop() {
+          if (animId) {
+            window.cancelAnimationFrame(animId);
+            animId = 0;
+          }
+          renderFrame(false);
+          if (shouldPause()) return;
+          const step = function () {
+            if (shouldPause()) {
+              animId = 0;
+              return;
+            }
+            renderFrame(true);
+            animId = window.requestAnimationFrame(step);
+          };
+          animId = window.requestAnimationFrame(step);
+        }
+
+        function readProp(props, key) {
+          if (!props || typeof props !== 'object') return undefined;
+          const entry = props[key];
+          if (entry && typeof entry === 'object' && 'value' in entry) {
+            return entry.value;
+          }
+          return entry;
+        }
+
+        window.wallpaperPropertyListener = {
+          applyUserProperties: function (properties) {
+            const mode = readProp(properties, 'mode');
+            if (typeof mode === 'string' && mode.trim()) {
+              state.mode = mode.trim().toLowerCase();
+            }
+            const blurPx = readProp(properties, 'blurPx');
+            if (blurPx !== undefined) state.blurPx = clamp(blurPx, 0, 32, state.blurPx);
+            const dimOpacity = readProp(properties, 'dimOpacity');
+            if (dimOpacity !== undefined) state.dimOpacity = clamp(dimOpacity, 0, 85, state.dimOpacity);
+            const speed = readProp(properties, 'speed');
+            if (speed !== undefined) {
+              state.speed = clamp(speed, 25, 250, state.speed);
+              rebuildSceneBuffers();
+            }
+            const pauseWhenHidden = readProp(properties, 'pauseWhenHidden');
+            if (typeof pauseWhenHidden === 'boolean') state.pauseWhenHidden = pauseWhenHidden;
+            const primaryColor = readProp(properties, 'primaryColor');
+            if (typeof primaryColor === 'string' && primaryColor.trim()) state.primaryColor = primaryColor.trim();
+            const ringColor = readProp(properties, 'ringColor');
+            if (typeof ringColor === 'string' && ringColor.trim()) state.ringColor = ringColor.trim();
+            const foregroundColor = readProp(properties, 'foregroundColor');
+            if (typeof foregroundColor === 'string' && foregroundColor.trim()) {
+              state.foregroundColor = foregroundColor.trim();
+            }
+            applyVisualFilters();
+            syncLoop();
+          },
+        };
+
+        window.addEventListener('resize', resize);
+        document.addEventListener('visibilitychange', function () {
+          isHidden = document.visibilityState === 'hidden';
+          syncLoop();
+        });
+        if (typeof motionMedia.addEventListener === 'function') {
+          motionMedia.addEventListener('change', function (ev) {
+            prefersReducedMotion = Boolean(ev.matches);
+            syncLoop();
+          });
+        }
+
+        resize();
+        applyVisualFilters();
+        syncLoop();
+      })();
+    </script>
+  </body>
+</html>

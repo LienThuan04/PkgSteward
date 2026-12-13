@@ -1,15 +1,25 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  findWorkspaceSiblingPluginsDir,
+  resolvePluginsHarnessDir,
+} from '@/config/plugins-harness';
 import type { IPluginManifest } from '@/core/plugins/plugin-catalog.types';
 import { PLUGIN_API_VERSION } from '@/core/plugins/plugin-catalog.types';
+import {
+  loadBundledHarnessCatalog,
+  PLUGIN_INSTALL_MARKER_FILE,
+  syncPreinstalledCatalogPlugins,
+} from '@/plugins/catalog/plugin-harness-catalog';
+import { comparePluginSemver } from '@/plugins/plugin-manifest.validator';
 
 export const DEFAULT_WALLPAPER_PLUGIN_ID = 'wallpaper-engine';
 
-export const PREINSTALLED_WALLPAPER_VERSION = '1.0.1';
+export const PREINSTALLED_WALLPAPER_VERSION = '1.1.0';
 
-export const WALLPAPER_INSTALL_MARKER_FILE = '.pkgsteward-install.json';
+export const WALLPAPER_INSTALL_MARKER_FILE = PLUGIN_INSTALL_MARKER_FILE;
 
-function buildManifestFilePayload(): Record<string, unknown> {
+function buildFallbackManifestFilePayload(): Record<string, unknown> {
   return {
     $schema: 'pkgsteward-plugin-v1',
     id: DEFAULT_WALLPAPER_PLUGIN_ID,
@@ -17,9 +27,12 @@ function buildManifestFilePayload(): Record<string, unknown> {
     version: PREINSTALLED_WALLPAPER_VERSION,
     apiVersion: PLUGIN_API_VERSION,
     description:
-      'Built-in animated canvas shaders (Aurora, Particles, Waves, Matrix, Mesh) and custom image/video wallpaper engine.',
+      'Decoupled canvas shaders (Aurora, Particles, Waves, Matrix, Mesh) and custom image/video wallpaper engine.',
     author: 'PkgSteward',
+    category: 'appearance',
+    ecosystems: ['multi'],
     capabilities: ['live-wallpaper'],
+    permissions: ['ui-sandbox'],
     entry: { kind: 'builtin-wallpaper', file: null },
     settingsSchema: buildPreinstalledWallpaperManifest().settingsSchema,
   };
@@ -29,7 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function isStockLegacyPreinstalledManifest(
+async function isStockUpgradeableFallbackManifest(
   manifestPath: string,
   markerPath: string,
 ): Promise<boolean> {
@@ -50,19 +63,13 @@ async function isStockLegacyPreinstalledManifest(
     if (!isRecord(manifest)) return false;
     if (
       manifest.id !== DEFAULT_WALLPAPER_PLUGIN_ID ||
-      manifest.version !== '1.0.0' ||
       manifest.author !== 'PkgSteward' ||
-      !isRecord(manifest.entry) ||
-      manifest.entry.kind !== 'builtin-wallpaper'
+      typeof manifest.version !== 'string'
     ) {
       return false;
     }
-
-    const schema = manifest.settingsSchema;
-    if (!Array.isArray(schema)) return false;
-    return schema.some(
-      (field) =>
-        isRecord(field) && field.key === 'blurPx' && field.defaultValue === 8,
+    return (
+      comparePluginSemver(manifest.version, PREINSTALLED_WALLPAPER_VERSION) < 0
     );
   } catch {
     return false;
@@ -78,9 +85,12 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
     format: 'manifest.json',
     entry: { kind: 'builtin-wallpaper', file: null },
     description:
-      'Built-in animated canvas shaders (Aurora, Particles, Waves, Matrix, Mesh) and custom image/video wallpaper engine.',
+      'Decoupled canvas shaders (Aurora, Particles, Waves, Matrix, Mesh) and custom image/video wallpaper engine.',
     author: 'PkgSteward',
+    category: 'appearance',
+    ecosystems: ['multi'],
     capabilities: ['live-wallpaper'],
+    permissions: ['ui-sandbox'],
     settingsSchema: [
       {
         key: 'mode',
@@ -150,7 +160,27 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
 export async function ensurePreinstalledWallpaperPlugin(
   pluginsDir: string,
   removedPreinstalled: readonly string[],
+  harnessDir?: string | null,
 ): Promise<void> {
+  const resolvedHarness =
+    harnessDir !== undefined
+      ? harnessDir
+      : resolvePluginsHarnessDir({
+          siblingFallbackDir: findWorkspaceSiblingPluginsDir(__dirname),
+        });
+
+  if (resolvedHarness) {
+    const loaded = await loadBundledHarnessCatalog(resolvedHarness);
+    if (loaded.packages.some((p) => p.id === DEFAULT_WALLPAPER_PLUGIN_ID)) {
+      await syncPreinstalledCatalogPlugins({
+        harnessDir: resolvedHarness,
+        pluginsDir,
+        removedPreinstalled,
+      });
+      return;
+    }
+  }
+
   if (removedPreinstalled.includes(DEFAULT_WALLPAPER_PLUGIN_ID)) {
     return;
   }
@@ -161,10 +191,10 @@ export async function ensurePreinstalledWallpaperPlugin(
 
   try {
     await stat(manifestPath);
-    if (await isStockLegacyPreinstalledManifest(manifestPath, markerPath)) {
+    if (await isStockUpgradeableFallbackManifest(manifestPath, markerPath)) {
       await writeFile(
         manifestPath,
-        `${JSON.stringify(buildManifestFilePayload(), null, 2)}\n`,
+        `${JSON.stringify(buildFallbackManifestFilePayload(), null, 2)}\n`,
         'utf8',
       );
     }
@@ -176,10 +206,9 @@ export async function ensurePreinstalledWallpaperPlugin(
   }
 
   await mkdir(pluginFolder, { recursive: true });
-  const manifestPayload = buildManifestFilePayload();
   await writeFile(
     manifestPath,
-    `${JSON.stringify(manifestPayload, null, 2)}\n`,
+    `${JSON.stringify(buildFallbackManifestFilePayload(), null, 2)}\n`,
     'utf8',
   );
   await writeFile(

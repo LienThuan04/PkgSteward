@@ -1,0 +1,108 @@
+{
+  "$schema": "../../schema/plugin-manifest.v1.schema.json",
+  "id": "wallpaper-engine",
+  "name": "Live Wallpaper Engine",
+  "version": "1.1.0",
+  "apiVersion": 1,
+  "description": "Decoupled canvas shaders (Aurora, Particles, Waves, Matrix, Mesh) and custom image/video wallpaper engine.",
+  "author": "PkgSteward",
+  "category": "appearance",
+  "ecosystems": ["multi"],
+  "tags": ["wallpaper", "shaders", "canvas", "media"],
+  "capabilities": ["live-wallpaper"],
+  "permissions": ["ui-sandbox"],
+  "entry": {
+    "kind": "web-sandbox",
+    "file": "index.html"
+  },
+  "settingsSchema": [
+    {
+      "key": "mode",
+      "label": "Wallpaper Mode",
+      "type": "string",
+      "defaultValue": "off",
+      "description": "off, aurora, particles, waves, matrix, mesh, image, or video",
+      "options": [
+        { "value": "off", "label": "Off" },
+        { "value": "aurora", "label": "Aurora" },
+        { "value": "particles", "label": "Particles" },
+        { "value": "waves", "label": "Waves" },
+        { "value": "matrix", "label": "Matrix" },
+        { "value": "mesh", "label": "Mesh" },
+        { "value": "image", "label": "Image" },
+        { "value": "video", "label": "Video" }
+      ]
+    },
+    {
+      "key": "mediaSource",
+      "label": "Custom Media Source",
+      "type": "string",
+      "defaultValue": "local",
+      "description": "local or url",
+      "options": [
+        { "value": "local", "label": "Local Upload" },
+        { "value": "url", "label": "HTTPS URL" }
+      ]
+    },
+    {
+      "key": "mediaUrl",
+      "label": "Image / Video URL",
+      "type": "string",
+      "defaultValue": "",
+      "format": "https-url"
+    },
+    {
+      "key": "mediaAsset",
+      "label": "Uploaded Local Media Asset",
+      "type": "string",
+      "defaultValue": "",
+      "format": "path"
+    },
+    {
+      "key": "blurPx",
+      "label": "Backdrop Blur",
+      "type": "number",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 32,
+      "integer": true,
+      "unit": "px"
+    },
+    {
+      "key": "dimOpacity",
+      "label": "Background Dim",
+      "type": "number",
+      "defaultValue": 30,
+      "min": 0,
+      "max": 85,
+      "integer": true,
+      "unit": "%"
+    },
+    {
+      "key": "surfaceOpacity",
+      "label": "Card Surface Opacity",
+      "type": "number",
+      "defaultValue": 86,
+      "min": 45,
+      "max": 100,
+      "integer": true,
+      "unit": "%"
+    },
+    {
+      "key": "speed",
+      "label": "Animation Speed",
+      "type": "number",
+      "defaultValue": 100,
+      "min": 25,
+      "max": 250,
+      "integer": true,
+      "unit": "%"
+    },
+    {
+      "key": "pauseWhenHidden",
+      "label": "Pause When Window Hidden",
+      "type": "boolean",
+      "defaultValue": true
+    }
+  ]
+}

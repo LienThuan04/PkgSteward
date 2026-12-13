@@ -1,4 +1,11 @@
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { ValidationException } from '@/common/exceptions/app.exception';
 import {
@@ -84,6 +91,7 @@ export async function saveWallpaperMediaFile(
   pluginsDir: string,
   fileName: string,
   buffer: Buffer,
+  harnessDir?: string | null,
 ): Promise<{ assetPath: string; mediaType: 'image' | 'video' }> {
   if (typeof buffer !== 'object' || !Buffer.isBuffer(buffer)) {
     throw new ValidationException('Wallpaper media file must be a Buffer');
@@ -110,10 +118,16 @@ export async function saveWallpaperMediaFile(
     );
   }
 
-  await ensurePreinstalledWallpaperPlugin(pluginsDir, []);
+  await ensurePreinstalledWallpaperPlugin(pluginsDir, [], harnessDir);
 
   const assetsDir = join(pluginsDir, DEFAULT_WALLPAPER_PLUGIN_ID, 'assets');
   await mkdir(assetsDir, { recursive: true });
+  const assetsStat = await lstat(assetsDir);
+  if (assetsStat.isSymbolicLink() || !assetsStat.isDirectory()) {
+    throw new ValidationException(
+      'Wallpaper assets directory must be a non-symlink directory',
+    );
+  }
   const safeFile = `custom-wallpaper${ext}`;
   const targetFile = join(assetsDir, safeFile);
 

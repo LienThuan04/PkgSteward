@@ -222,6 +222,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       this.pathGuard,
       this.fs,
     );
+    await assertPluginDirSafe(
+      parsedPatch.plugins?.harnessDirectory ?? null,
+      this.pathGuard,
+      this.fs,
+      'plugins.harnessDirectory',
+    );
     const current = await this.store.readCurrentState();
     const targetOverrides = mergeOverrides(current.overrides, parsedPatch);
     const targetDocument = this.store.materializeDocument(targetOverrides);
@@ -267,6 +273,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       targetOverrides.plugins?.directory ?? null,
       this.pathGuard,
       this.fs,
+    );
+    await assertPluginDirSafe(
+      targetOverrides.plugins?.harnessDirectory ?? null,
+      this.pathGuard,
+      this.fs,
+      'plugins.harnessDirectory',
     );
     const current = await this.store.readCurrentState();
     const targetDocument = this.store.materializeDocument(targetOverrides);
@@ -326,6 +338,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       preview.targetOverrides.plugins?.directory ?? null,
       this.pathGuard,
       this.fs,
+    );
+    await assertPluginDirSafe(
+      preview.targetOverrides.plugins?.harnessDirectory ?? null,
+      this.pathGuard,
+      this.fs,
+      'plugins.harnessDirectory',
     );
 
     await this.withMutationGate(async () => {

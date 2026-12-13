@@ -214,6 +214,7 @@ export interface IPluginEntrySetting {
 export interface IPluginsSettings {
   enabled: boolean;
   directory: string | null;
+  harnessDirectory?: string | null;
   allowLocalPlugins: boolean;
   trustedRegistries: string[];
   removedPreinstalled: string[];
@@ -241,6 +242,7 @@ export interface ISettingsOverrides {
   plugins?: {
     enabled?: boolean;
     directory?: string | null;
+    harnessDirectory?: string | null;
     allowLocalPlugins?: boolean;
     trustedRegistries?: string[];
     removedPreinstalled?: string[];
@@ -424,6 +426,7 @@ const BEHAVIOR_KEYS = new Set([
 const PLUGINS_KEYS = new Set([
   'enabled',
   'directory',
+  'harnessDirectory',
   'allowLocalPlugins',
   'trustedRegistries',
   'removedPreinstalled',
@@ -1159,6 +1162,34 @@ const parseBehaviorSection = (
   return out;
 };
 
+const parseOptionalPluginDirectory = (
+  value: unknown,
+  field: string,
+  platform: PathPlatform,
+  filePath?: string,
+): string | null => {
+  if (value === null || (typeof value === 'string' && value.trim() === '')) {
+    return null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.includes('\0') || trimmed.split(/[\\/]+/).includes('..')) {
+      throw new Error(
+        `${formatContext(filePath)}"${field}" must not contain path traversal segments`,
+      );
+    }
+    if (!isFullyQualifiedPath(trimmed, platform)) {
+      throw new Error(
+        `${formatContext(filePath)}"${field}" must be an absolute path`,
+      );
+    }
+    return trimmed;
+  }
+  throw new Error(
+    `${formatContext(filePath)}"${field}" must be an absolute path string or null`,
+  );
+};
+
 const parsePluginsSection = (
   raw: unknown,
   platform: PathPlatform,
@@ -1180,29 +1211,19 @@ const parsePluginsSection = (
         filePath,
       );
     } else if (key === 'directory') {
-      if (
-        value === null ||
-        (typeof value === 'string' && value.trim() === '')
-      ) {
-        out.directory = null;
-      } else if (typeof value === 'string') {
-        const trimmed = value.trim();
-        if (trimmed.includes('\0') || trimmed.split(/[\\/]+/).includes('..')) {
-          throw new Error(
-            `${formatContext(filePath)}"plugins.directory" must not contain path traversal segments`,
-          );
-        }
-        if (!isFullyQualifiedPath(trimmed, platform)) {
-          throw new Error(
-            `${formatContext(filePath)}"plugins.directory" must be an absolute path`,
-          );
-        }
-        out.directory = trimmed;
-      } else {
-        throw new Error(
-          `${formatContext(filePath)}"plugins.directory" must be an absolute path string or null`,
-        );
-      }
+      out.directory = parseOptionalPluginDirectory(
+        value,
+        'plugins.directory',
+        platform,
+        filePath,
+      );
+    } else if (key === 'harnessDirectory') {
+      out.harnessDirectory = parseOptionalPluginDirectory(
+        value,
+        'plugins.harnessDirectory',
+        platform,
+        filePath,
+      );
     } else if (key === 'removedPreinstalled') {
       if (!Array.isArray(value) || value.length > 50) {
         throw new Error(
@@ -1441,6 +1462,14 @@ export function applyOverridesToDocument(
         overrides.plugins?.directory !== undefined
           ? overrides.plugins.directory
           : base.plugins.directory,
+      ...(overrides.plugins?.harnessDirectory !== undefined &&
+      overrides.plugins.harnessDirectory !== null
+        ? { harnessDirectory: overrides.plugins.harnessDirectory }
+        : base.plugins.harnessDirectory !== undefined
+          ? { harnessDirectory: base.plugins.harnessDirectory }
+          : overrides.plugins?.harnessDirectory === null
+            ? { harnessDirectory: null }
+            : {}),
       allowLocalPlugins:
         overrides.plugins?.allowLocalPlugins ?? base.plugins.allowLocalPlugins,
       trustedRegistries:

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "id": "wallpaper-engine",
+      "packageDir": "packages/wallpaper-engine",
+      "defaultPreinstalled": true,
+      "featured": true
+    },
+    {
+      "id": "nordic-frost-theme",
+      "packageDir": "packages/nordic-frost-theme",
+      "defaultPreinstalled": false,
+      "featured": true
+    },
+    {
+      "id": "python-ecosystem-kit",
+      "packageDir": "packages/python-ecosystem-kit",
+      "defaultPreinstalled": false,
+      "featured": true
+    }
+  ]
+}

@@ -1,0 +1,437 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import * as http from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import {
+  doctorPlugins,
+  initPluginTemplate,
+  installPlugin,
+  listPlugins,
+  loadHarnessCatalog,
+  packPluginDirectory,
+  setPluginEnabled,
+  setupPlugins,
+  uninstallPlugin,
+} from '../lib/harness-ops.mjs';
+import {
+  compareSemver,
+  normalizeStandardPluginManifest,
+  sanitizeRelativeAssetRef,
+  validateStrictManifest,
+} from '../lib/manifest-validator.mjs';
+import {
+  extractTgzBuffer,
+  packDirectoryToTgzBuffer,
+  sanitizeArchiveEntryPath,
+} from '../lib/tar-pack.mjs';
+
+const testsDir = dirname(fileURLToPath(import.meta.url));
+const harnessDir = dirname(testsDir);
+const cliPath = join(harnessDir, 'cli', 'index.mjs');
+
+function makeTempDir(prefix) {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+test('bundled catalog, JSON schema, and all 3 first-party packages pass strict validation', () => {
+  const schema = JSON.parse(
+    readFileSync(join(harnessDir, 'schema', 'plugin-manifest.v1.schema.json'), 'utf8'),
+  );
+  assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.ok(schema.properties.capabilities.items.enum.includes('package-ecosystem'));
+  assert.ok(schema.properties.permissions.items.enum.includes('filesystem-read'));
+
+  const catalog = loadHarnessCatalog(harnessDir);
+  assert.equal(catalog.packages.length, 3);
+
+  const byId = new Map(catalog.packages.map((p) => [p.id, p]));
+  const wallpaper = byId.get('wallpaper-engine');
+  assert.ok(wallpaper);
+  assert.equal(wallpaper.defaultPreinstalled, true);
+  assert.equal(wallpaper.manifest.entry.kind, 'web-sandbox');
+  assert.equal(wallpaper.manifest.entry.file, 'index.html');
+  assert.equal(wallpaper.manifest.settingsSchema.find((f) => f.key === 'blurPx')?.defaultValue, 0);
+
+  const frost = byId.get('nordic-frost-theme');
+  assert.ok(frost);
+  assert.equal(frost.defaultPreinstalled, false);
+  assert.equal(frost.manifest.entry.kind, 'css-theme');
+  assert.equal(frost.manifest.entry.file, 'theme.css');
+
+  const pythonKit = byId.get('python-ecosystem-kit');
+  assert.ok(pythonKit);
+  assert.equal(pythonKit.defaultPreinstalled, false);
+  assert.equal(pythonKit.manifest.category, 'ecosystem');
+  assert.deepEqual(pythonKit.manifest.ecosystems, ['python']);
+  assert.ok(pythonKit.manifest.capabilities.includes('package-ecosystem'));
+  assert.equal(pythonKit.manifest.contributes?.projectDetectors?.[0]?.ecosystem, 'python');
+  assert.equal(pythonKit.manifest.contributes?.registries?.[0]?.defaultUrl, 'https://pypi.org');
+
+  const doctor = doctorPlugins({ harnessDir, dataDir: null });
+  assert.equal(doctor.ok, true);
+});
+
+test('manifest validator enforces security guards, numeric bounds, options, and formats', () => {
+  const craftedProto = JSON.parse(
+    '{"id":"py.ext","name":"Py Ext","version":"1.0.0","apiVersion":1,"capabilities":["package-ecosystem"],"__proto__":{"polluted":true}}',
+  );
+  assert.throws(() => validateStrictManifest(craftedProto), /Forbidden key "__proto__"/);
+
+  assert.throws(
+    () =>
+      validateStrictManifest({
+        id: 'bad-range',
+        name: 'Bad Range',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['project-analyzer'],
+        settingsSchema: [
+          { key: 'limit', label: 'Limit', type: 'number', defaultValue: 50, min: 0, max: 10 },
+        ],
+      }),
+    /exceeds max/,
+  );
+
+  assert.throws(
+    () =>
+      validateStrictManifest({
+        id: 'bad-url',
+        name: 'Bad URL',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['package-ecosystem'],
+        settingsSchema: [
+          { key: 'index', label: 'Index', type: 'string', defaultValue: 'http://insecure.example.com', format: 'https-url' },
+        ],
+      }),
+    /https:\/\//,
+  );
+
+  assert.throws(() => sanitizeRelativeAssetRef('../secret.txt'), /traversal/);
+  assert.throws(() => sanitizeArchiveEntryPath('C:\\Windows\\win.ini'), /Unsafe/);
+  assert.throws(() => sanitizeArchiveEntryPath('sub/CON.txt'), /Forbidden path segment/);
+  assert.throws(
+    () =>
+      validateStrictManifest({
+        id: 'bad-option-url',
+        name: 'Bad Option URL',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['package-ecosystem'],
+        settingsSchema: [
+          {
+            key: 'index',
+            label: 'Index',
+            type: 'string',
+            format: 'https-url',
+            options: [{ value: 'http://insecure.example.com', label: 'Insecure' }],
+          },
+        ],
+      }),
+    /https:\/\//,
+  );
+  assert.throws(
+    () =>
+      validateStrictManifest({
+        id: 'bad-creds-home',
+        name: 'Bad Creds',
+        version: '1.0.0',
+        apiVersion: 1,
+        homepage: 'https://token:secret@example.com',
+        capabilities: ['dashboard-widget'],
+      }),
+    /embedded credentials/,
+  );
+  assert.equal(compareSemver('1.0.0', '1.1.0'), -1);
+  assert.equal(compareSemver('1.1.0', '1.1.0'), 0);
+
+  const normalized = normalizeStandardPluginManifest('package.json', {
+    name: '@pkg/python-bridge',
+    version: '0.2.0',
+    pkgsteward: {
+      category: 'ecosystem',
+      ecosystems: ['python'],
+      capabilities: ['package-ecosystem', 'command-runner'],
+      permissions: ['process-spawn', 'network-registry'],
+    },
+  });
+  assert.equal(normalized.id, 'pkg.python-bridge');
+  assert.deepEqual(normalized.ecosystems, ['python']);
+  assert.deepEqual(normalized.permissions, ['process-spawn', 'network-registry']);
+});
+
+test('tar-pack packs and extracts plugin packages cleanly and rejects symlinks', async () => {
+  const root = makeTempDir('pkgsteward-pack-');
+  try {
+    const src = join(root, 'sample');
+    initPluginTemplate({
+      targetDir: src,
+      template: 'ecosystem',
+      id: 'rust-ecosystem-kit',
+      name: 'Rust Ecosystem Kit',
+    });
+
+    const packed = packDirectoryToTgzBuffer(src);
+    const extracted = extractTgzBuffer(packed.buffer);
+    assert.ok(extracted.some((f) => f.relativePath === 'manifest.json'));
+    assert.ok(extracted.some((f) => f.relativePath === 'ecosystem.json'));
+
+    const tgzOut = join(root, 'out', 'rust-kit.tgz');
+    const packSummary = packPluginDirectory({ sourceDir: src, outFile: tgzOut });
+    assert.equal(packSummary.pluginId, 'rust-ecosystem-kit');
+    assert.ok(existsSync(tgzOut));
+
+    const archiveDataDir = join(root, 'archive-data');
+    const tgzInstalled = await installPlugin({
+      target: tgzOut,
+      harnessDir,
+      dataDir: archiveDataDir,
+    });
+    assert.equal(tgzInstalled.sourceKind, 'file');
+    assert.equal(tgzInstalled.pluginId, 'rust-ecosystem-kit');
+    assert.ok(existsSync(join(archiveDataDir, 'plugins', 'rust-ecosystem-kit', 'ecosystem.json')));
+
+    // Symlink guard test (best-effort if platform permits symlinks without admin)
+    const linkDir = join(root, 'with-link');
+    mkdirSync(linkDir, { recursive: true });
+    writeFileSync(join(linkDir, 'manifest.json'), '{"id":"a","name":"A","version":"1.0.0","apiVersion":1,"capabilities":["cleanup-rule"]}\n');
+    let symlinkCreated = false;
+    try {
+      symlinkSync(join(src, 'README.md'), join(linkDir, 'evil-link.md'));
+      symlinkCreated = true;
+    } catch {
+      symlinkCreated = false;
+    }
+    if (symlinkCreated) {
+      assert.throws(() => packDirectoryToTgzBuffer(linkDir), /symbolic link/i);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('setup, catalog install, local-dir install, tgz install, toggle, uninstall, and restore work end-to-end offline with audit logs', async () => {
+  const root = makeTempDir('pkgsteward-ops-');
+  try {
+    const dataDir = join(root, 'data');
+
+    // 1. Setup installs defaultPreinstalled wallpaper-engine (and does not force-install optional plugins)
+    const setup1 = await setupPlugins({ harnessDir, dataDir });
+    assert.deepEqual(setup1.installed, ['wallpaper-engine']);
+    assert.ok(existsSync(join(dataDir, 'plugins', 'wallpaper-engine', 'index.html')));
+
+    // Simulate user custom wallpaper asset + older preinstalled v1.0.0 manifest -> setup upgrades and preserves assets
+    const assetsDir = join(dataDir, 'plugins', 'wallpaper-engine', 'assets');
+    mkdirSync(assetsDir, { recursive: true });
+    writeFileSync(join(assetsDir, 'custom-wallpaper.png'), Buffer.from('png-stub'));
+    const oldManifestPath = join(dataDir, 'plugins', 'wallpaper-engine', 'manifest.json');
+    const oldManifest = JSON.parse(readFileSync(oldManifestPath, 'utf8'));
+    oldManifest.version = '1.0.0';
+    writeFileSync(oldManifestPath, JSON.stringify(oldManifest, null, 2));
+
+    const setupUpgrade = await setupPlugins({ harnessDir, dataDir });
+    assert.deepEqual(setupUpgrade.upgraded, ['wallpaper-engine']);
+    assert.equal(readFileSync(join(assetsDir, 'custom-wallpaper.png'), 'utf8'), 'png-stub');
+
+    // 2. Install python-ecosystem-kit from catalog
+    const pyInstall = await installPlugin({
+      target: 'python-ecosystem-kit',
+      harnessDir,
+      dataDir,
+    });
+    assert.equal(pyInstall.pluginId, 'python-ecosystem-kit');
+    assert.equal(pyInstall.sourceKind, 'catalog');
+
+    // Disable & enable
+    await setPluginEnabled({ pluginId: 'python-ecosystem-kit', enabled: false, harnessDir, dataDir });
+    let listed = await listPlugins({ harnessDir, dataDir });
+    assert.equal(listed.discovered.find((p) => p.id === 'python-ecosystem-kit')?.enabled, false);
+
+    await setPluginEnabled({ pluginId: 'python-ecosystem-kit', enabled: true, harnessDir, dataDir });
+    listed = await listPlugins({ harnessDir, dataDir });
+    assert.equal(listed.discovered.find((p) => p.id === 'python-ecosystem-kit')?.enabled, true);
+
+    // 3. Local-dir plugin with high-risk permission requires ackHighRisk
+    const customDir = join(root, 'custom-py-worker');
+    mkdirSync(customDir, { recursive: true });
+    writeFileSync(
+      join(customDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'py-pip-runner',
+        name: 'Python Pip Runner',
+        version: '0.1.0',
+        apiVersion: 1,
+        category: 'ecosystem',
+        ecosystems: ['python'],
+        capabilities: ['package-ecosystem', 'command-runner'],
+        permissions: ['process-spawn', 'network-registry'],
+        entry: { kind: 'isolated-worker', file: 'worker.mjs' },
+      }),
+    );
+    writeFileSync(join(customDir, 'worker.mjs'), 'export default {};\n');
+
+    await assert.rejects(
+      () => installPlugin({ target: customDir, harnessDir, dataDir }),
+      /PLUGIN_HOST_CAPABILITY/,
+    );
+
+    const previewOnly = await installPlugin({
+      target: customDir,
+      harnessDir,
+      dataDir,
+      dryRun: true,
+    });
+    assert.equal(previewOnly.dryRun, true);
+    assert.equal(previewOnly.risk.level, 'high');
+
+    const localInstall = await installPlugin({
+      target: customDir,
+      harnessDir,
+      dataDir,
+      ackHighRisk: ['PLUGIN_HOST_CAPABILITY'],
+    });
+    assert.equal(localInstall.pluginId, 'py-pip-runner');
+
+    // 4. Uninstall all plugins leaves zero plugins installed without affecting settings validity; setup respects removedPreinstalled
+    await uninstallPlugin({ pluginId: 'py-pip-runner', dataDir });
+    await uninstallPlugin({ pluginId: 'python-ecosystem-kit', dataDir });
+    await uninstallPlugin({ pluginId: 'wallpaper-engine', dataDir });
+
+    listed = await listPlugins({ harnessDir, dataDir });
+    assert.equal(listed.discovered.length, 0);
+
+    const setupSkipped = await setupPlugins({ harnessDir, dataDir });
+    assert.deepEqual(setupSkipped.skippedRemoved, ['wallpaper-engine']);
+    assert.deepEqual(setupSkipped.installed, []);
+
+    const setupRestored = await setupPlugins({ harnessDir, dataDir, restoreAll: true });
+    assert.deepEqual(setupRestored.installed, ['wallpaper-engine']);
+
+    // Verify audit log recorded intent and result lines
+    const auditLines = readFileSync(join(dataDir, 'logs', 'dangerous-operations.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    assert.ok(auditLines.some((r) => r.operation === 'plugins.install' && r.result === 'completed'));
+    assert.ok(auditLines.some((r) => r.operation === 'plugins.uninstall' && r.result === 'completed'));
+
+    // 5. CLI smoke execution (--json)
+    const stdout = execFileSync(
+      process.execPath,
+      [cliPath, 'doctor', '--data-dir', dataDir, '--json'],
+      { encoding: 'utf8' },
+    );
+    const cliDoctor = JSON.parse(stdout);
+    assert.equal(cliDoctor.ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('installPlugin and uninstallPlugin delegate to loopback API when --api-url is provided and reject non-loopback hosts', async () => {
+  const root = makeTempDir('pkgsteward-api-cli-');
+  const calls = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const bodyText = Buffer.concat(chunks).toString('utf8');
+      calls.push({ method: req.method, url: req.url, body: bodyText ? JSON.parse(bodyText) : null });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/api/v1/settings') {
+        res.end(
+          JSON.stringify({
+            statusCode: 200,
+            message: 'ok',
+            data: {
+              document: {
+                plugins: {
+                  entries: {
+                    'python-ecosystem-kit': {
+                      enabled: true,
+                      source: 'local',
+                      config: { preferredManager: 'uv', includeVenvInCleanup: true },
+                    },
+                  },
+                },
+              },
+              plugins: {
+                discovered: [
+                  {
+                    id: 'python-ecosystem-kit',
+                    preinstalled: false,
+                    config: { preferredManager: 'auto', includeVenvInCleanup: false },
+                  },
+                ],
+              },
+            },
+          }),
+        );
+        return;
+      }
+      if (req.url === '/api/v1/settings/plugins/install/preview') {
+        res.end(JSON.stringify({ statusCode: 200, message: 'ok', data: { previewId: '11111111-1111-4111-8111-111111111111', pluginId: 'python-ecosystem-kit', risk: { level: 'low', reasons: [] } } }));
+        return;
+      }
+      res.end(JSON.stringify({ statusCode: 200, message: 'ok', data: { ok: true } }));
+    });
+  });
+
+  await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
+  const address = server.address();
+  const apiUrl = `http://127.0.0.1:${address.port}/api/v1`;
+
+  try {
+    await assert.rejects(
+      () => listPlugins({ harnessDir, dataDir: root, apiUrl: 'https://example.com/api/v1' }),
+      /loopback/i,
+    );
+
+    const installed = await installPlugin({
+      target: 'python-ecosystem-kit',
+      harnessDir,
+      dataDir: root,
+      apiUrl,
+    });
+    assert.equal(installed.mode, 'api');
+    assert.equal(installed.pluginId, 'python-ecosystem-kit');
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0].body, { catalogId: 'python-ecosystem-kit' });
+    assert.equal(calls[1].body.confirm, true);
+
+    await setPluginEnabled({
+      pluginId: 'python-ecosystem-kit',
+      enabled: false,
+      harnessDir,
+      dataDir: root,
+      apiUrl,
+    });
+    assert.equal(calls.length, 4);
+    assert.deepEqual(calls[3].body, {
+      plugins: {
+        entries: {
+          'python-ecosystem-kit': {
+            enabled: false,
+            source: 'local',
+            config: { preferredManager: 'uv', includeVenvInCleanup: true },
+          },
+        },
+      },
+    });
+  } finally {
+    await new Promise((resolvePromise) => server.close(resolvePromise));
+    rmSync(root, { recursive: true, force: true });
+  }
+});

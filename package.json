@@ -9,6 +9,9 @@
     "dev": "node scripts/run-apps.mjs dev",
     "build": "node scripts/run-apps.mjs build",
     "start": "node scripts/run-apps.mjs start",
+    "plugin": "node apps/plugins/cli/index.mjs",
+    "plugins:setup": "node apps/plugins/cli/index.mjs setup",
+    "test:plugins": "node --test \"apps/plugins/__tests__/*.test.mjs\"",
     "test:scripts": "node --test \"scripts/*.test.mjs\""
   },
   "engines": {

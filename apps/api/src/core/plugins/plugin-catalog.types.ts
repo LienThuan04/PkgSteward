@@ -17,16 +17,51 @@ export const PLUGIN_MANIFEST_FILENAMES = [
 
 export type PluginManifestFormat = (typeof PLUGIN_MANIFEST_FILENAMES)[number];
 
+export const PLUGIN_CATEGORIES = [
+  'appearance',
+  'ecosystem',
+  'analyzer',
+  'cleanup',
+  'runner',
+  'integration',
+  'utility',
+] as const;
+
+export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number];
+
 export const PLUGIN_CAPABILITIES = [
   'theme-preset',
   'live-wallpaper',
   'project-analyzer',
   'cleanup-rule',
+  'package-ecosystem',
+  'runtime-inspector',
+  'command-runner',
   'dashboard-widget',
   'desktop-bridge',
 ] as const;
 
 export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number];
+
+export const PLUGIN_PERMISSIONS = [
+  'ui-sandbox',
+  'theme-tokens',
+  'filesystem-read',
+  'cleanup-targets',
+  'network-registry',
+  'process-spawn',
+] as const;
+
+export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
+
+export const PLUGIN_FIELD_FORMATS = [
+  'text',
+  'https-url',
+  'hex-color',
+  'path',
+] as const;
+
+export type PluginFieldFormat = (typeof PLUGIN_FIELD_FORMATS)[number];
 
 export type PluginEntryKind =
   | 'none'
@@ -34,7 +69,9 @@ export type PluginEntryKind =
   | 'web-sandbox'
   | 'media-image'
   | 'media-video'
-  | 'css-theme';
+  | 'css-theme'
+  | 'declarative'
+  | 'isolated-worker';
 
 export interface IPluginEntryPoint {
   kind: PluginEntryKind;
@@ -42,9 +79,14 @@ export interface IPluginEntryPoint {
 }
 
 export interface IPluginOrigin {
-  kind: 'preinstalled' | 'file' | 'url' | 'local';
+  kind: 'preinstalled' | 'catalog' | 'file' | 'url' | 'local';
   sourceUrl: string | null;
   installedAt: string | null;
+}
+
+export interface IPluginFieldOption {
+  value: string | number | boolean;
+  label: string;
 }
 
 export interface IPluginSettingFieldSchema {
@@ -54,6 +96,42 @@ export interface IPluginSettingFieldSchema {
   defaultValue: string | number | boolean | null;
   unit?: string;
   description?: string;
+  min?: number;
+  max?: number;
+  integer?: boolean;
+  options?: IPluginFieldOption[];
+  format?: PluginFieldFormat;
+}
+
+export interface IPluginProjectDetectorContribution {
+  ecosystem: string;
+  label: string;
+  manifestFiles: string[];
+  lockfiles?: string[];
+  envDirs?: string[];
+}
+
+export interface IPluginCleanupTargetContribution {
+  id: string;
+  label: string;
+  folderNames: string[];
+  category: 'dependency_store' | 'cache' | 'build_output';
+  ecosystems?: string[];
+  requiresSignal?: boolean;
+}
+
+export interface IPluginRegistryContribution {
+  id: string;
+  label: string;
+  ecosystem: string;
+  defaultUrl: string;
+  settingKey?: string;
+}
+
+export interface IPluginContributes {
+  projectDetectors?: IPluginProjectDetectorContribution[];
+  cleanupTargets?: IPluginCleanupTargetContribution[];
+  registries?: IPluginRegistryContribution[];
 }
 
 export interface IPluginManifest {
@@ -66,7 +144,12 @@ export interface IPluginManifest {
   description?: string;
   author?: string;
   homepage?: string;
+  category?: PluginCategory;
+  ecosystems?: string[];
+  tags?: string[];
   capabilities: PluginCapability[];
+  permissions?: PluginPermission[];
+  contributes?: IPluginContributes;
   minAppVersion?: string;
   settingsSchema: IPluginSettingFieldSchema[];
 }
@@ -81,7 +164,12 @@ export interface IDiscoveredPlugin {
   description: string | null;
   author: string | null;
   homepage: string | null;
+  category?: PluginCategory;
+  ecosystems?: string[];
+  tags?: string[];
   capabilities: PluginCapability[];
+  permissions?: PluginPermission[];
+  contributes?: IPluginContributes;
   minAppVersion: string | null;
   manifestPath: string;
   source: 'local';
@@ -91,6 +179,26 @@ export interface IDiscoveredPlugin {
   enabled: boolean;
   config: Record<string, string | number | boolean | null>;
   settingsSchema: IPluginSettingFieldSchema[];
+}
+
+export interface IBundledCatalogPlugin {
+  id: string;
+  name: string;
+  version: string;
+  description: string | null;
+  author: string | null;
+  category: PluginCategory;
+  ecosystems: string[];
+  tags: string[];
+  capabilities: PluginCapability[];
+  permissions: PluginPermission[];
+  entryKind: PluginEntryKind;
+  defaultPreinstalled: boolean;
+  featured: boolean;
+  installed: boolean;
+  installedVersion: string | null;
+  updateAvailable: boolean;
+  removedByUser: boolean;
 }
 
 export interface IInvalidPluginManifest {
@@ -112,9 +220,11 @@ export interface IPluginsCatalog {
   allowLocalPlugins: boolean;
   preinstalledAvailable: boolean;
   pluginsDir: string;
+  harnessDir?: string | null;
   extensionPoints: IPluginExtensionPoint[];
   discovered: IDiscoveredPlugin[];
   invalid: IInvalidPluginManifest[];
+  bundledCatalog?: IBundledCatalogPlugin[];
 }
 
 export interface IPluginCatalogProvider {
