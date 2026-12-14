@@ -2190,7 +2190,7 @@ export function AppearanceTab() {
         </CardContent>
       </Card>
 
-      {/* Surface Translucency & Apple Liquid Glass */}
+      {/* Surface Translucency & Liquid Glass */}
       <SurfaceMaterialCard
         appearance={appearance}
         advancedMode={behavior.advancedMode}

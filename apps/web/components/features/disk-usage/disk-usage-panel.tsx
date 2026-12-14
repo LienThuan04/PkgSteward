@@ -21,6 +21,7 @@ import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
 import { ReturnLink } from "@/components/shared/return-link"
+import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useDiskUsage } from "@/hooks/use-disk-usage"
@@ -211,6 +212,16 @@ export function DiskUsagePanel({
     heading.current?.focus()
     void controller.start(diskMeasurementInput(state, force))
   }
+
+  useRegisterPageShortcuts({
+    onRefresh: !embedded
+      ? () => {
+          if (!busy && (job !== null || path.trim() !== "")) {
+            measure(true)
+          }
+        }
+      : undefined,
+  })
 
   function pickAndMeasure(targetPath: string, targetView: DiskView) {
     if (busy) return

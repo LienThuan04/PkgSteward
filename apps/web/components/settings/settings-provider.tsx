@@ -29,8 +29,12 @@ import {
   type PreferencesCoordinator,
   type ScheduleUpdateOptions,
 } from "@/lib/settings/preferences-coordinator"
-import { shouldToggleSettingsModalShortcut } from "@/lib/settings/dialog-guards"
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
+import type { SettingsCategoryId } from "@/lib/settings/settings-registry"
+import {
+  DEFAULT_SHORTCUTS_SETTINGS,
+  shortcutsEquals,
+} from "@/lib/shortcuts/shortcut-registry"
 import {
   resolveActiveWallpaper,
   resolvedWallpaperEquals,
@@ -50,6 +54,7 @@ import type {
   SettingsReducedMotion,
   SettingsSnapshot,
   SettingsThemeMode,
+  ShortcutsSettings,
 } from "@/lib/settings/types"
 
 export interface SettingsActionsValue {
@@ -61,7 +66,7 @@ export interface SettingsActionsValue {
   applySnapshot: (next: SettingsSnapshot) => void
   refreshSettings: (options?: { silent?: boolean }) => Promise<SettingsSnapshot | null>
   setSettingsOpen: (open: boolean) => void
-  openSettings: () => void
+  openSettings: (options?: { tab?: SettingsCategoryId }) => void
   closeSettings: () => void
   acquireModalBusy: () => () => void
   isModalDismissBlocked: () => boolean
@@ -69,9 +74,11 @@ export interface SettingsActionsValue {
 
 export interface SettingsModalValue {
   settingsOpen: boolean
+  requestedTab: SettingsCategoryId | null
+  clearRequestedTab: () => void
   hasRestartPending: boolean
   setSettingsOpen: (open: boolean) => void
-  openSettings: () => void
+  openSettings: (options?: { tab?: SettingsCategoryId }) => void
   closeSettings: () => void
   isModalDismissBlocked: () => boolean
 }
@@ -90,10 +97,13 @@ export interface SettingsWallpaperValue {
 interface SettingsContextValue extends SettingsActionsValue {
   appearance: AppearanceSettings
   behavior: BehaviorSettings
+  shortcuts: ShortcutsSettings
   snapshot: SettingsSnapshot | null
   restartRequiredFields: (keyof ServerSettings)[]
   loading: boolean
   settingsOpen: boolean
+  requestedTab: SettingsCategoryId | null
+  clearRequestedTab: () => void
 }
 
 function behaviorEquals(a: BehaviorSettings, b: BehaviorSettings): boolean {
@@ -123,6 +133,7 @@ function stringArraysEqual(a: readonly string[], b: readonly string[]): boolean 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
 const SettingsActionsContext = createContext<SettingsActionsValue | null>(null)
 const SettingsBehaviorContext = createContext<BehaviorSettings | null>(null)
+const SettingsShortcutsContext = createContext<ShortcutsSettings | null>(null)
 const SettingsModalContext = createContext<SettingsModalValue | null>(null)
 const SettingsLayoutContext = createContext<SettingsLayoutValue | null>(null)
 const SettingsWallpaperContext = createContext<SettingsWallpaperValue | null>(null)
@@ -143,16 +154,19 @@ export function SettingsProvider({
   const [initialState] = useState<{
     appearance: AppearanceSettings
     behavior: BehaviorSettings
+    shortcuts: ShortcutsSettings
   }>(() => ({
     appearance: sanitizeAppearance(initialAppearance),
     behavior: {
       ...DEFAULT_BEHAVIOR,
       locale: isLocale(initialLocale) ? initialLocale : DEFAULT_BEHAVIOR.locale,
     },
+    shortcuts: { ...DEFAULT_SHORTCUTS_SETTINGS, bindings: {} },
   }))
 
   const [appearance, setAppearance] = useState<AppearanceSettings>(initialState.appearance)
   const [behavior, setBehavior] = useState<BehaviorSettings>(initialState.behavior)
+  const [shortcuts, setShortcuts] = useState<ShortcutsSettings>(initialState.shortcuts)
   const [layout, setLayout] = useState<SettingsLayoutValue>(() => ({
     navigationLayout: initialState.appearance.navigationLayout,
     sidebarCollapsed: initialState.appearance.sidebarCollapsed,
@@ -166,9 +180,9 @@ export function SettingsProvider({
   const [restartRequiredFields, setRestartRequiredFields] = useState<(keyof ServerSettings)[]>([])
   const [loading, setLoading] = useState(true)
   const [settingsOpen, setSettingsOpenState] = useState(false)
+  const [requestedTab, setRequestedTab] = useState<SettingsCategoryId | null>(null)
 
   const snapshotRef = useRef<SettingsSnapshot | null>(null)
-  const settingsOpenRef = useRef(false)
   const callbacksRef = useRef({ router, setTheme, t })
   const coordinatorRef = useRef<PreferencesCoordinator | null>(null)
   const lastThemeModeRef = useRef<SettingsThemeMode | null>(null)
@@ -202,15 +216,12 @@ export function SettingsProvider({
     snapshotRef.current = snapshot
   }, [snapshot])
 
-  useEffect(() => {
-    settingsOpenRef.current = settingsOpen
-  }, [settingsOpen])
-
   const getCoordinator = useCallback((): PreferencesCoordinator => {
     if (!coordinatorRef.current) {
       coordinatorRef.current = createPreferencesCoordinator({
         initialAppearance: initialState.appearance,
         initialBehavior: initialState.behavior,
+        initialShortcuts: initialState.shortcuts,
         initialSnapshot: null,
         sendPatch: (patch) => updateBrowserPreferences(patch),
         syncAppearanceCookie: (prefs) => setAppearanceCookie(prefs),
@@ -241,6 +252,7 @@ export function SettingsProvider({
           snapshotRef.current = next.snapshot
           setAppearance((prev) => (appearanceEquals(prev, next.appearance) ? prev : next.appearance))
           setBehavior((prev) => (behaviorEquals(prev, next.behavior) ? prev : next.behavior))
+          setShortcuts((prev) => (shortcutsEquals(prev, next.shortcuts) ? prev : next.shortcuts))
           setLayout((prev) =>
             prev.navigationLayout === next.appearance.navigationLayout &&
             prev.sidebarCollapsed === next.appearance.sidebarCollapsed
@@ -370,6 +382,10 @@ export function SettingsProvider({
     [getCoordinator]
   )
 
+  const clearRequestedTab = useCallback(() => {
+    setRequestedTab(null)
+  }, [])
+
   const setSettingsOpen = useCallback(
     (open: boolean) => {
       if (!open && isModalDismissBlocked()) {
@@ -377,6 +393,7 @@ export function SettingsProvider({
       }
       setSettingsOpenState(open)
       if (!open) {
+        setRequestedTab(null)
         void getCoordinator().flush()
         return
       }
@@ -387,41 +404,23 @@ export function SettingsProvider({
     [getCoordinator, isModalDismissBlocked, refreshSettings]
   )
 
-  const openSettings = useCallback(() => {
-    setSettingsOpen(true)
-  }, [setSettingsOpen])
+  const openSettings = useCallback(
+    (options?: { tab?: SettingsCategoryId }) => {
+      setRequestedTab(options?.tab ?? null)
+      if (typeof window !== "undefined" && window.location.pathname === "/settings") {
+        return
+      }
+      setSettingsOpen(true)
+    },
+    [setSettingsOpen]
+  )
 
   const closeSettings = useCallback(() => {
     if (isModalDismissBlocked()) return
     setSettingsOpenState(false)
+    setRequestedTab(null)
     void getCoordinator().flush()
   }, [getCoordinator, isModalDismissBlocked])
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const pathname = typeof window !== "undefined" ? window.location.pathname : null
-      if (
-        !shouldToggleSettingsModalShortcut({
-          key: event.key,
-          ctrlKey: event.ctrlKey,
-          metaKey: event.metaKey,
-          altKey: event.altKey,
-          shiftKey: event.shiftKey,
-          repeat: event.repeat,
-          isComposing: event.isComposing,
-          pathname,
-          hasOpenAlertDialog: hasOpenAlertDialog(),
-          isBusy: modalBusyCountRef.current > 0,
-        })
-      ) {
-        return
-      }
-      event.preventDefault()
-      setSettingsOpen(!settingsOpenRef.current)
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [hasOpenAlertDialog, setSettingsOpen])
 
   const actionsValue = useMemo<SettingsActionsValue>(
     () => ({
@@ -452,41 +451,78 @@ export function SettingsProvider({
   const modalValue = useMemo<SettingsModalValue>(
     () => ({
       settingsOpen,
+      requestedTab,
+      clearRequestedTab,
       hasRestartPending,
       setSettingsOpen,
       openSettings,
       closeSettings,
       isModalDismissBlocked,
     }),
-    [closeSettings, hasRestartPending, isModalDismissBlocked, openSettings, setSettingsOpen, settingsOpen]
+    [
+      clearRequestedTab,
+      closeSettings,
+      hasRestartPending,
+      isModalDismissBlocked,
+      openSettings,
+      requestedTab,
+      setSettingsOpen,
+      settingsOpen,
+    ]
   )
 
   const fullValue = useMemo<SettingsContextValue>(
     () => ({
       appearance,
       behavior,
+      shortcuts,
       snapshot,
       restartRequiredFields,
       loading,
       settingsOpen,
+      requestedTab,
+      clearRequestedTab,
       ...actionsValue,
     }),
-    [actionsValue, appearance, behavior, loading, restartRequiredFields, settingsOpen, snapshot]
+    [
+      actionsValue,
+      appearance,
+      behavior,
+      clearRequestedTab,
+      loading,
+      requestedTab,
+      restartRequiredFields,
+      settingsOpen,
+      shortcuts,
+      snapshot,
+    ]
   )
 
   return (
     <SettingsActionsContext.Provider value={actionsValue}>
       <SettingsBehaviorContext.Provider value={behavior}>
-        <SettingsModalContext.Provider value={modalValue}>
-          <SettingsLayoutContext.Provider value={layout}>
-            <SettingsWallpaperContext.Provider value={wallpaper}>
-              <SettingsContext.Provider value={fullValue}>{children}</SettingsContext.Provider>
-            </SettingsWallpaperContext.Provider>
-          </SettingsLayoutContext.Provider>
-        </SettingsModalContext.Provider>
+        <SettingsShortcutsContext.Provider value={shortcuts}>
+          <SettingsModalContext.Provider value={modalValue}>
+            <SettingsLayoutContext.Provider value={layout}>
+              <SettingsWallpaperContext.Provider value={wallpaper}>
+                <SettingsContext.Provider value={fullValue}>{children}</SettingsContext.Provider>
+              </SettingsWallpaperContext.Provider>
+            </SettingsLayoutContext.Provider>
+          </SettingsModalContext.Provider>
+        </SettingsShortcutsContext.Provider>
       </SettingsBehaviorContext.Provider>
     </SettingsActionsContext.Provider>
   )
+}
+
+export function useSettingsShortcutsOptional(): ShortcutsSettings | null {
+  return useContext(SettingsShortcutsContext)
+}
+
+export function useSettingsShortcuts(): ShortcutsSettings {
+  const ctx = useContext(SettingsShortcutsContext)
+  if (!ctx) throw new Error("useSettingsShortcuts must be used inside SettingsProvider")
+  return ctx
 }
 
 export function useSettingsActionsOptional(): SettingsActionsValue | null {

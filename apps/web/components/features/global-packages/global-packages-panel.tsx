@@ -14,6 +14,7 @@ import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
+import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -251,6 +252,14 @@ export function GlobalPackagesPanel({
       : !state.snapshot || !activeInventory?.available
         ? tDisabled("outdatedUnavailable")
         : null
+
+  useRegisterPageShortcuts({
+    onRefresh: () => {
+      if (!blocked) {
+        void controller.inventory()
+      }
+    },
+  })
 
   useEffect(() => {
     if (!previewPending) return

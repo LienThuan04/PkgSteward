@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ShortcutKeycaps } from "@/components/ui/kbd"
 import {
   Card,
   CardAction,
@@ -200,6 +201,19 @@ export async function DataSection() {
             </div>
             <span className="sr-only">{tCommon("loading")}</span>
           </div>
+        </ShowcaseItem>
+
+        <ShowcaseItem
+          title={t("kbd.title")}
+          description={t("kbd.description")}
+          className="flex-col items-stretch gap-3"
+        >
+          <ShowcaseRow label="default">
+            <ShortcutKeycaps combo="ctrl+," size="sm" />
+            <ShortcutKeycaps combo="ctrl+shift+k" size="sm" />
+            <ShortcutKeycaps combo="alt+1" size="md" />
+            <ShortcutKeycaps combo={null} emptyLabel={t("kbd.unbound")} size="sm" />
+          </ShowcaseRow>
         </ShowcaseItem>
 
         <div className="min-w-0 lg:col-span-2">

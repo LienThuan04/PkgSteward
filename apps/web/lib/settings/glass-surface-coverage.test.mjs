@@ -20,7 +20,7 @@ test("Liquid Glass primary surface rules cover bordered .bg-background panels sc
   const css = readGlobalsCss()
   const primarySection = sliceBetween(
     css,
-    "/* Apple Liquid Glass & Frosted surface materials",
+    "/* Liquid Glass & Frosted surface materials",
     "/* Floating overlays retain elevated shadow",
   )
 
@@ -44,7 +44,7 @@ test("Liquid Glass covers select triggers, outline buttons, native selects/texta
   const css = readGlobalsCss()
   const primarySection = sliceBetween(
     css,
-    "/* Apple Liquid Glass & Frosted surface materials",
+    "/* Liquid Glass & Frosted surface materials",
     "/* Floating overlays retain elevated shadow",
   )
 
@@ -68,13 +68,13 @@ test("Nested glass stacking prevents double backdrop-filter and scales opacity p
   const css = readGlobalsCss()
   const primarySection = sliceBetween(
     css,
-    "/* Apple Liquid Glass & Frosted surface materials",
+    "/* Liquid Glass & Frosted surface materials",
     "/* Inline glass surfaces use inset-only specular rims",
   )
   const wallpaperFallbackSection = sliceBetween(
     css,
     "/* Fallback translucency when live wallpaper runs",
-    "/* Apple Liquid Glass & Frosted surface materials",
+    "/* Liquid Glass & Frosted surface materials",
   )
 
   assert.ok(
@@ -154,7 +154,7 @@ test("Floating glass modals isolate backdrop compositing, clip to rounded corner
   const css = readGlobalsCss()
   const overlayBaseSection = sliceBetween(
     css,
-    "/* Apple Liquid Glass & Frosted surface materials",
+    "/* Liquid Glass & Frosted surface materials",
     "/* Inline glass surfaces use inset-only specular rims",
   )
   const specularSection = sliceBetween(

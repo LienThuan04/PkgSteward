@@ -5,7 +5,12 @@ import { SettingsIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { getNavCurrent } from "@/components/layout/nav-items"
-import { useSettingsModalOptional } from "@/components/settings/settings-provider"
+import {
+  useSettingsModalOptional,
+  useSettingsShortcutsOptional,
+} from "@/components/settings/settings-provider"
+import { formatComboTokens } from "@/lib/shortcuts/shortcut-keys"
+import { resolveShortcuts } from "@/lib/shortcuts/shortcut-registry"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -19,6 +24,7 @@ export function SettingsNavButton({
   const t = useTranslations("nav")
   const pathname = usePathname()
   const modal = useSettingsModalOptional()
+  const shortcuts = useSettingsShortcutsOptional()
 
   const onSettingsRoute = Boolean(getNavCurrent(pathname, "/settings"))
   const isOpen = Boolean(modal?.settingsOpen)
@@ -26,7 +32,13 @@ export function SettingsNavButton({
   const hasRestartPending = Boolean(modal?.hasRestartPending)
   const label = t("settings")
   const restartBadge = t("restartBadge")
+  const openCombo =
+    shortcuts && shortcuts.enabled
+      ? resolveShortcuts(shortcuts).find((item) => item.id === "app.openSettings")?.combo ?? null
+      : null
+  const shortcutSuffix = openCombo ? ` · ${formatComboTokens(openCombo).join("+")}` : ""
   const accessibleLabel = hasRestartPending ? `${label} — ${restartBadge}` : label
+  const tooltipText = `${hasRestartPending ? `${label} (${restartBadge})` : label}${shortcutSuffix}`
 
   return (
     <Tooltip>
@@ -56,7 +68,7 @@ export function SettingsNavButton({
         </Button>
       </TooltipTrigger>
       <TooltipContent side={tooltipSide}>
-        {hasRestartPending ? `${label} (${restartBadge})` : label}
+        {tooltipText}
       </TooltipContent>
     </Tooltip>
   )

@@ -1298,6 +1298,11 @@
         "title": "Skeleton",
         "description": "Placeholder for loading content, shaped like the real content."
       },
+      "kbd": {
+        "title": "Shortcuts (Kbd)",
+        "description": "Semantic keyboard keycap labels for shortcuts in Settings, cheatsheets, and inline hints.",
+        "unbound": "Unbound"
+      },
       "empty": {
         "title": "Empty",
         "description": "Empty states say what this is, why it's empty and what to do next.",
@@ -1869,11 +1874,15 @@
     "navCategoriesLabel": "Settings categories",
     "advancedSectionHeading": "Advanced",
     "shortcutHint": "Shortcut: Ctrl + , to open or close",
+    "shortcutToggleHint": "Quick toggle:",
+    "shortcutDisabledHint": "Shortcuts are disabled",
+    "shortcutUnboundHint": "Quick toggle: Unbound",
     "restartRequiredGlobalBanner": "Some persisted server settings ({fields}) differ from the running backend configuration. Restart the backend process to apply them.",
     "apiUnavailableHint": "Backend API is currently unavailable to load or save this section. Start the backend and click Reload.",
     "tabs": {
       "appearance": "Appearance & Layout",
       "behavior": "Behavior & Defaults",
+      "shortcuts": "Shortcuts",
       "runtime": "Scan & Runner",
       "server": "Server & Paths",
       "endpoints": "External Endpoints",
@@ -2131,7 +2140,7 @@
       "wallpaperRestoreFailed": "Could not restore default wallpaper plugin.",
       "wallpaperMediaUrlLabel": "External HTTPS image / video URL",
       "wallpaperMediaUrlPlaceholder": "https://images.example.com/wallpaper.jpg",
-      "wallpaperMediaUrlHint": "On Google Images, right-click the preview image and choose \"Copy image address\" for a direct link.",
+      "wallpaperMediaUrlHint": "In your browser, right-click the image and choose \"Copy image address\" to get a direct image link.",
       "wallpaperApplyUrlCta": "Apply URL background",
       "wallpaperUrlPreviewLabel": "URL preview",
       "wallpaperUrlLoadError": "Could not preview this URL as an image — check that it is a direct image file link and not blocked by the host.",
@@ -2143,7 +2152,7 @@
       "wallpaperPauseHiddenLabel": "Pause wallpaper animation when window is hidden",
       "wallpaperApplyTuningCta": "Apply wallpaper tuning",
       "surfaceSectionTitle": "Surface Translucency & Liquid Glass",
-      "surfaceSectionDescription": "Adjust component translucency, frosted blur, backdrop color saturation, and Apple Liquid Glass specular edge highlights across cards, navigation bars, and dialogs.",
+      "surfaceSectionDescription": "Adjust component translucency, frosted blur, backdrop color saturation, and Liquid Glass specular edge highlights across cards, navigation bars, and dialogs.",
       "surfaceStyles": {
         "solid": "Solid",
         "frosted": "Frosted Glass",
@@ -2153,7 +2162,7 @@
       "surfaceStyleDescs": {
         "solid": "Opaque panels with crisp classic contrast.",
         "frosted": "Balanced translucent surface with subtle backdrop blur.",
-        "liquid-glass": "Apple-style refractive glass with rich saturation and luminous rims.",
+        "liquid-glass": "Refractive liquid glass with rich saturation and luminous rims.",
         "crystal": "Ultra-clear translucent panels maximizing background depth."
       },
       "surfacePresetSummary": "{opacity}% · {blur} px",
@@ -2166,7 +2175,7 @@
       "surfaceBlurLabel": "Backdrop blur radius",
       "surfaceSaturationLabel": "Backdrop color saturation",
       "surfaceSpecularLabel": "Specular glass rim & diagonal sheen",
-      "surfaceSpecularDesc": "Render Apple Liquid Glass crisp highlight edges, inner specular reflection, and soft layered depth.",
+      "surfaceSpecularDesc": "Render Liquid Glass crisp highlight edges, inner specular reflection, and soft layered depth.",
       "surfaceResetPresetCta": "Reset to preset",
       "surfaceApplyTuningCta": "Apply glass tuning",
       "previewFloatingTitle": "Floating heading contrast sample",
@@ -2424,6 +2433,7 @@
       "resetScopes": {
         "appearance": "Appearance & Layout",
         "behavior": "Behavior",
+        "shortcuts": "Shortcuts",
         "runtime": "Scan & Runner",
         "server": "Server",
         "plugins": "Plugins",
@@ -2580,5 +2590,162 @@
     "retry": "Try again",
     "goHome": "Back to Projects",
     "digest": "Error reference: {digest}"
+  },
+  "shortcuts": {
+    "categories": {
+      "settingsView": "Settings & Appearance",
+      "navigation": "Screen Navigation",
+      "pageActions": "Page Actions"
+    },
+    "filters": {
+      "all": "All",
+      "settingsView": "Settings & View",
+      "navigation": "Navigation",
+      "pageActions": "Page Actions",
+      "custom": "Customized"
+    },
+    "sources": {
+      "default": "Default",
+      "custom": "Custom",
+      "unbound": "Unbound"
+    },
+    "commands": {
+      "app_openSettings": {
+        "title": "Toggle Settings",
+        "description": "Open or close the floating Settings window."
+      },
+      "app_openShortcutsSettings": {
+        "title": "Open Shortcuts Manager",
+        "description": "Jump straight to the Shortcuts manager tab in Settings."
+      },
+      "app_showShortcutsHelp": {
+        "title": "Show Shortcuts Cheatsheet",
+        "description": "Display all active keyboard shortcuts by category."
+      },
+      "view_toggleSidebar": {
+        "title": "Toggle Navigation Sidebar",
+        "description": "Collapse/expand the sidebar (or switch from top navigation to sidebar)."
+      },
+      "view_toggleTheme": {
+        "title": "Toggle Light / Dark Mode",
+        "description": "Switch quickly between Light and Dark themes."
+      },
+      "view_toggleLocale": {
+        "title": "Switch Language (VI / EN)",
+        "description": "Toggle the interface language between Vietnamese and English."
+      },
+      "nav_projects": {
+        "title": "Go to Projects",
+        "description": "Open the scanned local projects list."
+      },
+      "nav_diskUsage": {
+        "title": "Go to Disk Usage",
+        "description": "Open the folder and node_modules size analyzer."
+      },
+      "nav_cleanup": {
+        "title": "Go to Cleanup",
+        "description": "Open the safe node_modules and cache cleanup workspace."
+      },
+      "nav_globalPackages": {
+        "title": "Go to Global Packages",
+        "description": "Open the npm / pnpm / Yarn global packages manager."
+      },
+      "nav_nodeRuntime": {
+        "title": "Go to Node Runtime",
+        "description": "Open the Node.js runtime and version manager inspector."
+      },
+      "nav_designSystem": {
+        "title": "Go to Design System",
+        "description": "Open the living UI tokens and component guide (dev mode)."
+      },
+      "page_focusSearch": {
+        "title": "Focus Search Input",
+        "description": "Focus the active search box on the current page or Settings dialog."
+      },
+      "page_refresh": {
+        "title": "Refresh Current View",
+        "description": "Safely rescan or reload read-only data for the active screen."
+      }
+    },
+    "actions": {
+      "edit": "Edit keybinding",
+      "editAria": "Edit shortcut for {command}",
+      "unbind": "Unbind",
+      "unbindAria": "Remove shortcut for {command}",
+      "resetDefault": "Reset to default",
+      "resetOneAria": "Reset {command} to default",
+      "resetAll": "Reset all to defaults"
+    },
+    "feedback": {
+      "sidebarEnabled": "Switched layout to Sidebar",
+      "themeSwitched": "Switched theme to {mode}",
+      "localeSwitched": "Switched language to {locale}",
+      "noSearchOnPage": "No search field available on this view",
+      "refreshed": "Refreshed"
+    },
+    "helpDialog": {
+      "title": "Shortcuts Cheatsheet",
+      "description": "Familiar navigation and productivity shortcuts across PkgSteward. You can customize or unbind any command.",
+      "disabledNotice": "Global Shortcuts are currently disabled in Settings, so bindings below will not trigger.",
+      "manageCta": "Manage Shortcuts"
+    },
+    "recorder": {
+      "title": "Record Shortcut",
+      "commandLabel": "Assigning shortcut for: {command}",
+      "pressPrompt": "Press your desired key combination…",
+      "hintKeys": "Enter to save · Backspace/Delete to clear · Esc to cancel",
+      "defaultPrefix": "Default:",
+      "overrideConflictCta": "Override (unbind existing)",
+      "conflictMessage": "Already assigned to \"{existing}\". Press a different combo or override it.",
+      "saveCta": "Save shortcut",
+      "errors": {
+        "modifierRequired": "Combine with Ctrl or Alt (only Shift+? and / can be used without Ctrl/Alt).",
+        "reserved": "Reserved by browser/OS ({category}) and cannot be overridden.",
+        "invalid": "Unsupported or incomplete key combination."
+      },
+      "reservedCategories": {
+        "browser-window": "Browser tabs & window",
+        "browser-navigation": "Browser navigation & reload",
+        "browser-devtools": "Developer Tools",
+        "os-editing": "OS clipboard / undo / find"
+      }
+    },
+    "manager": {
+      "overviewTitle": "Shortcuts",
+      "overviewDescription": "Enable, customize, and resolve shortcut conflicts in real time. Changes sync immediately to settings.json.",
+      "enableLabel": "Enable global Shortcuts",
+      "enableDescription": "Automatically paused while typing in text fields, composing via IME, or during confirmation dialogs.",
+      "activeCount": "{count}/{total} bound",
+      "customizedCount": "{count} customized",
+      "openCheatsheetCta": "Open cheatsheet",
+      "tableTitle": "Shortcuts",
+      "tableDescription": "Search by command name, description, or toggle \"Record Keys\" to filter by the keys you press.",
+      "searchLabel": "Search commands or shortcuts",
+      "searchPlaceholder": "Search command, keyword, or keys (e.g. Ctrl K, theme, scan…)",
+      "clearSearch": "Clear shortcut search",
+      "recordFilterAria": "Record keys to filter shortcuts",
+      "recordFilterCta": "Record Keys",
+      "recordingFilter": "Listening… (Esc to stop)",
+      "filteringByKey": "Filtering by keys:",
+      "clearKeyFilter": "Clear key filter",
+      "filterGroupLabel": "Filter shortcuts by group",
+      "emptyTitle": "No matching shortcuts",
+      "emptyDescription": "Try another search keyword or clear active key/group filters.",
+      "clearAllFilters": "Clear all filters",
+      "savedSuccess": "Shortcut saved.",
+      "unbindSuccess": "Shortcut unbound.",
+      "resetOneSuccess": "Shortcut reset to default.",
+      "resetAllSuccess": "All Shortcuts reset to defaults.",
+      "columns": {
+        "command": "Command",
+        "keybinding": "Shortcut",
+        "source": "Status",
+        "actions": "Actions"
+      }
+    },
+    "resetAllDialog": {
+      "title": "Reset all Shortcuts to defaults?",
+      "description": "This re-enables global Shortcuts and removes every custom override or unbound command."
+    }
   }
 }

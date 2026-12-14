@@ -8,6 +8,7 @@ import { ProjectItems } from "@/components/features/project-list/project-items"
 import { ProjectListKpiStrip } from "@/components/features/project-list/project-list-kpi-strip"
 import { ScanControls } from "@/components/features/project-list/scan-controls"
 import { ListDiscoveryFilter } from "@/components/shared/list-discovery"
+import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
 import { Button } from "@/components/ui/button"
@@ -229,6 +230,14 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
 
   useRouteScrollContinuity({ routeKey: PROJECT_LIST_KEY, ready: true })
 
+  useRegisterPageShortcuts({
+    onRefresh: () => {
+      if (scanController.state.phase === "idle") {
+        void scanController.start()
+      }
+    },
+  })
+
   function updateViewState(updater: (current: ProjectListViewState) => ProjectListViewState) {
     const next = updater(viewState)
     const normalized: ProjectListViewState = {
@@ -422,6 +431,7 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
               />
               <Input
                 id={searchId}
+                data-shortcut-search="true"
                 type="search"
                 maxLength={512}
                 placeholder={t("search.placeholder")}

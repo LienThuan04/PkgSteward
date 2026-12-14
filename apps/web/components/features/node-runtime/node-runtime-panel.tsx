@@ -24,6 +24,7 @@ import {
 import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
+import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import {
   DiscoveryControls,
   DiscoveryEmpty,
@@ -340,6 +341,14 @@ export function NodeRuntimePanel({
       refreshControllerRef.current = null
     }
   }, [])
+
+  useRegisterPageShortcuts({
+    onRefresh: () => {
+      if (!refreshing) {
+        void handleRefresh()
+      }
+    },
+  })
 
   async function handleRefresh() {
     if (refreshControllerRef.current) return

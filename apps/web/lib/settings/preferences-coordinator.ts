@@ -1,3 +1,6 @@
+import {
+  sanitizeShortcutsSettings,
+} from "../shortcuts/shortcut-registry.ts"
 import { appearanceEquals, sanitizeAppearance } from "./appearance-prefs.ts"
 import type {
   AppearanceSettings,
@@ -6,11 +9,13 @@ import type {
   PreferencesPatch,
   ServerSettings,
   SettingsSnapshot,
+  ShortcutsSettings,
 } from "./types.ts"
 
 export interface PreferencesCoordinatorState {
   appearance: AppearanceSettings
   behavior: BehaviorSettings
+  shortcuts: ShortcutsSettings
   snapshot: SettingsSnapshot | null
   restartRequiredFields: (keyof ServerSettings)[]
 }
@@ -29,6 +34,7 @@ export interface PreferencesRollbackInfo {
 export interface PreferencesCoordinatorOptions {
   initialAppearance: AppearanceSettings
   initialBehavior: BehaviorSettings
+  initialShortcuts?: ShortcutsSettings
   initialSnapshot: SettingsSnapshot | null
   sendPatch: (patch: PreferencesPatch) => Promise<SettingsSnapshot>
   syncAppearanceCookie?: (prefs: AppearanceSettings) => Promise<void> | void
@@ -86,6 +92,18 @@ export function mergePreferencesPatch(
     return {
       ...(incoming.appearance ? { appearance: { ...incoming.appearance } } : {}),
       ...(incoming.behavior ? { behavior: { ...incoming.behavior } } : {}),
+      ...(incoming.shortcuts
+        ? {
+            shortcuts: {
+              ...(incoming.shortcuts.enabled !== undefined
+                ? { enabled: incoming.shortcuts.enabled }
+                : {}),
+              ...(incoming.shortcuts.bindings !== undefined
+                ? { bindings: { ...incoming.shortcuts.bindings } }
+                : {}),
+            },
+          }
+        : {}),
       ...(incoming.plugins
         ? {
             plugins: {
@@ -109,6 +127,22 @@ export function mergePreferencesPatch(
   if (base.behavior || incoming.behavior) {
     next.behavior = { ...(base.behavior ?? {}), ...(incoming.behavior ?? {}) }
   }
+  if (base.shortcuts || incoming.shortcuts) {
+    const enabled =
+      incoming.shortcuts?.enabled !== undefined
+        ? incoming.shortcuts.enabled
+        : base.shortcuts?.enabled
+    const bindings =
+      incoming.shortcuts?.bindings !== undefined
+        ? { ...incoming.shortcuts.bindings }
+        : base.shortcuts?.bindings !== undefined
+          ? { ...base.shortcuts.bindings }
+          : undefined
+    next.shortcuts = {
+      ...(enabled !== undefined ? { enabled } : {}),
+      ...(bindings !== undefined ? { bindings } : {}),
+    }
+  }
   if (base.plugins || incoming.plugins) {
     const enabled =
       incoming.plugins?.enabled !== undefined
@@ -126,15 +160,17 @@ export function mergePreferencesPatch(
   return next
 }
 
-/** Applies a `PreferencesPatch` optimistically onto `(snapshot, appearance, behavior)` without losing sibling fields. */
+/** Applies a `PreferencesPatch` optimistically onto `(snapshot, appearance, behavior, shortcuts)` without losing sibling fields. */
 export function applyOptimisticPreferencesToSnapshot(
   baseSnapshot: SettingsSnapshot | null,
   baseAppearance: AppearanceSettings,
   baseBehavior: BehaviorSettings,
-  patch: PreferencesPatch
+  patch: PreferencesPatch,
+  baseShortcuts?: ShortcutsSettings
 ): {
   appearance: AppearanceSettings
   behavior: BehaviorSettings
+  shortcuts: ShortcutsSettings
   snapshot: SettingsSnapshot | null
 } {
   const nextAppearance = patch.appearance
@@ -143,11 +179,27 @@ export function applyOptimisticPreferencesToSnapshot(
   const nextBehavior: BehaviorSettings = patch.behavior
     ? { ...baseBehavior, ...patch.behavior }
     : baseBehavior
+  const resolvedBaseShortcuts = sanitizeShortcutsSettings(
+    baseShortcuts ?? baseSnapshot?.document.shortcuts
+  )
+  const nextShortcuts: ShortcutsSettings = patch.shortcuts
+    ? sanitizeShortcutsSettings({
+        enabled:
+          patch.shortcuts.enabled !== undefined
+            ? patch.shortcuts.enabled
+            : resolvedBaseShortcuts.enabled,
+        bindings:
+          patch.shortcuts.bindings !== undefined
+            ? { ...patch.shortcuts.bindings }
+            : { ...resolvedBaseShortcuts.bindings },
+      })
+    : resolvedBaseShortcuts
 
   if (!baseSnapshot) {
     return {
       appearance: nextAppearance,
       behavior: nextBehavior,
+      shortcuts: nextShortcuts,
       snapshot: null,
     }
   }
@@ -179,6 +231,7 @@ export function applyOptimisticPreferencesToSnapshot(
       ...baseSnapshot.document,
       appearance: nextAppearance,
       behavior: nextBehavior,
+      shortcuts: nextShortcuts,
       desktop: patch.desktop
         ? { ...baseSnapshot.document.desktop, ...patch.desktop }
         : baseSnapshot.document.desktop,
@@ -202,6 +255,7 @@ export function applyOptimisticPreferencesToSnapshot(
   return {
     appearance: nextAppearance,
     behavior: nextBehavior,
+    shortcuts: nextShortcuts,
     snapshot: nextSnapshot,
   }
 }
@@ -215,6 +269,9 @@ export function createPreferencesCoordinator(
 ): PreferencesCoordinator {
   let confirmedAppearance = sanitizeAppearance(options.initialAppearance)
   let confirmedBehavior: BehaviorSettings = { ...options.initialBehavior }
+  let confirmedShortcuts: ShortcutsSettings = sanitizeShortcutsSettings(
+    options.initialShortcuts ?? options.initialSnapshot?.document.shortcuts
+  )
   let confirmedSnapshot: SettingsSnapshot | null = options.initialSnapshot
 
   let inFlightPatch: PreferencesPatch | null = null
@@ -240,6 +297,7 @@ export function createPreferencesCoordinator(
   let currentState: PreferencesCoordinatorState = {
     appearance: confirmedAppearance,
     behavior: confirmedBehavior,
+    shortcuts: confirmedShortcuts,
     snapshot: confirmedSnapshot,
     restartRequiredFields: confirmedSnapshot?.restartRequiredFields ?? [],
   }
@@ -311,6 +369,7 @@ export function createPreferencesCoordinator(
     let working = {
       appearance: confirmedAppearance,
       behavior: confirmedBehavior,
+      shortcuts: confirmedShortcuts,
       snapshot: confirmedSnapshot,
     }
     if (inFlightPatch) {
@@ -318,7 +377,8 @@ export function createPreferencesCoordinator(
         working.snapshot,
         working.appearance,
         working.behavior,
-        inFlightPatch
+        inFlightPatch,
+        working.shortcuts
       )
     }
     if (pendingPatch) {
@@ -326,12 +386,14 @@ export function createPreferencesCoordinator(
         working.snapshot,
         working.appearance,
         working.behavior,
-        pendingPatch
+        pendingPatch,
+        working.shortcuts
       )
     }
     currentState = {
       appearance: working.appearance,
       behavior: working.behavior,
+      shortcuts: working.shortcuts,
       snapshot: working.snapshot,
       restartRequiredFields: working.snapshot?.restartRequiredFields ?? [],
     }
@@ -389,6 +451,7 @@ export function createPreferencesCoordinator(
           confirmedSnapshot = updatedSnapshot
           confirmedAppearance = sanitizeAppearance(updatedSnapshot.document.appearance)
           confirmedBehavior = { ...updatedSnapshot.document.behavior }
+          confirmedShortcuts = sanitizeShortcutsSettings(updatedSnapshot.document.shortcuts)
 
           if (!hydratedYet) {
             confirmedOverridesBeforeHydration = mergePreferencesPatch(
@@ -496,22 +559,26 @@ export function createPreferencesCoordinator(
       hydratedYet = true
       const baseAppearance = sanitizeAppearance(snapshot.document.appearance)
       const baseBehavior = { ...snapshot.document.behavior }
+      const baseShortcuts = sanitizeShortcutsSettings(snapshot.document.shortcuts)
 
       if (confirmedOverridesBeforeHydration) {
         const applied = applyOptimisticPreferencesToSnapshot(
           snapshot,
           baseAppearance,
           baseBehavior,
-          confirmedOverridesBeforeHydration
+          confirmedOverridesBeforeHydration,
+          baseShortcuts
         )
         confirmedSnapshot = applied.snapshot
         confirmedAppearance = applied.appearance
         confirmedBehavior = applied.behavior
+        confirmedShortcuts = applied.shortcuts
         confirmedOverridesBeforeHydration = null
       } else {
         confirmedSnapshot = snapshot
         confirmedAppearance = baseAppearance
         confirmedBehavior = baseBehavior
+        confirmedShortcuts = baseShortcuts
       }
 
       emitState()
@@ -525,6 +592,7 @@ export function createPreferencesCoordinator(
       confirmedSnapshot = snapshot
       confirmedAppearance = sanitizeAppearance(snapshot.document.appearance)
       confirmedBehavior = { ...snapshot.document.behavior }
+      confirmedShortcuts = sanitizeShortcutsSettings(snapshot.document.shortcuts)
       emitState()
       enqueueCookieSync(currentState.appearance)
       enqueueLocaleSync(currentState.behavior.locale)
