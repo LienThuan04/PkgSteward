@@ -10,7 +10,10 @@ import { GlobalPackagesList } from "@/components/features/global-packages/global
 import { GlobalPackagePreview } from "@/components/features/global-packages/global-package-preview"
 import { GlobalActionLabel, GlobalCodeMessage, GlobalPackageJob } from "@/components/features/global-packages/global-package-job"
 import { NpmVersionCard } from "@/components/features/global-packages/npm-version-card"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
+import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -21,6 +24,7 @@ import { checkBrowserGlobalOutdated } from "@/lib/api/global-packages/global-pac
 import { GLOBAL_DISCOVERY, globalDiscoveryCodec } from "@/lib/global-packages/discovery"
 import { computeGlobalManagerMetrics } from "@/lib/global-packages/global-metrics"
 import { indexGlobalOutdatedItems, toggleGlobalKpiStatuses } from "@/lib/global-packages/global-outdated"
+import { shouldAutoLoadGlobalInventory } from "@/lib/global-packages/global-initial-load"
 import { globalActionPending } from "@/lib/global-packages/global-session"
 import { globalError, type GlobalJob, type GlobalManager, type GlobalManagerInventory, type GlobalOutdatedItem, type GlobalOutdatedResult, type GlobalSnapshot } from "@/lib/global-packages/global-types"
 import { isRunActive } from "@/lib/npm-runner/runner-policy"
@@ -111,14 +115,30 @@ function GlobalManagerTabContent({
           </div>
           <div className="min-w-0 space-y-0.5">
             <dt className="text-caption text-muted-foreground">{t("globalRoot")}</dt>
-            <dd className={inventory.globalRoot ? "min-w-0 font-mono text-caption text-foreground [overflow-wrap:anywhere]" : "min-w-0 text-caption text-muted-foreground"}>
-              {inventory.globalRoot ?? t("unknown")}
+            <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className={inventory.globalRoot ? "min-w-0 font-mono text-caption text-foreground [overflow-wrap:anywhere]" : "min-w-0 text-caption text-muted-foreground"}>
+                {inventory.globalRoot ?? t("unknown")}
+              </span>
+              {inventory.globalRoot ? (
+                <>
+                  <CopyPathButton path={inventory.globalRoot} />
+                  <OpenInExplorerButton path={inventory.globalRoot} />
+                </>
+              ) : null}
             </dd>
           </div>
           <div className="min-w-0 space-y-0.5">
             <dt className="text-caption text-muted-foreground">{t("binDir")}</dt>
-            <dd className={inventory.binDir ? "min-w-0 font-mono text-caption text-foreground [overflow-wrap:anywhere]" : "min-w-0 text-caption text-muted-foreground"}>
-              {inventory.binDir ?? t("unknown")}
+            <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className={inventory.binDir ? "min-w-0 font-mono text-caption text-foreground [overflow-wrap:anywhere]" : "min-w-0 text-caption text-muted-foreground"}>
+                {inventory.binDir ?? t("unknown")}
+              </span>
+              {inventory.binDir ? (
+                <>
+                  <CopyPathButton path={inventory.binDir} />
+                  <OpenInExplorerButton path={inventory.binDir} />
+                </>
+              ) : null}
             </dd>
           </div>
         </dl>
@@ -146,13 +166,22 @@ function GlobalManagerTabContent({
   )
 }
 
-export function GlobalPackagesPanel({ snapshot, latest }: { snapshot: GlobalSnapshot | null; latest: GlobalJob | null }) {
+export function GlobalPackagesPanel({
+  snapshot,
+  latest,
+  initialErrorCode = null,
+}: {
+  snapshot: GlobalSnapshot | null
+  latest: GlobalJob | null
+  initialErrorCode?: string | null
+}) {
   const t = useTranslations("globalPackages")
   const tDisabled = useTranslations("disabledReasons")
   const { formatTimestamp } = useDateFormat()
   const controller = useGlobalPackages(snapshot, latest, retainInventory)
   const { state, stopPreview } = controller
   const [tab, setTab] = useState<string>(snapshot?.managers[0]?.manager ?? "npm")
+  const autoInventoryAttemptedRef = useRef(false)
   const [outdatedState, setOutdatedState] = useState<{
     snapshotRevision: string | null
     loadingManager: GlobalManager | null
@@ -192,6 +221,24 @@ export function GlobalPackagesPanel({ snapshot, latest }: { snapshot: GlobalSnap
   const outdatedChecking = currentOutdated?.loadingManager !== null && currentOutdated?.loadingManager !== undefined
   const activeOutdatedResult = currentOutdated?.results[activeTab] ?? null
   const activeOutdatedError = currentOutdated?.errors[activeTab] ?? null
+  const activeSnapshot = state.snapshot
+  const latestJob = state.job ?? latest
+
+  useEffect(() => {
+    if (
+      !shouldAutoLoadGlobalInventory({
+        snapshot: activeSnapshot,
+        latest: latestJob,
+        initialErrorCode,
+        blocked,
+        attempted: autoInventoryAttemptedRef.current,
+      })
+    ) {
+      return
+    }
+    autoInventoryAttemptedRef.current = true
+    void controller.inventory()
+  }, [activeSnapshot, blocked, controller, initialErrorCode, latestJob])
   const outdatedItemsMap = useMemo(() => {
     const items = activeOutdatedResult?.items ?? []
     return items.length ? indexGlobalOutdatedItems(items) : undefined
@@ -332,6 +379,27 @@ export function GlobalPackagesPanel({ snapshot, latest }: { snapshot: GlobalSnap
             <p>{t("asOf", { time: formatTimestamp(state.snapshot.asOf) })}</p>
             {state.snapshot.stale ? <Badge variant="outline">{t("stale")}</Badge> : null}
           </div>
+        ) : initialErrorCode ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 bg-muted px-4 py-3 text-body-sm"
+          >
+            <div className="min-w-0 space-y-1">
+              <p className="font-semibold text-foreground">{t("pageError")}</p>
+              <p className="text-caption text-muted-foreground">
+                <GlobalCodeMessage code={initialErrorCode} />
+              </p>
+            </div>
+            <RetryRefreshButton label={t("retry")} size="sm" />
+          </div>
+        ) : refreshingInventory ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 text-body-sm text-muted-foreground"
+          >
+            <GlobalActionLabel pending>{t("loadingInventory")}</GlobalActionLabel>
+          </p>
         ) : (
           <p className="text-body-sm text-muted-foreground">{t("noInventory")}</p>
         )}

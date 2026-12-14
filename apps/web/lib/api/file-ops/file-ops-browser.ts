@@ -3,7 +3,7 @@ import { requestApi } from "../request.ts"
 import { unwrapApiData } from "../response.ts"
 import type {
   CleanupPreviewInput, FileOpsExecuteInput, FileOpsOperation, FileOpsOperationStart,
-  FileOpsPreview, FileOpsPreviewStart, FileOpsSummary, FileTreeLevel,
+  FileOpsPreview, FileOpsPreviewStart, FileOpsSummary, FileTreeLevel, OpenInExplorerResult,
 } from "@/lib/api/types"
 
 const postJson = (input: unknown, signal?: AbortSignal): RequestInit => ({
@@ -15,6 +15,20 @@ const postJson = (input: unknown, signal?: AbortSignal): RequestInit => ({
 
 export async function getBrowserFileTree(path: string, signal?: AbortSignal): Promise<FileTreeLevel> {
   return unwrapApiData(await requestApi<FileTreeLevel>(`/api${fileOpsPaths.tree(path)}`, { method: "GET", signal }))
+}
+
+export async function openBrowserPathInExplorer(
+  path: string,
+  signal?: AbortSignal,
+): Promise<OpenInExplorerResult> {
+  return unwrapApiData(
+    await requestApi<OpenInExplorerResult>(`/api${fileOpsPaths.openInExplorer}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path }),
+      signal,
+    }),
+  )
 }
 
 export async function startBrowserCleanupPreview(input: CleanupPreviewInput, signal?: AbortSignal): Promise<FileOpsPreviewStart> {

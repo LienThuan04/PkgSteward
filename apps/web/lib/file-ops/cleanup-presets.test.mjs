@@ -6,8 +6,10 @@ import {
   MAX_PRESET_NAME_LENGTH,
   deleteCustomPreset,
   matchBuiltinPreset,
+  normalizeCleanupForm,
   parseStoredPresets,
   reconcileProjectPaths,
+  resolveInitialCleanupRouteState,
   serializePresets,
   upsertCustomPreset,
 } from "./cleanup-presets.ts"
@@ -160,5 +162,75 @@ test("reconcileProjectPaths splits matched and missing scanned project paths", (
   assert.deepEqual(result, {
     matched: ["D:\\TEST\\app-a"],
     missing: ["D:\\TEST\\gone"],
+  })
+})
+
+test("build_output is never in built-in presets but is accepted in custom presets and normalization", () => {
+  for (const preset of BUILTIN_CLEANUP_PRESETS) {
+    assert.equal(preset.form.kinds.includes("build_output"), false, `builtin preset ${preset.id} must exclude build_output`)
+  }
+  const normalized = normalizeCleanupForm({
+    kinds: ["build_output", "node_modules"],
+    olderThanDays: "",
+    minSizeMib: "",
+    projectPaths: [],
+  })
+  assert.deepEqual(normalized.kinds, ["build_output", "node_modules"])
+  const custom = upsertCustomPreset([], {
+    name: "With Build Output",
+    form: normalized,
+  }, "2026-12-14T00:00:00.000Z")
+  assert.equal(custom.ok, true)
+  if (custom.ok) {
+    assert.deepEqual(custom.preset.form.kinds, ["build_output", "node_modules"])
+  }
+})
+
+test("resolveInitialCleanupRouteState handles empty, preset, target, combined, unknown preset, and array params", () => {
+  assert.deepEqual(resolveInitialCleanupRouteState({}), {
+    form: BUILTIN_CLEANUP_PRESETS[0].form,
+    customizerOpen: false,
+    prefilledFromRoute: false,
+  })
+
+  const buildCaches = resolveInitialCleanupRouteState({ preset: "build-caches" })
+  assert.deepEqual(buildCaches, {
+    form: BUILTIN_CLEANUP_PRESETS[2].form,
+    customizerOpen: true,
+    prefilledFromRoute: true,
+  })
+
+  const targetOnly = resolveInitialCleanupRouteState({ target: "  D:\\TEST\\app  " })
+  assert.deepEqual(targetOnly, {
+    form: {
+      kinds: ["node_modules"],
+      olderThanDays: "",
+      minSizeMib: "",
+      projectPaths: ["D:\\TEST\\app"],
+    },
+    customizerOpen: true,
+    prefilledFromRoute: true,
+  })
+
+  const combined = resolveInitialCleanupRouteState({
+    target: ["", " D:\\TEST\\app "],
+    preset: ["all-node-modules", "ignored"],
+  })
+  assert.deepEqual(combined, {
+    form: {
+      kinds: ["node_modules"],
+      olderThanDays: "",
+      minSizeMib: "",
+      projectPaths: ["D:\\TEST\\app"],
+    },
+    customizerOpen: true,
+    prefilledFromRoute: true,
+  })
+
+  const unknownPreset = resolveInitialCleanupRouteState({ preset: "non-existent" })
+  assert.deepEqual(unknownPreset, {
+    form: BUILTIN_CLEANUP_PRESETS[0].form,
+    customizerOpen: false,
+    prefilledFromRoute: false,
   })
 })

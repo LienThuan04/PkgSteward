@@ -15,6 +15,8 @@ import { useFormatter, useLocale, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { RiskBadge, RiskReasons } from "@/components/features/file-ops/risk-badge"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -134,9 +136,20 @@ function TargetIdentity({ target, compact = false }: { target: FileOpsTarget; co
   )
 }
 
-function InspectLinks({ ownerPath, ownerLabel, returnTo }: { ownerPath: string | null; ownerLabel: string; returnTo: string }) {
+function InspectLinks({
+  targetPath,
+  ownerPath,
+  ownerLabel,
+  returnTo,
+}: {
+  targetPath?: string | null
+  ownerPath: string | null
+  ownerLabel: string
+  returnTo: string
+}) {
   const t = useTranslations("fileOps")
-  if (!ownerPath) return null
+  const actionPath = targetPath ?? ownerPath
+  if (!actionPath && !ownerPath) return null
   const inspectLabel = `${t("reviewTools.inspectProject")}: ${ownerLabel}`
   const filesLabel = `${t("reviewTools.openFiles")}: ${ownerLabel}`
   return (
@@ -144,16 +157,26 @@ function InspectLinks({ ownerPath, ownerLabel, returnTo }: { ownerPath: string |
       className="flex shrink-0 items-center gap-1"
       onClick={(event) => event.stopPropagation()}
     >
-      <Button asChild size="icon-sm" variant="ghost" title={inspectLabel}>
-        <Link href={projectInspectHref(ownerPath, returnTo)} aria-label={inspectLabel}>
-          <FolderKanbanIcon aria-hidden="true" />
-        </Link>
-      </Button>
-      <Button asChild size="icon-sm" variant="ghost" title={filesLabel}>
-        <Link href={withReturnTo(fileManagerHref(ownerPath), returnTo)} aria-label={filesLabel}>
-          <FolderOpenIcon aria-hidden="true" />
-        </Link>
-      </Button>
+      {actionPath ? (
+        <>
+          <CopyPathButton path={actionPath} />
+          <OpenInExplorerButton path={actionPath} />
+        </>
+      ) : null}
+      {ownerPath ? (
+        <>
+          <Button asChild size="icon-sm" variant="ghost" title={inspectLabel}>
+            <Link href={projectInspectHref(ownerPath, returnTo)} aria-label={inspectLabel}>
+              <FolderKanbanIcon aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button asChild size="icon-sm" variant="ghost" title={filesLabel}>
+            <Link href={withReturnTo(fileManagerHref(ownerPath), returnTo)} aria-label={filesLabel}>
+              <FolderOpenIcon aria-hidden="true" />
+            </Link>
+          </Button>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -336,7 +359,7 @@ export function CleanupItems({
                   <span className="text-body-sm font-semibold tabular-nums text-foreground">
                     <DiskSize bytes={group.totalReclaimableBytes} />
                   </span>
-                  {showInspectLinks ? <InspectLinks ownerPath={group.ownerPath} ownerLabel={groupTitle} returnTo={returnTo} /> : null}
+                  {showInspectLinks ? <InspectLinks targetPath={group.ownerPath} ownerPath={group.ownerPath} ownerLabel={groupTitle} returnTo={returnTo} /> : null}
                 </div>
               </div>
 
@@ -375,6 +398,15 @@ export function CleanupItems({
                           <div className="min-w-28 max-w-64 space-y-1 [overflow-wrap:anywhere]">
                             <RiskBadge level={target.risk.level} />
                             <RiskReasons risk={target.risk} />
+                          </div>
+                        ) : null}
+                        {showInspectLinks ? (
+                          <div
+                            className="flex shrink-0 items-center gap-1"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            <CopyPathButton path={target.path} />
+                            <OpenInExplorerButton path={target.path} />
                           </div>
                         ) : null}
                       </div>
@@ -421,7 +453,7 @@ export function CleanupItems({
               <SortableHeader column="age" label={t("columns.activity")} activeSort={sort} direction={sortDir} onSort={onSortChange ? handleSort : undefined} />
               <SortableHeader column="risk" label={t("columns.risk")} activeSort={sort} direction={sortDir} onSort={onSortChange ? handleSort : undefined} />
               {showInspectLinks ? (
-                <TableHead scope="col" className="w-20 text-right">{t("reviewTools.columnsActions")}</TableHead>
+                <TableHead scope="col" className="w-36 text-right">{t("reviewTools.columnsActions")}</TableHead>
               ) : null}
             </TableRow>
           </TableHeader>
@@ -472,6 +504,7 @@ export function CleanupItems({
                     <TableCell className="align-top text-right">
                       <div className="flex justify-end">
                         <InspectLinks
+                          targetPath={target.path}
                           ownerPath={target.owner?.path ?? null}
                           ownerLabel={targetDisplayName(target)}
                           returnTo={returnTo}
@@ -516,6 +549,7 @@ export function CleanupItems({
                 </div>
                 {showInspectLinks ? (
                   <InspectLinks
+                    targetPath={target.path}
                     ownerPath={target.owner?.path ?? null}
                     ownerLabel={targetDisplayName(target)}
                     returnTo={returnTo}

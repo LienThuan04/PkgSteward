@@ -14,7 +14,9 @@ import {
 import { useFormatter, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useDateFormat } from "@/hooks/use-date-format"
@@ -78,9 +80,13 @@ export function ProjectDetailHeader({
                 </Badge>
               ) : null}
             </div>
-            <p className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">
-              {detail.requestPath}
-            </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <p className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">
+                {detail.requestPath}
+              </p>
+              <CopyPathButton path={detail.requestPath} />
+              <OpenInExplorerButton path={detail.requestPath} />
+            </div>
           </div>
           <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
             <p className="text-caption text-muted-foreground">

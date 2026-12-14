@@ -5,12 +5,13 @@ import { DownloadIcon, EyeIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { GlobalActionLabel } from "@/components/features/global-packages/global-package-job"
+import { GlobalVersionPicker } from "@/components/features/global-packages/global-version-picker"
 import type { GlobalController } from "@/components/features/global-packages/global-packages-panel"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { globalActionPending } from "@/lib/global-packages/global-session"
 import type { GlobalSelection } from "@/lib/global-packages/global-preview-form"
 import { isValidGlobalPackageName, type GlobalManager, type GlobalManagerInventory } from "@/lib/global-packages/global-types"
@@ -91,9 +92,6 @@ export function GlobalPackageInstallCard({
   else if (alreadyInstalled) previewReasonKey = "packageAlreadyInstalled"
   else if (!trimmedVersion) previewReasonKey = "chooseVersionFirst"
 
-  const tagEntries = versions ? Object.entries(versions.tags) : []
-  const versionEntries = versions ? versions.versions : []
-
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -161,37 +159,17 @@ export function GlobalPackageInstallCard({
       {versions ? (
         <div className="min-w-0 space-y-2">
           <Label htmlFor={`${id}-versions`}>{t("availableVersions")}</Label>
-          <Select
+          <GlobalVersionPicker
+            key={`${selectedManager}:${trimmedPkg}:${versions.versions.length}`}
+            id={`${id}-versions`}
+            versions={versions.versions}
+            tags={versions.tags}
+            deprecatedVersions={versions.deprecatedVersions}
             value={chosenOption}
             disabled={blocked}
+            placeholder={t("chooseVersion")}
             onValueChange={value => setTargetVersion(value)}
-          >
-            <SelectTrigger id={`${id}-versions`} className="min-h-10 w-full min-w-0 bg-background font-mono text-body-sm">
-              <SelectValue placeholder={t("chooseVersion")} />
-            </SelectTrigger>
-            <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
-              {tagEntries.length ? (
-                <SelectGroup>
-                  <SelectLabel>{t("tags")}</SelectLabel>
-                  {tagEntries.map(([tag, version]) => (
-                    <SelectItem key={tag} value={tag}>
-                      {tag} → {version}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ) : null}
-              {versionEntries.length ? (
-                <SelectGroup>
-                  <SelectLabel>{t("versions")}</SelectLabel>
-                  {versionEntries.map(version => (
-                    <SelectItem key={version} value={version}>
-                      {version}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ) : null}
-            </SelectContent>
-          </Select>
+          />
         </div>
       ) : null}
 

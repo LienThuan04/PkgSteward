@@ -16,7 +16,9 @@ import { DiskUsageControls } from "@/components/features/disk-usage/disk-usage-c
 import { DiskUsageItems } from "@/components/features/disk-usage/disk-usage-items"
 import { DiskUsageKpiStrip } from "@/components/features/disk-usage/disk-usage-kpi-strip"
 import { DiskUsageQuickTargets } from "@/components/features/disk-usage/disk-usage-quick-targets"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
 import { ReturnLink } from "@/components/shared/return-link"
 import { Badge } from "@/components/ui/badge"
@@ -116,11 +118,6 @@ export function DiskUsagePanel({
   const headingId = useId()
   const heading = useRef<HTMLHeadingElement>(null)
   const ancestors = history.filter((entry) => entry.job.jobId !== job?.jobId)
-
-  const scannedProjectPaths = useMemo(
-    () => new Set(scannedProjects.map((project) => project.path.toLowerCase())),
-    [scannedProjects],
-  )
   const metrics = useMemo(() => (job ? computeDiskUsageMetrics(job) : null), [job])
 
   useEffect(() => {
@@ -307,7 +304,11 @@ export function DiskUsagePanel({
               <span className="text-caption font-medium text-muted-foreground">{t("activeBar.label")}</span>
               <Badge variant="secondary">{t(`views.${job.view}`)}</Badge>
             </div>
-            <p className="font-mono text-body-sm font-medium text-foreground [overflow-wrap:anywhere]">{job.path}</p>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <p className="font-mono text-body-sm font-medium text-foreground [overflow-wrap:anywhere]">{job.path}</p>
+              <CopyPathButton path={job.path} />
+              <OpenInExplorerButton path={job.path} />
+            </div>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {!embedded ? (
@@ -497,7 +498,7 @@ export function DiskUsagePanel({
               resultsId={resultsId}
               onExpand={expand}
               interaction={busy ? "busy" : "ready"}
-              scannedProjectPaths={scannedProjectPaths}
+              scannedProjects={scannedProjects}
               returnTo={hydrated ? currentUrl : "/disk-usage"}
             />
           </>

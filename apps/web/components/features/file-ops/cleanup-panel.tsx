@@ -32,16 +32,22 @@ interface SubmittedCriteria {
 export function CleanupPanel({
   scanContext,
   scanLoadErrorCode = null,
+  initialForm = DEFAULT_CLEANUP_FORM,
+  initialCustomizerOpen = false,
+  prefilledFromRoute = false,
 }: {
   scanContext: CleanupScanContext | null
   scanLoadErrorCode?: string | null
+  initialForm?: Required<CleanupFilterForm>
+  initialCustomizerOpen?: boolean
+  prefilledFromRoute?: boolean
 }) {
   const t = useTranslations("fileOps")
   const tDisabled = useTranslations("disabledReasons")
   const controller = useFileOps()
   const { presets: customPresets, savePreset, removePreset } = useCustomCleanupPresets()
-  const [form, setForm] = useState<Required<CleanupFilterForm>>(DEFAULT_CLEANUP_FORM)
-  const [customizerOpen, setCustomizerOpen] = useState(false)
+  const [form, setForm] = useState<Required<CleanupFilterForm>>(initialForm)
+  const [customizerOpen, setCustomizerOpen] = useState(initialCustomizerOpen)
   const [reviewSetupExpanded, setReviewSetupExpanded] = useState(false)
   const [submittedCriteria, setSubmittedCriteria] = useState<SubmittedCriteria | null>(null)
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null)
@@ -163,6 +169,12 @@ export function CleanupPanel({
   return (
     <section className="flex min-w-0 flex-col gap-6" aria-label={t("cleanup.title")}>
       <CleanupScanBanner scanContext={scanContext} scanLoadErrorCode={scanLoadErrorCode} />
+
+      {prefilledFromRoute && state.phase === "idle" ? (
+        <p className="rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-caption text-muted-foreground">
+          {t("filters.prefilledNotice")}
+        </p>
+      ) : null}
 
       {isCleanupReview ? (
         <ActiveCriteriaBar

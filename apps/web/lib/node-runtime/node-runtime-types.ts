@@ -21,6 +21,7 @@ export interface ProjectNodeRequirement {
   raw: string
   normalizedRange: string | null
   suggestedVersion: string | null
+  symbolicHint?: string | null
 }
 
 export interface ManagerCommandSuggestion {
@@ -55,6 +56,7 @@ export interface NodeRuntimeSummaryCounts {
 
 export interface NodeRuntimeOverview {
   activeNodeVersion: string
+  shellNodeVersion?: string | null
   activeVersionSupported: boolean
   checkedAt: string
   scanId: string | null
@@ -68,6 +70,7 @@ export interface NodeRuntimeOverview {
 export interface ProjectNodeRuntimeDetail {
   checkedAt: string
   activeNodeVersion: string
+  shellNodeVersion?: string | null
   activeVersionSupported: boolean
   managers: NodeManagerInfo[]
   project: ProjectNodeCompatibility

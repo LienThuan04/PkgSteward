@@ -8,6 +8,7 @@ const encoded = encodeURIComponent(id)
 
 test("fixed paths match the file operations endpoints", () => {
   assert.equal(fileOpsPaths.cleanupPreview, "/file-ops/cleanup/preview")
+  assert.equal(fileOpsPaths.openInExplorer, "/file-ops/open-in-explorer")
   assert.equal(fileOpsPaths.deletePreview, "/file-ops/delete/preview")
   assert.equal(fileOpsPaths.execute, "/file-ops/delete/execute")
   assert.equal(fileOpsPaths.activeOperation, "/file-ops/operations/active")

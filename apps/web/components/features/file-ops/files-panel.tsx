@@ -2,14 +2,17 @@
 
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
-import { EyeIcon, FolderXIcon, LockIcon, LockOpenIcon, Trash2Icon } from "lucide-react"
+import { EyeIcon, FolderXIcon, LockIcon, LockOpenIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
+import { toast } from "sonner"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { FileOpsJob } from "@/components/features/file-ops/file-ops-job"
 import { FileTree } from "@/components/features/file-ops/file-tree"
 import { PreviewReview } from "@/components/features/file-ops/preview-review"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { ReturnLink } from "@/components/shared/return-link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -93,7 +96,11 @@ export function FilesPanel({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-1.5">
             <p className="text-heading-md [overflow-wrap:anywhere]">{project.name ?? project.path}</p>
-            <p className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{project.path}</p>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <p className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{project.path}</p>
+              <CopyPathButton path={project.path} />
+              <OpenInExplorerButton path={project.path} />
+            </div>
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {project.packageManager ? <Badge variant="secondary">{project.packageManager}</Badge> : null}
               {project.hasLockfile ? (
@@ -117,6 +124,22 @@ export function FilesPanel({
 
           {picking ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <DisabledTooltip reason={busyReason}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy || tree.levels.get(project.path)?.status === "loading"}
+                  onClick={() => {
+                    setSelected(new Set())
+                    tree.reload()
+                    toast.success(t("files.treeRefreshed"))
+                  }}
+                >
+                  <RefreshCwIcon aria-hidden="true" className={tree.levels.get(project.path)?.status === "loading" ? "animate-spin" : undefined} />
+                  {tree.levels.get(project.path)?.status === "loading" ? t("files.refreshingTree") : t("files.refreshTree")}
+                </Button>
+              </DisabledTooltip>
               {project.nodeModules.exists ? (
                 <DisabledTooltip reason={busyReason}>
                   <Button

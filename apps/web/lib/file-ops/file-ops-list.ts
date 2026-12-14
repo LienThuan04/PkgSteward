@@ -194,6 +194,7 @@ export function computeCleanupMetrics(
     node_modules: { count: 0, bytes: 0 },
     orphan_node_modules: { count: 0, bytes: 0 },
     build_cache: { count: 0, bytes: 0 },
+    build_output: { count: 0, bytes: 0 },
   }
   const byRisk: Record<RiskLevel, number> = { low: 0, medium: 0, high: 0 }
   let eligibleCount = 0
@@ -213,7 +214,12 @@ export function computeCleanupMetrics(
       eligibleCount += 1
       totalReclaimableBytes += bytes
       if (bytes > maxTargetBytes) maxTargetBytes = bytes
-      if (target.kind === "node_modules" || target.kind === "orphan_node_modules" || target.kind === "build_cache") {
+      if (
+        target.kind === "node_modules" ||
+        target.kind === "orphan_node_modules" ||
+        target.kind === "build_cache" ||
+        target.kind === "build_output"
+      ) {
         byKind[target.kind].count += 1
         byKind[target.kind].bytes += bytes
       }

@@ -9,7 +9,7 @@ import type { CleanupKind } from "@/lib/api/types"
 import type { CleanupMetrics } from "@/lib/file-ops/file-ops-list"
 import { cn } from "@/lib/utils"
 
-const KIND_ORDER: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache"]
+const KIND_ORDER: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache", "build_output"]
 
 export function CleanupKpiStrip({
   metrics,

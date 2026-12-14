@@ -69,6 +69,7 @@
       "node_modules": "node_modules",
       "orphan_node_modules": "node_modules không có dự án",
       "build_cache": "Bộ nhớ đệm build",
+      "build_output": "Thư mục xuất bản build",
       "project_content": "Nội dung dự án",
       "running": "Đang chạy",
       "success": "Thành công",
@@ -309,7 +310,27 @@
     "confirm": "Xác nhận",
     "loading": "Đang tải…",
     "back": "Quay lại",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "pathActions": {
+      "copyPath": "Sao chép đường dẫn",
+      "copyPathAria": "Sao chép đường dẫn {path}",
+      "copied": "Đã sao chép",
+      "copiedToast": "Đã sao chép đường dẫn vào bảng tạm.",
+      "copyFailed": "Không thể sao chép đường dẫn. Vui lòng bôi đen để sao chép thủ công.",
+      "openInExplorer": "Mở thư mục",
+      "openInExplorerAria": "Mở {path} trong File Explorer",
+      "openingInExplorer": "Đang mở thư mục…",
+      "openedInExplorer": "Đã mở thư mục trong File Explorer.",
+      "openInExplorerErrors": {
+        "FORBIDDEN": "Đường dẫn này được bảo vệ hoặc nằm ngoài phạm vi thư mục gốc được phép quét.",
+        "UNSUPPORTED_PLATFORM": "Mở File Explorer chỉ hỗ trợ trên Windows.",
+        "NOT_FOUND": "Thư mục này không còn tồn tại trên đĩa.",
+        "EXPLORER_LAUNCH_FAILED": "Không thể khởi chạy File Explorer cho thư mục này.",
+        "VALIDATION_ERROR": "Đường dẫn này không phải là thư mục hợp lệ.",
+        "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ Backend cục bộ.",
+        "fallback": "Không thể mở thư mục này trong File Explorer."
+      }
+    }
   },
   "navigationState": {
     "backToProjects": "Về danh sách dự án",
@@ -458,7 +479,13 @@
       "first": "Quét dự án",
       "rescan": "Quét lại",
       "cancel": "Huỷ quét",
-      "retryPoll": "Thử kiểm tra lại"
+      "retryPoll": "Thử kiểm tra lại",
+      "refreshProject": "Làm mới",
+      "refreshingProject": "Đang làm mới…",
+      "refreshProjectAria": "Làm mới {name} từ đĩa",
+      "projectRefreshed": "Đã làm mới {name} từ đĩa.",
+      "projectRefreshRemoved": "{name} không còn trên đĩa và đã được gỡ khỏi danh sách.",
+      "projectRefreshFailed": "Không thể làm mới {name} lúc này."
     },
     "progress": {
       "visitedDirs": "{formattedCount} thư mục đã duyệt",
@@ -760,6 +787,9 @@
         "description": "Dự án này không có trong lần quét gần nhất, có thể vừa bị xoá. Quét lại để cập nhật."
       },
       "otherPreview": "Bản xem trước này được bắt đầu ở nơi khác và có mục ngoài dự án đang mở. Kiểm tra kỹ đường dẫn trước khi xoá.",
+      "refreshTree": "Làm mới cây",
+      "refreshingTree": "Đang làm mới…",
+      "treeRefreshed": "Đã làm mới cây thư mục.",
       "loadFailed": {
         "title": "Không tải được dự án",
         "description": "Không đọc được kết quả quét từ backend. Kiểm tra backend rồi tải lại trang."
@@ -773,13 +803,17 @@
       "invalid": "Chọn ít nhất một loại thư mục. Số ngày và dung lượng phải là số nguyên không âm.",
       "sort": "Sắp xếp theo",
       "sortSize": "Giải phóng nhiều nhất",
-      "sortAge": "Lâu không dùng nhất"
+      "sortAge": "Lâu không dùng nhất",
+      "buildOutputToggleTitle": "Bao gồm thư mục sản phẩm build (dist, build, out) — tuỳ chọn bật tay",
+      "buildOutputToggleHint": "Mặc định luôn tắt và không nằm trong mẫu gợi ý có sẵn. Chỉ quét các thư mục chưa bị Git theo dõi trong repo Git sạch và luôn chuyển vào Thùng rác.",
+      "prefilledNotice": "Đã điền sẵn phạm vi từ màn hình trước. Hãy kiểm tra bộ lọc bên dưới rồi bấm Tìm và đo khi sẵn sàng."
     },
     "kinds": {
       "project": "Toàn bộ dự án",
       "node_modules": "node_modules",
       "orphan_node_modules": "node_modules không có dự án",
       "build_cache": "Thư mục cache",
+      "build_output": "Thư mục build (dist / build / out)",
       "project_content": "Nội dung dự án"
     },
     "method": {
@@ -802,7 +836,8 @@
       "MACHINE_WIDE": "Thay đổi ảnh hưởng toàn máy.",
       "UNVERIFIED_CLEANUP_TARGET": "Tên thư mục giống cache build nhưng dự án không dùng công cụ tương ứng.",
       "RISK_CHECK_INCOMPLETE": "Chưa kiểm tra được đầy đủ Git hoặc tiến trình đang chạy.",
-      "DELETE_PROJECT_CONTENT": "Xoá file hoặc thư mục mã nguồn của dự án."
+      "DELETE_PROJECT_CONTENT": "Xoá file hoặc thư mục mã nguồn của dự án.",
+      "BUILD_OUTPUT_DIRECTORY": "Thư mục sản phẩm build (dist, build hoặc out). Chuyển vào Thùng rác và chỉ xuất hiện với repo Git sạch."
     },
     "actions": {
       "findAndMeasure": "Tìm và đo",
@@ -1364,10 +1399,10 @@
     "pageError": "Không đọc được dữ liệu gói global. Thử lại chỉ đọc danh sách và tác vụ đã lưu.",
     "retry": "Thử lại",
     "refresh": "Làm mới danh sách",
-    "refreshHint": "Nút làm mới chủ động đọc các gói global đã cài. Mở trang này không chạy trình quản lý gói.",
+    "refreshHint": "Tự động đọc các gói global đã cài khi mở trang nếu chưa có dữ liệu; bấm Làm mới danh sách bất cứ lúc nào để quét lại.",
     "asOf": "Cập nhật lúc {time}",
     "stale": "Danh sách có thể đã cũ",
-    "noInventory": "Chưa có danh sách gói. Chọn Làm mới danh sách để đọc các gói đã cài.",
+    "noInventory": "Chưa đọc được danh sách gói. Chọn Làm mới danh sách để quét các gói đã cài.",
     "noManagers": "Không có thông tin trình quản lý gói.",
     "unavailable": "Trình quản lý gói này không khả dụng.",
     "empty": "Không có gói global tại vị trí này.",
@@ -1409,6 +1444,19 @@
     "chooseVersion": "Chọn phiên bản hoặc thẻ",
     "versions": "Các phiên bản",
     "tags": "Thẻ registry",
+    "versionPicker": {
+      "searchPlaceholder": "Lọc phiên bản hoặc thẻ…",
+      "searchAria": "Lọc phiên bản và thẻ khả dụng",
+      "clearSearch": "Xoá bộ lọc",
+      "showPrereleases": "Hiện bản thử nghiệm ({formattedCount})",
+      "showingCount": "Đang hiện {visible} / {total} phiên bản phù hợp",
+      "showMore": "Hiển thị thêm {next} (còn {remaining})",
+      "noMatches": "Không tìm thấy phiên bản hoặc thẻ phù hợp.",
+      "hiddenPrereleaseMatches": "Có {count} bản thử nghiệm khớp từ khoá này.",
+      "enablePrereleases": "Hiện bản thử nghiệm",
+      "deprecatedTag": "ngừng hỗ trợ",
+      "closeList": "Đóng danh sách phiên bản"
+    },
     "preview": "Xem lại và áp dụng…",
     "previewAgain": "Xem trước lại",
     "previewAgainHint": "Bản xem trước cũ đã bị xóa. Kiểm tra nguyên nhân, làm mới trạng thái nếu cần, rồi tạo bản xem trước mới từ dòng gói. Ứng dụng không tự thực thi.",
@@ -2443,7 +2491,9 @@
       "title": "Node.js & trình quản lý trên máy",
       "checkedAt": "Kiểm tra lúc",
       "supported": "Phiên bản được hỗ trợ",
-      "unsupported": "Phiên bản cũ hơn mức hỗ trợ"
+      "unsupported": "Phiên bản cũ hơn mức hỗ trợ",
+      "shellMismatchTitle": "Phiên bản node -v trong shell khác tiến trình API",
+      "shellMismatchBody": "Backend đang chạy trên Node v{apiVersion}, trong khi terminal PATH hiện tại báo Node v{shellVersion}."
     },
     "managers": {
       "detected": "Đã phát hiện",
@@ -2451,7 +2501,9 @@
       "activeLabel": "Đang kích hoạt:",
       "none": "Chưa chọn",
       "noVersions": "Chưa cài bản Node nào qua trình quản lý này.",
-      "unavailableHint": "Không tìm thấy lệnh của trình quản lý này trong PATH hiện tại."
+      "unavailableHint": "Không tìm thấy lệnh của trình quản lý này trong PATH hiện tại.",
+      "copyVersionAria": "Sao chép lệnh chuyển {command}",
+      "copyVersionHint": "Bấm vào nhãn phiên bản để sao chép lệnh chuyển đổi."
     },
     "noScan": {
       "title": "Chưa có dữ liệu quét dự án",
@@ -2486,7 +2538,8 @@
       "mismatchInstalled": "Node đang chạy là {active}, nhưng dự án yêu cầu bản tương thích khác. Máy bạn đã có sẵn {target} — sao chép lệnh bên dưới để chuyển thủ công:",
       "mismatchMissing": "Node đang chạy là {active}, còn dự án gợi ý {target} nhưng chưa thấy cài sẵn trong trình quản lý. Sao chép lệnh cài đặt và chuyển bên dưới khi cần:",
       "mismatchGeneric": "Node đang chạy là {active}, không đáp ứng yêu cầu phiên bản đã khai báo của dự án.",
-      "symbolicHint": "Dự án dùng bí danh tượng trưng nên không đối chiếu được số phiên bản cụ thể."
+      "symbolicHint": "Dự án dùng bí danh tượng trưng nên không đối chiếu được số phiên bản cụ thể.",
+      "symbolicAliasGuidance": "Bí danh \"{alias}\": chạy `nvm list available`, `fnm list-remote` hoặc `volta list` trong terminal để đối chiếu phiên bản cụ thể."
     },
     "projectCard": {
       "title": "Tương thích Node.js của dự án",

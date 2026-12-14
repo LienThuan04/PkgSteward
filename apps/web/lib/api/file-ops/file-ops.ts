@@ -4,7 +4,7 @@ import { apiFetchEnvelope } from "@/lib/api/client"
 import { fileOpsPaths } from "@/lib/api/file-ops/file-ops-paths"
 import type {
   ApiResponse, CleanupPreviewInput, FileOpsExecuteInput, FileOpsOperation, FileOpsOperationStart,
-  FileOpsPreview, FileOpsPreviewStart, FileOpsSummary, FileTreeLevel,
+  FileOpsPreview, FileOpsPreviewStart, FileOpsSummary, FileTreeLevel, OpenInExplorerResult,
 } from "@/lib/api/types"
 
 const postJson = (input: unknown): RequestInit => ({
@@ -15,6 +15,14 @@ const postJson = (input: unknown): RequestInit => ({
 
 export function getFileTree(path: string): Promise<ApiResponse<FileTreeLevel>> {
   return apiFetchEnvelope<FileTreeLevel>(fileOpsPaths.tree(path), { method: "GET" })
+}
+
+export function openInExplorer(path: string): Promise<ApiResponse<OpenInExplorerResult>> {
+  return apiFetchEnvelope<OpenInExplorerResult>(fileOpsPaths.openInExplorer, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  })
 }
 
 export function startCleanupPreview(input: CleanupPreviewInput): Promise<ApiResponse<FileOpsPreviewStart>> {

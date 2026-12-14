@@ -6,19 +6,24 @@ import {
   AlertTriangleIcon,
   ArrowRightIcon,
   CheckIcon,
+  CopyIcon,
   CpuIcon,
   FolderSearchIcon,
+  InfoIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
 } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
+import { toast } from "sonner"
 import { useDateFormat } from "@/hooks/use-date-format"
 
 import {
   ManagerCommandsList,
   NodeRuntimeStatusBadge,
 } from "@/components/features/node-runtime/command-copy-list"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import {
   DiscoveryControls,
   DiscoveryEmpty,
@@ -52,6 +57,7 @@ import type {
 } from "@/lib/node-runtime/node-runtime-types"
 import {
   filterAndSortNodeProjects,
+  managerSwitchCommand,
   NODE_RUNTIME_DISCOVERY,
   NODE_STATUS_ORDER,
   nodeRuntimeDiscoveryCodec,
@@ -66,6 +72,37 @@ export type InitialNodeRuntime =
 
 function ManagerCard({ manager }: { manager: NodeManagerInfo }) {
   const t = useTranslations("nodeRuntime")
+  const [copiedVersion, setCopiedVersion] = useState<string | null>(null)
+  const resetTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current)
+      }
+    }
+  }, [])
+
+  async function handleCopyVersion(ver: string, command: string) {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard API unavailable")
+      }
+      await navigator.clipboard.writeText(command)
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current)
+      }
+      setCopiedVersion(ver)
+      toast.success(t("commands.copied", { command }))
+      resetTimerRef.current = window.setTimeout(() => {
+        resetTimerRef.current = null
+        setCopiedVersion((current) => (current === ver ? null : current))
+      }, 2000)
+    } catch {
+      toast.error(t("commands.copyFailed"))
+    }
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -85,12 +122,44 @@ function ManagerCard({ manager }: { manager: NodeManagerInfo }) {
             </span>
           </p>
           {manager.installedVersions.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {manager.installedVersions.map((ver) => (
-                <Badge key={ver} variant="secondary" className="font-mono">
-                  v{ver}
-                </Badge>
-              ))}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                {manager.installedVersions.map((ver) => {
+                  const command = managerSwitchCommand(manager.id, ver)
+                  if (!command) {
+                    return (
+                      <Badge key={ver} variant="secondary" className="font-mono">
+                        v{ver}
+                      </Badge>
+                    )
+                  }
+                  const isCopied = copiedVersion === ver
+                  return (
+                    <button
+                      key={ver}
+                      type="button"
+                      aria-label={t("managers.copyVersionAria", { command })}
+                      onClick={() => {
+                        void handleCopyVersion(ver, command)
+                      }}
+                      className="inline-flex h-6 items-center gap-1 rounded-full border border-border bg-secondary px-2.5 font-mono text-caption font-medium text-secondary-foreground transition-colors hover:bg-secondary-pressed focus-ring"
+                    >
+                      {isCopied ? (
+                        <CheckIcon className="size-3" aria-hidden="true" />
+                      ) : (
+                        <CopyIcon
+                          className="size-3 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>v{ver}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-caption text-muted-foreground">
+                {t("managers.copyVersionHint")}
+              </p>
             </div>
           ) : (
             <p className="text-caption text-muted-foreground">
@@ -141,22 +210,26 @@ function ProjectCompatibilityRow({
           </p>
         </div>
 
-        <Button asChild variant="outline" size="sm" className="shrink-0">
-          <Link
-            href={appendReturnContext(
-              projectDetailHref(project.path),
-              returnContext,
-            )}
-            prefetch={false}
-            aria-label={t("project.openDetailAria", {
-              label: openDetailLabel,
-              name: project.name?.trim() || project.path,
-            })}
-          >
-            {openDetailLabel}
-            <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-          </Link>
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-1">
+          <CopyPathButton path={project.path} />
+          <OpenInExplorerButton path={project.path} />
+          <Button asChild variant="outline" size="sm" className="shrink-0">
+            <Link
+              href={appendReturnContext(
+                projectDetailHref(project.path),
+                returnContext,
+              )}
+              prefetch={false}
+              aria-label={t("project.openDetailAria", {
+                label: openDetailLabel,
+                name: project.name?.trim() || project.path,
+              })}
+            >
+              {openDetailLabel}
+              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {project.requirements.length > 0 ? (
@@ -219,7 +292,11 @@ function ProjectCompatibilityRow({
         </div>
       ) : project.status === "unknown" ? (
         <p className="text-caption text-muted-foreground">
-          {t("project.symbolicHint")}
+          {project.effectiveRequirement?.symbolicHint
+            ? t("project.symbolicAliasGuidance", {
+                alias: project.effectiveRequirement.symbolicHint,
+              })
+            : t("project.symbolicHint")}
         </p>
       ) : null}
     </article>
@@ -467,6 +544,27 @@ export function NodeRuntimePanel({
                 </Badge>
               </div>
             </div>
+
+            {overview.shellNodeVersion &&
+            overview.shellNodeVersion !== overview.activeNodeVersion ? (
+              <div className="flex items-start gap-2.5 rounded-md border border-border bg-muted/50 px-3.5 py-2.5 text-caption">
+                <InfoIcon
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold text-foreground">
+                    {t("machine.shellMismatchTitle")}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {t("machine.shellMismatchBody", {
+                      apiVersion: overview.activeNodeVersion,
+                      shellVersion: overview.shellNodeVersion,
+                    })}
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             <div className="grid min-w-0 gap-3 md:grid-cols-3">
               {overview.managers.map((manager) => (

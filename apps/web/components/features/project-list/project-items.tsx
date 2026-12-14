@@ -1,10 +1,15 @@
 "use client"
 
-import { CheckIcon, InfoIcon, LockIcon, LockOpenIcon, MinusIcon } from "lucide-react"
+import { CheckIcon, InfoIcon, LockIcon, LockOpenIcon, MinusIcon, RefreshCwIcon } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -17,7 +22,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import type { ScannedProject } from "@/lib/api/types"
+import { refreshBrowserProject } from "@/lib/api/scans/scan-browser"
 import { useDateFormat } from "@/hooks/use-date-format"
 import { useNavigationContinuity } from "@/hooks/use-navigation-continuity"
 import { diskRowBarWidthPercent } from "@/lib/disk-usage/disk-usage-metrics"
@@ -89,24 +100,58 @@ function ProjectNodeModules({ project, maxBytes }: { project: ScannedProject; ma
 }
 
 // Hành động của 1 dự án: hiện dạng nút (có icon) để người dùng nhận ra là bấm được.
-function ProjectActions({ project, returnTo, originId }: {
+function ProjectActions({
+  project,
+  returnTo,
+  originId,
+  refreshing,
+  refreshBusy,
+  onRefresh,
+}: {
   project: ScannedProject
   returnTo: string
   originId: string | null
+  refreshing: boolean
+  refreshBusy: boolean
+  onRefresh: (project: ScannedProject) => void
 }) {
   const t = useTranslations("projects")
   const name = projectDisplayName(project)
+  const refreshLabel = t(refreshing ? "actions.refreshingProject" : "actions.refreshProject")
   return (
-    <Button asChild variant="secondary" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal">
-      <Link
-        href={appendReturnContext(projectDetailHref(project.path), { returnTo, originId })}
-        prefetch={false}
-        aria-label={t("viewDetailsOf", { name })}
-      >
-        <InfoIcon data-icon="inline-start" aria-hidden="true" />
-        {t("viewDetails")}
-      </Link>
-    </Button>
+    <div className="flex flex-wrap items-center gap-1">
+      <Button asChild variant="secondary" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal">
+        <Link
+          href={appendReturnContext(projectDetailHref(project.path), { returnTo, originId })}
+          prefetch={false}
+          aria-label={t("viewDetailsOf", { name })}
+        >
+          <InfoIcon data-icon="inline-start" aria-hidden="true" />
+          {t("viewDetails")}
+        </Link>
+      </Button>
+      <CopyPathButton path={project.path} />
+      <OpenInExplorerButton path={project.path} />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={refreshBusy}
+            aria-busy={refreshing || undefined}
+            aria-label={t("actions.refreshProjectAria", { name })}
+            onClick={() => onRefresh(project)}
+          >
+            <RefreshCwIcon
+              aria-hidden="true"
+              className={refreshing ? "animate-spin" : undefined}
+            />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{refreshLabel}</TooltipContent>
+      </Tooltip>
+    </div>
   )
 }
 
@@ -117,9 +162,30 @@ function ProjectActivity({ date, referenceTime }: { date: string; referenceTime:
 
 export function ProjectItems({ projects, referenceTime, maxNodeModulesBytes = 0 }: ProjectItemsProps) {
   const t = useTranslations("projects")
+  const router = useRouter()
+  const [refreshingPath, setRefreshingPath] = useState<string | null>(null)
   const { hydrated, currentUrl, entryId } = useNavigationContinuity()
   const returnTo = hydrated ? currentUrl : "/"
   const originId = hydrated ? entryId : null
+
+  async function handleRefreshProject(project: ScannedProject) {
+    if (refreshingPath !== null) return
+    const name = projectDisplayName(project)
+    setRefreshingPath(project.path)
+    try {
+      const result = await refreshBrowserProject(project.path)
+      if (result.status === "removed" || result.status === "inaccessible") {
+        toast.info(t("actions.projectRefreshRemoved", { name }))
+      } else {
+        toast.success(t("actions.projectRefreshed", { name }))
+      }
+      router.refresh()
+    } catch {
+      toast.error(t("actions.projectRefreshFailed", { name }))
+    } finally {
+      setRefreshingPath(null)
+    }
+  }
 
   return (
     <>
@@ -133,29 +199,47 @@ export function ProjectItems({ projects, referenceTime, maxNodeModulesBytes = 0 
               <TableHead className="whitespace-normal" scope="col">{t("columns.lockfile")}</TableHead>
               <TableHead className="whitespace-normal" scope="col">{t("columns.nodeModules")}</TableHead>
               <TableHead className="whitespace-normal" scope="col">{t("columns.activity")}</TableHead>
-              <TableHead className="whitespace-normal" scope="col">{t("columns.actions")}</TableHead>
+              <TableHead className="w-56 whitespace-normal" scope="col">{t("columns.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {projects.map((project) => (
-              <TableRow key={project.path}>
-                <TableCell className="min-w-0 align-top whitespace-normal">
-                  <p className="font-semibold text-foreground [overflow-wrap:anywhere]">{projectDisplayName(project)}</p>
-                  <p className="mt-1 font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{project.path}</p>
-                </TableCell>
-                <TableCell className="align-top whitespace-normal"><ProjectManager project={project} /></TableCell>
-                <TableCell className="align-top whitespace-normal"><ProjectLockfile project={project} /></TableCell>
-                <TableCell className="align-top whitespace-normal">
-                  <ProjectNodeModules project={project} maxBytes={maxNodeModulesBytes} />
-                </TableCell>
-                <TableCell className="align-top text-muted-foreground whitespace-normal">
-                  <ProjectActivity date={project.lastActivityAt} referenceTime={referenceTime} />
-                </TableCell>
-                <TableCell className="align-top whitespace-normal">
-                  <ProjectActions project={project} returnTo={returnTo} originId={originId} />
-                </TableCell>
-              </TableRow>
-            ))}
+            {projects.map((project) => {
+              const detailHref = appendReturnContext(projectDetailHref(project.path), { returnTo, originId })
+              return (
+                <TableRow key={project.path}>
+                  <TableCell className="min-w-0 align-top whitespace-normal">
+                    <Link
+                      href={detailHref}
+                      prefetch={false}
+                      className="inline-block rounded-sm font-semibold text-foreground underline-offset-4 hover:underline focus-ring [overflow-wrap:anywhere]"
+                    >
+                      {projectDisplayName(project)}
+                    </Link>
+                    <p className="mt-1 font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{project.path}</p>
+                  </TableCell>
+                  <TableCell className="align-top whitespace-normal"><ProjectManager project={project} /></TableCell>
+                  <TableCell className="align-top whitespace-normal"><ProjectLockfile project={project} /></TableCell>
+                  <TableCell className="align-top whitespace-normal">
+                    <ProjectNodeModules project={project} maxBytes={maxNodeModulesBytes} />
+                  </TableCell>
+                  <TableCell className="align-top text-muted-foreground whitespace-normal">
+                    <ProjectActivity date={project.lastActivityAt} referenceTime={referenceTime} />
+                  </TableCell>
+                  <TableCell className="align-top whitespace-normal">
+                    <ProjectActions
+                      project={project}
+                      returnTo={returnTo}
+                      originId={originId}
+                      refreshing={refreshingPath === project.path}
+                      refreshBusy={refreshingPath !== null}
+                      onRefresh={(target) => {
+                        void handleRefreshProject(target)
+                      }}
+                    />
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </Table>
       </div>
@@ -165,9 +249,28 @@ export function ProjectItems({ projects, referenceTime, maxNodeModulesBytes = 0 
           <li key={project.path} className="min-w-0">
             <Card className="border border-border">
               <CardHeader className="min-w-0">
-                <CardTitle className="min-w-0 [overflow-wrap:anywhere]">{projectDisplayName(project)}</CardTitle>
+                <CardTitle className="min-w-0 [overflow-wrap:anywhere]">
+                  <Link
+                    href={appendReturnContext(projectDetailHref(project.path), { returnTo, originId })}
+                    prefetch={false}
+                    className="inline-block rounded-sm underline-offset-4 hover:underline focus-ring"
+                  >
+                    {projectDisplayName(project)}
+                  </Link>
+                </CardTitle>
                 <p className="min-w-0 font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{project.path}</p>
-                <div className="pt-1"><ProjectActions project={project} returnTo={returnTo} originId={originId} /></div>
+                <div className="pt-1">
+                  <ProjectActions
+                    project={project}
+                    returnTo={returnTo}
+                    originId={originId}
+                    refreshing={refreshingPath === project.path}
+                    refreshBusy={refreshingPath !== null}
+                    onRefresh={(target) => {
+                      void handleRefreshProject(target)
+                    }}
+                  />
+                </div>
               </CardHeader>
               <CardContent>
                 <dl className="flex flex-col gap-3 text-body-sm">

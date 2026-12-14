@@ -253,6 +253,31 @@ export function CleanupFilters({
                 )
               })}
             </div>
+            <Label
+              htmlFor={`${baseId}-build_output`}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-md border px-3.5 py-2.5 text-body-sm transition-colors",
+                form.kinds.includes("build_output")
+                  ? "border-warning/60 bg-warning-soft text-foreground"
+                  : "border-border bg-background/60 text-muted-foreground",
+              )}
+            >
+              <Checkbox
+                id={`${baseId}-build_output`}
+                className="mt-0.5"
+                checked={form.kinds.includes("build_output")}
+                disabled={disabled}
+                onCheckedChange={() => toggleKind("build_output")}
+              />
+              <span className="min-w-0 space-y-0.5">
+                <span className="block font-medium text-foreground">
+                  {t("filters.buildOutputToggleTitle")}
+                </span>
+                <span className="block text-caption text-muted-foreground">
+                  {t("filters.buildOutputToggleHint")}
+                </span>
+              </span>
+            </Label>
           </fieldset>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
