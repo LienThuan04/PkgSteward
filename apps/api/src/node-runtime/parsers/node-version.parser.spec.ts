@@ -108,37 +108,43 @@ describe('node-version.parser', () => {
       expect(normalizeNodeRequirement('v20 # pin major\n')).toEqual({
         normalizedRange: '>=20.0.0 <21.0.0-0',
         suggestedVersion: '20.0.0',
+        symbolicHint: null,
       });
       expect(normalizeNodeRequirement('20.11')).toEqual({
         normalizedRange: '>=20.11.0 <20.12.0-0',
         suggestedVersion: '20.11.0',
+        symbolicHint: null,
       });
       expect(normalizeNodeRequirement('20.11.1')).toEqual({
         normalizedRange: '20.11.1',
         suggestedVersion: '20.11.1',
+        symbolicHint: null,
       });
       expect(normalizeNodeRequirement('>=22.18')).toEqual({
         normalizedRange: '>=22.18.0',
         suggestedVersion: '22.18.0',
+        symbolicHint: null,
       });
       expect(normalizeNodeRequirement('^20.17.0 || >=22.9.0')).toEqual({
         normalizedRange: '>=20.17.0 <21.0.0-0||>=22.9.0',
         suggestedVersion: '20.17.0',
+        symbolicHint: null,
       });
     });
 
-    it('returns null range and suggestion for symbolic aliases and empty strings', () => {
-      for (const alias of [
-        'lts/*',
-        'lts/iron',
-        'node',
-        'latest',
-        '',
-        '   # only comment',
-      ]) {
+    it('returns null range and captures symbolicHint for symbolic aliases', () => {
+      for (const alias of ['lts/*', 'lts/iron', 'lts/jod', 'node', 'latest']) {
         expect(normalizeNodeRequirement(alias)).toEqual({
           normalizedRange: null,
           suggestedVersion: null,
+          symbolicHint: alias,
+        });
+      }
+      for (const empty of ['', '   # only comment']) {
+        expect(normalizeNodeRequirement(empty)).toEqual({
+          normalizedRange: null,
+          suggestedVersion: null,
+          symbolicHint: null,
         });
       }
     });
@@ -376,6 +382,7 @@ describe('node-version.parser', () => {
       });
 
       expect(result.status).toBe('unknown');
+      expect(result.effectiveRequirement?.symbolicHint).toBe('lts/*');
       expect(result.suggestedVersion).toBeNull();
       expect(result.commands).toEqual([]);
     });

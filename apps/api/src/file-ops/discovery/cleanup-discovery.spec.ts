@@ -208,6 +208,22 @@ describe('discoverCleanupCandidates', () => {
       '.angular': ['@angular/cli', '@angular/core'],
       coverage: ['jest', 'vitest', 'nyc', 'c8', '@vitest/coverage-*'],
       '.nyc_output': ['jest', 'vitest', 'nyc', 'c8', '@vitest/coverage-*'],
+      '.vite': ['vite', 'vitest'],
+      '.cache': [
+        'gatsby',
+        'parcel',
+        '@parcel/core',
+        'storybook',
+        'eslint',
+        'prettier',
+        'babel-loader',
+        'webpack',
+      ],
+      '.astro': ['astro'],
+      '.output': ['nuxt', 'nitropack', 'nitro'],
+      '.nx': ['nx', '@nx/workspace', '@nrwl/workspace'],
+      '.swc': ['@swc/core', '@swc/cli'],
+      '.webpack': ['webpack'],
     });
   });
 
@@ -539,6 +555,14 @@ describe('discoverCleanupCandidates', () => {
     ['.nyc_output', '{"dependencies":{"nyc":"1"}}', true],
     ['.nyc_output', '{"dependencies":{"c8":"1"}}', true],
     ['.nyc_output', '{"dependencies":{"@vitest/coverage-istanbul":"1"}}', true],
+    ['.vite', '{"devDependencies":{"vite":"5"}}', true],
+    ['.vite', '{"devDependencies":{"vitest":"2"}}', true],
+    ['.cache', '{"devDependencies":{"parcel":"2"}}', true],
+    ['.astro', '{"dependencies":{"astro":"4"}}', true],
+    ['.output', '{"dependencies":{"nitro":"2"}}', true],
+    ['.nx', '{"devDependencies":{"@nx/workspace":"19"}}', true],
+    ['.swc', '{"devDependencies":{"@swc/core":"1"}}', true],
+    ['.webpack', '{"devDependencies":{"webpack":"5"}}', true],
     ['.next', '{"peerDependencies":{"next":"1"}}', false],
     ['.next', '{"optionalDependencies":{"next":"1"}}', false],
     ['.next', '{"dependencies":{"Next":"1"}}', false],
@@ -673,5 +697,55 @@ describe('discoverCleanupCandidates', () => {
       ['D:\\one\\node_modules'],
       ['D:\\one\\package.json'],
     ]);
+  });
+
+  it('discovers untracked opt-in build_output folders only when git confirms trackedCheck=clean and skips nested projects', async () => {
+    const f = fixture();
+    f.project('D:\\p');
+    f.project('D:\\p\\out\\nested-app');
+    f.entries('D:\\p', [
+      dirent('DIST'),
+      dirent('build'),
+      dirent('out'),
+      dirent('output'),
+      dirent('dist', 'file'),
+    ]);
+    f.trackedNames.mockResolvedValue({ state: 'ok', tracked: ['build'] });
+
+    // Omitting build_output keeps dist/build/out excluded
+    const defaultResult = await f.run({
+      includeKinds: ['node_modules', 'build_cache'],
+    });
+    expect(defaultResult.map((candidate) => candidate.path)).toEqual([
+      'D:\\p\\node_modules',
+      'D:\\p\\out\\nested-app\\node_modules',
+    ]);
+
+    // Clean git untracked non-nested dist folder is discovered without reading package.json
+    f.fs.readFile.mockClear();
+    const cleanOutputs = await f.run({ includeKinds: ['build_output'] });
+    expect(cleanOutputs).toEqual([
+      {
+        path: 'D:\\p\\DIST',
+        kind: 'build_output',
+        ownerPath: 'D:\\p',
+        frameworkVerified: null,
+        trackedCheck: 'clean',
+      },
+    ]);
+    expect(f.fs.readFile).not.toHaveBeenCalled();
+
+    // Skips build_output when directory has a nested .git marker, is not_repo, or git failed
+    f.put('D:\\p\\DIST\\.git', stat('directory'));
+    expect(await f.run({ includeKinds: ['build_output'] })).toEqual([]);
+    f.put('D:\\p\\DIST\\.git', errno('ENOENT'));
+
+    for (const gitState of [
+      { state: 'not_repo' } as const,
+      { state: 'unknown', reason: 'timeout' } as const,
+    ]) {
+      f.trackedNames.mockResolvedValueOnce(gitState);
+      expect(await f.run({ includeKinds: ['build_output'] })).toEqual([]);
+    }
   });
 });

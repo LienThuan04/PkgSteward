@@ -155,34 +155,51 @@ export function parseVoltaListNode(stdout: string): IParsedManagerVersions {
 export function normalizeNodeRequirement(raw: string): {
   normalizedRange: string | null;
   suggestedVersion: string | null;
+  symbolicHint: string | null;
 } {
   const withoutBom = raw.replace(/^\uFEFF/, '');
   const firstLine = withoutBom.split(/\r?\n/, 1)[0] ?? '';
   const cleaned = firstLine.split('#', 1)[0]?.trim() ?? '';
   if (!cleaned) {
-    return { normalizedRange: null, suggestedVersion: null };
+    return {
+      normalizedRange: null,
+      suggestedVersion: null,
+      symbolicHint: null,
+    };
   }
 
   const lower = cleaned.toLowerCase();
   if (lower.startsWith('lts/') || SYMBOLIC_ALIASES.has(lower)) {
-    return { normalizedRange: null, suggestedVersion: null };
+    return {
+      normalizedRange: null,
+      suggestedVersion: null,
+      symbolicHint: cleaned,
+    };
   }
 
   const exactCandidate = cleaned.replace(/^v(?=\d)/i, '');
   if (/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(exactCandidate)) {
     const exact = semver.valid(exactCandidate);
     if (exact) {
-      return { normalizedRange: exact, suggestedVersion: exact };
+      return {
+        normalizedRange: exact,
+        suggestedVersion: exact,
+        symbolicHint: null,
+      };
     }
   }
 
   const normalizedRange = semver.validRange(cleaned, { loose: false });
   if (!normalizedRange) {
-    return { normalizedRange: null, suggestedVersion: null };
+    return {
+      normalizedRange: null,
+      suggestedVersion: null,
+      symbolicHint: null,
+    };
   }
 
   if (normalizedRange === '*') {
-    return { normalizedRange, suggestedVersion: null };
+    return { normalizedRange, suggestedVersion: null, symbolicHint: null };
   }
 
   const min = semver.minVersion(normalizedRange)?.version ?? null;
@@ -193,7 +210,7 @@ export function normalizeNodeRequirement(raw: string): {
       ? min
       : null;
 
-  return { normalizedRange, suggestedVersion };
+  return { normalizedRange, suggestedVersion, symbolicHint: null };
 }
 
 export function buildSafeManagerCommands(

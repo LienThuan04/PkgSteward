@@ -33,12 +33,14 @@ import {
   OperationIdParamDto,
   PreviewIdParamDto,
 } from '@/file-ops/dto/file-ops-id-param.dto';
+import { OpenInExplorerDto } from '@/file-ops/dto/open-in-explorer.dto';
 import { PreviewSummaryDto } from '@/file-ops/dto/preview-summary.dto';
 import { TreeQueryDto } from '@/file-ops/dto/tree-query.dto';
 import {
   FileOpsOperationEntity,
   FileOpsPreviewEntity,
   FileTreeLevelEntity,
+  OpenInExplorerEntity,
   OperationStartEntity,
   PreviewStartEntity,
   PreviewSummaryEntity,
@@ -66,6 +68,7 @@ const RateLimited = () =>
 @ApiTags('file-ops')
 @ApiExtraModels(
   FileTreeLevelEntity,
+  OpenInExplorerEntity,
   PreviewStartEntity,
   FileOpsPreviewEntity,
   PreviewSummaryEntity,
@@ -96,6 +99,37 @@ export class FileOpsController {
       data: plainToInstance(
         FileTreeLevelEntity,
         await this.fileOps.getTree(query.path),
+      ),
+    };
+  }
+
+  @Post('open-in-explorer')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Reveal an allowed directory in Windows File Explorer',
+  })
+  @ApiOkResponse({ schema: envelope(OpenInExplorerEntity, 200) })
+  @BadRequest('Invalid path, non-directory target, or unsupported platform')
+  @ApiForbiddenResponse({
+    description: 'Path outside the allowlist or protected',
+    schema: errorEnvelope(403, 'FORBIDDEN'),
+  })
+  @NotFound('Directory not found')
+  @ApiInternalServerErrorResponse({
+    description: 'Failed to launch Windows File Explorer',
+    schema: errorEnvelope(500, 'EXPLORER_LAUNCH_FAILED'),
+  })
+  @RateLimited()
+  async openInExplorer(
+    @Body() input: OpenInExplorerDto,
+  ): Promise<IApiResponse<OpenInExplorerEntity>> {
+    return {
+      statusCode: 200,
+      message: 'Directory opened in File Explorer',
+      data: plainToInstance(
+        OpenInExplorerEntity,
+        await this.fileOps.openInExplorer(input.path),
       ),
     };
   }

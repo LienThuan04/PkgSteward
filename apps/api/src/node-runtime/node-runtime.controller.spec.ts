@@ -19,6 +19,7 @@ import type { NodeRuntimeService } from '@/node-runtime/node-runtime.service';
 describe('NodeRuntimeController', () => {
   const overviewPayload: INodeRuntimeOverview = {
     activeNodeVersion: '24.0.0',
+    shellNodeVersion: '22.18.0',
     activeVersionSupported: true,
     checkedAt: '2026-12-12T00:00:00.000Z',
     scanId: '11111111-1111-4111-8111-111111111111',
@@ -52,6 +53,7 @@ describe('NodeRuntimeController', () => {
           raw: '>=22.18',
           normalizedRange: '>=22.18.0',
           suggestedVersion: '22.18.0',
+          symbolicHint: null,
         },
         requirements: [
           {
@@ -59,6 +61,7 @@ describe('NodeRuntimeController', () => {
             raw: '>=22.18',
             normalizedRange: '>=22.18.0',
             suggestedVersion: '22.18.0',
+            symbolicHint: null,
           },
         ],
         matchedInstalledVersion: '24.0.0',
@@ -80,6 +83,7 @@ describe('NodeRuntimeController', () => {
   const detailPayload: IProjectNodeRuntimeDetail = {
     checkedAt: '2026-12-12T00:00:00.000Z',
     activeNodeVersion: '24.0.0',
+    shellNodeVersion: '22.18.0',
     activeVersionSupported: true,
     managers: overviewPayload.managers,
     project: overviewPayload.projects[0],

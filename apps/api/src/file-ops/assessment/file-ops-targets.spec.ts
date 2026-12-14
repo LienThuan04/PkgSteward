@@ -6,8 +6,10 @@ import type {
 } from '@/core/path-guard/interfaces/path-guard.types';
 import {
   BUILD_CACHE_DIR_NAMES,
+  BUILD_OUTPUT_DIR_NAMES,
   classifyTargets,
   matchBuildCacheName,
+  matchBuildOutputName,
   methodForKind,
 } from '@/file-ops/assessment/file-ops-targets';
 import type {
@@ -100,7 +102,7 @@ const fixture = (platform: PathPlatform = 'win32') => {
 };
 
 describe('file-ops target policy', () => {
-  it('keeps the approved cache names and their discovery order', () => {
+  it('keeps the approved cache and output names and their discovery order', () => {
     expect(BUILD_CACHE_DIR_NAMES).toEqual([
       '.next',
       '.nuxt',
@@ -110,7 +112,15 @@ describe('file-ops target policy', () => {
       '.angular',
       'coverage',
       '.nyc_output',
+      '.vite',
+      '.cache',
+      '.astro',
+      '.output',
+      '.nx',
+      '.swc',
+      '.webpack',
     ]);
+    expect(BUILD_OUTPUT_DIR_NAMES).toEqual(['dist', 'build', 'out']);
   });
 
   it.each<[FileOpsKind, FileOpsMethod]>([
@@ -119,6 +129,7 @@ describe('file-ops target policy', () => {
     ['node_modules', 'permanent'],
     ['orphan_node_modules', 'permanent'],
     ['build_cache', 'permanent'],
+    ['build_output', 'recycle'],
   ])('%s uses %s', (kind, method) => {
     expect(methodForKind(kind)).toBe(method);
   });
@@ -137,8 +148,28 @@ describe('file-ops target policy', () => {
     ['.angular', 'posix', '.angular'],
     ['coverage', 'posix', 'coverage'],
     ['.nyc_output', 'posix', '.nyc_output'],
+    ['.vite', 'posix', '.vite'],
+    ['.VITE', 'win32', '.vite'],
+    ['.cache', 'posix', '.cache'],
+    ['.astro', 'posix', '.astro'],
+    ['.output', 'posix', '.output'],
+    ['.nx', 'posix', '.nx'],
+    ['.swc', 'posix', '.swc'],
+    ['.webpack', 'posix', '.webpack'],
   ])('matches cache %s on %s as %s', (name, platform, expected) => {
     expect(matchBuildCacheName(name, platform)).toBe(expected);
+  });
+
+  it.each<[string, PathPlatform, string | null]>([
+    ['DIST', 'win32', 'dist'],
+    ['DIST', 'posix', null],
+    ['dist', 'posix', 'dist'],
+    ['build', 'posix', 'build'],
+    ['out', 'win32', 'out'],
+    ['output', 'win32', null],
+    ['.next', 'win32', null],
+  ])('matches build output %s on %s as %s', (name, platform, expected) => {
+    expect(matchBuildOutputName(name, platform)).toBe(expected);
   });
 });
 
@@ -147,6 +178,10 @@ describe('classifyTargets', () => {
     ['D:\\p', 'project', 'recycle', 'directory'],
     ['D:\\p\\node_modules', 'node_modules', 'permanent', 'directory'],
     ['D:\\p\\.next', 'build_cache', 'permanent', 'directory'],
+    ['D:\\p\\.vite', 'build_cache', 'permanent', 'directory'],
+    ['D:\\p\\dist', 'build_output', 'recycle', 'directory'],
+    ['D:\\p\\build', 'build_output', 'recycle', 'directory'],
+    ['D:\\p\\out', 'build_output', 'recycle', 'directory'],
     ['D:\\p\\src', 'project_content', 'recycle', 'directory'],
     ['D:\\p\\README.md', 'project_content', 'recycle', 'file'],
   ])(
@@ -393,8 +428,8 @@ describe('classifyTargets', () => {
     },
   );
 
-  it.each(['D:\\p\\coverage', 'D:\\p\\.next'])(
-    'recycles cache %s when it holds a scanned project, never deleting it permanently',
+  it.each(['D:\\p\\coverage', 'D:\\p\\.next', 'D:\\p\\dist'])(
+    'recycles %s as project_content when it holds a scanned project, never as build_cache or build_output',
     async (p) => {
       const f = fixture();
       f.project('D:\\p');
@@ -455,8 +490,9 @@ describe('classifyTargets', () => {
   it.each<[string, EntryKind]>([
     ['D:\\p\\node_modules', 'file'],
     ['D:\\p\\coverage', 'file'],
+    ['D:\\p\\dist', 'file'],
     ['D:\\p\\src\\coverage', 'directory'],
-    ['D:\\p\\dist', 'directory'],
+    ['D:\\p\\src\\dist', 'directory'],
   ])('keeps %s (%s) as recyclable project content', async (p, type) => {
     const f = fixture();
     f.project('D:\\p');

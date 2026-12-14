@@ -23,11 +23,17 @@ import { loadAppConfig } from '@/config/config-loader';
 import { configureApp } from '@/config/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { createFileOpsFs } from '@/file-ops/deletion/file-ops-fs';
-import { FILE_OPS_FS, GIT_PROBE } from '@/file-ops/interfaces/file-ops.types';
+import {
+  EXPLORER_LAUNCHER,
+  FILE_OPS_FS,
+  GIT_PROBE,
+} from '@/file-ops/interfaces/file-ops.types';
 import type {
+  IExplorerLauncher,
   IFileOpsOperation,
   IFileOpsPreview,
   IFileTreeLevel,
+  IOpenInExplorerResult,
   IOperationStart,
   IPreviewStart,
   IPreviewSummary,
@@ -67,6 +73,13 @@ describe('FileOps HTTP flow (e2e)', () => {
     trackedNames: jest.fn(() =>
       Promise.resolve({ state: 'ok', tracked: [] as string[] }),
     ),
+  };
+  const openDirectory = jest.fn<Promise<void>, [string]>(() =>
+    Promise.resolve(),
+  );
+  const explorerLauncher: IExplorerLauncher = {
+    platform: 'win32',
+    openDirectory,
   };
   const detect = jest.fn(() =>
     Promise.reject(new Error('Drive discovery must not run')),
@@ -140,6 +153,8 @@ describe('FileOps HTTP flow (e2e)', () => {
       .useValue({ capture })
       .overrideProvider(GIT_PROBE)
       .useValue(git)
+      .overrideProvider(EXPLORER_LAUNCHER)
+      .useValue(explorerLauncher)
       .compile();
     app = module.createNestApplication<INestApplication<Server>>();
     app.useLogger(['error']);
@@ -687,5 +702,73 @@ describe('FileOps HTTP flow (e2e)', () => {
       ).body as IApiResponse<IProjectAnalysisJob>
     ).data!;
     expect(polledAnalysis.stale).toBe(true);
+  });
+
+  it('opens an allowed directory in File Explorer and rejects files, outside paths, and missing directories', async () => {
+    const openedRes = await http()
+      .post(`${API}/open-in-explorer`)
+      .send({ path: project })
+      .expect(200);
+    expect(openedRes.headers['cache-control']).toBe('no-store');
+    expect(data<IOpenInExplorerResult>(openedRes)).toEqual({
+      opened: true,
+      path: project,
+    });
+    expect(openDirectory).toHaveBeenCalledWith(project);
+
+    const fileRes = await http()
+      .post(`${API}/open-in-explorer`)
+      .send({ path: join(project, 'package.json') })
+      .expect(400);
+    expect(code(fileRes)).toBe('VALIDATION_ERROR');
+
+    const outsideRes = await http()
+      .post(`${API}/open-in-explorer`)
+      .send({ path: dataDir })
+      .expect(403);
+    expect(code(outsideRes)).toBe('FORBIDDEN');
+
+    const missingRes = await http()
+      .post(`${API}/open-in-explorer`)
+      .send({ path: join(root, 'missing-dir') })
+      .expect(404);
+    expect(code(missingRes)).toBe('NOT_FOUND');
+
+    expect(openDirectory).toHaveBeenCalledTimes(1);
+  });
+
+  it('excludes build_output from default cleanup and includes git-untracked build_output only when explicitly requested', async () => {
+    const dist = join(project, 'dist');
+    const viteCache = join(project, '.vite');
+    await mkdir(dist, { recursive: true });
+    await mkdir(viteCache, { recursive: true });
+    await writeFile(join(dist, 'bundle.js'), 'console.log(1);');
+    await writeFile(join(viteCache, 'deps.json'), '{}');
+    await scan();
+
+    const defaultStarted = data<IPreviewStart>(
+      await http().post(`${API}/cleanup/preview`).send({}).expect(202),
+    );
+    const defaultPreview = await finishedPreview(defaultStarted.previewId);
+    expect(defaultPreview.targets.map((t) => t.path)).toContain(viteCache);
+    expect(defaultPreview.targets.map((t) => t.path)).not.toContain(dist);
+
+    const optInStarted = data<IPreviewStart>(
+      await http()
+        .post(`${API}/cleanup/preview`)
+        .send({ includeKinds: ['build_output'] })
+        .expect(202),
+    );
+    const optInPreview = await finishedPreview(optInStarted.previewId);
+    const distTarget = optInPreview.targets.find((t) => t.path === dist);
+    expect(distTarget).toMatchObject({
+      kind: 'build_output',
+      method: 'recycle',
+      defaultSelected: false,
+    });
+    expect(distTarget?.risk.level).toBe('medium');
+    expect(distTarget?.risk.reasons.map(({ code: c }) => c)).toContain(
+      'BUILD_OUTPUT_DIRECTORY',
+    );
   });
 });

@@ -54,18 +54,21 @@ describe('project-node-reader', () => {
         raw: 'v20.18.1 # pinned',
         normalizedRange: '20.18.1',
         suggestedVersion: '20.18.1',
+        symbolicHint: null,
       },
       {
         source: '.node-version',
         raw: '22.18.0',
         normalizedRange: '22.18.0',
         suggestedVersion: '22.18.0',
+        symbolicHint: null,
       },
       {
         source: 'package.json#engines.node',
         raw: '>=22.18.0',
         normalizedRange: '>=22.18.0',
         suggestedVersion: '22.18.0',
+        symbolicHint: null,
       },
     ]);
   });
@@ -129,6 +132,7 @@ describe('project-node-reader', () => {
         raw: '22.18.0',
         normalizedRange: '22.18.0',
         suggestedVersion: '22.18.0',
+        symbolicHint: null,
       },
     ]);
   });
@@ -368,5 +372,27 @@ describe('project-node-reader', () => {
     expect((await readProjectNodeConfig(root, escapeDeps)).manifestState).toBe(
       'invalid_manifest',
     );
+  });
+
+  it('captures symbolicHint for symbolic .nvmrc aliases like lts/*', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pkgsteward-node-reader-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, '.nvmrc'), 'lts/jod\n', 'utf8');
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: 'lts-app' }),
+      'utf8',
+    );
+
+    const config = await readProjectNodeConfig(dir);
+    expect(config.requirements).toEqual([
+      {
+        source: '.nvmrc',
+        raw: 'lts/jod',
+        normalizedRange: null,
+        suggestedVersion: null,
+        symbolicHint: 'lts/jod',
+      },
+    ]);
   });
 });

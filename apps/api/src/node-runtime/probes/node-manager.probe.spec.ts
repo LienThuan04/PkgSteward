@@ -1,5 +1,6 @@
 import {
   probeAllNodeManagers,
+  probeShellNodeVersion,
   type IProbeExecOptions,
   type ProbeExecRunner,
 } from '@/node-runtime/probes/node-manager.probe';
@@ -184,5 +185,63 @@ describe('node-manager.probe', () => {
         installedVersions: [],
       },
     ]);
+  });
+
+  it('probes active shell node -v safely and returns valid semver or null', async () => {
+    const calls: Array<{
+      file: string;
+      args: readonly string[];
+      options: IProbeExecOptions;
+    }> = [];
+    const okRunner: ProbeExecRunner = (file, args, options) => {
+      calls.push({ file, args, options });
+      return Promise.resolve({
+        exitCode: 0,
+        stdout: '\uFEFFv24.14.1\r\n',
+        failed: false,
+        timedOut: false,
+      });
+    };
+
+    await expect(probeShellNodeVersion(okRunner)).resolves.toBe('24.14.1');
+    expect(calls).toEqual([
+      {
+        file: 'node',
+        args: ['-v'],
+        options: {
+          shell: false,
+          windowsHide: true,
+          timeout: 5_000,
+          reject: false,
+        },
+      },
+    ]);
+
+    for (const bad of [
+      () =>
+        Promise.resolve({
+          exitCode: 0,
+          stdout: 'not-a-version',
+          failed: false,
+          timedOut: false,
+        }),
+      () =>
+        Promise.resolve({
+          exitCode: 1,
+          stdout: 'v24.14.1',
+          failed: true,
+          timedOut: false,
+        }),
+      () =>
+        Promise.resolve({
+          exitCode: undefined,
+          stdout: 'v24.14.1',
+          failed: true,
+          timedOut: true,
+        }),
+      () => Promise.reject(new Error('ENOENT')),
+    ]) {
+      await expect(probeShellNodeVersion(bad)).resolves.toBeNull();
+    }
   });
 });

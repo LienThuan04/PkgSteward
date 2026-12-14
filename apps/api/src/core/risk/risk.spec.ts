@@ -30,6 +30,11 @@ const catalogEntries: [RiskCode, RiskLevel, string][] = [
   ['RECENTLY_ACTIVE', 'medium', 'Project was active within the last 7 days'],
   ['LARGE_BATCH', 'medium', 'Large batch: 20 or more items, or 5 GB or more'],
   [
+    'BUILD_OUTPUT_DIRECTORY',
+    'medium',
+    'Compiled build output folder (dist/build/out); verify it can be regenerated before deleting',
+  ],
+  [
     'UNVERIFIED_CLEANUP_TARGET',
     'medium',
     'Folder name matches a build cache, but the project does not use the matching tool',
@@ -79,7 +84,7 @@ const active: IRisk = {
 };
 
 describe('risk catalog', () => {
-  it('lists exactly the eleven codes in the specified tie-break order', () => {
+  it('lists all risk codes in the specified tie-break order', () => {
     expect(Object.keys(RISK_CATALOG)).toEqual(
       catalogEntries.map(([code]) => code),
     );

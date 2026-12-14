@@ -891,4 +891,39 @@ describe('assessTargets', () => {
     expect(f.gitStatus).toHaveBeenCalledTimes(GIT_PROBE_CONCURRENCY);
     expect(f.capture).not.toHaveBeenCalled();
   });
+
+  it('assesses clean build_output with recycle method, BUILD_OUTPUT_DIRECTORY medium risk, and defaultSelected=false', async () => {
+    const f = fixture();
+    const dist = f.add('dist');
+    const [untrackedTarget] = await f.run([dist]);
+    expect(untrackedTarget).toMatchObject({
+      path: dist,
+      kind: 'build_output',
+      method: 'recycle',
+      valid: true,
+      defaultSelected: false,
+      risk: {
+        level: 'medium',
+        reasons: [
+          expect.objectContaining({
+            code: 'BUILD_OUTPUT_DIRECTORY',
+            level: 'medium',
+          }),
+        ],
+      },
+    });
+    expect(f.fileRead).not.toHaveBeenCalled();
+
+    // Tracked dist in direct delete preview is downgraded to project_content
+    f.trackedNames.mockResolvedValueOnce({ state: 'ok', tracked: ['dist'] });
+    const [trackedTarget] = await f.run([dist]);
+    expect(trackedTarget).toMatchObject({
+      kind: 'project_content',
+      method: 'recycle',
+      defaultSelected: false,
+    });
+    expect(trackedTarget.risk.reasons.map(({ code }) => code)).toEqual([
+      'DELETE_PROJECT_CONTENT',
+    ]);
+  });
 });

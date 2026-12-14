@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -43,13 +44,19 @@ import {
 } from '@/file-ops/assessment/file-ops-risk';
 import { errorCode } from '@/file-ops/assessment/file-ops-targets';
 import { readTreeLevel } from '@/file-ops/tree/file-tree';
-import { FILE_OPS_FS, GIT_PROBE } from '@/file-ops/interfaces/file-ops.types';
+import { WindowsExplorerLauncher } from '@/file-ops/explorer/explorer-launcher';
+import {
+  EXPLORER_LAUNCHER,
+  FILE_OPS_FS,
+  GIT_PROBE,
+} from '@/file-ops/interfaces/file-ops.types';
 import type {
   CleanupKind,
   FileOpsKind,
   FileOpsMethod,
   ICleanupPreviewInput,
   IExecuteInput,
+  IExplorerLauncher,
   IFileOpsFsBundle,
   IFileOpsOperation,
   IFileOpsPreview,
@@ -58,6 +65,7 @@ import type {
   IFileOpsTargetResult,
   IFileTreeLevel,
   IGitProbe,
+  IOpenInExplorerResult,
   IOperationStart,
   IPreviewSummary,
   ITargetIdentity,
@@ -120,6 +128,9 @@ export class FileOpsService implements OnModuleDestroy {
     private readonly audit: AuditLogService,
     @Inject(RECYCLE_BIN) private readonly recycleBin: IRecycleBin,
     private readonly events: DomainEventsService,
+    @Optional()
+    @Inject(EXPLORER_LAUNCHER)
+    private readonly explorerLauncher: IExplorerLauncher = new WindowsExplorerLauncher(),
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -404,6 +415,58 @@ export class FileOpsService implements OnModuleDestroy {
       },
       signal: new AbortController().signal,
     });
+  }
+
+  async openInExplorer(rawPath: string): Promise<IOpenInExplorerResult> {
+    if (this.explorerLauncher.platform !== 'win32') {
+      throw new AppException(
+        400,
+        'Opening folders in File Explorer is only supported on Windows',
+        'UNSUPPORTED_PLATFORM',
+      );
+    }
+
+    const guarded = await this.pathGuard.assertAllowed(rawPath);
+    if (
+      guarded.isSymbolicLink ||
+      toComparable(guarded.realPath, this.platform) !==
+        toComparable(guarded.resolvedPath, this.platform)
+    ) {
+      throw new ValidationException(
+        'Symbolic links and junctions cannot be opened in File Explorer',
+        { reason: 'IS_LINK' },
+      );
+    }
+
+    let stats: IFileOpsStat;
+    try {
+      stats = await this.fs.files.lstat(guarded.realPath);
+    } catch (error: unknown) {
+      if (isMissing(error)) {
+        throw new NotFoundException('Directory');
+      }
+      throw new ValidationException('Directory could not be inspected', {
+        reason: 'STAT_FAILED',
+      });
+    }
+
+    if (stats.isSymbolicLink()) {
+      throw new ValidationException(
+        'Symbolic links and junctions cannot be opened in File Explorer',
+        { reason: 'IS_LINK' },
+      );
+    }
+    if (!stats.isDirectory()) {
+      throw new ValidationException('Path must be an existing directory', {
+        reason: 'NOT_A_DIRECTORY',
+      });
+    }
+
+    await this.explorerLauncher.openDirectory(guarded.realPath);
+    return {
+      opened: true,
+      path: guarded.realPath,
+    };
   }
 
   private start(request: PreviewRequest): {
@@ -998,7 +1061,8 @@ const emptySize = (status: ITargetSize['status']): ITargetSize => ({
 const isCleanupKind = (kind: IFileOpsTarget['kind']): kind is CleanupKind =>
   kind === 'node_modules' ||
   kind === 'orphan_node_modules' ||
-  kind === 'build_cache';
+  kind === 'build_cache' ||
+  kind === 'build_output';
 
 // Scanner API copies may include cached disk sizes. Classification uses only scan metadata.
 function toScanMetadata(scan: IScanResult): IStoredScanResult {

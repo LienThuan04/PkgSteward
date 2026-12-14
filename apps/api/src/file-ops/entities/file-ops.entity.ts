@@ -15,6 +15,7 @@ import type {
   IFileOpsTarget,
   IFileOpsTargetResult,
   IFileTreeLevel,
+  IOpenInExplorerResult,
   IOperationStart,
   IPreviewStart,
   IPreviewSummary,
@@ -41,6 +42,7 @@ const KINDS: readonly FileOpsKind[] = [
   'node_modules',
   'orphan_node_modules',
   'build_cache',
+  'build_output',
   'project_content',
 ];
 const METHODS: readonly FileOpsMethod[] = ['permanent', 'recycle'];
@@ -268,4 +270,11 @@ export class FileTreeLevelEntity implements IFileTreeLevel {
   entries!: TreeEntryEntity[];
   @ApiProperty()
   truncated!: boolean;
+}
+
+export class OpenInExplorerEntity implements IOpenInExplorerResult {
+  @ApiProperty()
+  opened!: boolean;
+  @ApiProperty()
+  path!: string;
 }
