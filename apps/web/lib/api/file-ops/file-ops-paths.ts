@@ -4,6 +4,7 @@ const operationPath = (id: string): string => `/file-ops/operations/${encodeURIC
 export const fileOpsPaths = {
   tree: (path: string): string => `/file-ops/tree?${new URLSearchParams({ path })}`,
   cleanupPreview: "/file-ops/cleanup/preview",
+  openInExplorer: "/file-ops/open-in-explorer",
   deletePreview: "/file-ops/delete/preview",
   preview: previewPath,
   previewCancel: (id: string): string => `${previewPath(id)}/cancel`,

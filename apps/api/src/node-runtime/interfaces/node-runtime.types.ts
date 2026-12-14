@@ -22,6 +22,7 @@ export interface IProjectNodeRequirement {
   raw: string;
   normalizedRange: string | null;
   suggestedVersion: string | null;
+  symbolicHint?: string | null;
 }
 
 export interface IManagerCommandSuggestion {
@@ -56,6 +57,7 @@ export interface INodeRuntimeSummaryCounts {
 
 export interface INodeRuntimeOverview {
   activeNodeVersion: string;
+  shellNodeVersion?: string | null;
   activeVersionSupported: boolean;
   checkedAt: string;
   scanId: string | null;
@@ -69,6 +71,7 @@ export interface INodeRuntimeOverview {
 export interface IProjectNodeRuntimeDetail {
   checkedAt: string;
   activeNodeVersion: string;
+  shellNodeVersion?: string | null;
   activeVersionSupported: boolean;
   managers: INodeManagerInfo[];
   project: IProjectNodeCompatibility;

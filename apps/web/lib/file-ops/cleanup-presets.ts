@@ -1,6 +1,12 @@
 import type { CleanupKind } from "@/lib/api/types"
 import { cleanupPreviewInput, type CleanupFilterForm } from "./file-ops-list.ts"
 
+export interface InitialCleanupRouteState {
+  form: Required<CleanupFilterForm>
+  customizerOpen: boolean
+  prefilledFromRoute: boolean
+}
+
 export type BuiltinPresetId = "safe-recommended" | "all-node-modules" | "build-caches" | "deep-clean"
 
 export interface BuiltinCleanupPreset {
@@ -31,7 +37,7 @@ export const CUSTOM_PRESETS_STORAGE_KEY = "pkgsteward.cleanup.customPresets.v1"
 export const MAX_CUSTOM_PRESETS = 12
 export const MAX_PRESET_NAME_LENGTH = 48
 
-const VALID_KINDS: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache"]
+const VALID_KINDS: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache", "build_output"]
 
 export const BUILTIN_CLEANUP_PRESETS: readonly BuiltinCleanupPreset[] = [
   {
@@ -244,4 +250,43 @@ export function reconcileProjectPaths(
     else missing.push(trimmed)
   }
   return { matched, missing }
+}
+
+function firstQueryParam(value: string | string[] | undefined): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim()
+    return trimmed ? trimmed : null
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item !== "string") continue
+      const trimmed = item.trim()
+      if (trimmed) return trimmed
+    }
+  }
+  return null
+}
+
+export function resolveInitialCleanupRouteState(
+  searchParams: Record<string, string | string[] | undefined>,
+): InitialCleanupRouteState {
+  const presetParam = firstQueryParam(searchParams.preset)
+  const targetParam = firstQueryParam(searchParams.target)
+  const matchedPreset = presetParam
+    ? BUILTIN_CLEANUP_PRESETS.find((preset) => preset.id === presetParam) ?? null
+    : null
+  const baseForm = matchedPreset?.form ?? BUILTIN_CLEANUP_PRESETS[0].form
+  const form = normalizeCleanupForm({
+    kinds: baseForm.kinds.filter((kind) => kind !== "build_output"),
+    olderThanDays: targetParam && !matchedPreset ? "" : baseForm.olderThanDays,
+    minSizeMib: baseForm.minSizeMib,
+    projectPaths: targetParam ? [targetParam] : baseForm.projectPaths,
+  })
+  return {
+    form,
+    customizerOpen:
+      Boolean(targetParam) ||
+      Boolean(matchedPreset && matchedPreset.id !== "safe-recommended"),
+    prefilledFromRoute: Boolean(targetParam || matchedPreset),
+  }
 }

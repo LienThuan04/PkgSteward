@@ -46,7 +46,7 @@ export interface IGitProbe {
 }
 
 export type CleanupKind =
-  'node_modules' | 'orphan_node_modules' | 'build_cache';
+  'node_modules' | 'orphan_node_modules' | 'build_cache' | 'build_output';
 
 export type TargetFailureCode =
   | PathCheckFailureCode
@@ -112,6 +112,18 @@ export interface IFileTreeLevel {
   owner: { path: string; name: string | null };
   entries: ITreeEntry[];
   truncated: boolean;
+}
+
+export const EXPLORER_LAUNCHER = Symbol('EXPLORER_LAUNCHER');
+
+export interface IExplorerLauncher {
+  readonly platform: NodeJS.Platform;
+  openDirectory(realPath: string): Promise<void>;
+}
+
+export interface IOpenInExplorerResult {
+  opened: boolean;
+  path: string;
 }
 
 export const FILE_OPS_FS = Symbol('FILE_OPS_FS');

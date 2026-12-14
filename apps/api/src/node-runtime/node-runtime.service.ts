@@ -22,6 +22,7 @@ import {
 import {
   NODE_MANAGER_PROBE_RUNNER,
   probeAllNodeManagers,
+  probeShellNodeVersion,
   type ProbeExecRunner,
 } from '@/node-runtime/probes/node-manager.probe';
 import {
@@ -71,11 +72,15 @@ async function mapWithConcurrency<T, R>(
 
 @Injectable()
 export class NodeRuntimeService {
-  private cachedManagers?: {
+  private cachedProbe?: {
     expiresAt: number;
     managers: INodeManagerInfo[];
+    shellNodeVersion: string | null;
   };
-  private inFlightProbe?: Promise<INodeManagerInfo[]>;
+  private inFlightProbe?: Promise<{
+    managers: INodeManagerInfo[];
+    shellNodeVersion: string | null;
+  }>;
 
   constructor(
     private readonly scanner: ScannerService,
@@ -91,29 +96,33 @@ export class NodeRuntimeService {
     private readonly isDirectory: DirectoryChecker = defaultDirectoryChecker,
   ) {}
 
-  private async getManagers(refresh: boolean): Promise<INodeManagerInfo[]> {
+  private async getRuntimeProbe(refresh: boolean): Promise<{
+    managers: INodeManagerInfo[];
+    shellNodeVersion: string | null;
+  }> {
     const now = Date.now();
-    if (
-      !refresh &&
-      this.cachedManagers &&
-      now < this.cachedManagers.expiresAt
-    ) {
-      return this.cachedManagers.managers;
+    if (!refresh && this.cachedProbe && now < this.cachedProbe.expiresAt) {
+      return {
+        managers: this.cachedProbe.managers,
+        shellNodeVersion: this.cachedProbe.shellNodeVersion,
+      };
     }
 
     if (!refresh && this.inFlightProbe) {
       return this.inFlightProbe;
     }
 
-    const probePromise = probeAllNodeManagers(this.probeRunner).then(
-      (managers) => {
-        this.cachedManagers = {
-          expiresAt: Date.now() + PROBE_CACHE_TTL_MS,
-          managers,
-        };
-        return managers;
-      },
-    );
+    const probePromise = Promise.all([
+      probeAllNodeManagers(this.probeRunner),
+      probeShellNodeVersion(this.probeRunner),
+    ]).then(([managers, shellNodeVersion]) => {
+      this.cachedProbe = {
+        expiresAt: Date.now() + PROBE_CACHE_TTL_MS,
+        managers,
+        shellNodeVersion,
+      };
+      return { managers, shellNodeVersion };
+    });
 
     if (!refresh) {
       this.inFlightProbe = probePromise;
@@ -182,7 +191,7 @@ export class NodeRuntimeService {
     const activeNodeVersion = process.versions.node;
     const activeVersionSupported =
       nodeRuntimeNotice(activeNodeVersion) === null;
-    const managers = await this.getManagers(refresh);
+    const { managers, shellNodeVersion } = await this.getRuntimeProbe(refresh);
     const installedVersions = sortUniqueSemver(
       managers.flatMap((manager) => manager.installedVersions),
     );
@@ -236,6 +245,7 @@ export class NodeRuntimeService {
 
     return {
       activeNodeVersion,
+      shellNodeVersion,
       activeVersionSupported,
       checkedAt: new Date().toISOString(),
       scanId: latest?.scanId ?? null,
@@ -284,8 +294,8 @@ export class NodeRuntimeService {
     const activeNodeVersion = process.versions.node;
     const activeVersionSupported =
       nodeRuntimeNotice(activeNodeVersion) === null;
-    const [managers, config] = await Promise.all([
-      this.getManagers(false),
+    const [{ managers, shellNodeVersion }, config] = await Promise.all([
+      this.getRuntimeProbe(false),
       this.readConfig(guarded.realPath),
     ]);
     const installedVersions = sortUniqueSemver(
@@ -305,6 +315,7 @@ export class NodeRuntimeService {
     return {
       checkedAt: new Date().toISOString(),
       activeNodeVersion,
+      shellNodeVersion,
       activeVersionSupported,
       managers,
       project,

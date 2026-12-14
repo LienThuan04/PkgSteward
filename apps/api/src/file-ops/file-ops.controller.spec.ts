@@ -15,6 +15,7 @@ import {
   OperationIdParamDto,
   PreviewIdParamDto,
 } from '@/file-ops/dto/file-ops-id-param.dto';
+import { OpenInExplorerDto } from '@/file-ops/dto/open-in-explorer.dto';
 import { PreviewSummaryDto } from '@/file-ops/dto/preview-summary.dto';
 import { TreeQueryDto } from '@/file-ops/dto/tree-query.dto';
 import {
@@ -22,6 +23,7 @@ import {
   FileOpsPreviewEntity,
   FileOpsTargetEntity,
   FileTreeLevelEntity,
+  OpenInExplorerEntity,
   OperationStartEntity,
   PreviewStartEntity,
   PreviewSummaryEntity,
@@ -136,6 +138,9 @@ async function isValid<T extends object>(
 describe('FileOpsController contract', () => {
   const service = {
     getTree: jest.fn(() => Promise.resolve(tree())),
+    openInExplorer: jest.fn((p: string) =>
+      Promise.resolve({ opened: true, path: p }),
+    ),
     startCleanupPreview: jest.fn(() => ({
       previewId,
       status: 'running' as const,
@@ -165,6 +170,15 @@ describe('FileOpsController contract', () => {
     expect(level.data).toBeInstanceOf(FileTreeLevelEntity);
     expect(instanceToPlain(level.data)).toEqual(tree());
     expect(service.getTree).toHaveBeenCalledWith('D:\\TEST-app');
+
+    const opened = await controller.openInExplorer({ path: 'D:\\TEST-app' });
+    expect(opened.statusCode).toBe(200);
+    expect(opened.data).toBeInstanceOf(OpenInExplorerEntity);
+    expect(instanceToPlain(opened.data)).toEqual({
+      opened: true,
+      path: 'D:\\TEST-app',
+    });
+    expect(service.openInExplorer).toHaveBeenCalledWith('D:\\TEST-app');
 
     const filters = { olderThanDays: 30 };
     const cleanup = controller.startCleanupPreview(filters);
@@ -246,6 +260,7 @@ describe('FileOpsController contract', () => {
       expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler(route))).toBe(202);
     }
     for (const route of [
+      'openInExplorer',
       'cancelPreview',
       'summarizePreview',
       'cancelOperation',
@@ -271,6 +286,7 @@ describe('FileOpsController contract', () => {
   it('marks only execute as dangerous and only the two polls as polling', () => {
     const routes = [
       'getTree',
+      'openInExplorer',
       'startCleanupPreview',
       'startDeletePreview',
       'getPreview',
@@ -331,6 +347,14 @@ describe('FileOpsController contract', () => {
     for (const value of [
       {},
       { includeKinds: ['node_modules', 'orphan_node_modules', 'build_cache'] },
+      {
+        includeKinds: [
+          'node_modules',
+          'orphan_node_modules',
+          'build_cache',
+          'build_output',
+        ],
+      },
       { olderThanDays: 0, minSizeBytes: 0 },
       { olderThanDays: 30, minSizeBytes: Number.MAX_SAFE_INTEGER },
       { projectPaths: [path] },
@@ -390,8 +414,9 @@ describe('FileOpsController contract', () => {
     }
   });
 
-  it('requires a bounded tree path and UUID v4 identifiers', async () => {
+  it('requires a bounded tree path, open-in-explorer path, and UUID v4 identifiers', async () => {
     expect(await isValid(TreeQueryDto, { path })).toBe(true);
+    expect(await isValid(OpenInExplorerDto, { path })).toBe(true);
     for (const value of [
       {},
       { path: '' },
@@ -399,6 +424,7 @@ describe('FileOpsController contract', () => {
       { path: 'a'.repeat(32768) },
     ]) {
       expect(await isValid(TreeQueryDto, value)).toBe(false);
+      expect(await isValid(OpenInExplorerDto, value)).toBe(false);
     }
     expect(await isValid(PreviewIdParamDto, { previewId })).toBe(true);
     expect(await isValid(OperationIdParamDto, { operationId })).toBe(true);
@@ -425,6 +451,12 @@ describe('FileOpsController contract', () => {
       );
       const operations: [string, 'get' | 'post', string, string[]][] = [
         ['/file-ops/tree', 'get', '200', ['400', '403', '404', '429']],
+        [
+          '/file-ops/open-in-explorer',
+          'post',
+          '200',
+          ['400', '403', '404', '500'],
+        ],
         ['/file-ops/cleanup/preview', 'post', '202', ['400', '404', '409']],
         ['/file-ops/delete/preview', 'post', '202', ['400', '404', '409']],
         ['/file-ops/previews/{previewId}', 'get', '200', ['400', '404']],

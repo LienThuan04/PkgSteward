@@ -78,6 +78,14 @@ describe('NodeRuntimeModule (e2e)', () => {
           timedOut: false,
         });
       }
+      if (file === 'node') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: 'v22.18.0\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
       return Promise.resolve({
         exitCode: 1,
         stdout: '',
@@ -148,14 +156,15 @@ describe('NodeRuntimeModule (e2e)', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(body.data?.scanId).toBeNull();
     expect(body.data?.skippedDriftedCount).toBe(0);
+    expect(body.data?.shellNodeVersion).toBe('22.18.0');
     expect(body.data?.projects).toEqual([]);
     expect(body.data?.installedVersions).toEqual(['24.19.0', '18.20.4']);
-    expect(probeRunnerMock).toHaveBeenCalledTimes(3);
+    expect(probeRunnerMock).toHaveBeenCalledTimes(4);
 
     await request(app.getHttpServer())
       .get('/api/v1/node-runtime?refresh=true')
       .expect(200);
-    expect(probeRunnerMock).toHaveBeenCalledTimes(6);
+    expect(probeRunnerMock).toHaveBeenCalledTimes(8);
   });
 
   it('inspects allowed project safely, skips symlinked .node-version, and rejects invalid/denied/missing paths', async () => {
@@ -185,6 +194,7 @@ describe('NodeRuntimeModule (e2e)', () => {
     const body = res.body as IApiResponse<IProjectNodeRuntimeDetail>;
 
     expect(res.headers['cache-control']).toBe('no-store');
+    expect(body.data?.shellNodeVersion).toBe('22.18.0');
     expect(body.data?.project.name).toBe('demo-app');
     expect(body.data?.project.manifestState).toBe('ok');
     expect(body.data?.project.requirements.map((item) => item.source)).toEqual([
@@ -206,6 +216,7 @@ describe('NodeRuntimeModule (e2e)', () => {
     const body = res.body as IApiResponse<INodeRuntimeOverview>;
 
     expect(body.data?.activeNodeVersion).toBe(process.versions.node);
+    expect(body.data?.shellNodeVersion).toBeNull();
     expect(body.data?.scanId).toBeNull();
     expect(body.data?.skippedDriftedCount).toBe(0);
     expect(body.data?.projects).toEqual([]);
@@ -239,9 +250,11 @@ describe('NodeRuntimeModule (e2e)', () => {
     const goneProjectDir = join(allowedRoot, 'drift-gone-app');
     const corruptProjectDir = join(allowedRoot, 'drift-corrupt-app');
     const noManifestDir = join(allowedRoot, 'no-manifest-app');
+    const ltsProjectDir = join(allowedRoot, 'lts-app');
     mkdirSync(goneProjectDir, { recursive: true });
     mkdirSync(corruptProjectDir, { recursive: true });
     mkdirSync(noManifestDir, { recursive: true });
+    mkdirSync(ltsProjectDir, { recursive: true });
 
     writeFileSync(
       join(goneProjectDir, 'package.json'),
@@ -254,6 +267,12 @@ describe('NodeRuntimeModule (e2e)', () => {
       'utf8',
     );
     writeFileSync(join(noManifestDir, '.nvmrc'), '18.20.4\n', 'utf8');
+    writeFileSync(join(ltsProjectDir, '.nvmrc'), 'lts/jod\n', 'utf8');
+    writeFileSync(
+      join(ltsProjectDir, 'package.json'),
+      JSON.stringify({ name: 'lts-app' }),
+      'utf8',
+    );
 
     const startRes = await request(app.getHttpServer())
       .post('/api/v1/scans')
@@ -317,5 +336,15 @@ describe('NodeRuntimeModule (e2e)', () => {
     const corruptBody =
       corruptRes.body as IApiResponse<IProjectNodeRuntimeDetail>;
     expect(corruptBody.data?.project.manifestState).toBe('invalid_manifest');
+
+    const ltsRes = await request(app.getHttpServer())
+      .get('/api/v1/node-runtime/project')
+      .query({ path: ltsProjectDir })
+      .expect(200);
+    const ltsBody = ltsRes.body as IApiResponse<IProjectNodeRuntimeDetail>;
+    expect(ltsBody.data?.project.status).toBe('unknown');
+    expect(ltsBody.data?.project.effectiveRequirement?.symbolicHint).toBe(
+      'lts/jod',
+    );
   });
 });

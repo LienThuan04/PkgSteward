@@ -44,6 +44,7 @@ describe('deleteTarget', () => {
     ['node_modules', 'permanent'],
     ['orphan_node_modules', 'permanent'],
     ['build_cache', 'permanent'],
+    ['build_output', 'recycle'],
   ])('deletes %s once using %s only', async (kind, method) => {
     const f = fixture();
     await expect(

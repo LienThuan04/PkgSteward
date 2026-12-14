@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import type {
   IManagerCommandSuggestion,
@@ -45,6 +45,9 @@ export class ProjectNodeRequirementEntity implements IProjectNodeRequirement {
 
   @ApiProperty({ type: String, nullable: true })
   suggestedVersion!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: 'lts/*' })
+  symbolicHint?: string | null;
 }
 
 export class ManagerCommandSuggestionEntity implements IManagerCommandSuggestion {
@@ -127,6 +130,9 @@ export class NodeRuntimeOverviewEntity implements INodeRuntimeOverview {
   @ApiProperty()
   activeNodeVersion!: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true, example: '24.19.0' })
+  shellNodeVersion?: string | null;
+
   @ApiProperty()
   activeVersionSupported!: boolean;
 
@@ -161,6 +167,9 @@ export class ProjectNodeRuntimeDetailEntity implements IProjectNodeRuntimeDetail
 
   @ApiProperty()
   activeNodeVersion!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, example: '24.19.0' })
+  shellNodeVersion?: string | null;
 
   @ApiProperty()
   activeVersionSupported!: boolean;

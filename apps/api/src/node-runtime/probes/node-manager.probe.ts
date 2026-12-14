@@ -1,4 +1,5 @@
 import { execa } from 'execa';
+import * as semver from 'semver';
 import type {
   INodeManagerInfo,
   NodeManagerId,
@@ -131,4 +132,28 @@ export async function probeAllNodeManagers(
   return Promise.all(
     MANAGER_PROBES.map((spec) => probeSingleManager(spec, runner)),
   );
+}
+
+export async function probeShellNodeVersion(
+  runner: ProbeExecRunner = defaultProbeExecRunner,
+): Promise<string | null> {
+  try {
+    const result = await runner('node', ['-v'], {
+      shell: false,
+      windowsHide: true,
+      timeout: PROBE_TIMEOUT_MS,
+      reject: false,
+    });
+    if (result.failed || result.timedOut || result.exitCode !== 0) {
+      return null;
+    }
+    const clean = (result.stdout ?? '')
+      .replace(/^\uFEFF/, '')
+      .replaceAll('\u0000', '')
+      .trim()
+      .replace(/^v/i, '');
+    return semver.valid(clean);
+  } catch {
+    return null;
+  }
 }

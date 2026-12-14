@@ -2,7 +2,8 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
   cancelBrowserOperation, cancelBrowserPreview, executeBrowserDelete, getBrowserActiveOperation, getBrowserFileTree,
-  pollBrowserOperation, pollBrowserPreview, startBrowserCleanupPreview, startBrowserDeletePreview, summarizeBrowserPreview,
+  openBrowserPathInExplorer, pollBrowserOperation, pollBrowserPreview, startBrowserCleanupPreview,
+  startBrowserDeletePreview, summarizeBrowserPreview,
 } from "./file-ops-browser.ts"
 import { API_TIMEOUT_MS } from "../request.ts"
 import { ApiError } from "../response.ts"
@@ -26,6 +27,7 @@ const calls = [
   ["GET", `/api/file-ops/operations/${encoded}`, (signal) => pollBrowserOperation(id, signal)],
   ["POST", `/api/file-ops/operations/${encoded}/cancel`, (signal) => cancelBrowserOperation(id, signal)],
   ["GET", `/api/file-ops/tree?${new URLSearchParams({ path: paths[0] })}`, (signal) => getBrowserFileTree(paths[0], signal)],
+  ["POST", "/api/file-ops/open-in-explorer", (signal) => openBrowserPathInExplorer(paths[0], signal), { path: paths[0] }],
 ]
 
 test("browser only calls same-origin /api/file-ops with no-store and JSON bodies", async (t) => {

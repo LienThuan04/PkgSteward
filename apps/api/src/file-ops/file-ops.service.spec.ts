@@ -26,6 +26,7 @@ import * as tree from '@/file-ops/tree/file-tree';
 import type {
   DeleteOutcome,
   IExecuteInput,
+  IExplorerLauncher,
   IFileOpsFsBundle,
   IFileOpsFs,
   IFileOpsStat,
@@ -154,7 +155,7 @@ const candidate = (
   frameworkVerified: kind === 'build_cache' ? true : null,
 });
 
-function fixture() {
+function fixture(platform: NodeJS.Platform = 'win32') {
   jest.spyOn(paths, 'toPathPlatform').mockReturnValue('win32');
   const scan: IScanResult = {
     scanId: 'TEST-scan',
@@ -246,6 +247,14 @@ function fixture() {
     .fn<ReturnType<PathChecker>, Parameters<PathChecker>>()
     .mockResolvedValue([]);
   const guard = {
+    assertAllowed: jest.fn((p: string) =>
+      Promise.resolve({
+        inputPath: p,
+        resolvedPath: p,
+        realPath: p,
+        isSymbolicLink: false,
+      }),
+    ),
     checkMany,
     createOperationChecker: jest.fn(() => checkMany),
     createProtectedTreeMatcher: jest.fn<
@@ -308,6 +317,13 @@ function fixture() {
     entries: [],
     truncated: false,
   });
+  const openDirectory = jest.fn<Promise<void>, [string]>(() =>
+    Promise.resolve(),
+  );
+  const explorerLauncher: IExplorerLauncher = {
+    platform,
+    openDirectory,
+  };
   const log = jest
     .spyOn(Logger.prototype, 'error')
     .mockImplementation(() => undefined);
@@ -322,9 +338,11 @@ function fixture() {
     audit as unknown as AuditLogService,
     recycleBin,
     domainEvents,
+    explorerLauncher,
   );
   return {
     service,
+    openDirectory,
     scan,
     scanner,
     projects,
@@ -3124,5 +3142,97 @@ describe('FileOpsService summary and tree', () => {
     f.service.cancelPreview(started.previewId);
     expect(f.gate.leaveRead).toHaveBeenCalledTimes(1);
     expect(f.gate.hasActiveReaders()).toBe(false);
+  });
+
+  it('reveals allowed non-symlink directories in File Explorer and blocks links, files, missing paths, and non-Windows hosts', async () => {
+    const f = fixture('win32');
+    const dirStat: IFileOpsStat = {
+      dev: 1n,
+      ino: 2n,
+      size: 0n,
+      isFile: () => false,
+      isDirectory: () => true,
+      isSymbolicLink: () => false,
+    };
+    f.fileLstat.mockResolvedValueOnce(dirStat);
+    await expect(f.service.openInExplorer('D:\\TEST-app')).resolves.toEqual({
+      opened: true,
+      path: 'D:\\TEST-app',
+    });
+    expect(f.guard.assertAllowed).toHaveBeenCalledWith('D:\\TEST-app');
+    expect(f.openDirectory).toHaveBeenCalledWith('D:\\TEST-app');
+
+    // Rejects plain files before launching explorer.exe
+    const fileStat: IFileOpsStat = {
+      ...dirStat,
+      isFile: () => true,
+      isDirectory: () => false,
+    };
+    f.fileLstat.mockResolvedValueOnce(fileStat);
+    await expect(
+      f.service.openInExplorer('D:\\TEST-app\\package.json'),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      details: { reason: 'NOT_A_DIRECTORY' },
+    });
+
+    // Rejects symbolic links reported by PathGuard or lstat
+    f.guard.assertAllowed.mockResolvedValueOnce({
+      inputPath: 'D:\\TEST-app\\link',
+      resolvedPath: 'D:\\TEST-app\\link',
+      realPath: 'D:\\TEST-app\\target',
+      isSymbolicLink: true,
+    });
+    await expect(
+      f.service.openInExplorer('D:\\TEST-app\\link'),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      details: { reason: 'IS_LINK' },
+    });
+
+    f.guard.assertAllowed.mockResolvedValueOnce({
+      inputPath: 'D:\\TEST-app\\link2',
+      resolvedPath: 'D:\\TEST-app\\link2',
+      realPath: 'D:\\TEST-app\\link2',
+      isSymbolicLink: false,
+    });
+    f.fileLstat.mockResolvedValueOnce({
+      ...dirStat,
+      isSymbolicLink: () => true,
+    });
+    await expect(
+      f.service.openInExplorer('D:\\TEST-app\\link2'),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_ERROR',
+      details: { reason: 'IS_LINK' },
+    });
+
+    // Propagates ENOENT from lstat as 404 NOT_FOUND and PathGuard errors (e.g. 403)
+    const enoent = Object.assign(new Error('missing'), { code: 'ENOENT' });
+    f.fileLstat.mockRejectedValueOnce(enoent);
+    await expect(
+      f.service.openInExplorer('D:\\TEST-app\\gone'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    const forbidden = new AppException(403, 'Outside allowlist', 'FORBIDDEN');
+    f.guard.assertAllowed.mockRejectedValueOnce(forbidden);
+    await expect(f.service.openInExplorer('C:\\Windows')).rejects.toBe(
+      forbidden,
+    );
+    expect(f.openDirectory).toHaveBeenCalledTimes(1);
+
+    // Rejects non-Windows platforms before any filesystem or PathGuard check
+    const linuxFixture = fixture('linux');
+    await expect(
+      linuxFixture.service.openInExplorer('/tmp/app'),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'UNSUPPORTED_PLATFORM',
+    });
+    expect(linuxFixture.guard.assertAllowed).not.toHaveBeenCalled();
+    expect(linuxFixture.openDirectory).not.toHaveBeenCalled();
   });
 });

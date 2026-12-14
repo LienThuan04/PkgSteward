@@ -67,6 +67,7 @@ describe('NodeRuntimeService', () => {
     });
     expect(overview.managers.every((m) => !m.detected)).toBe(true);
     expect(overview.activeNodeVersion).toBe(process.versions.node);
+    expect(overview.shellNodeVersion).toBeNull();
   });
 
   it('caches manager probes for 30s TTL and bypasses cache on refresh=true', async () => {
@@ -148,6 +149,14 @@ describe('NodeRuntimeService', () => {
           timedOut: false,
         });
       }
+      if (file === 'node') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: 'v22.18.0\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
       return Promise.resolve({
         exitCode: 1,
         stdout: '',
@@ -180,7 +189,7 @@ describe('NodeRuntimeService', () => {
     );
 
     const first = await service.getOverview(false);
-    expect(probeRunner).toHaveBeenCalledTimes(3);
+    expect(probeRunner).toHaveBeenCalledTimes(4);
     expect(checkMany).toHaveBeenCalledTimes(1);
     expect(checkMany).toHaveBeenCalledWith([
       'D:\\Projects\\allowed-a',
@@ -189,17 +198,18 @@ describe('NodeRuntimeService', () => {
     expect(check).not.toHaveBeenCalled();
     expect(first.scanId).toBe('scan-1');
     expect(first.skippedDriftedCount).toBe(1);
+    expect(first.shellNodeVersion).toBe('22.18.0');
     expect(first.projects).toHaveLength(1);
     expect(first.projects[0]?.manifestState).toBe('ok');
     expect(first.counts.total).toBe(1);
     expect(first.installedVersions).toEqual(['24.19.0', '20.18.1']);
 
     await service.getOverview(false);
-    expect(probeRunner).toHaveBeenCalledTimes(3);
+    expect(probeRunner).toHaveBeenCalledTimes(4);
     expect(checkMany).toHaveBeenCalledTimes(2);
 
     await service.getOverview(true);
-    expect(probeRunner).toHaveBeenCalledTimes(6);
+    expect(probeRunner).toHaveBeenCalledTimes(8);
     expect(checkMany).toHaveBeenCalledTimes(3);
   });
 
@@ -222,14 +232,22 @@ describe('NodeRuntimeService', () => {
       }),
     } as unknown as PathGuardService;
 
-    const probeRunner: ProbeExecRunner = jest.fn(() =>
-      Promise.resolve({
+    const probeRunner: ProbeExecRunner = jest.fn((file) => {
+      if (file === 'node') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: 'v20.18.1\r\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
+      return Promise.resolve({
         exitCode: 1,
         stdout: '',
         failed: true,
         timedOut: false,
-      }),
-    );
+      });
+    });
 
     const readConfig: ProjectConfigReader = jest.fn(() =>
       Promise.resolve({
@@ -270,6 +288,7 @@ describe('NodeRuntimeService', () => {
     ).rejects.toThrow(ValidationException);
 
     const detail = await service.getProjectDetail('D:\\Projects\\valid');
+    expect(detail.shellNodeVersion).toBe('20.18.1');
     expect(detail.project.name).toBe('valid-app');
     expect(detail.project.manifestState).toBe('ok');
     expect(detail.project.requirements).toHaveLength(1);
@@ -354,14 +373,22 @@ describe('NodeRuntimeService', () => {
       assertAllowed: jest.fn(),
     } as unknown as PathGuardService;
 
-    const probeRunner: ProbeExecRunner = jest.fn(() =>
-      Promise.resolve({
+    const probeRunner: ProbeExecRunner = jest.fn((file) => {
+      if (file === 'node') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: 'v20.18.1\r\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
+      return Promise.resolve({
         exitCode: 1,
         stdout: '',
         failed: true,
         timedOut: false,
-      }),
-    );
+      });
+    });
 
     const readConfig: ProjectConfigReader = jest.fn((dir) => {
       if (dir.endsWith('missing-manifest')) {
@@ -436,14 +463,22 @@ describe('NodeRuntimeService', () => {
       }),
     } as unknown as PathGuardService;
 
-    const probeRunner: ProbeExecRunner = jest.fn(() =>
-      Promise.resolve({
+    const probeRunner: ProbeExecRunner = jest.fn((file) => {
+      if (file === 'node') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: 'v20.18.1\r\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
+      return Promise.resolve({
         exitCode: 1,
         stdout: '',
         failed: true,
         timedOut: false,
-      }),
-    );
+      });
+    });
 
     const readConfig: ProjectConfigReader = jest.fn(() =>
       Promise.resolve({

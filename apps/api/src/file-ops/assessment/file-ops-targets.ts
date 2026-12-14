@@ -24,9 +24,20 @@ export const BUILD_CACHE_DIR_NAMES = [
   '.angular',
   'coverage',
   '.nyc_output',
+  '.vite',
+  '.cache',
+  '.astro',
+  '.output',
+  '.nx',
+  '.swc',
+  '.webpack',
 ] as const;
 
 export type BuildCacheDirName = (typeof BUILD_CACHE_DIR_NAMES)[number];
+
+export const BUILD_OUTPUT_DIR_NAMES = ['dist', 'build', 'out'] as const;
+
+export type BuildOutputDirName = (typeof BUILD_OUTPUT_DIR_NAMES)[number];
 
 export const methodForKind = methodForDeleteKind;
 
@@ -37,6 +48,17 @@ export function matchBuildCacheName(
   const comparableName = platform === 'win32' ? name.toLowerCase() : name;
   return (
     BUILD_CACHE_DIR_NAMES.find((candidate) => candidate === comparableName) ??
+    null
+  );
+}
+
+export function matchBuildOutputName(
+  name: string,
+  platform: PathPlatform,
+): BuildOutputDirName | null {
+  const comparableName = platform === 'win32' ? name.toLowerCase() : name;
+  return (
+    BUILD_OUTPUT_DIR_NAMES.find((candidate) => candidate === comparableName) ??
     null
   );
 }
@@ -189,6 +211,13 @@ export async function classifyTargets(
         nestedProjectsOf(key).length === 0
       ) {
         kind = 'build_cache';
+      } else if (
+        stats.isDirectory() &&
+        api.dirname(key) === owner.key &&
+        matchBuildOutputName(api.basename(targetPath), platform) &&
+        nestedProjectsOf(key).length === 0
+      ) {
+        kind = 'build_output';
       } else {
         kind = 'project_content';
       }

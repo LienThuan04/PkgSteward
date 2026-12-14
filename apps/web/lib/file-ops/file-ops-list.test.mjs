@@ -296,3 +296,18 @@ test("formatRelativeDays computes non-negative day deltas deterministically", ()
   assert.equal(formatRelativeDays(null, now), null)
   assert.equal(formatRelativeDays("not-a-date", now), null)
 })
+
+test("computeCleanupMetrics tracks build_output breakdown alongside standard cleanup kinds", () => {
+  const targets = [
+    target("D:\\TEST\\app\\node_modules", { kind: "node_modules", size: size({ reclaimableBytes: 100 }) }),
+    target("D:\\TEST\\app\\.vite", { kind: "build_cache", size: size({ reclaimableBytes: 40 }) }),
+    target("D:\\TEST\\app\\dist", { kind: "build_output", method: "recycle", size: size({ reclaimableBytes: 60 }) }),
+  ]
+  const metrics = computeCleanupMetrics(targets, new Set(["D:\\TEST\\app\\dist"]))
+  assert.deepEqual(metrics.byKind.build_output, { count: 1, bytes: 60 })
+  assert.deepEqual(metrics.byKind.build_cache, { count: 1, bytes: 40 })
+  assert.deepEqual(metrics.byKind.node_modules, { count: 1, bytes: 100 })
+  assert.equal(metrics.selected.count, 1)
+  assert.equal(metrics.selected.recycleBytes, 60)
+  assert.equal(metrics.selected.reclaimableBytes, 0)
+})

@@ -89,3 +89,25 @@ test("cleanup discovery supports lockfile filter, selectedOnly, sort direction, 
   assert.equal(legacyDecoded.selectedOnly, false)
   assert.equal(legacyDecoded.viewMode, "list")
 })
+
+test("cleanup discovery and results support build_output kind filter", () => {
+  const outputTarget = {
+    path: "TEST/app/dist",
+    owner: { name: "app", path: "TEST/app" },
+    kind: "build_output",
+    valid: true,
+    hasLockfile: true,
+    risk: { level: "medium" },
+    size: { reclaimableBytes: 256 },
+    lastActivityAt: null,
+  }
+  assert.deepEqual(
+    selectCleanupTargets([outputTarget], { ...CLEANUP_DISCOVERY, kinds: ["build_output"] }, "en"),
+    [outputTarget],
+  )
+  const results = [{ path: "TEST/app/dist", status: "success", kind: "build_output" }]
+  assert.deepEqual(
+    selectResults(results, { ...RESULT_DISCOVERY, kinds: ["build_output"] }, "en"),
+    results,
+  )
+})

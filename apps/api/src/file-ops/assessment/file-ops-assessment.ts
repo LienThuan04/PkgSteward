@@ -77,19 +77,21 @@ export async function assessTargets(
     'trackedCheck' | 'frameworkVerified'
   >;
   const cacheFacts = new Map<string, CacheFacts>();
-  const caches = valid.filter((target) => target.kind === 'build_cache');
+  const caches = valid.filter(
+    (target) => target.kind === 'build_cache' || target.kind === 'build_output',
+  );
 
   if (cleanupFacts !== undefined) {
     const comparableFacts = new Map(
       [...cleanupFacts].map(([path, facts]) => [key(path), facts]),
     );
     for (const target of caches) {
-      // A missing discovery fact must not turn an unchecked cache into low risk.
+      // A missing discovery fact must not turn an unchecked target into low risk.
       cacheFacts.set(
         key(target.path),
         comparableFacts.get(key(target.path)) ?? {
           trackedCheck: 'unknown',
-          frameworkVerified: false,
+          frameworkVerified: target.kind === 'build_cache' ? false : null,
         },
       );
     }
@@ -135,28 +137,44 @@ export async function assessTargets(
           unknownMarkers.add(key(target.path));
         }
       }
-      const remaining = group.filter((target) => target.kind === 'build_cache');
-      if (remaining.length === 0) continue;
-      const names = remaining
-        .map((target) =>
-          matchBuildCacheName(api.basename(target.path), platform),
-        )
-        .filter((name) => name !== null);
-      const frameworks = await verifyFrameworks(ownerPath, names, {
-        platform,
-        fs: fs.files,
-        signal,
-      });
-      signal.throwIfAborted();
-      for (const target of remaining) {
-        const name = matchBuildCacheName(api.basename(target.path), platform);
+      const remainingCaches = group.filter(
+        (target) => target.kind === 'build_cache',
+      );
+      const remainingOutputs = group.filter(
+        (target) => target.kind === 'build_output',
+      );
+      if (remainingCaches.length > 0) {
+        const names = remainingCaches
+          .map((target) =>
+            matchBuildCacheName(api.basename(target.path), platform),
+          )
+          .filter((name) => name !== null);
+        const frameworks = await verifyFrameworks(ownerPath, names, {
+          platform,
+          fs: fs.files,
+          signal,
+        });
+        signal.throwIfAborted();
+        for (const target of remainingCaches) {
+          const name = matchBuildCacheName(api.basename(target.path), platform);
+          cacheFacts.set(key(target.path), {
+            trackedCheck: unknownMarkers.has(key(target.path))
+              ? 'unknown'
+              : tracked.state === 'ok'
+                ? 'clean'
+                : tracked.state,
+            frameworkVerified: name !== null && frameworks.get(name) === true,
+          });
+        }
+      }
+      for (const target of remainingOutputs) {
         cacheFacts.set(key(target.path), {
           trackedCheck: unknownMarkers.has(key(target.path))
             ? 'unknown'
             : tracked.state === 'ok'
               ? 'clean'
               : tracked.state,
-          frameworkVerified: name !== null && frameworks.get(name) === true,
+          frameworkVerified: null,
         });
       }
     }
@@ -250,7 +268,7 @@ export async function assessTargets(
     const orphan = target.kind === 'orphan_node_modules';
     const root = orphan ? api.dirname(target.path) : target.owner!.path;
     const cache =
-      target.kind === 'build_cache'
+      target.kind === 'build_cache' || target.kind === 'build_output'
         ? cacheFacts.get(key(target.path))
         : undefined;
     const risk = assessTargetRisk(

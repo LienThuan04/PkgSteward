@@ -8,6 +8,7 @@ export type DeleteTargetKind =
   | 'node_modules'
   | 'orphan_node_modules'
   | 'build_cache'
+  | 'build_output'
   | 'project_content';
 
 export type DeleteTargetMethod = 'recycle' | 'permanent';
@@ -35,6 +36,7 @@ export function methodForDeleteKind(
   switch (kind) {
     case 'project':
     case 'project_content':
+    case 'build_output':
       return 'recycle';
     case 'node_modules':
     case 'orphan_node_modules':

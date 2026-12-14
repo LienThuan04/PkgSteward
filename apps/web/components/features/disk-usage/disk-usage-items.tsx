@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useId, useMemo, useState } from "react"
+import { useId, useMemo, useRef, useState } from "react"
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
@@ -11,15 +11,18 @@ import {
 } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { DiscoveryControls, DiscoveryEmpty, DiscoveryFilter, DiscoverySort } from "@/components/shared/list-discovery"
+import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useViewState } from "@/hooks/use-navigation-continuity"
-import type { DiskUsageJob, DiskUsageRow } from "@/lib/api/types"
+import type { DiskUsageJob, DiskUsageRow, ScannedProject } from "@/lib/api/types"
 import {
   defaultDiskSortDirection,
   DISK_DISCOVERY,
@@ -30,7 +33,7 @@ import {
   type DiskSort,
   type DiskSortDirection,
 } from "@/lib/disk-usage/discovery"
-import { diskSizeKind } from "@/lib/disk-usage/disk-usage-list"
+import { diskCleanupHref, diskSizeKind, findOwningScannedProject } from "@/lib/disk-usage/disk-usage-list"
 import { diskRowBarWidthPercent, diskRowSharePercent } from "@/lib/disk-usage/disk-usage-metrics"
 import { fileManagerHref } from "@/lib/file-ops/file-ops-list"
 import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation-targets"
@@ -109,14 +112,14 @@ function DiskRowName({
   resultsId,
   canExpand,
   filesHref,
-  showCleanupLink,
+  cleanupHref,
 }: {
   row: DiskUsageRow
   onExpand(row: DiskUsageRow): void
   resultsId: string
   canExpand: boolean
   filesHref: string | null
-  showCleanupLink: boolean
+  cleanupHref: string | null
 }) {
   const t = useTranslations("diskUsage")
   const tDisabled = useTranslations("disabledReasons")
@@ -130,41 +133,41 @@ function DiskRowName({
           {t("aliases", { names: row.aliases.join(", ") })}
         </p>
       ) : null}
-      {expandable || filesHref || showCleanupLink ? (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {expandable ? (
-            <DisabledTooltip reason={!canExpand ? tDisabled("diskRunning") : null}>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                disabled={!canExpand}
-                aria-label={t("actions.expandName", { name: row.name })}
-                aria-controls={resultsId}
-                onClick={() => onExpand(row)}
-              >
-                {t("actions.expand")}
-              </Button>
-            </DisabledTooltip>
-          ) : null}
-          {filesHref ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link href={filesHref} prefetch={false}>
-                <FolderOpenIcon aria-hidden="true" />
-                {t("actions.openFiles")}
-              </Link>
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        {expandable ? (
+          <DisabledTooltip reason={!canExpand ? tDisabled("diskRunning") : null}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={!canExpand}
+              aria-label={t("actions.expandName", { name: row.name })}
+              aria-controls={resultsId}
+              onClick={() => onExpand(row)}
+            >
+              {t("actions.expand")}
             </Button>
-          ) : null}
-          {showCleanupLink ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/cleanup" prefetch={false}>
-                <SparklesIcon aria-hidden="true" />
-                {t("actions.openCleanup")}
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+          </DisabledTooltip>
+        ) : null}
+        {filesHref ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link href={filesHref} prefetch={false}>
+              <FolderOpenIcon aria-hidden="true" />
+              {t("actions.openFiles")}
+            </Link>
+          </Button>
+        ) : null}
+        {cleanupHref ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link href={cleanupHref} prefetch={false}>
+              <SparklesIcon aria-hidden="true" />
+              {t("actions.openCleanup")}
+            </Link>
+          </Button>
+        ) : null}
+        <CopyPathButton path={row.path} />
+        {row.kind === "directory" ? <OpenInExplorerButton path={row.path} /> : null}
+      </div>
     </div>
   )
 }
@@ -223,14 +226,14 @@ export function DiskUsageItems({
   resultsId,
   onExpand,
   interaction,
-  scannedProjectPaths,
+  scannedProjects = [],
   returnTo,
 }: {
   job: DiskUsageJob
   resultsId: string
   onExpand(row: DiskUsageRow): void
   interaction: "busy" | "ready"
-  scannedProjectPaths?: ReadonlySet<string>
+  scannedProjects?: readonly ScannedProject[]
   returnTo?: string
 }) {
   const t = useTranslations("diskUsage")
@@ -238,6 +241,7 @@ export function DiskUsageItems({
   const format = useFormatter()
   const d = useTranslations("listDiscovery")
   const minId = useId()
+  const listAnchorRef = useRef<HTMLDivElement>(null)
   const [view, setView, reset] = useViewState(
     makeViewStateKey("disk-usage-items", JSON.stringify([job.path, job.view])),
     diskDiscoveryCodec,
@@ -245,6 +249,24 @@ export function DiskUsageItems({
   )
   const [sortAnnouncement, setSortAnnouncement] = useState("")
   const rows = useMemo(() => selectDiskRows(job.children, view, locale), [job.children, view, locale])
+  const paginationResetKey = useMemo(
+    () =>
+      JSON.stringify([
+        job.path,
+        job.view,
+        view.query,
+        view.kinds,
+        view.states,
+        view.minSize,
+        view.sort,
+        view.sortDir,
+      ]),
+    [job.path, job.view, view],
+  )
+  const pagination = useListPagination(rows, {
+    resetKey: paginationResetKey,
+    scrollTargetRef: listAnchorRef,
+  })
   const maxRowBytes = useMemo(() => {
     let max = 0
     for (const row of job.children) {
@@ -272,12 +294,15 @@ export function DiskUsageItems({
   }
 
   function rowLinks(row: DiskUsageRow) {
-    const isScannedProject = row.kind === "directory" && scannedProjectPaths?.has(row.path.toLowerCase()) === true
-    const filesHref = isScannedProject
-      ? appendReturnContext(fileManagerHref(row.path), { returnTo })
+    const owner =
+      row.kind === "directory"
+        ? findOwningScannedProject(row.path, scannedProjects)
+        : null
+    const filesHref = owner
+      ? appendReturnContext(fileManagerHref(owner.path), { returnTo })
       : null
-    const showCleanupLink = row.kind === "directory" && row.name.toLowerCase() === "node_modules"
-    return { filesHref, showCleanupLink }
+    const cleanupHref = diskCleanupHref(row, owner?.path ?? null)
+    return { filesHref, cleanupHref }
   }
 
   return (
@@ -346,7 +371,7 @@ export function DiskUsageItems({
         : null}
 
       {rows.length > 0 ? (
-        <>
+        <div ref={listAnchorRef} className="space-y-4">
           <div className="hidden min-w-0 rounded-md border border-border bg-card text-card-foreground lg:block">
             <Table className="table-fixed">
               <TableCaption className="sr-only">{t("listLabel")}</TableCaption>
@@ -360,8 +385,8 @@ export function DiskUsageItems({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((row) => {
-                  const { filesHref, showCleanupLink } = rowLinks(row)
+                {pagination.items.map((row) => {
+                  const { filesHref, cleanupHref } = rowLinks(row)
                   return (
                     <TableRow key={row.path}>
                       <TableCell className="align-top whitespace-normal">
@@ -371,7 +396,7 @@ export function DiskUsageItems({
                           resultsId={resultsId}
                           canExpand={canExpand}
                           filesHref={filesHref}
-                          showCleanupLink={showCleanupLink}
+                          cleanupHref={cleanupHref}
                         />
                       </TableCell>
                       <TableCell className="align-top font-mono text-caption text-muted-foreground whitespace-normal [overflow-wrap:anywhere]">
@@ -394,8 +419,8 @@ export function DiskUsageItems({
           </div>
 
           <ul className="grid min-w-0 gap-3 lg:hidden" aria-label={t("listLabel")}>
-            {rows.map((row) => {
-              const { filesHref, showCleanupLink } = rowLinks(row)
+            {pagination.items.map((row) => {
+              const { filesHref, cleanupHref } = rowLinks(row)
               return (
                 <li key={row.path} className="min-w-0">
                   <Card className="border border-border">
@@ -407,7 +432,7 @@ export function DiskUsageItems({
                           resultsId={resultsId}
                           canExpand={canExpand}
                           filesHref={filesHref}
-                          showCleanupLink={showCleanupLink}
+                          cleanupHref={cleanupHref}
                         />
                       </CardTitle>
                       <p className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{row.path}</p>
@@ -435,7 +460,14 @@ export function DiskUsageItems({
               )
             })}
           </ul>
-        </>
+          <ListPagination
+            meta={pagination.meta}
+            pageSize={pagination.pageSize}
+            showPageSizeSelector={pagination.showPageSizeSelector}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
+        </div>
       ) : null}
     </div>
   )

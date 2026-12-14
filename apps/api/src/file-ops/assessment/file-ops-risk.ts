@@ -59,6 +59,7 @@ export function targetRiskCodes(
     codes.push('RECENTLY_ACTIVE');
   if (kind === 'build_cache' && facts.frameworkVerified !== true)
     codes.push('UNVERIFIED_CLEANUP_TARGET');
+  if (kind === 'build_output') codes.push('BUILD_OUTPUT_DIRECTORY');
   if (
     activity.incomplete ||
     (!orphan && git?.state === 'unknown') ||

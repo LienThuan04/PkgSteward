@@ -36,6 +36,11 @@ export const RISK_CATALOG: Readonly<
     level: 'medium',
     message: 'Large batch: 20 or more items, or 5 GB or more',
   }),
+  BUILD_OUTPUT_DIRECTORY: Object.freeze({
+    level: 'medium',
+    message:
+      'Compiled build output folder (dist/build/out); verify it can be regenerated before deleting',
+  }),
   UNVERIFIED_CLEANUP_TARGET: Object.freeze({
     level: 'medium',
     message:

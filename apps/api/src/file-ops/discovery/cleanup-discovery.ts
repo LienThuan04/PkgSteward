@@ -7,7 +7,9 @@ import {
 import { checkCacheGitMarker } from '@/file-ops/discovery/cache-git-marker';
 import {
   BUILD_CACHE_DIR_NAMES,
+  BUILD_OUTPUT_DIR_NAMES,
   matchBuildCacheName,
+  matchBuildOutputName,
   type BuildCacheDirName,
 } from '@/file-ops/assessment/file-ops-targets';
 import type {
@@ -29,6 +31,22 @@ export const FRAMEWORK_MARKERS: Readonly<
   '.angular': ['@angular/cli', '@angular/core'],
   coverage: ['jest', 'vitest', 'nyc', 'c8', '@vitest/coverage-*'],
   '.nyc_output': ['jest', 'vitest', 'nyc', 'c8', '@vitest/coverage-*'],
+  '.vite': ['vite', 'vitest'],
+  '.cache': [
+    'gatsby',
+    'parcel',
+    '@parcel/core',
+    'storybook',
+    'eslint',
+    'prettier',
+    'babel-loader',
+    'webpack',
+  ],
+  '.astro': ['astro'],
+  '.output': ['nuxt', 'nitropack', 'nitro'],
+  '.nx': ['nx', '@nx/workspace', '@nrwl/workspace'],
+  '.swc': ['@swc/core', '@swc/cli'],
+  '.webpack': ['webpack'],
 };
 
 export interface ICleanupCandidate {
@@ -84,7 +102,10 @@ export async function discoverCleanupCandidates(
     }
   };
 
-  for (const { project } of selectedProjects) {
+  const wantCaches = kinds.has('build_cache');
+  const wantOutputs = kinds.has('build_output');
+
+  for (const { project, key: projKey } of selectedProjects) {
     signal.throwIfAborted();
     if (
       kinds.has('node_modules') &&
@@ -98,7 +119,7 @@ export async function discoverCleanupCandidates(
         trackedCheck: null,
       });
     }
-    if (!kinds.has('build_cache')) continue;
+    if (!wantCaches && !wantOutputs) continue;
     let entries: IFileOpsDirent[];
     try {
       entries = await fs.readdir(project.path);
@@ -107,66 +128,114 @@ export async function discoverCleanupCandidates(
       signal.throwIfAborted();
       continue;
     }
-    // Retain the name on disk (including casing), but sort by the approved policy.
-    const cacheEntries = entries
-      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
-      .map((entry) => ({
-        name: entry.name,
-        cacheName: matchBuildCacheName(entry.name, platform),
-      }));
-    const ordered = BUILD_CACHE_DIR_NAMES.flatMap((name) =>
-      cacheEntries
-        .filter((entry) => entry.cacheName === name)
-        .map((entry) => ({ name: entry.name, cacheName: name })),
+    const dirEntries = entries.filter(
+      (entry) => entry.isDirectory() && !entry.isSymbolicLink(),
     );
-    if (ordered.length === 0) continue;
+    // Retain the name on disk (including casing), sorted by approved policy order.
+    const orderedCaches = wantCaches
+      ? BUILD_CACHE_DIR_NAMES.flatMap((name) =>
+          dirEntries
+            .filter(
+              (entry) => matchBuildCacheName(entry.name, platform) === name,
+            )
+            .map((entry) => ({ name: entry.name, cacheName: name })),
+        )
+      : [];
+    const hasNestedProject = (dirName: string): boolean => {
+      const dirKey = toComparable(api.join(project.path, dirName), platform);
+      return projects.some(
+        (entry) =>
+          entry.key !== projKey && isSameOrInside(entry.key, dirKey, platform),
+      );
+    };
+    const orderedOutputs = wantOutputs
+      ? BUILD_OUTPUT_DIR_NAMES.flatMap((name) =>
+          dirEntries
+            .filter(
+              (entry) =>
+                matchBuildOutputName(entry.name, platform) === name &&
+                !hasNestedProject(entry.name),
+            )
+            .map((entry) => ({ name: entry.name })),
+        )
+      : [];
+    const trackedLookupNames = [
+      ...orderedCaches.map((entry) => entry.name),
+      ...orderedOutputs.map((entry) => entry.name),
+    ];
+    if (trackedLookupNames.length === 0) continue;
     const tracked = await git.trackedNames(
       project.path,
-      ordered.map((entry) => entry.name),
+      trackedLookupNames,
       signal,
     );
     signal.throwIfAborted();
-    const excludedNames = new Set(
-      tracked.state === 'ok' ? tracked.tracked : [],
+    const excludedKeys = new Set(
+      tracked.state === 'ok'
+        ? tracked.tracked.map((name) => toComparable(name, platform))
+        : [],
     );
-    const remaining: Array<
-      (typeof ordered)[number] & {
-        trackedCheck: ICleanupCandidate['trackedCheck'];
-      }
-    > = [];
-    for (const entry of ordered) {
-      if (excludedNames.has(entry.name)) continue;
-      const marker = await checkCacheGitMarker(
-        api.join(project.path, entry.name),
-        deps,
-      );
-      signal.throwIfAborted();
-      if (marker === 'present') continue;
-      remaining.push({
-        ...entry,
-        trackedCheck:
-          marker === 'unknown'
-            ? 'unknown'
-            : tracked.state === 'ok'
-              ? 'clean'
-              : tracked.state,
-      });
-    }
-    if (remaining.length === 0) continue;
 
-    const frameworks = await verifyFrameworks(
-      project.path,
-      remaining.map((entry) => entry.cacheName),
-      deps,
-    );
-    for (const entry of remaining) {
-      candidates.push({
-        path: api.join(project.path, entry.name),
-        kind: 'build_cache',
-        ownerPath: project.path,
-        frameworkVerified: frameworks.get(entry.cacheName)!,
-        trackedCheck: entry.trackedCheck,
-      });
+    if (orderedCaches.length > 0) {
+      const remainingCaches: Array<
+        (typeof orderedCaches)[number] & {
+          trackedCheck: ICleanupCandidate['trackedCheck'];
+        }
+      > = [];
+      for (const entry of orderedCaches) {
+        if (excludedKeys.has(toComparable(entry.name, platform))) continue;
+        const marker = await checkCacheGitMarker(
+          api.join(project.path, entry.name),
+          deps,
+        );
+        signal.throwIfAborted();
+        if (marker === 'present') continue;
+        remainingCaches.push({
+          ...entry,
+          trackedCheck:
+            marker === 'unknown'
+              ? 'unknown'
+              : tracked.state === 'ok'
+                ? 'clean'
+                : tracked.state,
+        });
+      }
+      if (remainingCaches.length > 0) {
+        const frameworks = await verifyFrameworks(
+          project.path,
+          remainingCaches.map((entry) => entry.cacheName),
+          deps,
+        );
+        for (const entry of remainingCaches) {
+          candidates.push({
+            path: api.join(project.path, entry.name),
+            kind: 'build_cache',
+            ownerPath: project.path,
+            frameworkVerified: frameworks.get(entry.cacheName)!,
+            trackedCheck: entry.trackedCheck,
+          });
+        }
+      }
+    }
+
+    // Opt-in build_output is only emitted when git explicitly confirms the folder is untracked.
+    if (orderedOutputs.length > 0 && tracked.state === 'ok') {
+      for (const entry of orderedOutputs) {
+        if (excludedKeys.has(toComparable(entry.name, platform))) continue;
+        const marker = await checkCacheGitMarker(
+          api.join(project.path, entry.name),
+          deps,
+        );
+        signal.throwIfAborted();
+        if (marker !== 'absent') continue;
+        candidates.push({
+          path: api.join(project.path, entry.name),
+          kind: 'build_output',
+          ownerPath: project.path,
+          frameworkVerified: null,
+          trackedCheck: 'clean',
+        });
+      }
     }
   }
 

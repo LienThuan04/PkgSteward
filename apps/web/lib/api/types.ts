@@ -158,6 +158,7 @@ export type RiskCode =
   | "UNVERIFIED_CLEANUP_TARGET"
   | "RISK_CHECK_INCOMPLETE"
   | "DELETE_PROJECT_CONTENT"
+  | "BUILD_OUTPUT_DIRECTORY"
 
 export interface RiskReason {
   code: RiskCode
@@ -170,8 +171,23 @@ export interface Risk {
   reasons: RiskReason[]
 }
 
-export type FileOpsKind = "project" | "node_modules" | "orphan_node_modules" | "build_cache" | "project_content"
-export type CleanupKind = "node_modules" | "orphan_node_modules" | "build_cache"
+export type FileOpsKind =
+  | "project"
+  | "node_modules"
+  | "orphan_node_modules"
+  | "build_cache"
+  | "build_output"
+  | "project_content"
+export type CleanupKind =
+  | "node_modules"
+  | "orphan_node_modules"
+  | "build_cache"
+  | "build_output"
+
+export interface OpenInExplorerResult {
+  opened: boolean
+  path: string
+}
 export type FileOpsMethod = "permanent" | "recycle"
 export type FileOpsPreviewStatus = "running" | "completed" | "cancelled" | "failed"
 export type FileOpsOperationStatus = "running" | "stopping" | "completed" | "cancelled" | "failed"

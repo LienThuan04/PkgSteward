@@ -22,6 +22,7 @@ const CLEANUP_KINDS: readonly CleanupKind[] = [
   'node_modules',
   'orphan_node_modules',
   'build_cache',
+  'build_output',
 ];
 
 // Không dùng IsOptional: nó bỏ qua cả null; chỉ field không gửi mới lấy mặc định.

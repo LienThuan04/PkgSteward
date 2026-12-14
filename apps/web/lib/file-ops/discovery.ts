@@ -9,7 +9,7 @@ import {
 } from "./file-ops-list.ts"
 
 export const TREE_KINDS = ["directory", "file", "link", "other"] as const
-export const TARGET_KINDS = ["project", "node_modules", "orphan_node_modules", "build_cache", "project_content", "unknown"] as const
+export const TARGET_KINDS = ["project", "node_modules", "orphan_node_modules", "build_cache", "build_output", "project_content", "unknown"] as const
 export const TARGET_VALIDITIES = ["valid", "invalid"] as const
 export const TARGET_RISKS = ["low", "medium", "high"] as const
 export const TARGET_LOCKFILES = ["with", "without"] as const

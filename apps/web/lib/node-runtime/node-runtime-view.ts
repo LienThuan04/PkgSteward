@@ -105,3 +105,17 @@ export function pickPrimaryCommand(
   }
   return commands[0] ?? null
 }
+
+const SAFE_NODE_VERSION_RE = /^[0-9]+(?:\.[0-9]+(?:\.[0-9]+)?)?$/
+
+export function managerSwitchCommand(
+  managerId: NodeManagerId,
+  version: string,
+): string | null {
+  const clean = version.trim().replace(/^v/i, "")
+  if (!SAFE_NODE_VERSION_RE.test(clean)) return null
+  if (managerId === "nvm-windows") return `nvm use ${clean}`
+  if (managerId === "fnm") return `fnm use ${clean}`
+  if (managerId === "volta") return `volta pin node@${clean}`
+  return null
+}

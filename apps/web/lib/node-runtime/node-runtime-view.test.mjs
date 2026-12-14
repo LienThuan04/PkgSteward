@@ -6,6 +6,7 @@ import { makeViewStateKey } from "../ui/navigation-targets.ts"
 import {
   countNodeProjectsByStatus,
   filterAndSortNodeProjects,
+  managerSwitchCommand,
   NODE_RUNTIME_DISCOVERY,
   nodeRuntimeDiscoveryCodec,
   pickPrimaryCommand,
@@ -219,4 +220,16 @@ test("pickPrimaryCommand prioritizes nvm-windows -> fnm -> volta and returns nul
   const picked = pickPrimaryCommand(sampleProjects[2].commands)
   assert.equal(picked?.managerId, "nvm-windows")
   assert.equal(picked?.switchCommand, "nvm use 20.18.1")
+})
+
+test("managerSwitchCommand validates numeric semver tokens and rejects shell-injection or symbolic aliases", () => {
+  assert.equal(managerSwitchCommand("nvm-windows", "20.18.1"), "nvm use 20.18.1")
+  assert.equal(managerSwitchCommand("fnm", "v22"), "fnm use 22")
+  assert.equal(managerSwitchCommand("volta", " 22.14 "), "volta pin node@22.14")
+
+  for (const bad of ["20; rm -rf /", "lts/*", "", "  ", "20.1.2-rc1", "20.1.2 && whoami"]) {
+    assert.equal(managerSwitchCommand("nvm-windows", bad), null)
+    assert.equal(managerSwitchCommand("fnm", bad), null)
+    assert.equal(managerSwitchCommand("volta", bad), null)
+  }
 })

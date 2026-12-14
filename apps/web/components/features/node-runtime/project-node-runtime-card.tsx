@@ -151,11 +151,21 @@ function ProjectNodeRuntimeCardContent({ path }: { path: string }) {
               <dt className="text-caption text-muted-foreground">
                 {t("projectCard.activeNode")}
               </dt>
-              <dd className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="font-mono">
-                  <CpuIcon aria-hidden="true" />v{detail.activeNodeVersion}
-                </Badge>
-                <NodeRuntimeStatusBadge status={project.status} />
+              <dd className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="font-mono">
+                    <CpuIcon aria-hidden="true" />v{detail.activeNodeVersion}
+                  </Badge>
+                  <NodeRuntimeStatusBadge status={project.status} />
+                </div>
+                {detail.shellNodeVersion && detail.shellNodeVersion !== detail.activeNodeVersion ? (
+                  <p className="text-caption text-muted-foreground">
+                    {t("machine.shellMismatchBody", {
+                      apiVersion: detail.activeNodeVersion,
+                      shellVersion: detail.shellNodeVersion,
+                    })}
+                  </p>
+                ) : null}
               </dd>
             </div>
 
@@ -235,6 +245,14 @@ function ProjectNodeRuntimeCardContent({ path }: { path: string }) {
                 </p>
               )}
             </div>
+          ) : project.status === "unknown" ? (
+            <p className="rounded-md border border-border bg-muted/40 px-3.5 py-2.5 text-caption text-muted-foreground">
+              {project.effectiveRequirement?.symbolicHint
+                ? t("project.symbolicAliasGuidance", {
+                    alias: project.effectiveRequirement.symbolicHint,
+                  })
+                : t("project.symbolicHint")}
+            </p>
           ) : null}
         </div>
       ) : null}

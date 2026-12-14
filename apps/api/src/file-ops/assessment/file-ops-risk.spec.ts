@@ -35,6 +35,7 @@ const kinds: FileOpsKind[] = [
   'node_modules',
   'orphan_node_modules',
   'build_cache',
+  'build_output',
   'project',
   'project_content',
 ];
@@ -45,6 +46,7 @@ describe('targetRiskCodes', () => {
     ['node_modules', []],
     ['orphan_node_modules', ['ORPHAN_NODE_MODULES']],
     ['build_cache', []],
+    ['build_output', ['BUILD_OUTPUT_DIRECTORY']],
     ['project', ['DELETE_WHOLE_PROJECT']],
     ['project_content', ['DELETE_PROJECT_CONTENT']],
   ])('adds only the inherent codes for %s', (kind, expected) => {
@@ -262,6 +264,7 @@ describe('selection risk and confirmation', () => {
     'node_modules',
     'orphan_node_modules',
     'build_cache',
+    'build_output',
   ])('counts a single high-risk %s', (kind) => {
     expect(
       selectionConfirmText(

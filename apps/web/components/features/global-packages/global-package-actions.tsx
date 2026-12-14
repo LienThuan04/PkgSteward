@@ -7,7 +7,7 @@ import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { GlobalVersionPicker } from "@/components/features/global-packages/global-version-picker"
 import { GlobalActionLabel } from "@/components/features/global-packages/global-package-job"
 import { globalActionPending } from "@/lib/global-packages/global-session"
 import { globalActionDisabledReason } from "@/lib/ui/disabled-reasons"
@@ -44,8 +44,6 @@ export function GlobalPackageActions({ manager, pkg, latestVersion = null, contr
     hasVersion: Boolean(selection.targetVersion?.trim()),
   })
   const previewDisabledReason = previewReasonKey ? tDisabled(previewReasonKey) : null
-  const tagEntries = options ? Object.entries(options.tags) : []
-  const versionEntries = options ? options.versions : []
 
   return <div className="min-w-0 space-y-3">
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -85,37 +83,18 @@ export function GlobalPackageActions({ manager, pkg, latestVersion = null, contr
       <p role="status" aria-live="polite" aria-atomic="true" className="text-body-sm">{loadingVersions ? t("loadingVersions") : options ? t("versionsReady") : t("versionsHint")}</p>
       {options ? <div className="min-w-0 space-y-2">
         <Label htmlFor={`${id}-versions`}>{t("availableVersions")}</Label>
-        <Select
+        <GlobalVersionPicker
+          key={`${manager}:${pkg.name}:${options.versions.length}`}
+          id={`${id}-versions`}
+          versions={options.versions}
+          tags={options.tags}
+          deprecatedVersions={options.deprecatedVersions}
           value={chosenOption}
+          currentVersion={pkg.version}
           disabled={blocked}
+          placeholder={t("chooseVersion")}
           onValueChange={value => controller.select({ ...change, targetVersion: value })}
-        >
-          <SelectTrigger id={`${id}-versions`} className="min-h-10 w-full min-w-0 bg-background font-mono text-body-sm">
-            <SelectValue placeholder={t("chooseVersion")} />
-          </SelectTrigger>
-          <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
-            {tagEntries.length ? (
-              <SelectGroup>
-                <SelectLabel>{t("tags")}</SelectLabel>
-                {tagEntries.map(([tag, version]) => (
-                  <SelectItem key={tag} value={tag} disabled={version === pkg.version}>
-                    {tag} → {version === pkg.version ? t("currentVersion", { version }) : version}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ) : null}
-            {versionEntries.length ? (
-              <SelectGroup>
-                <SelectLabel>{t("versions")}</SelectLabel>
-                {versionEntries.map(version => (
-                  <SelectItem key={version} value={version} disabled={version === pkg.version}>
-                    {version === pkg.version ? t("currentVersion", { version }) : version}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ) : null}
-          </SelectContent>
-        </Select>
+        />
       </div> : null}
       <Label htmlFor={`${id}-target`}>{t("targetVersion")}</Label>
       <Input id={`${id}-target`} value={selection.targetVersion ?? ""} autoComplete="off" spellCheck={false}

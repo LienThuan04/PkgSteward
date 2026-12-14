@@ -69,6 +69,7 @@
       "node_modules": "node_modules",
       "orphan_node_modules": "Orphan node_modules",
       "build_cache": "Build cache",
+      "build_output": "Build output",
       "project_content": "Project content",
       "running": "Running",
       "success": "Succeeded",
@@ -309,7 +310,27 @@
     "confirm": "Confirm",
     "loading": "Loading…",
     "back": "Back",
-    "retry": "Retry"
+    "retry": "Retry",
+    "pathActions": {
+      "copyPath": "Copy path",
+      "copyPathAria": "Copy path {path}",
+      "copied": "Copied",
+      "copiedToast": "Path copied to clipboard.",
+      "copyFailed": "Could not copy path. Please select and copy it manually.",
+      "openInExplorer": "Open folder",
+      "openInExplorerAria": "Open {path} in File Explorer",
+      "openingInExplorer": "Opening folder…",
+      "openedInExplorer": "Opened folder in File Explorer.",
+      "openInExplorerErrors": {
+        "FORBIDDEN": "This path is protected or outside allowed scan roots.",
+        "UNSUPPORTED_PLATFORM": "Opening File Explorer is only supported on Windows.",
+        "NOT_FOUND": "This folder no longer exists on disk.",
+        "EXPLORER_LAUNCH_FAILED": "Could not launch File Explorer for this folder.",
+        "VALIDATION_ERROR": "This path is not a readable directory.",
+        "BACKEND_UNAVAILABLE": "Could not reach the local backend service.",
+        "fallback": "Could not open this folder in File Explorer."
+      }
+    }
   },
   "navigationState": {
     "backToProjects": "Back to projects",
@@ -458,7 +479,13 @@
       "first": "Scan projects",
       "rescan": "Rescan",
       "cancel": "Cancel scan",
-      "retryPoll": "Retry progress check"
+      "retryPoll": "Retry progress check",
+      "refreshProject": "Refresh",
+      "refreshingProject": "Refreshing…",
+      "refreshProjectAria": "Refresh {name} from disk",
+      "projectRefreshed": "Refreshed {name} from disk.",
+      "projectRefreshRemoved": "{name} is no longer on disk and was removed from the list.",
+      "projectRefreshFailed": "Could not refresh {name} right now."
     },
     "progress": {
       "visitedDirs": "{count, plural, one {{formattedCount} folder visited} other {{formattedCount} folders visited}}",
@@ -750,6 +777,9 @@
         "description": "This project is not in the latest scan and may have just been deleted. Scan again to update."
       },
       "otherPreview": "This preview was started elsewhere and includes items outside this project. Check the paths before deleting.",
+      "refreshTree": "Refresh tree",
+      "refreshingTree": "Refreshing…",
+      "treeRefreshed": "File tree refreshed.",
       "loadFailed": {
         "title": "Could not load the project",
         "description": "The scan result could not be read from the backend. Check the backend, then reload the page."
@@ -763,13 +793,17 @@
       "invalid": "Choose at least one folder type. Days and size must be whole numbers, zero or more.",
       "sort": "Sort by",
       "sortSize": "Most space freed",
-      "sortAge": "Longest unused"
+      "sortAge": "Longest unused",
+      "buildOutputToggleTitle": "Include build output folders (dist, build, out) — opt-in",
+      "buildOutputToggleHint": "Off by default and excluded from built-in presets. Only git-untracked build output folders inside clean Git repos are scanned and always sent to Recycle Bin.",
+      "prefilledNotice": "Scope pre-filled from the previous screen. Review the filters below and click Find and measure when ready."
     },
     "kinds": {
       "project": "Whole project",
       "node_modules": "node_modules",
       "orphan_node_modules": "node_modules without a project",
       "build_cache": "Cache folder",
+      "build_output": "Build output (dist / build / out)",
       "project_content": "Project content"
     },
     "method": {
@@ -792,7 +826,8 @@
       "MACHINE_WIDE": "Changes something for the whole machine.",
       "UNVERIFIED_CLEANUP_TARGET": "The folder name matches a build cache, but the project does not use the matching tool.",
       "RISK_CHECK_INCOMPLETE": "Git or running processes could not be fully checked.",
-      "DELETE_PROJECT_CONTENT": "Deletes project source files or folders."
+      "DELETE_PROJECT_CONTENT": "Deletes project source files or folders.",
+      "BUILD_OUTPUT_DIRECTORY": "Compiled build output folder (dist, build, or out). Sent to Recycle Bin and limited to clean Git repos."
     },
     "actions": {
       "findAndMeasure": "Find and measure",
@@ -1354,10 +1389,10 @@
     "pageError": "Could not read global package data. Retrying only reads saved inventory and activity.",
     "retry": "Try again",
     "refresh": "Refresh inventory",
-    "refreshHint": "Refresh explicitly reads installed global packages. Opening this page does not run a package manager.",
+    "refreshHint": "Loads installed global packages automatically when opened; select Refresh inventory anytime to re-read.",
     "asOf": "Updated at {time}",
     "stale": "Inventory may be out of date",
-    "noInventory": "No inventory has been collected. Select Refresh inventory to read installed packages.",
+    "noInventory": "No inventory has been collected yet. Select Refresh inventory to read installed packages.",
     "noManagers": "No package manager was reported.",
     "unavailable": "This package manager is unavailable.",
     "empty": "No global packages are installed in this location.",
@@ -1399,6 +1434,19 @@
     "chooseVersion": "Choose a version or tag",
     "versions": "Versions",
     "tags": "Registry tags",
+    "versionPicker": {
+      "searchPlaceholder": "Filter versions or tags…",
+      "searchAria": "Filter available versions and tags",
+      "clearSearch": "Clear filter",
+      "showPrereleases": "Include prereleases ({formattedCount})",
+      "showingCount": "Showing {visible} of {total} matching versions",
+      "showMore": "Show {next} more ({remaining} remaining)",
+      "noMatches": "No matching versions or tags.",
+      "hiddenPrereleaseMatches": "{count, plural, one {# prerelease version matches this filter.} other {# prerelease versions match this filter.}}",
+      "enablePrereleases": "Show prereleases",
+      "deprecatedTag": "deprecated",
+      "closeList": "Close version list"
+    },
     "preview": "Review and apply…",
     "previewAgain": "Preview again",
     "previewAgainHint": "The previous preview was cleared. Check the reason, refresh status if needed, then request a new preview from the package row. Nothing is executed automatically.",
@@ -2433,7 +2481,9 @@
       "title": "Active Node.js & version managers",
       "checkedAt": "Checked at",
       "supported": "Supported runtime",
-      "unsupported": "Below supported minimum"
+      "unsupported": "Below supported minimum",
+      "shellMismatchTitle": "Shell node -v differs from the API runtime",
+      "shellMismatchBody": "The backend runs on Node v{apiVersion}, while your terminal PATH reports Node v{shellVersion}."
     },
     "managers": {
       "detected": "Detected",
@@ -2441,7 +2491,9 @@
       "activeLabel": "Active version:",
       "none": "None",
       "noVersions": "No Node versions installed through this manager yet.",
-      "unavailableHint": "This manager command was not found on the current PATH."
+      "unavailableHint": "This manager command was not found on the current PATH.",
+      "copyVersionAria": "Copy switch command {command}",
+      "copyVersionHint": "Click a version badge to copy its switch command."
     },
     "noScan": {
       "title": "No project scan available yet",
@@ -2476,7 +2528,8 @@
       "mismatchInstalled": "Active Node is {active}, while this project requires another version. Matching version {target} is already installed — copy a command below to switch manually:",
       "mismatchMissing": "Active Node is {active}, and this project suggests {target} which is not installed yet. Copy the install and switch commands below if needed:",
       "mismatchGeneric": "Active Node is {active}, which does not satisfy the project's declared Node requirement.",
-      "symbolicHint": "This project uses a symbolic alias that cannot be matched to an exact semver range."
+      "symbolicHint": "This project uses a symbolic alias that cannot be matched to an exact semver range.",
+      "symbolicAliasGuidance": "Symbolic alias \"{alias}\": run `nvm list available`, `fnm list-remote`, or `volta list` in your terminal to resolve an exact version."
     },
     "projectCard": {
       "title": "Project Node.js compatibility",
