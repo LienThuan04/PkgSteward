@@ -1308,6 +1308,11 @@
         "title": "Skeleton",
         "description": "Giữ chỗ cho nội dung đang tải, cùng hình dạng với nội dung thật."
       },
+      "kbd": {
+        "title": "Shortcuts (Kbd)",
+        "description": "Nhãn phím bấm ngữ nghĩa hiển thị tổ hợp phím trong Cài đặt, bảng tra cứu và gợi ý thao tác.",
+        "unbound": "Chưa gán"
+      },
       "empty": {
         "title": "Empty",
         "description": "Trạng thái trống nói rõ đây là gì, vì sao trống và làm gì tiếp.",
@@ -1879,11 +1884,15 @@
     "navCategoriesLabel": "Danh mục cài đặt",
     "advancedSectionHeading": "Nâng cao",
     "shortcutHint": "Phím tắt: Ctrl + , để mở hoặc đóng",
+    "shortcutToggleHint": "Đóng/mở nhanh:",
+    "shortcutDisabledHint": "Shortcuts đang tắt",
+    "shortcutUnboundHint": "Đóng/mở nhanh: Chưa gán",
     "restartRequiredGlobalBanner": "Một số cấu hình máy chủ đã lưu trong settings.json ({fields}) khác với cấu hình khởi động hiện tại. Hãy khởi động lại backend để áp dụng.",
     "apiUnavailableHint": "Hiện chưa kết nối được backend API để đọc/ghi mục cài đặt này. Hãy bật backend rồi bấm Tải lại.",
     "tabs": {
       "appearance": "Giao diện & Bố cục",
       "behavior": "Hành vi & Mặc định",
+      "shortcuts": "Shortcuts",
       "runtime": "Quét & Thực thi",
       "server": "Máy chủ & Đường dẫn",
       "endpoints": "Nguồn ngoài & Liên kết",
@@ -2141,7 +2150,7 @@
       "wallpaperRestoreFailed": "Không khôi phục được plugin hình nền mặc định.",
       "wallpaperMediaUrlLabel": "Địa chỉ URL ảnh / video HTTPS",
       "wallpaperMediaUrlPlaceholder": "https://images.example.com/wallpaper.jpg",
-      "wallpaperMediaUrlHint": "Trên Google Ảnh, hãy chuột phải vào ảnh xem trước rồi chọn \"Sao chép địa chỉ hình ảnh\" (Copy image address) để lấy đúng link ảnh trực tiếp.",
+      "wallpaperMediaUrlHint": "Khi lấy ảnh từ trình duyệt, hãy chuột phải vào ảnh rồi chọn \"Sao chép địa chỉ hình ảnh\" (Copy image address) để lấy đúng liên kết trực tiếp.",
       "wallpaperApplyUrlCta": "Áp dụng nền URL",
       "wallpaperUrlPreviewLabel": "Xem trước từ URL",
       "wallpaperUrlLoadError": "Không tải được ảnh xem trước từ URL này — hãy kiểm tra xem link có trỏ trực tiếp tới tệp ảnh hay bị máy chủ gốc chặn nhúng không.",
@@ -2153,7 +2162,7 @@
       "wallpaperPauseHiddenLabel": "Tạm dừng chuyển động nền khi ẩn cửa sổ",
       "wallpaperApplyTuningCta": "Áp dụng tinh chỉnh hình nền",
       "surfaceSectionTitle": "Độ trong suốt & Kính lỏng (Liquid Glass)",
-      "surfaceSectionDescription": "Chỉnh động độ trong suốt, độ mờ hậu cảnh, độ rực màu và viền phản chiếu kiểu Apple Liquid Glass cho các thẻ, thanh điều hướng và hộp thoại.",
+      "surfaceSectionDescription": "Chỉnh động độ trong suốt, độ mờ hậu cảnh, độ rực màu và viền phản chiếu kính lỏng cho các thẻ, thanh điều hướng và hộp thoại.",
       "surfaceStyles": {
         "solid": "Đặc chuẩn (Solid)",
         "frosted": "Kính mờ nhẹ",
@@ -2163,7 +2172,7 @@
       "surfaceStyleDescs": {
         "solid": "Bề mặt đặc truyền thống với độ tương phản tối đa.",
         "frosted": "Kính mờ cân bằng, dễ đọc trên mọi nền.",
-        "liquid-glass": "Hiệu ứng khúc xạ kính kiểu Apple với độ rực màu và viền sáng nổi bật.",
+        "liquid-glass": "Hiệu ứng khúc xạ kính lỏng với độ rực màu và viền sáng nổi bật.",
         "crystal": "Độ trong suốt sâu để nhìn rõ hình nền phía sau."
       },
       "surfacePresetSummary": "{opacity}% · {blur} px",
@@ -2176,7 +2185,7 @@
       "surfaceBlurLabel": "Độ mờ kính (Blur)",
       "surfaceSaturationLabel": "Độ rực màu hậu cảnh",
       "surfaceSpecularLabel": "Viền phản chiếu & ánh sáng kính lỏng",
-      "surfaceSpecularDesc": "Hiển thị đường viền phản quang sắc nét, ánh lướt chéo bề mặt và bóng chiều sâu kiểu Apple Liquid Glass.",
+      "surfaceSpecularDesc": "Hiển thị đường viền phản quang sắc nét, ánh lướt chéo bề mặt và bóng chiều sâu của kính lỏng.",
       "surfaceResetPresetCta": "Theo mặc định kiểu kính",
       "surfaceApplyTuningCta": "Áp dụng tinh chỉnh kính",
       "previewFloatingTitle": "Mẫu chữ nổi trực tiếp trên hình nền",
@@ -2434,6 +2443,7 @@
       "resetScopes": {
         "appearance": "Giao diện & Bố cục",
         "behavior": "Hành vi",
+        "shortcuts": "Shortcuts",
         "runtime": "Quét & Timeout",
         "server": "Máy chủ",
         "plugins": "Plugins",
@@ -2590,5 +2600,162 @@
     "retry": "Thử lại",
     "goHome": "Về danh sách dự án",
     "digest": "Mã tham chiếu lỗi: {digest}"
+  },
+  "shortcuts": {
+    "categories": {
+      "settingsView": "Cài đặt & Giao diện",
+      "navigation": "Điều hướng màn hình",
+      "pageActions": "Thao tác trên trang"
+    },
+    "filters": {
+      "all": "Tất cả",
+      "settingsView": "Cài đặt & Giao diện",
+      "navigation": "Điều hướng",
+      "pageActions": "Thao tác trang",
+      "custom": "Đã tùy chỉnh"
+    },
+    "sources": {
+      "default": "Mặc định",
+      "custom": "Tùy chỉnh",
+      "unbound": "Chưa gán"
+    },
+    "commands": {
+      "app_openSettings": {
+        "title": "Mở / đóng Cài đặt",
+        "description": "Đóng hoặc mở cửa sổ Cài đặt nổi ngay lập tức."
+      },
+      "app_openShortcutsSettings": {
+        "title": "Mở trình quản lý Shortcuts",
+        "description": "Nhảy thẳng vào tab Shortcuts trong Cài đặt."
+      },
+      "app_showShortcutsHelp": {
+        "title": "Xem bảng tra cứu Shortcuts",
+        "description": "Hiển thị danh sách toàn bộ shortcut đang hoạt động."
+      },
+      "view_toggleSidebar": {
+        "title": "Bật / thu gọn thanh điều hướng bên",
+        "description": "Thu gọn hoặc mở rộng thanh bên (hoặc chuyển từ thanh trên sang thanh bên)."
+      },
+      "view_toggleTheme": {
+        "title": "Chuyển chế độ Sáng / Tối",
+        "description": "Đổi nhanh giữa giao diện Sáng và Tối."
+      },
+      "view_toggleLocale": {
+        "title": "Đổi ngôn ngữ (VI / EN)",
+        "description": "Chuyển đổi nhanh giữa Tiếng Việt và Tiếng Anh."
+      },
+      "nav_projects": {
+        "title": "Đi tới Dự án",
+        "description": "Mở danh sách dự án đã quét trên máy."
+      },
+      "nav_diskUsage": {
+        "title": "Đi tới Dung lượng",
+        "description": "Mở trình phân tích dung lượng thư mục và node_modules."
+      },
+      "nav_cleanup": {
+        "title": "Đi tới Dọn dẹp",
+        "description": "Mở công cụ dọn dẹp node_modules và thư mục cache an toàn."
+      },
+      "nav_globalPackages": {
+        "title": "Đi tới Gói global",
+        "description": "Mở trình quản lý gói cài đặt toàn cục (npm / pnpm / Yarn)."
+      },
+      "nav_nodeRuntime": {
+        "title": "Đi tới Môi trường Node",
+        "description": "Mở trình kiểm tra phiên bản Node.js và trình quản lý phiên bản."
+      },
+      "nav_designSystem": {
+        "title": "Đi tới Design System",
+        "description": "Mở style guide các token và thành phần giao diện (chế độ dev)."
+      },
+      "page_focusSearch": {
+        "title": "Đưa con trỏ vào ô tìm kiếm",
+        "description": "Tập trung nhanh vào ô tìm kiếm của trang hoặc tab Cài đặt đang mở."
+      },
+      "page_refresh": {
+        "title": "Làm mới dữ liệu trang hiện tại",
+        "description": "Quét lại hoặc tải mới dữ liệu chỉ đọc trên màn hình hiện tại."
+      }
+    },
+    "actions": {
+      "edit": "Đổi shortcut",
+      "editAria": "Đổi shortcut cho {command}",
+      "unbind": "Gỡ shortcut",
+      "unbindAria": "Gỡ shortcut của {command}",
+      "resetDefault": "Đặt lại mặc định",
+      "resetOneAria": "Đặt lại mặc định cho {command}",
+      "resetAll": "Khôi phục tất cả mặc định"
+    },
+    "feedback": {
+      "sidebarEnabled": "Đã chuyển sang bố cục Thanh bên",
+      "themeSwitched": "Đã chuyển sang chế độ {mode}",
+      "localeSwitched": "Đã đổi ngôn ngữ sang {locale}",
+      "noSearchOnPage": "Trang hiện tại không có ô tìm kiếm",
+      "refreshed": "Đã làm mới"
+    },
+    "helpDialog": {
+      "title": "Bảng tra cứu Shortcuts",
+      "description": "Tổ hợp phím quen thuộc để điều hướng và thao tác nhanh trong PkgSteward. Bạn có thể tùy chỉnh hoặc gỡ bất kỳ shortcut nào.",
+      "disabledNotice": "Shortcuts hệ thống hiện đang tắt trong Cài đặt nên các tổ hợp bên dưới tạm thời không kích hoạt.",
+      "manageCta": "Quản lý Shortcuts"
+    },
+    "recorder": {
+      "title": "Ghi Shortcut",
+      "commandLabel": "Đang chỉnh shortcut cho lệnh: {command}",
+      "pressPrompt": "Nhấn tổ hợp phím bạn muốn gán…",
+      "hintKeys": "Enter để lưu · Backspace/Delete để xóa · Esc để hủy",
+      "defaultPrefix": "Mặc định:",
+      "overrideConflictCta": "Ghi đè (gỡ phím cũ)",
+      "conflictMessage": "Tổ hợp phím này đang được gán cho \"{existing}\". Bạn có thể chọn phím khác hoặc ghi đè.",
+      "saveCta": "Lưu shortcut",
+      "errors": {
+        "modifierRequired": "Hãy kết hợp thêm Ctrl, Alt hoặc tổ hợp phím có bổ trợ (chỉ Shift+? và / dùng trực tiếp được).",
+        "reserved": "Tổ hợp này thuộc phím hệ thống/trình duyệt ({category}) và không thể ghi đè để tránh xung đột.",
+        "invalid": "Tổ hợp phím chưa hợp lệ hoặc chưa hỗ trợ."
+      },
+      "reservedCategories": {
+        "browser-window": "Cửa sổ & tab trình duyệt",
+        "browser-navigation": "Điều hướng & tải lại trình duyệt",
+        "browser-devtools": "Công cụ lập trình DevTools",
+        "os-editing": "Sao chép / dán / hoàn tác hệ thống"
+      }
+    },
+    "manager": {
+      "overviewTitle": "Shortcuts",
+      "overviewDescription": "Bật, tùy chỉnh và kiểm tra xung đột tổ hợp phím theo thời gian thực. Mọi thay đổi lưu ngay vào settings.json.",
+      "enableLabel": "Bật Shortcuts toàn hệ thống",
+      "enableDescription": "Tự động bỏ qua khi đang gõ tiếng Việt (IME), đang nhập trong ô chữ hoặc khi có hộp thoại xác nhận nguy hiểm.",
+      "activeCount": "Đang gán {count}/{total} lệnh",
+      "customizedCount": "Đã tùy chỉnh {count}",
+      "openCheatsheetCta": "Xem bảng tra cứu",
+      "tableTitle": "Danh sách Shortcuts",
+      "tableDescription": "Tìm theo tên lệnh, mô tả hoặc bấm \"Ghi phím để lọc\" để tìm đúng lệnh đang dùng một tổ hợp phím.",
+      "searchLabel": "Tìm kiếm lệnh hoặc shortcut",
+      "searchPlaceholder": "Tìm lệnh, từ khóa hoặc tổ hợp (vd: Ctrl K, giao diện, quét…)",
+      "clearSearch": "Xóa từ khóa tìm shortcut",
+      "recordFilterAria": "Ghi tổ hợp phím để lọc danh sách",
+      "recordFilterCta": "Ghi phím để lọc",
+      "recordingFilter": "Đang nghe phím… (Esc để thoát)",
+      "filteringByKey": "Đang lọc theo tổ hợp:",
+      "clearKeyFilter": "Bỏ lọc phím",
+      "filterGroupLabel": "Lọc theo nhóm shortcut",
+      "emptyTitle": "Không tìm thấy shortcut phù hợp",
+      "emptyDescription": "Thử từ khóa khác hoặc bỏ bộ lọc nhóm / phím đang áp dụng.",
+      "clearAllFilters": "Xóa tất cả bộ lọc",
+      "savedSuccess": "Đã lưu shortcut mới.",
+      "unbindSuccess": "Đã gỡ gán shortcut.",
+      "resetOneSuccess": "Đã đưa shortcut về mặc định.",
+      "resetAllSuccess": "Đã khôi phục toàn bộ Shortcuts về mặc định.",
+      "columns": {
+        "command": "Lệnh",
+        "keybinding": "Shortcut",
+        "source": "Trạng thái",
+        "actions": "Thao tác"
+      }
+    },
+    "resetAllDialog": {
+      "title": "Khôi phục toàn bộ Shortcuts về mặc định?",
+      "description": "Thao tác này sẽ bật lại Shortcuts hệ thống và xóa mọi tổ hợp bạn đã tùy chỉnh hoặc gỡ bỏ."
+    }
   }
 }

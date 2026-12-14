@@ -848,4 +848,80 @@ describe('SettingsService', () => {
     });
     expect(afterReset.document.plugins.harnessDirectory).toBe(envHarnessDir);
   });
+
+  it('persists shortcuts via updatePreferences, replaces bindings cleanly, rejects invalid bindings, and resets scope "shortcuts"', async () => {
+    const f = createFixture();
+    const initial = await f.service.getSnapshot();
+    expect(initial.document.shortcuts).toEqual({ enabled: true, bindings: {} });
+
+    const step1 = await f.service.updatePreferences({
+      shortcuts: {
+        enabled: true,
+        bindings: {
+          'app.openSettings': 'Alt+O',
+          'view.toggleTheme': null,
+        },
+      },
+    });
+    expect(step1.document.shortcuts).toEqual({
+      enabled: true,
+      bindings: {
+        'app.openSettings': 'alt+o',
+        'view.toggleTheme': null,
+      },
+    });
+
+    // Toggling enabled alone preserves custom bindings
+    const step2 = await f.service.updatePreferences({
+      shortcuts: { enabled: false },
+    });
+    expect(step2.document.shortcuts).toEqual({
+      enabled: false,
+      bindings: {
+        'app.openSettings': 'alt+o',
+        'view.toggleTheme': null,
+      },
+    });
+
+    // Replacing bindings map removes old keys rather than shallow-merging stale keys back
+    const step3 = await f.service.updatePreferences({
+      shortcuts: {
+        bindings: {
+          'app.openSettings': 'alt+o',
+        },
+      },
+    });
+    expect(step3.document.shortcuts).toEqual({
+      enabled: false,
+      bindings: {
+        'app.openSettings': 'alt+o',
+      },
+    });
+
+    await expect(
+      f.service.updatePreferences({
+        shortcuts: { bindings: { 'app.openSettings': 'badkey' } },
+      }),
+    ).rejects.toThrow(ValidationException);
+
+    const exported = await f.service.exportSettings();
+    expect(exported.document.shortcuts).toEqual({
+      enabled: false,
+      bindings: { 'app.openSettings': 'alt+o' },
+    });
+
+    const resetPreview = await f.service.previewReset('shortcuts');
+    expect(resetPreview.changes.map((c) => c.path)).toEqual([
+      'shortcuts.bindings',
+      'shortcuts.enabled',
+    ]);
+    const afterReset = await f.service.executePreviewedAction('reset', {
+      previewId: resetPreview.previewId,
+      confirm: true,
+    });
+    expect(afterReset.document.shortcuts).toEqual({
+      enabled: true,
+      bindings: {},
+    });
+  });
 });

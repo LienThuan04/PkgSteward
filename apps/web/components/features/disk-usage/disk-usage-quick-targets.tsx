@@ -179,6 +179,7 @@ export function DiskUsageQuickTargets({
             />
             <Input
               id={pickerSearchId}
+              data-shortcut-search="true"
               type="search"
               value={pickerQuery}
               onChange={(event) => setPickerQuery(event.target.value)}

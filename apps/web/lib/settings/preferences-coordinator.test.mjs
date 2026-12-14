@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 
+import { DEFAULT_SHORTCUTS_SETTINGS } from "../shortcuts/shortcut-registry.ts"
 import { DEFAULT_APPEARANCE, DEFAULT_BEHAVIOR, sanitizeAppearance } from "./appearance-prefs.ts"
 import {
   applyOptimisticPreferencesToSnapshot,
@@ -61,6 +62,12 @@ function makeSnapshot(overrides = {}) {
       },
       appearance,
       behavior,
+      shortcuts: overrides.shortcuts
+        ? {
+            enabled: overrides.shortcuts.enabled ?? true,
+            bindings: { ...(overrides.shortcuts.bindings ?? {}) },
+          }
+        : { ...DEFAULT_SHORTCUTS_SETTINGS, bindings: {} },
       plugins: {
         enabled: overrides.pluginsEnabled ?? true,
         directory: null,
@@ -732,4 +739,51 @@ test("Case 11: failed locale PATCH reverts behavior.locale and syncs locale cook
   assert.equal(errors.length, 1)
   assert.equal(errors[0]?.previousLocale, "vi")
   assert.equal(errors[0]?.revertedLocale, true)
+})
+
+test("Case 12: optimistic shortcuts updates, replace-map bindings merge, and rollback on failure", async () => {
+  const initial = makeSnapshot({
+    shortcuts: {
+      enabled: true,
+      bindings: { "app.openSettings": "alt+o" },
+    },
+  })
+  const harness = createFakeServerHarness(initial)
+  const coordinator = createPreferencesCoordinator({
+    ...harness.createHarnessOptions(),
+    initialShortcuts: initial.document.shortcuts,
+  })
+
+  await coordinator.scheduleUpdate({
+    shortcuts: {
+      enabled: false,
+      bindings: { "nav.projects": "ctrl+alt+1" },
+    },
+  })
+  assert.deepEqual(harness.sentPatches, [
+    {
+      shortcuts: {
+        enabled: false,
+        bindings: { "nav.projects": "ctrl+alt+1" },
+      },
+    },
+  ])
+  assert.deepEqual(coordinator.getState().shortcuts, {
+    enabled: false,
+    bindings: { "nav.projects": "ctrl+alt+1" },
+  })
+
+  const failing = createPreferencesCoordinator({
+    initialAppearance: initial.document.appearance,
+    initialBehavior: initial.document.behavior,
+    initialShortcuts: initial.document.shortcuts,
+    initialSnapshot: initial,
+    sendPatch: async () => {
+      throw new Error("PATCH_FAILED")
+    },
+  })
+  const rolled = await failing.scheduleUpdate({ shortcuts: { enabled: false } })
+  assert.equal(rolled, null)
+  assert.equal(failing.getState().shortcuts.enabled, true)
+  assert.deepEqual(failing.getState().shortcuts.bindings, { "app.openSettings": "alt+o" })
 })

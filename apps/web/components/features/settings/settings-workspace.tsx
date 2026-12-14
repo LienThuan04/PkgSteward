@@ -4,6 +4,7 @@ import {
   ArchiveRestoreIcon,
   GlobeIcon,
   HardDriveIcon,
+  KeyboardIcon,
   PaletteIcon,
   PuzzleIcon,
   RefreshCwIcon,
@@ -29,9 +30,11 @@ import { PluginsTab } from "@/components/features/settings/plugins-tab"
 import { RuntimeTab } from "@/components/features/settings/runtime-tab"
 import { ServerTab } from "@/components/features/settings/server-tab"
 import { SettingsConfirmDialog } from "@/components/features/settings/settings-confirm-dialog"
+import { ShortcutsTab } from "@/components/features/settings/shortcuts-tab"
 import { Container } from "@/components/layout/container"
 import { useSettings } from "@/components/settings/settings-provider"
 import { Button } from "@/components/ui/button"
+import { ShortcutKeycaps } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
@@ -52,6 +55,13 @@ import {
   restoreBrowserDefaultPlugins,
 } from "@/lib/api/settings/settings-browser"
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
+import {
+  SETTINGS_CATEGORIES,
+  resolveSettingsCategory,
+  type SettingsCategoryDefinition,
+  type SettingsCategoryId,
+} from "@/lib/settings/settings-registry"
+import { resolveShortcuts } from "@/lib/shortcuts/shortcut-registry"
 import type {
   PrivilegedSettingsPatch,
   SettingsPreviewResponse,
@@ -60,37 +70,30 @@ import type {
 } from "@/lib/settings/types"
 import { cn } from "@/lib/utils"
 
-type SettingsCategoryId =
-  | "appearance"
-  | "behavior"
-  | "runtime"
-  | "plugins"
-  | "server"
-  | "endpoints"
-  | "backup"
-
-interface CategoryDefinition {
-  id: SettingsCategoryId
-  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>
-  advancedOnly?: boolean
+const CATEGORY_ICONS: Readonly<
+  Record<
+    SettingsCategoryId,
+    React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>
+  >
+> = {
+  appearance: PaletteIcon,
+  behavior: SlidersHorizontalIcon,
+  shortcuts: KeyboardIcon,
+  runtime: HardDriveIcon,
+  plugins: PuzzleIcon,
+  server: ServerIcon,
+  endpoints: GlobeIcon,
+  backup: ArchiveRestoreIcon,
 }
-
-const SETTINGS_CATEGORIES: readonly CategoryDefinition[] = [
-  { id: "appearance", icon: PaletteIcon },
-  { id: "behavior", icon: SlidersHorizontalIcon },
-  { id: "runtime", icon: HardDriveIcon },
-  { id: "plugins", icon: PuzzleIcon },
-  { id: "server", icon: ServerIcon, advancedOnly: true },
-  { id: "endpoints", icon: GlobeIcon, advancedOnly: true },
-  { id: "backup", icon: ArchiveRestoreIcon, advancedOnly: true },
-]
 
 export function SettingsWorkspace({
   initialSnapshot,
+  initialTab = "appearance",
   variant = "page",
   onClose,
 }: {
   initialSnapshot: SettingsSnapshot | null
+  initialTab?: SettingsCategoryId
   variant?: "modal" | "page"
   onClose?: () => void
 }) {
@@ -99,8 +102,11 @@ export function SettingsWorkspace({
   const {
     snapshot: ctxSnapshot,
     behavior,
+    shortcuts,
     restartRequiredFields,
     loading,
+    requestedTab,
+    clearRequestedTab,
     updatePreferences,
     applySnapshot,
     refreshSettings,
@@ -109,12 +115,12 @@ export function SettingsWorkspace({
 
   const activeSnapshot = ctxSnapshot ?? initialSnapshot
   const advancedMode = activeSnapshot?.document.behavior.advancedMode ?? behavior.advancedMode
-  const [activeTab, setActiveTab] = useState<SettingsCategoryId>("appearance")
-  const resolvedTab: SettingsCategoryId =
-    !advancedMode &&
-    (activeTab === "server" || activeTab === "endpoints" || activeTab === "backup")
-      ? "appearance"
-      : activeTab
+  const [manualTab, setManualTab] = useState<SettingsCategoryId>(initialTab)
+  const resolvedTab = resolveSettingsCategory(requestedTab ?? manualTab, advancedMode)
+
+  const openSettingsCombo = shortcuts.enabled
+    ? resolveShortcuts(shortcuts).find((item) => item.id === "app.openSettings")?.combo ?? null
+    : null
 
   const [preview, setPreview] = useState<SettingsPreviewResponse | null>(null)
   const [pendingPlugin, setPendingPlugin] = useState<PendingPluginAction | null>(null)
@@ -233,8 +239,8 @@ export function SettingsWorkspace({
   const basicCategories = SETTINGS_CATEGORIES.filter((cat) => !cat.advancedOnly)
   const advancedCategories = SETTINGS_CATEGORIES.filter((cat) => cat.advancedOnly)
 
-  const renderCategoryButton = (cat: CategoryDefinition) => {
-    const Icon = cat.icon
+  const renderCategoryButton = (cat: SettingsCategoryDefinition) => {
+    const Icon = CATEGORY_ICONS[cat.id]
     const selected = resolvedTab === cat.id
     return (
       <button
@@ -244,7 +250,10 @@ export function SettingsWorkspace({
         id={`settings-tab-${cat.id}`}
         aria-selected={selected}
         aria-controls={`settings-panel-${cat.id}`}
-        onClick={() => setActiveTab(cat.id)}
+        onClick={() => {
+          clearRequestedTab()
+          setManualTab(cat.id)
+        }}
         className={cn(
           "relative flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-left text-body-sm transition-colors focus-ring md:w-full",
           selected
@@ -270,6 +279,8 @@ export function SettingsWorkspace({
         return <AppearanceTab />
       case "behavior":
         return <BehaviorTab />
+      case "shortcuts":
+        return <ShortcutsTab />
       case "runtime":
         return activeSnapshot ? (
           <RuntimeTab
@@ -514,8 +525,17 @@ export function SettingsWorkspace({
         </div>
 
         {variant === "modal" && (
-          <div className="hidden border-t border-border px-3 py-2 text-caption text-muted-foreground md:block">
-            {t("shortcutHint")}
+          <div className="hidden items-center justify-between gap-2 border-t border-border px-3 py-2 text-caption text-muted-foreground md:flex">
+            {!shortcuts.enabled ? (
+              <span>{t("shortcutDisabledHint")}</span>
+            ) : openSettingsCombo ? (
+              <>
+                <span>{t("shortcutToggleHint")}</span>
+                <ShortcutKeycaps combo={openSettingsCombo} size="sm" />
+              </>
+            ) : (
+              <span>{t("shortcutUnboundHint")}</span>
+            )}
           </div>
         )}
       </aside>

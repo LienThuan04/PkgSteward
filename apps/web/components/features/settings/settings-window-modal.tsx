@@ -11,10 +11,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-function isTargetInsideNestedAlertDialog(target: EventTarget | null): boolean {
+function isTargetInsideNestedDialog(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
   return Boolean(
-    target.closest('[data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"]')
+    target.closest(
+      '[data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"], [data-slot="shortcut-recorder-dialog"]'
+    )
   )
 }
 
@@ -33,12 +35,12 @@ export function SettingsWindowModal() {
       <DialogContent
         showCloseButton={false}
         onPointerDownOutside={(event) => {
-          if (isTargetInsideNestedAlertDialog(event.target) || isModalDismissBlocked()) {
+          if (isTargetInsideNestedDialog(event.target) || isModalDismissBlocked()) {
             event.preventDefault()
           }
         }}
         onInteractOutside={(event) => {
-          if (isTargetInsideNestedAlertDialog(event.target) || isModalDismissBlocked()) {
+          if (isTargetInsideNestedDialog(event.target) || isModalDismissBlocked()) {
             event.preventDefault()
           }
         }}

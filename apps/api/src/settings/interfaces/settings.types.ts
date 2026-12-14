@@ -29,6 +29,7 @@ export type SettingValueSource = 'default' | 'env' | 'settings';
 export type SettingsResetScope =
   | 'appearance'
   | 'behavior'
+  | 'shortcuts'
   | 'runtime'
   | 'server'
   | 'plugins'

@@ -20,6 +20,11 @@ export type SettingsConsoleShell = "cmd" | "powershell"
 export type SettingsPageSize = 10 | 25 | 50 | 100
 export type SettingsDateFormat = "relative" | "absolute" | "iso"
 
+export interface ShortcutsSettings {
+  enabled: boolean
+  bindings: Record<string, string | null>
+}
+
 export type PrimitiveConfigValue = string | number | boolean | null
 
 export interface RuntimeSettings {
@@ -117,6 +122,7 @@ export interface SettingsDocument {
   endpoints: ExternalEndpointsSettings
   appearance: AppearanceSettings
   behavior: BehaviorSettings
+  shortcuts: ShortcutsSettings
   plugins: PluginsSettings
   desktop: Record<string, PrimitiveConfigValue>
 }
@@ -403,6 +409,7 @@ export interface SettingsExportResponse {
 export type SettingsResetScope =
   | "appearance"
   | "behavior"
+  | "shortcuts"
   | "runtime"
   | "server"
   | "plugins"
@@ -412,6 +419,10 @@ export type SettingsResetScope =
 export interface PreferencesPatch {
   appearance?: Partial<AppearanceSettings>
   behavior?: Partial<BehaviorSettings>
+  shortcuts?: {
+    enabled?: boolean
+    bindings?: Record<string, string | null>
+  }
   plugins?: {
     enabled?: boolean
     entries?: Record<string, PluginEntrySetting>
@@ -425,6 +436,10 @@ export interface PrivilegedSettingsPatch {
   endpoints?: Partial<ExternalEndpointsSettings>
   appearance?: Partial<AppearanceSettings>
   behavior?: Partial<BehaviorSettings>
+  shortcuts?: {
+    enabled?: boolean
+    bindings?: Record<string, string | null>
+  }
   plugins?: Partial<PluginsSettings>
   desktop?: Record<string, PrimitiveConfigValue>
 }

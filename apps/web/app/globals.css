@@ -228,7 +228,7 @@ html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surf
   backdrop-filter: blur(14px);
 }
 
-/* Apple Liquid Glass & Frosted surface materials across ALL cards, panels, muted blocks, dashed placeholders, inputs, buttons, selects, chrome, and floating overlays */
+/* Liquid Glass & Frosted surface materials across ALL cards, panels, muted blocks, dashed placeholders, inputs, buttons, selects, chrome, and floating overlays */
 html:is([data-surface-style="liquid-glass"], [data-surface-style="crystal"]):not([data-wallpaper="active"]) body {
   background-image:
     radial-gradient(

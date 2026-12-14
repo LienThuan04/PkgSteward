@@ -763,4 +763,92 @@ describe('SettingsModule (e2e)', () => {
     await request(app.getHttpServer()).get('/api/v1/settings').expect(200);
     await request(app.getHttpServer()).get('/api/v1/node-runtime').expect(200);
   });
+
+  it('supports shortcuts PATCH preferences, prototype guard, export/import round-trip, and shortcuts reset scope', async () => {
+    const prefRes = await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({
+        shortcuts: {
+          enabled: true,
+          bindings: {
+            'nav.projects': 'Alt+P',
+            'view.toggleTheme': null,
+          },
+        },
+      })
+      .expect(200);
+    const prefBody = prefRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(prefBody.data?.document.shortcuts).toEqual({
+      enabled: true,
+      bindings: {
+        'nav.projects': 'alt+p',
+        'view.toggleTheme': null,
+      },
+    });
+
+    // Reject duplicate binding via preferences PATCH
+    await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({
+        shortcuts: {
+          bindings: {
+            'nav.projects': 'alt+p',
+            'view.toggleTheme': 'Alt+P',
+          },
+        },
+      })
+      .expect(400);
+
+    // Reject __proto__ inside shortcuts.bindings
+    await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .set('Content-Type', 'application/json')
+      .send('{"shortcuts":{"bindings":{"__proto__":"ctrl+k"}}}')
+      .expect(400);
+
+    // Reject reserved OS/browser combos (including Ctrl+Z reserved for W4 undo)
+    for (const reservedPayload of [
+      { 'nav.projects': 'ctrl+z' },
+      { 'app.openSettings': 'ctrl+w' },
+    ]) {
+      await request(app.getHttpServer())
+        .patch('/api/v1/settings/preferences')
+        .send({ shortcuts: { bindings: reservedPayload } })
+        .expect(400);
+    }
+
+    // Export includes shortcuts
+    const exported = await request(app.getHttpServer())
+      .get('/api/v1/settings/export')
+      .expect(200);
+    const exportedBody = exported.body as IApiResponse<ISettingsExportResponse>;
+    expect(exportedBody.data?.document.shortcuts).toEqual({
+      enabled: true,
+      bindings: {
+        'nav.projects': 'alt+p',
+        'view.toggleTheme': null,
+      },
+    });
+
+    // Reset scope "shortcuts" restores defaults cleanly
+    const resetPreview = await request(app.getHttpServer())
+      .post('/api/v1/settings/reset/preview')
+      .send({ scope: 'shortcuts' })
+      .expect(200);
+    const resetPreviewBody =
+      resetPreview.body as IApiResponse<ISettingsPreviewResponse>;
+
+    const resetDone = await request(app.getHttpServer())
+      .post('/api/v1/settings/reset')
+      .send({
+        previewId: resetPreviewBody.data!.previewId,
+        confirm: true,
+      })
+      .expect(200);
+    const resetDoneBody = resetDone.body as IApiResponse<ISettingsSnapshot>;
+    expect(resetDoneBody.data?.document.shortcuts).toEqual({
+      enabled: true,
+      bindings: {},
+    });
+  });
 });

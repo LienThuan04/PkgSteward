@@ -43,6 +43,7 @@ export function ListDiscovery({
         />
         <Input
           id={searchId}
+          data-shortcut-search="true"
           type="search"
           value={query}
           onChange={event => onQueryChange(event.target.value)}

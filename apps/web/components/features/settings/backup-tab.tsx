@@ -21,6 +21,7 @@ import type { SettingsResetScope } from "@/lib/settings/types"
 const RESET_SCOPES: readonly SettingsResetScope[] = [
   "appearance",
   "behavior",
+  "shortcuts",
   "runtime",
   "server",
   "plugins",
