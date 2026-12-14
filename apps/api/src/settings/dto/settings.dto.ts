@@ -12,6 +12,7 @@ import type { SettingsResetScope } from '@/settings/interfaces/settings.types';
 export const RESET_SCOPES: readonly SettingsResetScope[] = [
   'appearance',
   'behavior',
+  'shortcuts',
   'runtime',
   'server',
   'plugins',
@@ -27,6 +28,10 @@ export class UpdatePreferencesDto {
   @IsObject()
   @IsOptional()
   behavior?: Record<string, unknown>;
+
+  @IsObject()
+  @IsOptional()
+  shortcuts?: Record<string, unknown>;
 
   @IsObject()
   @IsOptional()
@@ -53,6 +58,10 @@ export class PreviewSettingsDto {
   @IsObject()
   @IsOptional()
   behavior?: Record<string, unknown>;
+
+  @IsObject()
+  @IsOptional()
+  shortcuts?: Record<string, unknown>;
 
   @IsObject()
   @IsOptional()

@@ -21,7 +21,9 @@ export function assertValidPreferencesPatch(
 ): ISettingsOverrides {
   for (const key of Object.getOwnPropertyNames(patch)) {
     if (
-      !['appearance', 'behavior', 'desktop', 'plugins'].includes(key) ||
+      !['appearance', 'behavior', 'shortcuts', 'desktop', 'plugins'].includes(
+        key,
+      ) ||
       key === '__proto__'
     ) {
       throw new ValidationException(
@@ -82,6 +84,27 @@ export function mergeOverrides(
       ? { desktop: { ...current.desktop, ...patch.desktop } }
       : {}),
   };
+
+  if (current.shortcuts || patch.shortcuts) {
+    next.shortcuts = {
+      ...(current.shortcuts?.enabled !== undefined ||
+      patch.shortcuts?.enabled !== undefined
+        ? {
+            enabled:
+              patch.shortcuts?.enabled ?? current.shortcuts?.enabled ?? true,
+          }
+        : {}),
+      ...(current.shortcuts?.bindings !== undefined ||
+      patch.shortcuts?.bindings !== undefined
+        ? {
+            bindings:
+              patch.shortcuts?.bindings !== undefined
+                ? { ...patch.shortcuts.bindings }
+                : { ...(current.shortcuts?.bindings ?? {}) },
+          }
+        : {}),
+    };
+  }
 
   if (current.plugins || patch.plugins) {
     next.plugins = {
@@ -169,6 +192,12 @@ export function buildResetOverrides(
   if (scope === 'behavior' || scope === 'all') {
     nextOverrides.behavior = { ...defaults.behavior };
   }
+  if (scope === 'shortcuts' || scope === 'all') {
+    nextOverrides.shortcuts = {
+      enabled: defaults.shortcuts.enabled,
+      bindings: {},
+    };
+  }
   if (scope === 'plugins' || scope === 'all') {
     nextOverrides.plugins = {
       ...defaults.plugins,
@@ -245,6 +274,12 @@ export function diffDocuments(
     'behavior',
     beforeDoc.behavior as unknown as Record<string, unknown>,
     afterDoc.behavior as unknown as Record<string, unknown>,
+    'instant',
+  );
+  compareFlat(
+    'shortcuts',
+    beforeDoc.shortcuts as unknown as Record<string, unknown>,
+    afterDoc.shortcuts as unknown as Record<string, unknown>,
     'instant',
   );
   compareFlat(

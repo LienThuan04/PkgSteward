@@ -43,6 +43,7 @@ describe('settings.schema', () => {
     expect(doc.behavior.scrollToTopOnPageChange).toBe(true);
     expect(doc.behavior.showDesignSystemInNav).toBe(false);
     expect(doc.behavior.advancedMode).toBe(false);
+    expect(doc.shortcuts).toEqual({ enabled: true, bindings: {} });
     expect(doc.endpoints).toEqual({
       npmRegistryOrigin: 'https://registry.npmjs.org',
       yarnRegistryOrigin: 'https://registry.yarnpkg.com',
@@ -530,5 +531,83 @@ describe('settings.schema', () => {
         endpoints: { unknownKey: 'https://x.example' },
       }),
     ).toThrow(/unknown key "unknownKey"/);
+  });
+
+  it('validates shortcuts section, normalizes bindings, and blocks duplicates, invalid ids, and prototype keys', () => {
+    const parsed = parseStructuredSettingsOverrides({
+      schemaVersion: 1,
+      shortcuts: {
+        enabled: false,
+        bindings: {
+          'app.openSettings': 'Shift+Ctrl+O',
+          'view.toggleTheme': null,
+          'app.showShortcutsHelp': '/',
+        },
+      },
+    });
+    expect(parsed.shortcuts).toEqual({
+      enabled: false,
+      bindings: {
+        'app.openSettings': 'ctrl+shift+o',
+        'view.toggleTheme': null,
+        'app.showShortcutsHelp': '/',
+      },
+    });
+
+    const mergedDoc = applyOverridesToDocument(
+      createDefaultSettingsDocument(),
+      parsed,
+    );
+    expect(mergedDoc.shortcuts.enabled).toBe(false);
+    expect(mergedDoc.shortcuts.bindings['app.openSettings']).toBe(
+      'ctrl+shift+o',
+    );
+    expect(mergedDoc.shortcuts.bindings['view.toggleTheme']).toBeNull();
+
+    const protoBindings = JSON.parse(
+      '{"schemaVersion":1,"shortcuts":{"bindings":{"__proto__":"ctrl+k"}}}',
+    ) as unknown;
+    expect(() => parseStructuredSettingsOverrides(protoBindings)).toThrow(
+      /forbidden key "__proto__"/,
+    );
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        shortcuts: { bindings: { badid: 'ctrl+k' } },
+      }),
+    ).toThrow(/invalid shortcut id/);
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        shortcuts: { bindings: { 'app.openSettings': 'a' } },
+      }),
+    ).toThrow(/invalid shortcut binding/);
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        shortcuts: {
+          bindings: {
+            'app.openSettings': 'ctrl+k',
+            'view.toggleTheme': 'Ctrl+K',
+          },
+        },
+      }),
+    ).toThrow(/duplicate shortcut binding "ctrl\+k"/);
+
+    for (const reserved of ['Ctrl+Z', 'ctrl+w', 'ctrl+c', 'Alt+F4']) {
+      expect(() =>
+        parseStructuredSettingsOverrides({
+          schemaVersion: 1,
+          shortcuts: {
+            bindings: {
+              'app.openSettings': reserved,
+            },
+          },
+        }),
+      ).toThrow(/reserved shortcut binding/);
+    }
   });
 });

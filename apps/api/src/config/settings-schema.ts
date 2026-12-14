@@ -13,6 +13,16 @@ import {
   SETTINGS_FILE_KEYS,
 } from '@/config/environment/env.validation';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
+import {
+  createDefaultShortcutsSettings,
+  isReservedShortcutCombo,
+  MAX_SETTINGS_SHORTCUT_BINDINGS,
+  normalizeShortcutCombo,
+  SHORTCUT_ID_REGEX,
+  type IShortcutsSettings,
+} from '@/config/shortcuts-config';
+
+export type { IShortcutsSettings } from '@/config/shortcuts-config';
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
 export const MAX_SETTINGS_PLUGIN_ENTRIES = 100;
@@ -228,6 +238,7 @@ export interface ISettingsDocument {
   endpoints: IEndpointsSettings;
   appearance: IAppearanceSettings;
   behavior: IBehaviorSettings;
+  shortcuts: IShortcutsSettings;
   plugins: IPluginsSettings;
   desktop: Record<string, PrimitiveConfigValue>;
 }
@@ -239,6 +250,10 @@ export interface ISettingsOverrides {
   endpoints?: Partial<IEndpointsSettings>;
   appearance?: Partial<IAppearanceSettings>;
   behavior?: Partial<IBehaviorSettings>;
+  shortcuts?: {
+    enabled?: boolean;
+    bindings?: Record<string, string | null>;
+  };
   plugins?: {
     enabled?: boolean;
     directory?: string | null;
@@ -336,6 +351,7 @@ export function createDefaultSettingsDocument(): ISettingsDocument {
     endpoints: createDefaultEndpointsSettings(),
     appearance: { ...DEFAULT_APPEARANCE_SETTINGS },
     behavior: { ...DEFAULT_BEHAVIOR_SETTINGS },
+    shortcuts: createDefaultShortcutsSettings(),
     plugins: {
       ...DEFAULT_PLUGINS_SETTINGS,
       trustedRegistries: [],
@@ -354,6 +370,7 @@ const TOP_LEVEL_SECTIONS = new Set([
   'endpoints',
   'appearance',
   'behavior',
+  'shortcuts',
   'plugins',
   'desktop',
 ]);
@@ -432,6 +449,7 @@ const PLUGINS_KEYS = new Set([
   'removedPreinstalled',
   'entries',
 ]);
+const SHORTCUTS_KEYS = new Set(['enabled', 'bindings']);
 const PLUGIN_ENTRY_KEYS = new Set(['enabled', 'version', 'source', 'config']);
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -1162,6 +1180,81 @@ const parseBehaviorSection = (
   return out;
 };
 
+const parseShortcutsSection = (
+  raw: unknown,
+  filePath?: string,
+): ISettingsOverrides['shortcuts'] => {
+  if (!isPlainRecord(raw)) {
+    throw new Error(`${formatContext(filePath)}"shortcuts" must be an object`);
+  }
+  const keys = assertSafeObjectKeys(raw, SHORTCUTS_KEYS, 'shortcuts', filePath);
+  const out: NonNullable<ISettingsOverrides['shortcuts']> = {};
+
+  for (const key of keys) {
+    const value = raw[key];
+    if (key === 'enabled') {
+      out.enabled = assertBoolean(value, 'shortcuts.enabled', filePath);
+    } else if (key === 'bindings') {
+      if (!isPlainRecord(value)) {
+        throw new Error(
+          `${formatContext(filePath)}"shortcuts.bindings" must be an object`,
+        );
+      }
+      const ids = assertSafeObjectKeys(
+        value,
+        null,
+        'shortcuts.bindings',
+        filePath,
+      );
+      if (ids.length > MAX_SETTINGS_SHORTCUT_BINDINGS) {
+        throw new Error(
+          `${formatContext(filePath)}"shortcuts.bindings" exceeds maximum of ${MAX_SETTINGS_SHORTCUT_BINDINGS}`,
+        );
+      }
+      const bindings: Record<string, string | null> = {};
+      const seenCombos = new Map<string, string>();
+      for (const id of ids) {
+        if (!SHORTCUT_ID_REGEX.test(id)) {
+          throw new Error(
+            `${formatContext(filePath)}invalid shortcut id "${id}" in shortcuts.bindings`,
+          );
+        }
+        const rawBinding = value[id];
+        if (rawBinding === null) {
+          bindings[id] = null;
+          continue;
+        }
+        const normalized = normalizeShortcutCombo(rawBinding);
+        if (!normalized) {
+          const preview =
+            typeof rawBinding === 'string'
+              ? rawBinding
+              : (JSON.stringify(rawBinding) ?? typeof rawBinding);
+          throw new Error(
+            `${formatContext(filePath)}invalid shortcut binding "${preview}" for "${id}"`,
+          );
+        }
+        if (isReservedShortcutCombo(normalized)) {
+          throw new Error(
+            `${formatContext(filePath)}reserved shortcut binding "${normalized}" is not allowed for "${id}"`,
+          );
+        }
+        const existingId = seenCombos.get(normalized);
+        if (existingId) {
+          throw new Error(
+            `${formatContext(filePath)}duplicate shortcut binding "${normalized}" for "${id}" and "${existingId}"`,
+          );
+        }
+        seenCombos.set(normalized, id);
+        bindings[id] = normalized;
+      }
+      out.bindings = bindings;
+    }
+  }
+
+  return out;
+};
+
 const parseOptionalPluginDirectory = (
   value: unknown,
   field: string,
@@ -1411,6 +1504,8 @@ export function parseStructuredSettingsOverrides(
       out.appearance = parseAppearanceSection(raw.appearance, filePath);
     } else if (key === 'behavior' && raw.behavior !== undefined) {
       out.behavior = parseBehaviorSection(raw.behavior, filePath);
+    } else if (key === 'shortcuts' && raw.shortcuts !== undefined) {
+      out.shortcuts = parseShortcutsSection(raw.shortcuts, filePath);
     } else if (key === 'plugins' && raw.plugins !== undefined) {
       out.plugins = parsePluginsSection(raw.plugins, platform, filePath);
     } else if (key === 'desktop' && raw.desktop !== undefined) {
@@ -1456,6 +1551,13 @@ export function applyOverridesToDocument(
     },
     appearance: { ...base.appearance, ...overrides.appearance },
     behavior: { ...base.behavior, ...overrides.behavior },
+    shortcuts: {
+      enabled: overrides.shortcuts?.enabled ?? base.shortcuts.enabled,
+      bindings:
+        overrides.shortcuts?.bindings !== undefined
+          ? { ...overrides.shortcuts.bindings }
+          : { ...base.shortcuts.bindings },
+    },
     plugins: {
       enabled: overrides.plugins?.enabled ?? base.plugins.enabled,
       directory:
