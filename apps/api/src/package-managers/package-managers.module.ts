@@ -1,9 +1,12 @@
-import { Module, RequestMethod } from '@nestjs/common';
+import { Logger, Module, RequestMethod } from '@nestjs/common';
 import type { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { join } from 'node:path';
 import { noStoreMiddleware } from '@/common/middleware/no-store.middleware';
+import { toPathPlatform } from '@/common/utils/path.util';
 import { EXTERNAL_ENDPOINTS } from '@/config/external-endpoints';
 import { AppPathsModule } from '@/core/app-paths/app-paths.module';
+import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { AuditLogModule } from '@/core/audit-log/audit-log.module';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { MutationGateModule } from '@/core/mutation-gate/mutation-gate.module';
@@ -24,6 +27,7 @@ import {
   createPmFs,
   createPmRuntime,
 } from '@/package-managers/execution/pm-runtime';
+import { PmRollbackStore } from '@/package-managers/pinning/pm-rollback.store';
 import { PackageManagersService } from '@/package-managers/package-managers.service';
 import { PackageManagersController } from '@/package-managers/package-managers.controller';
 
@@ -63,6 +67,7 @@ import { PackageManagersController } from '@/package-managers/package-managers.c
         AuditLogService,
         ConfigService,
         ProjectRegistry,
+        AppPathsService,
         { token: RuntimeConfigService, optional: true },
       ],
       useFactory: (
@@ -74,9 +79,15 @@ import { PackageManagersController } from '@/package-managers/package-managers.c
         audit: AuditLogService,
         config: ConfigService,
         registry: ProjectRegistry,
+        appPaths: AppPathsService,
         runtimeConfig?: RuntimeConfigService,
-      ): IPmRuntime =>
-        createPmRuntime({
+      ): IPmRuntime => {
+        const rollback = new PmRollbackStore({
+          filePath: join(appPaths.cacheDir, 'pm-pin-rollback.json'),
+          platform: toPathPlatform(),
+          logger: new Logger(PmRollbackStore.name),
+        });
+        return createPmRuntime({
           fs,
           scanner,
           gate,
@@ -86,7 +97,9 @@ import { PackageManagersController } from '@/package-managers/package-managers.c
           config,
           registry,
           runtimeConfig,
-        }),
+          rollback,
+        });
+      },
     },
   ],
 })

@@ -107,7 +107,7 @@ export function DiskUsagePanel({
     || (state.phase === "tracking" && state.jobId !== job.jobId))
   const { path, view } = state.form
   const [controlsExpanded, setControlsExpanded] = useState(false)
-  const { favorites, addFavorite, removeFavorite } = useDiskUsageFavorites()
+  const { favorites, addFavorite, removeFavorite, restoreFavorite } = useDiskUsageFavorites()
   const [history, setHistory] = useState<DiskSnapshot[]>(() => {
     if (!hydrated || activeJob !== null) return []
     const record = getMemorySnapshot<DiskMemoryEntry>(snapshotKey)
@@ -232,10 +232,25 @@ export function DiskUsagePanel({
     void controller.start({ path: targetPath, view: targetView, force: false })
   }
 
+  function handleRemoveFavorite(id: string) {
+    const index = favorites.findIndex((item) => item.id === id)
+    const removed = index >= 0 ? favorites[index] : null
+    removeFavorite(id)
+    if (removed) {
+      toast.info(t("favorites.removedToast", { label: removed.label }), {
+        duration: 8_000,
+        action: {
+          label: t("favorites.undoRemove"),
+          onClick: () => restoreFavorite(removed, index),
+        },
+      })
+    }
+  }
+
   function toggleFavoriteFor(targetPath: string, targetView: DiskView) {
     const existing = isPathFavorited(favorites, targetPath, targetView)
     if (existing) {
-      removeFavorite(existing.id)
+      handleRemoveFavorite(existing.id)
       return
     }
     const result = addFavorite({ path: targetPath, view: targetView })
@@ -399,7 +414,7 @@ export function DiskUsagePanel({
               activeView={view}
               disabled={busy}
               onPickTarget={pickAndMeasure}
-              onRemoveFavorite={removeFavorite}
+              onRemoveFavorite={handleRemoveFavorite}
             />
           ) : null}
           <DiskUsageControls

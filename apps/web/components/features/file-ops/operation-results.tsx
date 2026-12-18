@@ -1,9 +1,13 @@
 "use client"
 
-import { CheckIcon, MinusIcon, OctagonAlertIcon, TriangleAlertIcon } from "lucide-react"
+import { CheckIcon, MinusIcon, OctagonAlertIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { DiscoveryControls, DiscoveryFilter, DiscoverySort, DiscoveryEmpty } from "@/components/shared/list-discovery"
+import { Button } from "@/components/ui/button"
 import { useViewState } from "@/hooks/use-navigation-continuity"
+import { openBrowserRecycleBin } from "@/lib/api/file-ops/file-ops-browser"
 import { makeViewStateKey } from "@/lib/ui/navigation-targets"
 import { RESULT_DISCOVERY, TARGET_KINDS, RESULT_STATUSES, resultDiscoveryCodec, selectResults } from "@/lib/file-ops/discovery"
 
@@ -43,7 +47,19 @@ export function OperationResults({ operation }: { operation: FileOpsOperation })
   const d = useTranslations("listDiscovery")
   const locale = useLocale()
   const [view, setView, reset] = useViewState(makeViewStateKey("cleanup-results", operation.previewId), resultDiscoveryCodec, RESULT_DISCOVERY)
+  const [openingBin, setOpeningBin] = useState(false)
   const results = selectResults(operation.results, view, locale)
+
+  async function handleOpenRecycleBin() {
+    setOpeningBin(true)
+    try {
+      await openBrowserRecycleBin()
+    } catch {
+      toast.error(t("results.openRecycleBinFailed"))
+    } finally {
+      setOpeningBin(false)
+    }
+  }
 
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={t("results.label")}>
@@ -61,9 +77,23 @@ export function OperationResults({ operation }: { operation: FileOpsOperation })
           <p className="text-body-sm text-muted-foreground">{t("results.estimateHint")}</p>
         </>
       ) : null}
-      {counts.recycled > 0 ? <p className="text-body-sm">{t("results.recycledHint", {
-        count: counts.recycled, formattedCount: format.number(counts.recycled),
-      })}</p> : null}
+      {counts.recycled > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-body-sm">{t("results.recycledHint", {
+            count: counts.recycled, formattedCount: format.number(counts.recycled),
+          })}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={openingBin}
+            onClick={() => void handleOpenRecycleBin()}
+          >
+            <Trash2Icon className="size-4" aria-hidden />
+            {t("results.openRecycleBinCta")}
+          </Button>
+        </div>
+      ) : null}
       <DiscoveryControls query={view.query} onQueryChange={query => setView({ ...view, query })} count={results.length} total={operation.results.length} onReset={reset}>
         <DiscoveryFilter label={d("kinds")} value={view.kinds} options={TARGET_KINDS.filter(value => value !== "unknown").map(value => ({ value, label: d(`values.${value}`), count: operation.results.filter(row => row.kind === value).length }))} onValueChange={kinds => setView({ ...view, kinds })} />
         <DiscoveryFilter label={d("statuses")} value={view.statuses} options={RESULT_STATUSES.map(value => ({ value, label: d(`values.${value}`), count: operation.results.filter(row => row.status === value).length }))} onValueChange={statuses => setView({ ...view, statuses })} />

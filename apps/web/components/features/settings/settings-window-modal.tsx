@@ -33,6 +33,7 @@ export function SettingsWindowModal() {
       }}
     >
       <DialogContent
+        data-settings-window-modal="true"
         showCloseButton={false}
         onPointerDownOutside={(event) => {
           if (isTargetInsideNestedDialog(event.target) || isModalDismissBlocked()) {

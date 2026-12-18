@@ -1,0 +1,11 @@
+{
+  "settingsHistoryMaxEntries": 20,
+  "pluginTrashMaxEntries": 5,
+  "pluginTrashMaxBytes": 157286400,
+  "pmRollbackMaxEntries": 20,
+  "pmRollbackMaxTotalBytes": 5242880,
+  "auditLogDefaultLimit": 50,
+  "auditLogMaxLimit": 200,
+  "auditLogTailReadBytes": 524288,
+  "explorerLaunchTimeoutMs": 5000
+}

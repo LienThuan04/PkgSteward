@@ -75,4 +75,29 @@ describe('WindowsExplorerLauncher', () => {
       code: 'EXPLORER_LAUNCH_FAILED',
     });
   });
+
+  it('opens Windows Recycle Bin via explorer.exe arg array and rejects non-win32', async () => {
+    const launcher = new WindowsExplorerLauncher('win32');
+    mockExeca.mockResolvedValueOnce({
+      exitCode: 1,
+      failed: true,
+      timedOut: false,
+    });
+    await expect(launcher.openRecycleBin()).resolves.toBeUndefined();
+    expect(mockExeca).toHaveBeenCalledWith(
+      'explorer.exe',
+      ['shell:RecycleBinFolder'],
+      expect.objectContaining({
+        shell: false,
+        windowsHide: false,
+        reject: false,
+      }),
+    );
+
+    const linuxLauncher = new WindowsExplorerLauncher('linux');
+    await expect(linuxLauncher.openRecycleBin()).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'UNSUPPORTED_PLATFORM',
+    });
+  });
 });

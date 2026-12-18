@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -482,5 +483,157 @@ describe('PluginsService & PluginsModule', () => {
       }),
     ).resolves.toBeUndefined();
     expect(realpathSpy).toHaveBeenCalledWith(safeLookingAlias);
+  });
+
+  it('archives uninstall, overwrite, and wallpaper-media changes and enforces INPUT_CHANGED on rollback', async () => {
+    const f = createFixture();
+    f.catalogRegistry.register(f.pluginRegistry);
+    try {
+      await f.settingsService.updatePluginsOverrides(() => ({
+        ...DEFAULT_PLUGINS_SETTINGS,
+        enabled: true,
+        allowLocalPlugins: true,
+      }));
+
+      const localDirV1 = join(root, 'local-plug-v1');
+      mkdirSync(localDirV1, { recursive: true });
+      writeFileSync(
+        join(localDirV1, 'manifest.json'),
+        JSON.stringify({
+          id: 'sample-tool',
+          name: 'Sample Tool',
+          version: '1.0.0',
+          apiVersion: 1,
+          capabilities: ['project-analyzer'],
+          settingsSchema: [],
+        }),
+      );
+
+      const localDirV2 = join(root, 'local-plug-v2');
+      mkdirSync(localDirV2, { recursive: true });
+      writeFileSync(
+        join(localDirV2, 'manifest.json'),
+        JSON.stringify({
+          id: 'sample-tool',
+          name: 'Sample Tool',
+          version: '2.0.0',
+          apiVersion: 1,
+          capabilities: ['project-analyzer'],
+          settingsSchema: [],
+        }),
+      );
+
+      // Install v1
+      const prev1 =
+        await f.pluginsService.previewPluginInstallFromLocalDir(localDirV1);
+      await f.pluginsService.executePluginInstall({
+        previewId: prev1.previewId,
+        confirm: true,
+        acknowledgedRisks: [],
+      });
+
+      // Overwrite with v2 -> v1 goes to trash
+      const prev2 =
+        await f.pluginsService.previewPluginInstallFromLocalDir(localDirV2);
+      const afterV2 = await f.pluginsService.executePluginInstall({
+        previewId: prev2.previewId,
+        confirm: true,
+        acknowledgedRisks: [],
+      });
+      expect(
+        afterV2.plugins.discovered.find((p) => p.id === 'sample-tool')?.version,
+      ).toBe('2.0.0');
+
+      const trashAfterOverwrite = await f.pluginsService.listPluginTrash();
+      expect(trashAfterOverwrite).toHaveLength(1);
+      expect(trashAfterOverwrite[0]).toMatchObject({
+        pluginId: 'sample-tool',
+        version: '1.0.0',
+        reason: 'overwrite',
+        available: true,
+      });
+
+      // Rollback v2 -> v1
+      const rbPrev1 = await f.pluginsService.previewPluginRollback(
+        trashAfterOverwrite[0].opId,
+      );
+      expect(rbPrev1.willReplaceCurrent).toBe(true);
+      const afterRb1 = await f.pluginsService.executePluginRollback({
+        previewId: rbPrev1.previewId,
+        confirm: true,
+      });
+      expect(
+        afterRb1.plugins.discovered.find((p) => p.id === 'sample-tool')
+          ?.version,
+      ).toBe('1.0.0');
+      expect(await f.pluginsService.listPluginTrash()).toEqual([]);
+
+      // Uninstall v1 -> goes to trash
+      const unPrev =
+        await f.pluginsService.previewPluginUninstall('sample-tool');
+      const afterUn = await f.pluginsService.executePluginUninstall({
+        previewId: unPrev.previewId,
+        confirm: true,
+      });
+      expect(
+        afterUn.plugins.discovered.some((p) => p.id === 'sample-tool'),
+      ).toBe(false);
+      const trashAfterUn = await f.pluginsService.listPluginTrash();
+      expect(trashAfterUn[0]).toMatchObject({
+        pluginId: 'sample-tool',
+        version: '1.0.0',
+        reason: 'uninstall',
+      });
+
+      // External tamper at target folder causes INPUT_CHANGED (409)
+      const tamperedTarget = join(f.appPaths.pluginsDir, 'sample-tool');
+      mkdirSync(tamperedTarget, { recursive: true });
+      writeFileSync(join(tamperedTarget, 'unexpected.txt'), 'tampered');
+      await expect(
+        f.pluginsService.previewPluginRollback(trashAfterUn[0].opId),
+      ).rejects.toMatchObject({ statusCode: 409, code: 'INPUT_CHANGED' });
+
+      // Remove tamper and restore cleanly
+      rmSync(tamperedTarget, { recursive: true, force: true });
+      const rbPrev2 = await f.pluginsService.previewPluginRollback(
+        trashAfterUn[0].opId,
+      );
+      const afterRb2 = await f.pluginsService.executePluginRollback({
+        previewId: rbPrev2.previewId,
+        confirm: true,
+      });
+      expect(
+        afterRb2.plugins.discovered.some((p) => p.id === 'sample-tool'),
+      ).toBe(true);
+
+      // Wallpaper media upload -> rollback removes new file & restores prior config
+      const png1 = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01, 0x02, 0x03, 0x04,
+      ]);
+      await f.pluginsService.uploadWallpaperMedia('first.png', png1);
+      const png2 = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x09, 0x08, 0x07, 0x06,
+      ]);
+      await f.pluginsService.uploadWallpaperMedia('second.png', png2);
+      const mediaTrash = await f.pluginsService.listPluginTrash();
+      expect(mediaTrash[0].reason).toBe('wallpaper-media');
+      const mediaRbPrev = await f.pluginsService.previewPluginRollback(
+        mediaTrash[0].opId,
+      );
+      await f.pluginsService.executePluginRollback({
+        previewId: mediaRbPrev.previewId,
+        confirm: true,
+      });
+      const customFile = join(
+        f.appPaths.pluginsDir,
+        'wallpaper-engine',
+        'assets',
+        'custom-wallpaper.png',
+      );
+      expect(realpathSync.native(customFile)).toBeDefined();
+      expect(Buffer.compare(readFileSync(customFile), png1)).toBe(0);
+    } finally {
+      f.catalogRegistry.unregister(f.pluginRegistry);
+    }
   });
 });

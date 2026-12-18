@@ -41,6 +41,7 @@ import {
   FileOpsPreviewEntity,
   FileTreeLevelEntity,
   OpenInExplorerEntity,
+  OpenRecycleBinEntity,
   OperationStartEntity,
   PreviewStartEntity,
   PreviewSummaryEntity,
@@ -69,6 +70,7 @@ const RateLimited = () =>
 @ApiExtraModels(
   FileTreeLevelEntity,
   OpenInExplorerEntity,
+  OpenRecycleBinEntity,
   PreviewStartEntity,
   FileOpsPreviewEntity,
   PreviewSummaryEntity,
@@ -130,6 +132,28 @@ export class FileOpsController {
       data: plainToInstance(
         OpenInExplorerEntity,
         await this.fileOps.openInExplorer(input.path),
+      ),
+    };
+  }
+
+  @Post('open-recycle-bin')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Open the Windows Recycle Bin in File Explorer' })
+  @ApiOkResponse({ schema: envelope(OpenRecycleBinEntity, 200) })
+  @BadRequest('Unsupported platform')
+  @ApiInternalServerErrorResponse({
+    description: 'Failed to launch Windows File Explorer',
+    schema: errorEnvelope(500, 'EXPLORER_LAUNCH_FAILED'),
+  })
+  @RateLimited()
+  async openRecycleBin(): Promise<IApiResponse<OpenRecycleBinEntity>> {
+    return {
+      statusCode: 200,
+      message: 'Recycle Bin opened in File Explorer',
+      data: plainToInstance(
+        OpenRecycleBinEntity,
+        await this.fileOps.openRecycleBin(),
       ),
     };
   }

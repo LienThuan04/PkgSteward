@@ -16,6 +16,7 @@ import type {
   IFileOpsTargetResult,
   IFileTreeLevel,
   IOpenInExplorerResult,
+  IOpenRecycleBinResult,
   IOperationStart,
   IPreviewStart,
   IPreviewSummary,
@@ -277,4 +278,11 @@ export class OpenInExplorerEntity implements IOpenInExplorerResult {
   opened!: boolean;
   @ApiProperty()
   path!: string;
+}
+
+export class OpenRecycleBinEntity implements IOpenRecycleBinResult {
+  @ApiProperty({ enum: [true] })
+  opened!: true;
+  @ApiProperty({ enum: ['recycle-bin'] })
+  target!: 'recycle-bin';
 }

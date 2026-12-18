@@ -119,11 +119,17 @@ export const EXPLORER_LAUNCHER = Symbol('EXPLORER_LAUNCHER');
 export interface IExplorerLauncher {
   readonly platform: NodeJS.Platform;
   openDirectory(realPath: string): Promise<void>;
+  openRecycleBin(): Promise<void>;
 }
 
 export interface IOpenInExplorerResult {
   opened: boolean;
   path: string;
+}
+
+export interface IOpenRecycleBinResult {
+  opened: true;
+  target: 'recycle-bin';
 }
 
 export const FILE_OPS_FS = Symbol('FILE_OPS_FS');

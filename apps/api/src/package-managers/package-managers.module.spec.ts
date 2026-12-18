@@ -11,6 +11,7 @@ import { DomainEventsService } from '@/core/events/domain-events.service';
 import { ScannerService } from '@/scanner/scanner.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
+import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { ConfigService } from '@nestjs/config';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import { ProjectRegistry } from '@/core/npm-registry/project-registry';
@@ -72,6 +73,7 @@ describe('M9 module bindings', () => {
         audit: AuditLogService,
         config: ConfigService,
         registry: IProjectRegistry,
+        appPaths: AppPathsService,
       ) => IPmRuntime;
     };
     const providers = Reflect.getMetadata(
@@ -91,6 +93,7 @@ describe('M9 module bindings', () => {
       AuditLogService,
       ConfigService,
       ProjectRegistry,
+      AppPathsService,
       { token: RuntimeConfigService, optional: true },
     ]);
     const events = new DomainEventsService();
@@ -105,6 +108,7 @@ describe('M9 module bindings', () => {
       {
         getPackageMetadata: f.getPackageMetadata,
       } as unknown as IProjectRegistry,
+      { cacheDir: 'D:\\TEST\\data\\cache' } as AppPathsService,
     );
     new PackageManagersService(runtime);
     expect(f.open).not.toHaveBeenCalled();

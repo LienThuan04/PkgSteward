@@ -1,19 +1,34 @@
 import { execa } from 'execa';
 import { AppException } from '@/common/exceptions/app.exception';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
 import type { IExplorerLauncher } from '@/file-ops/interfaces/file-ops.types';
-
-const EXPLORER_LAUNCH_TIMEOUT_MS = 5_000;
 
 export class WindowsExplorerLauncher implements IExplorerLauncher {
   constructor(readonly platform: NodeJS.Platform = process.platform) {}
 
   async openDirectory(realPath: string): Promise<void> {
+    await this.launchExplorer(
+      [realPath],
+      'Opening folders in File Explorer is only supported on Windows',
+      'Could not open folder in File Explorer',
+    );
+  }
+
+  async openRecycleBin(): Promise<void> {
+    await this.launchExplorer(
+      ['shell:RecycleBinFolder'],
+      'Opening the Recycle Bin is only supported on Windows',
+      'Could not open the Recycle Bin',
+    );
+  }
+
+  private async launchExplorer(
+    args: string[],
+    unsupportedMessage: string,
+    errorMessage: string,
+  ): Promise<void> {
     if (this.platform !== 'win32') {
-      throw new AppException(
-        400,
-        'Opening folders in File Explorer is only supported on Windows',
-        'UNSUPPORTED_PLATFORM',
-      );
+      throw new AppException(400, unsupportedMessage, 'UNSUPPORTED_PLATFORM');
     }
 
     let result: {
@@ -23,18 +38,14 @@ export class WindowsExplorerLauncher implements IExplorerLauncher {
       signal?: string;
     };
     try {
-      result = await execa('explorer.exe', [realPath], {
+      result = await execa('explorer.exe', args, {
         shell: false,
         windowsHide: false,
-        timeout: EXPLORER_LAUNCH_TIMEOUT_MS,
+        timeout: DEFAULT_RECOVERY_CONFIG.explorerLaunchTimeoutMs,
         reject: false,
       });
     } catch {
-      throw new AppException(
-        500,
-        'Could not open folder in File Explorer',
-        'EXPLORER_LAUNCH_FAILED',
-      );
+      throw new AppException(500, errorMessage, 'EXPLORER_LAUNCH_FAILED');
     }
 
     // Windows explorer.exe commonly returns exit code 1 on success when handing off to an existing shell host.
@@ -43,11 +54,7 @@ export class WindowsExplorerLauncher implements IExplorerLauncher {
       result.signal === undefined &&
       (result.exitCode === 0 || result.exitCode === 1);
     if (!succeeded) {
-      throw new AppException(
-        500,
-        'Could not open folder in File Explorer',
-        'EXPLORER_LAUNCH_FAILED',
-      );
+      throw new AppException(500, errorMessage, 'EXPLORER_LAUNCH_FAILED');
     }
   }
 }

@@ -29,6 +29,7 @@ export class AppPathsService implements IAppPathsService {
   readonly logsDir: string;
   readonly cacheDir: string;
   readonly pluginsDir: string;
+  readonly trashDir: string;
   readonly settingsFilePath: string;
   readonly auditLogFilePath: string;
 
@@ -53,6 +54,7 @@ export class AppPathsService implements IAppPathsService {
     this.logsDir = path.join(this.dataDir, 'logs');
     this.cacheDir = path.join(this.dataDir, 'cache');
     this.pluginsDir = path.join(this.dataDir, PLUGINS_DIR_NAME);
+    this.trashDir = path.join(this.dataDir, 'trash');
     this.settingsFilePath = path.join(this.dataDir, SETTINGS_FILE_NAME);
     this.auditLogFilePath = path.join(this.logsDir, AUDIT_LOG_FILE_NAME);
   }
@@ -63,7 +65,9 @@ export class AppPathsService implements IAppPathsService {
         ? this.logsDir
         : subdir === 'cache'
           ? this.cacheDir
-          : this.pluginsDir;
+          : subdir === 'trash'
+            ? this.trashDir
+            : this.pluginsDir;
     try {
       await mkdir(dir, { recursive: true });
     } catch (error) {

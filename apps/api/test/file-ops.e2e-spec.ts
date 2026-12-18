@@ -77,9 +77,11 @@ describe('FileOps HTTP flow (e2e)', () => {
   const openDirectory = jest.fn<Promise<void>, [string]>(() =>
     Promise.resolve(),
   );
+  const openRecycleBin = jest.fn<Promise<void>, []>(() => Promise.resolve());
   const explorerLauncher: IExplorerLauncher = {
     platform: 'win32',
     openDirectory,
+    openRecycleBin,
   };
   const detect = jest.fn(() =>
     Promise.reject(new Error('Drive discovery must not run')),
@@ -735,6 +737,16 @@ describe('FileOps HTTP flow (e2e)', () => {
     expect(code(missingRes)).toBe('NOT_FOUND');
 
     expect(openDirectory).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the Recycle Bin via POST /api/v1/file-ops/open-recycle-bin with no-store', async () => {
+    const res = await http().post(`${API}/open-recycle-bin`).expect(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(data<{ opened: true; target: 'recycle-bin' }>(res)).toEqual({
+      opened: true,
+      target: 'recycle-bin',
+    });
+    expect(openRecycleBin).toHaveBeenCalledTimes(1);
   });
 
   it('excludes build_output from default cleanup and includes git-untracked build_output only when explicitly requested', async () => {

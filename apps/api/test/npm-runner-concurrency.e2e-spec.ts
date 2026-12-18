@@ -120,6 +120,7 @@ const fakeAppPaths: IAppPathsService = {
   dataDir: 'D:\\TEST\\data',
   logsDir: 'D:\\TEST\\data\\logs',
   cacheDir: 'D:\\TEST\\data\\cache',
+  trashDir: 'D:\\TEST\\data\\trash',
   pluginsDir: 'D:\\TEST\\data\\plugins',
   settingsFilePath: 'D:\\TEST\\data\\settings.json',
   auditLogFilePath: 'D:\\TEST\\data\\logs\\dangerous-operations.jsonl',

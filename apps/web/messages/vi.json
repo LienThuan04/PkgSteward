@@ -693,7 +693,9 @@
       "pin": "Ghim đường dẫn",
       "pinned": "Đã ghim",
       "remove": "Bỏ ghim {label}",
-      "limitReached": "Đã đạt tối đa 8 đường dẫn ghim. Bỏ bớt một mục để ghim thêm."
+      "limitReached": "Đã đạt tối đa 8 đường dẫn ghim. Bỏ bớt một mục để ghim thêm.",
+      "removedToast": "Đã bỏ ghim \"{label}\".",
+      "undoRemove": "Hoàn tác"
     },
     "kpi": {
       "totalSize": "Tổng dung lượng đo",
@@ -931,6 +933,8 @@
       "reclaimed": "Đã giải phóng ước tính:",
       "estimateHint": "Con số lấy từ bản xem trước, không phải đo lại sau khi xoá.",
       "recycledHint": "{formattedCount} mục đã vào Thùng rác và có thể khôi phục trong Windows; dung lượng chỉ trống lại khi dọn Thùng rác.",
+      "openRecycleBinCta": "Mở Thùng rác",
+      "openRecycleBinFailed": "Không mở được Thùng rác Windows.",
       "mayBePartial": "Mục này có thể đã bị xoá một phần, có thể cần cài lại.",
       "status": {
         "success": "Thành công",
@@ -1043,6 +1047,8 @@
       },
       "customHeading": "Preset cá nhân",
       "customEmpty": "Chưa có preset cá nhân. Mở Tuỳ chỉnh nâng cao để lưu bộ tiêu chí hay dùng của riêng bạn.",
+      "deletedToast": "Đã xoá preset \"{name}\".",
+      "undoDelete": "Hoàn tác",
       "customCount": "{count}/{max}",
       "edit": "Sửa",
       "delete": "Xoá",
@@ -1709,6 +1715,21 @@
     "retryingCleanup": "Đang hoàn tất…",
     "cleanupPending": "Tác vụ ghi đã xong nhưng bước hoàn tất (dọn file tạm, nhật ký hoặc làm mới dữ liệu) chưa xong; các thao tác nguy hiểm khác đang bị khoá. Bấm Thử hoàn tất lại; ứng dụng không ghi lại file.",
     "lostNotice": "Đã mất dấu tác vụ trước. Nếu đó là thao tác ghi, hãy mở package.json để kiểm tra trước khi thử lại.",
+    "rollback": {
+      "cta": "Hoàn tác đổi pin gần nhất",
+      "unavailableDrifted": "package.json đã thay đổi bên ngoài sau lần đổi pin gần nhất nên đã khóa hoàn tác tự động.",
+      "previewFailed": "Không tạo được bản xem trước hoàn tác.",
+      "dialogTitle": "Xác nhận hoàn tác package.json",
+      "dialogDescriptionRestore": "Khôi phục nguyên vẹn nội dung package.json đã lưu trước lần đổi pin gần nhất.",
+      "dialogDescriptionRemove": "Khôi phục nguyên vẹn nội dung package.json đã lưu trước lần đổi pin gần nhất và gỡ bỏ trường packageManager.",
+      "currentLabel": "Pin hiện tại",
+      "restoreToLabel": "Khôi phục về",
+      "removedPinLabel": "Gỡ bỏ trường packageManager",
+      "riskLevelLabel": "Mức rủi ro: {level}",
+      "confirmCta": "Khôi phục package.json",
+      "success": "Đã khôi phục package.json về trạng thái pin trước đó.",
+      "failed": "Không khôi phục được package.json."
+    },
     "statusTitle": "Trạng thái",
     "status": {
       "idle": "Chưa chạy tác vụ nào.",
@@ -1878,6 +1899,10 @@
     "title": "Cài đặt",
     "description": "Tùy biến giao diện, hành vi, cấu hình quét và máy chủ — lưu thống nhất trong một tệp settings.json để sao lưu và đồng bộ dễ dàng.",
     "refreshCta": "Tải lại từ settings.json",
+    "undoCta": "Hoàn tác",
+    "undoTooltip": "Hoàn tác thay đổi cài đặt gần nhất (Ctrl+Z)",
+    "redoCta": "Làm lại",
+    "redoTooltip": "Làm lại thay đổi cài đặt (Ctrl+Y)",
     "experienceLevelLabel": "Mức hiển thị cài đặt",
     "experienceBasic": "Cơ bản",
     "experienceAdvanced": "Nâng cao",
@@ -1909,7 +1934,9 @@
       "previewFailed": "Không tạo được bản xem trước thay đổi.",
       "applyFailed": "Không áp dụng được cấu hình mới.",
       "refreshFailed": "Không làm mới được cấu hình từ backend.",
-      "appliedSuccess": "Đã lưu và áp dụng cài đặt thành công."
+      "appliedSuccess": "Đã lưu và áp dụng cài đặt thành công.",
+      "undoSuccess": "Đã hoàn tác thay đổi cài đặt gần nhất.",
+      "redoSuccess": "Đã làm lại thay đổi cài đặt."
     },
     "errorCodes": {
       "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ Backend cục bộ.",
@@ -1921,6 +1948,10 @@
       "PREVIEW_EXPIRED": "Bản xem trước đã hết hạn. Vui lòng tạo lại bản xem trước.",
       "PREVIEW_NOT_FOUND": "Không tìm thấy bản xem trước trên backend. Vui lòng tạo lại bản xem trước.",
       "INPUT_CHANGED": "Cấu hình nguồn đã thay đổi bên ngoài. Vui lòng làm mới và tạo lại bản xem trước.",
+      "NOTHING_TO_UNDO": "Không có thay đổi cài đặt nào để hoàn tác.",
+      "NOTHING_TO_REDO": "Không có thay đổi cài đặt nào để làm lại.",
+      "UNSUPPORTED_PLATFORM": "Thao tác này chỉ hỗ trợ trên Windows.",
+      "EXPLORER_LAUNCH_FAILED": "Không thể mở Windows File Explorer.",
       "PAYLOAD_TOO_LARGE": "Dữ liệu hoặc tệp tải lên vượt quá giới hạn dung lượng cho phép.",
       "INVALID_RESPONSE": "Backend trả về dữ liệu không hợp lệ.",
       "REQUEST_TIMEOUT": "Yêu cầu tới backend đã quá thời gian chờ.",
@@ -2014,7 +2045,8 @@
         "PLUGIN_HOST_CAPABILITY": "Plugin khai báo quyền năng tác động sâu lên môi trường máy (chỉ cài đặt từ nguồn tin cậy).",
         "PLUGIN_SANDBOX_SCRIPT": "Chạy kịch bản HTML/WebGL giao diện bên trong iframe sandbox cách ly mạng và không cùng origin.",
         "PLUGIN_OVERWRITE": "Ghi đè thư mục plugin hiện có cùng ID.",
-        "PLUGIN_UNINSTALL": "Xoá thư mục plugin khỏi ổ đĩa (plugin mặc định có thể khôi phục lại sau)."
+        "PLUGIN_UNINSTALL": "Xoá thư mục plugin khỏi ổ đĩa (plugin mặc định có thể khôi phục lại sau).",
+        "PLUGIN_ROLLBACK": "Khôi phục bản sao lưu đã xác minh mã băm từ thùng rác plugin cục bộ."
       },
       "effect": {
         "instant": "Tức thì",
@@ -2025,17 +2057,22 @@
     "pluginDialog": {
       "installTitle": "Xác nhận cài đặt plugin",
       "uninstallTitle": "Xác nhận gỡ cài đặt plugin",
+      "rollbackTitle": "Xác nhận khôi phục plugin",
       "installDescription": "Kiểm tra thông tin gói plugin, định dạng chuẩn và cảnh báo an toàn trước khi cài đặt.",
       "uninstallDescription": "Xác nhận xoá thư mục plugin này khỏi danh sách đã cài đặt.",
+      "rollbackDescription": "Khôi phục bản sao lưu đã xác minh mã băm từ thùng rác plugin cục bộ vào thư mục plugin hoạt động.",
       "nameLabel": "Tên plugin",
       "idLabel": "Mã plugin (ID)",
+      "versionLabel": "Phiên bản",
       "formatLabel": "Định dạng",
       "packageSizeLabel": "Số tệp & dung lượng",
       "sourceLabel": "Nguồn gói",
       "targetDirLabel": "Thư mục sẽ xoá",
       "preinstalledUninstallHint": "Đây là plugin được cài sẵn mặc định. Gỡ xong bạn vẫn có thể bấm Khôi phục mặc định bất kỳ lúc nào.",
+      "rollbackReplaceHint": "Khôi phục sẽ thay thế phiên bản hoặc tệp hình nền đang dùng hiện tại bằng bản sao lưu này.",
       "confirmInstallCta": "Cài đặt plugin",
-      "confirmUninstallCta": "Gỡ cài đặt"
+      "confirmUninstallCta": "Gỡ cài đặt",
+      "confirmRollbackCta": "Khôi phục bản lưu"
     },
     "appearance": {
       "previewTitle": "Xem trước trực tiếp",
@@ -2421,7 +2458,17 @@
       "sampleManifestTitle": "Mẫu tệp pkgsteward.plugin.json cho nhà phát triển",
       "copySample": "Sao chép mẫu JSON",
       "sampleCopied": "Đã sao chép mẫu manifest.",
-      "sampleCopyFailed": "Không thể sao chép vào clipboard."
+      "sampleCopyFailed": "Không thể sao chép vào clipboard.",
+      "trashTitle": "Bản sao lưu plugin có thể khôi phục ({count})",
+      "trashDescription": "Các plugin vừa gỡ, bị ghi đè hoặc hình nền vừa thay sẽ được giữ tạm trong thùng rác cục bộ có giới hạn để hoàn tác 1 bước đã xác minh mã băm.",
+      "trashEmpty": "Hiện chưa có bản sao lưu plugin nào trong thùng rác cục bộ.",
+      "trashItemMeta": "{size} · lưu lúc {time}",
+      "trashReason": {
+        "uninstall": "Đã gỡ",
+        "overwrite": "Đã ghi đè",
+        "wallpaper-media": "Hình nền"
+      },
+      "rollbackCta": "Khôi phục"
     },
     "backup": {
       "exportTitle": "Xuất cấu hình ra tệp settings.json",
@@ -2451,6 +2498,32 @@
         "all": "Toàn bộ settings.json"
       },
       "previewResetCta": "Xem trước khôi phục"
+    },
+    "activityHistory": {
+      "title": "Lịch sử thao tác & Khôi phục",
+      "description": "Danh sách chỉ đọc các thao tác nguy hiểm gần nhất được ghi trong nhật ký kiểm toán cục bộ.",
+      "refreshCta": "Làm mới lịch sử",
+      "openRecycleBinCta": "Mở Thùng rác",
+      "openRecycleBinFailed": "Không mở được Thùng rác Windows.",
+      "loadFailed": "Không tải được lịch sử thao tác gần đây.",
+      "empty": "Chưa có thao tác kiểm toán nào được ghi lại.",
+      "nonUndoableNotice": "Các lệnh chạy gói (npm-runner) và thao tác gói global không thể hoàn tác tự động. Hãy xem nhật ký bên dưới và thao tác trực tiếp bằng trình quản lý gói nếu cần đảo ngược thủ công.",
+      "moreTargets": "(+{count} mục khác)",
+      "reinstallProjectLink": "Mở dự án để cài lại",
+      "truncatedHint": "Đang hiển thị phần dữ liệu gần nhất trong giới hạn đọc của nhật ký.",
+      "operations": {
+        "settings_undo": "Hoàn tác cài đặt",
+        "settings_redo": "Làm lại cài đặt",
+        "settings_update": "Cập nhật cài đặt",
+        "settings_import": "Nhập cài đặt",
+        "settings_reset": "Khôi phục mặc định cài đặt",
+        "file-ops_delete": "Dọn dẹp / xoá tệp",
+        "package-managers_project-pin": "Đổi pin packageManager",
+        "package-managers_project-pin-rollback": "Hoàn tác pin packageManager",
+        "plugins_install": "Cài đặt plugin",
+        "plugins_uninstall": "Gỡ cài đặt plugin",
+        "plugins_rollback": "Khôi phục plugin"
+      }
     },
     "endpoints": {
       "bannerTitle": "Đổi nóng URL ngoài & danh sách tên miền tin cậy",

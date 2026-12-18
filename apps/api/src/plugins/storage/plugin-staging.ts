@@ -85,8 +85,22 @@ export interface IStagedUninstallPreview {
   expiresAtMs: number;
 }
 
+export interface IStagedRollbackPreview {
+  kind: 'rollback';
+  previewId: string;
+  opId: string;
+  pluginId: string;
+  pluginName: string;
+  version: string;
+  reason: 'uninstall' | 'overwrite' | 'wallpaper-media';
+  sizeBytes: number;
+  willReplaceCurrent: boolean;
+  risk: IPluginRisk;
+  expiresAtMs: number;
+}
+
 export type IStoredPluginPreview =
-  IStagedInstallPreview | IStagedUninstallPreview;
+  IStagedInstallPreview | IStagedUninstallPreview | IStagedRollbackPreview;
 
 export function resolveContainedPluginPath(
   baseDir: string,
@@ -425,9 +439,17 @@ export async function commitStagedPluginInstall(options: {
     manifest: IPluginManifest,
     wasPreinstalled: boolean,
   ) => Promise<void>;
+  onCommitBackup?: (backupDir: string, targetDir: string) => Promise<boolean>;
 }): Promise<void> {
-  const { pluginsDir, preview, platform, dataDirHint, logger, onAfterInstall } =
-    options;
+  const {
+    pluginsDir,
+    preview,
+    platform,
+    dataDirHint,
+    logger,
+    onAfterInstall,
+    onCommitBackup,
+  } = options;
   const targetDir = join(pluginsDir, preview.manifest.id);
   const stagingDir = join(pluginsDir, `.staging-${randomUUID()}`);
   const backupDir = join(pluginsDir, `.backup-${randomUUID()}`);
@@ -567,9 +589,25 @@ export async function commitStagedPluginInstall(options: {
     await onAfterInstall(preview.manifest, isPreinstalled);
 
     if (hasBackup) {
-      await rm(backupDir, { recursive: true, force: true }).catch((e) =>
-        logger.warn(`Failed to remove backup plugin directory ${backupDir}`, e),
-      );
+      let archived = false;
+      if (onCommitBackup) {
+        try {
+          archived = await onCommitBackup(backupDir, targetDir);
+        } catch (archiveErr) {
+          logger.warn(
+            `Failed to archive previous plugin directory ${backupDir} into trash`,
+            archiveErr,
+          );
+        }
+      }
+      if (!archived) {
+        await rm(backupDir, { recursive: true, force: true }).catch((e) =>
+          logger.warn(
+            `Failed to remove backup plugin directory ${backupDir}`,
+            e,
+          ),
+        );
+      }
     }
   } catch (error) {
     if (movedToTarget) {

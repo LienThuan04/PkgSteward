@@ -42,6 +42,10 @@ import type {
   IPmCommitResult,
   IPmOwnedTemp,
 } from '@/package-managers/interfaces/pm.runtime';
+import {
+  matchesManifestIdentity,
+  type IPmManifestIdentity,
+} from '@/package-managers/pinning/pm-rollback.store';
 
 const MIB = 1024 * 1024;
 const LOCKS = new Set([
@@ -614,6 +618,229 @@ export async function cleanupPmTemp(
   }
 }
 
+/** Shared hardened wx-temp -> fsync -> boundary TOCTOU -> rename -> postcondition sequence. */
+async function writeAndCommitManifest(
+  facts: IPmProjectFacts,
+  nextBytes: Buffer,
+  expectedPin: string | null,
+  state: IPmCommitResult,
+  signal: AbortSignal,
+  deps: IPmCommitDeps,
+): Promise<void> {
+  const local = { ...deps, signal };
+  const compare = (file: string) => toComparable(file, deps.platform);
+  const uuid = deps.uuid();
+  if (
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+      uuid,
+    )
+  )
+    throw fail('MANIFEST_WRITE_FAILED');
+  const tempPath = `${facts.manifestPath}.${uuid}.pkgsteward-tmp`;
+  state.mutationStarted = true;
+  const handle = await deps.fs.openExclusive(tempPath, 'wx');
+  state.temp = { path: tempPath, identity: null, handle };
+  // Never race a write/close against an abort or free the gate before settlement.
+  state.temp.identity = safeStat(await handle.stat());
+  signal.throwIfAborted();
+  if (!singleFile(state.temp.identity)) throw fail('MANIFEST_WRITE_FAILED');
+  await handle.write(nextBytes);
+  signal.throwIfAborted();
+  await handle.sync();
+  signal.throwIfAborted();
+  await handle.close();
+  state.temp.handle = null;
+  signal.throwIfAborted();
+  const final = await readPmProject(facts.context.path, local);
+  signal.throwIfAborted();
+  assertSameFacts(facts, final, local);
+  await deps.beforeRename();
+  signal.throwIfAborted();
+  const tempStat = await deps.fs.lstat(tempPath);
+  signal.throwIfAborted();
+  const tempReal = await deps.fs.realpath(tempPath);
+  signal.throwIfAborted();
+  if (
+    !singleFile(tempStat) ||
+    !sameObject(state.temp.identity, tempStat) ||
+    compare(tempReal) !== compare(tempPath)
+  )
+    throw fail('PREVIEW_CHANGED');
+  const present = new Set(final.identities.map((item) => compare(item.path)));
+  for (const directory of final.identities.filter((item) =>
+    item.stat.isDirectory?.(),
+  )) {
+    const names =
+      compare(directory.path) === compare(facts.context.path)
+        ? [
+            'package.json',
+            ...LOCKS,
+            '.npmrc',
+            '.yarnrc',
+            '.yarnrc.yml',
+            'pnpm-workspace.yaml',
+          ]
+        : ['package.json', 'pnpm-workspace.yaml', '.npmrc', '.yarnrc.yml'];
+    for (const name of names) {
+      const file = pathApi(deps.platform).join(directory.path, name);
+      if (present.has(compare(file))) continue;
+      try {
+        await deps.fs.lstat(file);
+        throw fail('PREVIEW_CHANGED');
+      } catch (error) {
+        signal.throwIfAborted();
+        if (errno(error) !== 'ENOENT') throw fail('PREVIEW_CHANGED');
+      }
+    }
+  }
+  // Repeat path/scan/root/file identity checks at the final local boundary.
+  const allowed = await deps.assertAllowed(facts.context.path);
+  signal.throwIfAborted();
+  if (compare(allowed) !== compare(facts.context.path))
+    throw fail('PREVIEW_CHANGED');
+  const boundaryIdentities = [
+    ...final.identities.filter(
+      (item) =>
+        compare(item.path) !== compare(facts.context.path) &&
+        compare(item.path) !== compare(facts.manifestPath),
+    ),
+    ...final.identities.filter(
+      (item) => compare(item.path) === compare(facts.context.path),
+    ),
+    ...final.identities.filter(
+      (item) => compare(item.path) === compare(facts.manifestPath),
+    ),
+  ];
+  for (const item of boundaryIdentities) {
+    const stat = await deps.fs.lstat(item.path);
+    signal.throwIfAborted();
+    const real = await deps.fs.realpath(item.path);
+    signal.throwIfAborted();
+    if (
+      !sameInputIdentity(item.stat, stat) ||
+      compare(real) !== compare(item.path) ||
+      (compare(item.path) === compare(facts.manifestPath) && !singleFile(stat))
+    )
+      throw fail('PREVIEW_CHANGED');
+  }
+  const scan = deps.getScanSnapshot();
+  if (
+    !scan ||
+    scan.scanId !== facts.context.scanId ||
+    !scan.projects.some(
+      (item) => compare(item.path) === compare(facts.context.path),
+    )
+  )
+    throw fail('SCAN_CHANGED');
+  await deps.beforeRename();
+  signal.throwIfAborted();
+  state.mayHaveChanged = true; // Set BEFORE the uninterruptible rename await.
+  try {
+    await deps.fs.rename(tempPath, facts.manifestPath);
+    state.fileCommitted = true;
+  } catch (error) {
+    // Windows reports a locked target as EBUSY or EPERM.
+    const code = errno(error);
+    state.failureCode =
+      code === 'EBUSY' || code === 'EPERM'
+        ? 'FILE_IN_USE'
+        : code === 'EACCES'
+          ? 'ACCESS_DENIED'
+          : 'MANIFEST_WRITE_FAILED';
+  }
+  // Cancellation after rename must not prevent observing the actual outcome.
+  const observationSignal = new AbortController().signal;
+  try {
+    const observed = await readRunnerFile(
+      facts.manifestPath,
+      MIB,
+      deps.fs,
+      observationSignal,
+      deps.platform,
+      {
+        checkParent: async () => {
+          const root = facts.identities.find(
+            (item) => compare(item.path) === compare(facts.context.path),
+          );
+          const stat = await deps.fs.lstat(facts.context.path);
+          const real = await deps.fs.realpath(facts.context.path);
+          if (
+            !root ||
+            !sameObject(root.stat, stat) ||
+            compare(real) !== compare(facts.context.path)
+          )
+            throw fail('POSTCONDITION_FAILED');
+        },
+      },
+    );
+    const stat = await deps.fs.lstat(facts.manifestPath);
+    const value: unknown = observed ? JSON.parse(observed.text) : null;
+    if (isProjectRecord(value))
+      state.observedPin = parsePmPin(value.packageManager).rawPin;
+    const verified =
+      !!observed &&
+      singleFile(stat) &&
+      sameObject(state.temp.identity, observed.identity.stat) &&
+      observed.bytes.equals(nextBytes) &&
+      state.observedPin === expectedPin;
+    if (verified) {
+      state.fileCommitted = true;
+      state.committedSha256 = createHash('sha256')
+        .update(observed.bytes)
+        .digest('hex');
+      state.committedIdentity = {
+        dev: observed.identity.stat.dev,
+        ino: observed.identity.stat.ino,
+        size: observed.identity.stat.size,
+        mtimeMs: observed.identity.stat.mtimeMs,
+        ctimeMs: observed.identity.stat.ctimeMs,
+      };
+    } else if (
+      !state.fileCommitted &&
+      !!observed &&
+      observed.bytes.equals(facts.bytes) &&
+      sameRunnerIdentity(facts.manifestIdentity, observed.identity.stat)
+    )
+      // The rename failed and the original manifest is proven intact.
+      state.mayHaveChanged = false;
+    else if (!state.failureCode) state.failureCode = 'POSTCONDITION_FAILED';
+  } catch {
+    state.failureCode ??= 'POSTCONDITION_FAILED';
+  }
+}
+
+async function finalizeCommitOutcome(
+  state: IPmCommitResult,
+  signal: AbortSignal,
+  deps: IPmCommitDeps,
+  error?: unknown,
+): Promise<IPmCommitResult> {
+  if (error !== undefined) {
+    state.failureCode =
+      signal.aborted && !state.mayHaveChanged
+        ? 'CANCELLED'
+        : (reasonOf(error) ??
+          (errno(error) === 'EACCES'
+            ? 'ACCESS_DENIED'
+            : errno(error) === 'EBUSY'
+              ? 'FILE_IN_USE'
+              : 'MANIFEST_WRITE_FAILED'));
+  }
+  if (state.temp) {
+    try {
+      await cleanupPmTemp(state.temp, {
+        ...deps,
+        signal: new AbortController().signal,
+      });
+      state.temp = null;
+    } catch {
+      state.cleanupRequired = true;
+      state.failureCode ??= 'TEMP_CLEANUP_FAILED';
+    }
+  }
+  return state;
+}
+
 /** Returns complete private outcome even on ambiguous writes; caller keeps the gate. */
 export async function commitPmPin(
   facts: IPmProjectFacts,
@@ -631,7 +858,6 @@ export async function commitPmPin(
     temp: null,
   };
   const local = { ...deps, signal };
-  const compare = (file: string) => toComparable(file, deps.platform);
   try {
     signal.throwIfAborted();
     const target = parsePmPin(edit.summary.after).parsedPin;
@@ -656,196 +882,83 @@ export async function commitPmPin(
       inputReason: current.context.reason,
     });
     if (!decision.eligible) throw fail(decision.reason ?? 'PREVIEW_CHANGED');
-    const uuid = deps.uuid();
-    if (
-      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
-        uuid,
-      )
-    )
-      throw fail('MANIFEST_WRITE_FAILED');
-    const tempPath = `${facts.manifestPath}.${uuid}.pkgsteward-tmp`;
-    state.mutationStarted = true;
-    const handle = await deps.fs.openExclusive(tempPath, 'wx');
-    state.temp = { path: tempPath, identity: null, handle };
-    // Never race a write/close against an abort or free the gate before settlement.
-    state.temp.identity = safeStat(await handle.stat());
-    signal.throwIfAborted();
-    if (!singleFile(state.temp.identity)) throw fail('MANIFEST_WRITE_FAILED');
-    await handle.write(planned.bytes);
-    signal.throwIfAborted();
-    await handle.sync();
-    signal.throwIfAborted();
-    await handle.close();
-    state.temp.handle = null;
-    signal.throwIfAborted();
-    const final = await readPmProject(facts.context.path, local);
-    signal.throwIfAborted();
-    assertSameFacts(facts, final, local);
-    await deps.beforeRename();
-    signal.throwIfAborted();
-    const tempStat = await deps.fs.lstat(tempPath);
-    signal.throwIfAborted();
-    const tempReal = await deps.fs.realpath(tempPath);
-    signal.throwIfAborted();
-    if (
-      !singleFile(tempStat) ||
-      !sameObject(state.temp.identity, tempStat) ||
-      compare(tempReal) !== compare(tempPath)
-    )
-      throw fail('PREVIEW_CHANGED');
-    const present = new Set(final.identities.map((item) => compare(item.path)));
-    for (const directory of final.identities.filter((item) =>
-      item.stat.isDirectory?.(),
-    )) {
-      const names =
-        compare(directory.path) === compare(facts.context.path)
-          ? [
-              'package.json',
-              ...LOCKS,
-              '.npmrc',
-              '.yarnrc',
-              '.yarnrc.yml',
-              'pnpm-workspace.yaml',
-            ]
-          : ['package.json', 'pnpm-workspace.yaml', '.npmrc', '.yarnrc.yml'];
-      for (const name of names) {
-        const file = pathApi(deps.platform).join(directory.path, name);
-        if (present.has(compare(file))) continue;
-        try {
-          await deps.fs.lstat(file);
-          throw fail('PREVIEW_CHANGED');
-        } catch (error) {
-          signal.throwIfAborted();
-          if (errno(error) !== 'ENOENT') throw fail('PREVIEW_CHANGED');
-        }
-      }
-    }
-    // Repeat path/scan/root/file identity checks at the final local boundary.
-    const allowed = await deps.assertAllowed(facts.context.path);
-    signal.throwIfAborted();
-    if (compare(allowed) !== compare(facts.context.path))
-      throw fail('PREVIEW_CHANGED');
-    const boundaryIdentities = [
-      ...final.identities.filter(
-        (item) =>
-          compare(item.path) !== compare(facts.context.path) &&
-          compare(item.path) !== compare(facts.manifestPath),
-      ),
-      ...final.identities.filter(
-        (item) => compare(item.path) === compare(facts.context.path),
-      ),
-      ...final.identities.filter(
-        (item) => compare(item.path) === compare(facts.manifestPath),
-      ),
-    ];
-    for (const item of boundaryIdentities) {
-      const stat = await deps.fs.lstat(item.path);
-      signal.throwIfAborted();
-      const real = await deps.fs.realpath(item.path);
-      signal.throwIfAborted();
-      if (
-        !sameInputIdentity(item.stat, stat) ||
-        compare(real) !== compare(item.path) ||
-        (compare(item.path) === compare(facts.manifestPath) &&
-          !singleFile(stat))
-      )
-        throw fail('PREVIEW_CHANGED');
-    }
-    const scan = deps.getScanSnapshot();
-    if (
-      !scan ||
-      scan.scanId !== facts.context.scanId ||
-      !scan.projects.some(
-        (item) => compare(item.path) === compare(facts.context.path),
-      )
-    )
-      throw fail('SCAN_CHANGED');
-    await deps.beforeRename();
-    signal.throwIfAborted();
-    state.mayHaveChanged = true; // Set BEFORE the uninterruptible rename await.
-    try {
-      await deps.fs.rename(tempPath, facts.manifestPath);
-      state.fileCommitted = true;
-    } catch (error) {
-      // Windows reports a locked target as EBUSY or EPERM.
-      const code = errno(error);
-      state.failureCode =
-        code === 'EBUSY' || code === 'EPERM'
-          ? 'FILE_IN_USE'
-          : code === 'EACCES'
-            ? 'ACCESS_DENIED'
-            : 'MANIFEST_WRITE_FAILED';
-    }
-    // Cancellation after rename must not prevent observing the actual outcome.
-    const observationSignal = new AbortController().signal;
-    try {
-      const observed = await readRunnerFile(
-        facts.manifestPath,
-        MIB,
-        deps.fs,
-        observationSignal,
-        deps.platform,
-        {
-          checkParent: async () => {
-            const root = facts.identities.find(
-              (item) => compare(item.path) === compare(facts.context.path),
-            );
-            const stat = await deps.fs.lstat(facts.context.path);
-            const real = await deps.fs.realpath(facts.context.path);
-            if (
-              !root ||
-              !sameObject(root.stat, stat) ||
-              compare(real) !== compare(facts.context.path)
-            )
-              throw fail('POSTCONDITION_FAILED');
-          },
-        },
-      );
-      const stat = await deps.fs.lstat(facts.manifestPath);
-      const value: unknown = observed ? JSON.parse(observed.text) : null;
-      if (isProjectRecord(value))
-        state.observedPin = parsePmPin(value.packageManager).rawPin;
-      const verified =
-        !!observed &&
-        singleFile(stat) &&
-        sameObject(state.temp.identity, observed.identity.stat) &&
-        observed.bytes.equals(planned.bytes) &&
-        state.observedPin === planned.summary.after;
-      if (verified) state.fileCommitted = true;
-      else if (
-        !state.fileCommitted &&
-        !!observed &&
-        observed.bytes.equals(facts.bytes) &&
-        sameRunnerIdentity(facts.manifestIdentity, observed.identity.stat)
-      )
-        // The rename failed and the original manifest is proven intact.
-        state.mayHaveChanged = false;
-      else if (!state.failureCode) state.failureCode = 'POSTCONDITION_FAILED';
-    } catch {
-      state.failureCode ??= 'POSTCONDITION_FAILED';
-    }
+    await writeAndCommitManifest(
+      facts,
+      planned.bytes,
+      planned.summary.after,
+      state,
+      signal,
+      deps,
+    );
+    return await finalizeCommitOutcome(state, signal, deps);
   } catch (error) {
-    state.failureCode =
-      signal.aborted && !state.mayHaveChanged
-        ? 'CANCELLED'
-        : (reasonOf(error) ??
-          (errno(error) === 'EACCES'
-            ? 'ACCESS_DENIED'
-            : errno(error) === 'EBUSY'
-              ? 'FILE_IN_USE'
-              : 'MANIFEST_WRITE_FAILED'));
+    return await finalizeCommitOutcome(state, signal, deps, error);
   }
-  if (state.temp) {
-    try {
-      await cleanupPmTemp(state.temp, {
-        ...deps,
-        signal: new AbortController().signal,
-      });
-      state.temp = null;
-    } catch {
-      state.cleanupRequired = true;
-      state.failureCode ??= 'TEMP_CLEANUP_FAILED';
+}
+
+/**
+ * Restores exact pre-pin package.json bytes without passing through planPinEdit
+ * so removals (beforePin === null) and +sha256/cross-major pins remain reversible.
+ */
+export async function commitPmRollback(
+  facts: IPmProjectFacts,
+  targetBytes: Buffer,
+  expectedBeforePin: string | null,
+  expectedAfterSha256: string,
+  expectedAfterIdentity: IPmManifestIdentity,
+  signal: AbortSignal,
+  deps: IPmCommitDeps,
+): Promise<IPmCommitResult> {
+  const state: IPmCommitResult = {
+    mutationStarted: false,
+    mayHaveChanged: false,
+    fileCommitted: false,
+    observedPin: null,
+    cleanupRequired: false,
+    failureCode: null,
+    temp: null,
+  };
+  const local = { ...deps, signal };
+  try {
+    signal.throwIfAborted();
+    if (targetBytes.byteLength === 0 || targetBytes.byteLength > MIB) {
+      throw fail('MANIFEST_WRITE_FAILED');
     }
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(
+      targetBytes,
+    );
+    const parsedTarget: unknown = JSON.parse(decoded);
+    if (!isProjectRecord(parsedTarget)) {
+      throw fail('MANIFEST_WRITE_FAILED');
+    }
+    const targetPin = parsePmPin(parsedTarget.packageManager).rawPin;
+    if (targetPin !== expectedBeforePin) {
+      throw fail('INPUT_CHANGED');
+    }
+
+    const current = await readPmProject(facts.context.path, local);
+    signal.throwIfAborted();
+    assertSameFacts(facts, current, local);
+    const currentHash = createHash('sha256')
+      .update(current.bytes)
+      .digest('hex');
+    if (
+      currentHash !== expectedAfterSha256 ||
+      !matchesManifestIdentity(expectedAfterIdentity, current.manifestIdentity)
+    ) {
+      throw fail('INPUT_CHANGED');
+    }
+
+    await writeAndCommitManifest(
+      facts,
+      targetBytes,
+      expectedBeforePin,
+      state,
+      signal,
+      deps,
+    );
+    return await finalizeCommitOutcome(state, signal, deps);
+  } catch (error) {
+    return await finalizeCommitOutcome(state, signal, deps, error);
   }
-  return state;
 }

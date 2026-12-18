@@ -10,6 +10,7 @@ import {
   parseStoredPresets,
   reconcileProjectPaths,
   resolveInitialCleanupRouteState,
+  restoreCustomPreset,
   serializePresets,
   upsertCustomPreset,
 } from "./cleanup-presets.ts"
@@ -233,4 +234,17 @@ test("resolveInitialCleanupRouteState handles empty, preset, target, combined, u
     customizerOpen: false,
     prefilledFromRoute: false,
   })
+})
+
+test("restoreCustomPreset re-inserts a deleted preset and ignores duplicates", () => {
+  const form = { kinds: ["node_modules"], olderThanDays: "30", minSizeMib: "", projectPaths: [] }
+  const first = upsertCustomPreset([], { name: "First", form }, "2026-12-18T00:00:00.000Z", () => "p1")
+  const second = upsertCustomPreset(first.ok ? first.presets : [], { name: "Second", form }, "2026-12-18T00:00:00.000Z", () => "p2")
+  assert.equal(second.ok, true)
+  if (!second.ok) return
+  const withoutFirst = deleteCustomPreset(second.presets, "p1")
+  assert.equal(withoutFirst.length, 1)
+  const restored = restoreCustomPreset(withoutFirst, second.presets[0], 0)
+  assert.deepEqual(restored.map((item) => item.id), ["p1", "p2"])
+  assert.deepEqual(restoreCustomPreset(restored, second.presets[0], 0).map((item) => item.id), ["p1", "p2"])
 })

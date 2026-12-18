@@ -5,6 +5,7 @@ export const fileOpsPaths = {
   tree: (path: string): string => `/file-ops/tree?${new URLSearchParams({ path })}`,
   cleanupPreview: "/file-ops/cleanup/preview",
   openInExplorer: "/file-ops/open-in-explorer",
+  openRecycleBin: "/file-ops/open-recycle-bin",
   deletePreview: "/file-ops/delete/preview",
   preview: previewPath,
   previewCancel: (id: string): string => `${previewPath(id)}/cancel`,

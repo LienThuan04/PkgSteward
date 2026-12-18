@@ -851,4 +851,67 @@ describe('SettingsModule (e2e)', () => {
       bindings: {},
     });
   });
+
+  it('supports settings undo/redo with hash guard, plugin trash listing, and audit-log reads', async () => {
+    const initial = await request(app.getHttpServer())
+      .get('/api/v1/settings')
+      .expect(200);
+    const initialBody = initial.body as IApiResponse<ISettingsSnapshot>;
+    const initialLocale = initialBody.data!.document.behavior.locale;
+    const nextLocale = initialLocale === 'vi' ? 'en' : 'vi';
+
+    const patched = await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({ behavior: { locale: nextLocale } })
+      .expect(200);
+    const patchedBody = patched.body as IApiResponse<ISettingsSnapshot>;
+    expect(patchedBody.data?.document.behavior.locale).toBe(nextLocale);
+    expect(patchedBody.data?.history?.canUndo).toBe(true);
+    const patchedHash = patchedBody.data!.history.currentHash;
+
+    // Stale hash is rejected with 409 INPUT_CHANGED
+    const staleRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/undo')
+      .send({ expectedCurrentHash: '0'.repeat(64) })
+      .expect(409);
+    expect((staleRes.body as { code?: string }).code).toBe('INPUT_CHANGED');
+
+    const undone = await request(app.getHttpServer())
+      .post('/api/v1/settings/undo')
+      .send({ expectedCurrentHash: patchedHash })
+      .expect(200);
+    const undoneBody = undone.body as IApiResponse<ISettingsSnapshot>;
+    expect(undoneBody.data?.document.behavior.locale).toBe(initialLocale);
+    expect(undoneBody.data?.history?.canRedo).toBe(true);
+
+    const redone = await request(app.getHttpServer())
+      .post('/api/v1/settings/redo')
+      .send({ expectedCurrentHash: undoneBody.data!.history.currentHash })
+      .expect(200);
+    const redoneBody = redone.body as IApiResponse<ISettingsSnapshot>;
+    expect(redoneBody.data?.document.behavior.locale).toBe(nextLocale);
+
+    // Trash listing endpoint returns an array with Cache-Control: no-store
+    const trashRes = await request(app.getHttpServer())
+      .get('/api/v1/settings/plugins/trash')
+      .expect(200);
+    expect(trashRes.headers['cache-control']).toBe('no-store');
+    expect(Array.isArray((trashRes.body as { data?: unknown }).data)).toBe(
+      true,
+    );
+
+    // Audit log returns sanitized undo/redo entries with Cache-Control: no-store
+    const auditRes = await request(app.getHttpServer())
+      .get('/api/v1/audit-log?operation=settings.&limit=10')
+      .expect(200);
+    expect(auditRes.headers['cache-control']).toBe('no-store');
+    const auditBody = auditRes.body as IApiResponse<{
+      entries: Array<{ operation: string }>;
+      hasMore: boolean;
+      truncated: boolean;
+    }>;
+    const ops = auditBody.data!.entries.map((entry) => entry.operation);
+    expect(ops).toContain('settings.undo');
+    expect(ops).toContain('settings.redo');
+  });
 });

@@ -7,6 +7,7 @@ import {
   DISK_FAVORITES_STORAGE_KEY,
   parseStoredDiskFavorites,
   removeDiskFavorite,
+  restoreDiskFavorite,
   serializeDiskFavorites,
   type AddDiskFavoriteResult,
   type DiskFavoriteDraft,
@@ -95,5 +96,11 @@ export function useDiskUsageFavorites() {
     if (next.length !== current.length) writeFavorites(next)
   }, [])
 
-  return { favorites, addFavorite, removeFavorite }
+  const restoreFavorite = useCallback((favorite: DiskUsageFavorite, index: number) => {
+    const current = getSnapshot()
+    const next = restoreDiskFavorite(current, favorite, index)
+    if (next.length !== current.length) writeFavorites(next)
+  }, [])
+
+  return { favorites, addFavorite, removeFavorite, restoreFavorite }
 }

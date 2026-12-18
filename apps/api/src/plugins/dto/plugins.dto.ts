@@ -53,6 +53,19 @@ export class PreviewPluginUninstallDto {
   pluginId!: string;
 }
 
+export class PreviewPluginRollbackDto {
+  @IsUUID('4')
+  opId!: string;
+}
+
+export class ExecutePluginRollbackDto {
+  @IsUUID('4')
+  previewId!: string;
+
+  @IsBoolean()
+  confirm!: boolean;
+}
+
 export class UploadWallpaperMediaDto {
   @IsString()
   @IsOptional()

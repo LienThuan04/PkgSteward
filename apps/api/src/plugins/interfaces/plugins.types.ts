@@ -7,7 +7,35 @@ export type PluginRiskCode =
   | 'PLUGIN_SANDBOX_SCRIPT'
   | 'PLUGIN_HOST_CAPABILITY'
   | 'PLUGIN_OVERWRITE'
-  | 'PLUGIN_UNINSTALL';
+  | 'PLUGIN_UNINSTALL'
+  | 'PLUGIN_ROLLBACK';
+
+export type PluginTrashReason = 'uninstall' | 'overwrite' | 'wallpaper-media';
+
+export interface IPluginTrashItem {
+  opId: string;
+  pluginId: string;
+  pluginName: string;
+  version: string;
+  reason: PluginTrashReason;
+  createdAt: string;
+  sizeBytes: number;
+  available: boolean;
+}
+
+export interface IPluginRollbackPreviewResponse {
+  previewId: string;
+  action: 'rollback';
+  opId: string;
+  expiresAt: string;
+  pluginId: string;
+  pluginName: string;
+  version: string;
+  reason: PluginTrashReason;
+  sizeBytes: number;
+  willReplaceCurrent: boolean;
+  risk: IPluginRisk;
+}
 
 export interface IPluginRiskReason {
   code: PluginRiskCode;

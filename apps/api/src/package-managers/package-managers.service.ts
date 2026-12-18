@@ -1,7 +1,13 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { canonicalJson } from '@/common/utils/structured-data.util';
-import { NotFoundException } from '@/common/exceptions/app.exception';
+import { TtlPreviewStore } from '@/common/stores/ttl-preview.store';
+import {
+  NotFoundException,
+  ValidationException,
+} from '@/common/exceptions/app.exception';
+import { riskIncreased } from '@/core/risk/risk';
 import { PM_RUNTIME } from '@/package-managers/interfaces/pm.runtime';
 import type {
   IPmAuditDetails,
@@ -15,11 +21,18 @@ import type {
   IPmJob,
   IPmJobStart,
   IPmPreviewRequest,
+  IPmRollbackPreview,
+  IPmRollbackResult,
   IPmVersionsRequest,
 } from '@/package-managers/interfaces/pm.types';
 import { PmJob, pmFailureReason } from '@/package-managers/execution/pm-job';
 import { readPmProject } from '@/package-managers/discovery/pm-project';
-import { getPmRisk } from '@/package-managers/pinning/pm-policy';
+import { getPmRisk, parsePmPin } from '@/package-managers/pinning/pm-policy';
+import {
+  matchesManifestIdentity,
+  type IPmManifestIdentity,
+  type IPmRollbackRecord,
+} from '@/package-managers/pinning/pm-rollback.store';
 import {
   PmPreviewStore,
   assertPmPreviewUnchanged,
@@ -27,6 +40,16 @@ import {
   refusePm,
   validatePmConfirmation,
 } from '@/package-managers/pinning/pm-preview';
+
+const ROLLBACK_PREVIEW_TTL_MS = 5 * 60_000;
+const ROLLBACK_PREVIEW_MAX_ENTRIES = 20;
+
+interface IRollbackPreviewEntry {
+  preview: IPmRollbackPreview;
+  record: IPmRollbackRecord;
+  scanId: string;
+  expiresAtMs: number;
+}
 
 interface IActivePm {
   activity: PmJob;
@@ -40,17 +63,33 @@ interface IActivePm {
   cancelRequested: boolean;
   cancelIntent: boolean;
   cancelResult: boolean;
+  rollbackCapture: {
+    path: string;
+    beforePin: string | null;
+    afterPin: string;
+    beforeBytes: Buffer;
+  } | null;
+  rollbackOutcome: {
+    committedSha256: string;
+    committedIdentity: IPmManifestIdentity;
+  } | null;
 }
 // Property insertion order and omitted optional properties do not change a replay.
 const fingerprint = canonicalJson;
 
 @Injectable()
 export class PackageManagersService implements OnModuleDestroy {
+  private readonly logger = new Logger(PackageManagersService.name);
   private readonly previews: PmPreviewStore;
+  private readonly rollbackPreviews: TtlPreviewStore<IRollbackPreviewEntry>;
   private current: IActivePm | null = null;
   private closed = false;
   constructor(@Inject(PM_RUNTIME) private readonly runtime: IPmRuntime) {
     this.previews = new PmPreviewStore(runtime);
+    this.rollbackPreviews = new TtlPreviewStore<IRollbackPreviewEntry>(
+      ROLLBACK_PREVIEW_MAX_ENTRIES,
+      () => this.runtime.now().getTime(),
+    );
   }
   async getProject(path: string): Promise<IPmContext> {
     this.assertOpen();
@@ -58,7 +97,36 @@ export class PackageManagersService implements OnModuleDestroy {
       path,
       new AbortController().signal,
     );
-    return structuredClone(facts.context);
+    const context = structuredClone(facts.context);
+    if (this.runtime.rollback) {
+      try {
+        const record = await this.runtime.rollback.get(facts.context.path);
+        if (record) {
+          const currentSha = createHash('sha256')
+            .update(facts.bytes)
+            .digest('hex');
+          const matches =
+            currentSha === record.afterSha256 &&
+            matchesManifestIdentity(
+              record.afterIdentity,
+              facts.manifestIdentity,
+            );
+          context.rollback = {
+            available: matches,
+            beforePin: record.beforePin,
+            afterPin: record.afterPin,
+            savedAt: record.savedAt,
+            unavailableReason: matches ? null : 'INPUT_CHANGED',
+          };
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Could not inspect PM rollback record for "${facts.context.path}"`,
+          error,
+        );
+      }
+    }
+    return context;
   }
   versions(input: IPmVersionsRequest): Promise<IPmJobStart> {
     return this.admit('versions', input);
@@ -100,6 +168,12 @@ export class PackageManagersService implements OnModuleDestroy {
         oldPin: record.preview.rawPin,
         targetPin: record.edit.summary.after,
         observedPin: null,
+      };
+      active.rollbackCapture = {
+        path: record.preview.path,
+        beforePin: record.preview.rawPin,
+        afterPin: record.edit.summary.after,
+        beforeBytes: Buffer.from(record.facts.bytes),
       };
     } catch (error) {
       this.runtime.gate.leave(token);
@@ -170,6 +244,9 @@ export class PackageManagersService implements OnModuleDestroy {
           fresh.lastActivityAt,
           this.runtime.now(),
         );
+        if (active.rollbackCapture) {
+          active.rollbackCapture.beforeBytes = Buffer.from(fresh.bytes);
+        }
       } catch (error) {
         if (activity.signal.aborted) ready();
         else {
@@ -261,6 +338,17 @@ export class PackageManagersService implements OnModuleDestroy {
       // Do not checkpoint here: post-rename observation/cleanup is not cancellable.
       active.temp = outcome.temp;
       active.audit!.observedPin = outcome.observedPin;
+      if (
+        outcome.fileCommitted &&
+        !outcome.failureCode &&
+        outcome.committedSha256 &&
+        outcome.committedIdentity
+      ) {
+        active.rollbackOutcome = {
+          committedSha256: outcome.committedSha256,
+          committedIdentity: outcome.committedIdentity,
+        };
+      }
       activity.update({
         mutationStarted: outcome.mutationStarted,
         fileCommitted: outcome.fileCommitted,
@@ -277,6 +365,223 @@ export class PackageManagersService implements OnModuleDestroy {
   }
   async waitForPreflight(id: string): Promise<void> {
     await this.require(id).preflight;
+  }
+  async previewRollback(projectPath: string): Promise<IPmRollbackPreview> {
+    this.assertOpen();
+    this.assertSlot();
+    this.assertReaders();
+    const facts = await this.runtime.readProject(
+      projectPath,
+      new AbortController().signal,
+    );
+    if (!this.runtime.rollback) {
+      throw new NotFoundException('Package manager rollback', projectPath);
+    }
+    const record = await this.runtime.rollback.get(facts.context.path);
+    if (!record) {
+      throw new NotFoundException(
+        'Package manager rollback',
+        facts.context.path,
+      );
+    }
+    const currentSha = createHash('sha256').update(facts.bytes).digest('hex');
+    if (
+      currentSha !== record.afterSha256 ||
+      !matchesManifestIdentity(record.afterIdentity, facts.manifestIdentity)
+    ) {
+      throw refusePm('INPUT_CHANGED');
+    }
+    const nowMs = this.runtime.now().getTime();
+    const expiresAtMs = nowMs + ROLLBACK_PREVIEW_TTL_MS;
+    const preview: IPmRollbackPreview = {
+      previewId: this.runtime.uuid(),
+      path: facts.context.path,
+      projectName: facts.context.projectName,
+      beforePin: record.beforePin,
+      afterPin: record.afterPin,
+      savedAt: record.savedAt,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      risk: getPmRisk(facts.lastActivityAt, this.runtime.now()),
+    };
+    this.rollbackPreviews.set(preview.previewId, {
+      preview,
+      record,
+      scanId: facts.context.scanId,
+      expiresAtMs,
+    });
+    return structuredClone(preview);
+  }
+  async executeRollback(input: {
+    previewId: string;
+    confirm: boolean;
+  }): Promise<IPmRollbackResult> {
+    this.assertOpen();
+    this.assertSlot();
+    if (input.confirm !== true) {
+      throw new ValidationException('Explicit confirmation is required');
+    }
+    const looked = this.rollbackPreviews.peekExpired(input.previewId);
+    if (looked === 'missing') {
+      throw new NotFoundException(
+        'Package manager rollback preview',
+        input.previewId,
+      );
+    }
+    if (looked === 'expired') {
+      throw refusePm('PREVIEW_EXPIRED');
+    }
+    if (!this.runtime.rollback || !this.runtime.commitRollback) {
+      throw refusePm('MANIFEST_WRITE_FAILED', 503);
+    }
+    const token = this.runtime.gate.tryEnter();
+    if (token === null) throw refusePm('RUNNING');
+
+    const signal = new AbortController().signal;
+    const startedAt = this.runtime.now().toISOString();
+    const jobId = this.runtime.uuid();
+    const manager =
+      parsePmPin(looked.record.afterPin).parsedPin?.manager ?? 'npm';
+
+    try {
+      this.assertReaders();
+      const fresh = await readPmProject(
+        looked.preview.path,
+        this.runtime.projectDeps(signal),
+      );
+      const latestRecord = await this.runtime.rollback.get(looked.preview.path);
+      if (
+        !latestRecord ||
+        latestRecord.rollbackId !== looked.record.rollbackId ||
+        fresh.context.scanId !== looked.scanId
+      ) {
+        throw refusePm('INPUT_CHANGED');
+      }
+      const currentSha = createHash('sha256').update(fresh.bytes).digest('hex');
+      if (
+        currentSha !== latestRecord.afterSha256 ||
+        !matchesManifestIdentity(
+          latestRecord.afterIdentity,
+          fresh.manifestIdentity,
+        )
+      ) {
+        throw refusePm('INPUT_CHANGED');
+      }
+
+      const risk = getPmRisk(fresh.lastActivityAt, this.runtime.now());
+      if (riskIncreased(looked.preview.risk, risk)) {
+        throw refusePm('PREVIEW_CHANGED');
+      }
+      const auditJob: IPmJob = {
+        jobId,
+        requestId: jobId,
+        previewId: looked.preview.previewId,
+        kind: 'mutation',
+        path: looked.preview.path,
+        manager,
+        status: 'running',
+        phase: 'writing',
+        startedAt,
+        finishedAt: null,
+        cancelRequested: false,
+        mutationStarted: false,
+        fileCommitted: false,
+        mayHaveChanged: false,
+        gateHeld: true,
+        auditWritten: false,
+        refreshRequired: false,
+        cleanupRequired: false,
+        failureCode: null,
+        warnings: [],
+        preview: null,
+        versions: null,
+      };
+      const auditDetails: IPmAuditDetails = {
+        risk,
+        oldPin: latestRecord.afterPin,
+        targetPin: latestRecord.beforePin,
+        observedPin: null,
+      };
+      try {
+        await this.runtime.audit.write(
+          auditJob,
+          'intent',
+          auditDetails,
+          'project-pin-rollback',
+        );
+      } catch {
+        throw refusePm('AUDIT_WRITE_FAILED', 503);
+      }
+
+      this.rollbackPreviews.delete(input.previewId);
+      const outcome = await this.runtime.commitRollback(
+        fresh,
+        latestRecord.beforeBytes,
+        latestRecord.beforePin,
+        latestRecord.afterSha256,
+        latestRecord.afterIdentity,
+        signal,
+        () => {
+          this.assertReaders();
+          return Promise.resolve();
+        },
+      );
+      const restored = outcome.fileCommitted && !outcome.failureCode;
+      auditDetails.observedPin = outcome.observedPin;
+      auditJob.phase = 'done';
+      auditJob.finishedAt = this.runtime.now().toISOString();
+      auditJob.mutationStarted = outcome.mutationStarted;
+      auditJob.fileCommitted = outcome.fileCommitted;
+      auditJob.mayHaveChanged = outcome.mayHaveChanged;
+      auditJob.cleanupRequired = outcome.cleanupRequired;
+      auditJob.failureCode = outcome.failureCode;
+      auditJob.status = restored ? 'completed' : 'failed';
+
+      if (outcome.mayHaveChanged || outcome.fileCommitted) {
+        this.previews.invalidate();
+        await this.runtime.rollback
+          .delete(looked.preview.path)
+          .catch((error: unknown) => {
+            this.logger.warn(
+              `Could not clear PM rollback record for "${looked.preview.path}"`,
+              error,
+            );
+          });
+        try {
+          await this.runtime.invalidate(looked.preview.path);
+        } catch (error) {
+          auditJob.refreshRequired = true;
+          this.logger.warn(
+            `Could not invalidate caches after PM rollback for "${looked.preview.path}"`,
+            error,
+          );
+        }
+      }
+
+      try {
+        await this.runtime.audit.write(
+          auditJob,
+          'result',
+          auditDetails,
+          'project-pin-rollback',
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Could not write PM rollback result audit for "${looked.preview.path}"`,
+          error,
+        );
+      }
+
+      return {
+        path: looked.preview.path,
+        restored,
+        beforePin: latestRecord.beforePin,
+        observedPin: outcome.observedPin,
+        mayHaveChanged: outcome.mayHaveChanged,
+        failureCode: outcome.failureCode,
+      };
+    } finally {
+      this.runtime.gate.leave(token);
+    }
   }
   getLatest(): IPmJob | null {
     return this.current?.activity.snapshot() ?? null;
@@ -388,6 +693,8 @@ export class PackageManagersService implements OnModuleDestroy {
       cancelRequested: false,
       cancelIntent: false,
       cancelResult: false,
+      rollbackCapture: null,
+      rollbackOutcome: null,
     };
     this.current = active;
     return active;
@@ -503,6 +810,45 @@ export class PackageManagersService implements OnModuleDestroy {
         }
       }
       job.refreshRequired = !active.refreshed;
+    }
+    if (active.rollbackCapture && this.runtime.rollback) {
+      const capture = active.rollbackCapture;
+      if (job.fileCommitted && !job.failureCode && active.rollbackOutcome) {
+        const meta = active.rollbackOutcome;
+        active.rollbackCapture = null;
+        active.rollbackOutcome = null;
+        try {
+          await this.runtime.rollback.save({
+            rollbackId: this.runtime.uuid(),
+            path: capture.path,
+            beforePin: capture.beforePin,
+            afterPin: capture.afterPin,
+            beforeBytes: capture.beforeBytes,
+            afterSha256: meta.committedSha256,
+            afterIdentity: meta.committedIdentity,
+            savedAt: this.runtime.now().toISOString(),
+          });
+        } catch (error) {
+          this.logger.warn(
+            `Could not save PM pin rollback record for "${capture.path}"`,
+            error,
+          );
+        }
+      } else if (
+        job.mayHaveChanged &&
+        (!job.fileCommitted || job.failureCode)
+      ) {
+        active.rollbackCapture = null;
+        active.rollbackOutcome = null;
+        try {
+          await this.runtime.rollback.delete(capture.path);
+        } catch (error) {
+          this.logger.warn(
+            `Could not clear stale PM pin rollback record for "${capture.path}"`,
+            error,
+          );
+        }
+      }
     }
     if (active.temp && retry) {
       try {

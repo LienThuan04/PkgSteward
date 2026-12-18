@@ -235,6 +235,19 @@ export function deleteCustomPreset(
   return presets.filter((preset) => preset.id !== id)
 }
 
+export function restoreCustomPreset(
+  presets: readonly CustomCleanupPreset[],
+  preset: CustomCleanupPreset,
+  index: number,
+): CustomCleanupPreset[] {
+  if (presets.some((item) => item.id === preset.id)) return [...presets]
+  if (presets.length >= MAX_CUSTOM_PRESETS) return [...presets]
+  const clamped = Math.max(0, Math.min(Math.trunc(index), presets.length))
+  const next = [...presets]
+  next.splice(clamped, 0, preset)
+  return next
+}
+
 export function reconcileProjectPaths(
   projectPaths: readonly string[],
   scannedPaths: ReadonlySet<string>,

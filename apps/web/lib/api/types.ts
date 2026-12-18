@@ -534,3 +534,30 @@ export interface ProjectAnalysisJob extends ProjectAnalysisStart {
   warningCodes: ProjectAnalysisCode[]
   failureCode: ProjectAnalysisCode | null
 }
+
+export interface OpenRecycleBinResult {
+  opened: true
+  target: "recycle-bin"
+}
+
+export interface AuditLogEntry {
+  time: string
+  operation: string
+  operationId: string
+  phase: "intent" | "result"
+  targets: string[]
+  targetCount: number
+  method?: string
+  risk: {
+    level: RiskLevel
+    codes: string[]
+  }
+  result: string
+  errorCode?: string | null
+}
+
+export interface AuditLogResponse {
+  entries: AuditLogEntry[]
+  hasMore: boolean
+  truncated: boolean
+}

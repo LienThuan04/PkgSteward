@@ -5,6 +5,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
+import { ActivityHistoryCard } from "@/components/features/settings/activity-history-card"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -226,6 +227,8 @@ export function BackupTab({
           </div>
         </CardContent>
       </Card>
+
+      <ActivityHistoryCard />
     </div>
   )
 }

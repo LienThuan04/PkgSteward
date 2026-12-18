@@ -4,8 +4,10 @@ import { pluginAssetPath, pluginSandboxDocumentPath, settingsPaths } from "./set
 import type {
   BundledCatalogPlugin,
   PluginInstallPreviewResponse,
+  PluginRollbackPreviewResponse,
   PluginsCatalog,
   PluginSandboxDocumentResponse,
+  PluginTrashItem,
   PluginUninstallPreviewResponse,
   PreferencesPatch,
   PrivilegedSettingsPatch,
@@ -93,6 +95,20 @@ export async function executeBrowserSettingsReset(
   signal?: AbortSignal
 ): Promise<SettingsSnapshot> {
   return mutate<SettingsSnapshot>(settingsPaths.resetExecute, "POST", input, signal, null)
+}
+
+export async function undoBrowserSettings(
+  expectedCurrentHash: string,
+  signal?: AbortSignal
+): Promise<SettingsSnapshot> {
+  return mutate<SettingsSnapshot>(settingsPaths.undo, "POST", { expectedCurrentHash }, signal, null)
+}
+
+export async function redoBrowserSettings(
+  expectedCurrentHash: string,
+  signal?: AbortSignal
+): Promise<SettingsSnapshot> {
+  return mutate<SettingsSnapshot>(settingsPaths.redo, "POST", { expectedCurrentHash }, signal, null)
 }
 
 export async function getBrowserPluginsCatalog(signal?: AbortSignal): Promise<PluginsCatalog> {
@@ -183,6 +199,40 @@ export async function executeBrowserPluginUninstall(
   signal?: AbortSignal
 ): Promise<SettingsSnapshot> {
   return mutate<SettingsSnapshot>(settingsPaths.pluginsUninstallExecute, "POST", input, signal, null)
+}
+
+export async function listBrowserPluginTrash(signal?: AbortSignal): Promise<PluginTrashItem[]> {
+  return unwrapApiData(
+    await requestApi<PluginTrashItem[]>(`/api${settingsPaths.pluginsTrash}`, {
+      method: "GET",
+      signal,
+    })
+  )
+}
+
+export async function previewBrowserPluginRollback(
+  opId: string,
+  signal?: AbortSignal
+): Promise<PluginRollbackPreviewResponse> {
+  return mutate<PluginRollbackPreviewResponse>(
+    settingsPaths.pluginsRollbackPreview,
+    "POST",
+    { opId },
+    signal
+  )
+}
+
+export async function executeBrowserPluginRollback(
+  input: { previewId: string; confirm: boolean },
+  signal?: AbortSignal
+): Promise<SettingsSnapshot> {
+  return mutate<SettingsSnapshot>(
+    settingsPaths.pluginsRollbackExecute,
+    "POST",
+    { previewId: input.previewId, confirm: input.confirm },
+    signal,
+    null
+  )
 }
 
 export async function restoreBrowserDefaultPlugins(signal?: AbortSignal): Promise<SettingsSnapshot> {

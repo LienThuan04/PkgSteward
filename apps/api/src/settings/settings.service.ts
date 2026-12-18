@@ -7,13 +7,16 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import {
+  AppException,
   ConflictException,
   NotFoundException,
   ValidationException,
 } from '@/common/exceptions/app.exception';
 import { TtlPreviewStore } from '@/common/stores/ttl-preview.store';
 import { toPathPlatform } from '@/common/utils/path.util';
+import { resolveRecoveryConfig } from '@/config/recovery-config';
 import {
   migrateLegacyFlatSettings,
   parseStructuredSettingsOverrides,
@@ -33,6 +36,7 @@ import {
   DRIVE_DETECTOR,
   type IDriveDetector,
 } from '@/platform/interfaces/drive-detector.interface';
+import { SettingsHistoryStore } from '@/settings/history/settings-history.store';
 import type {
   IPluginSettingsStore,
   PluginsOverrides,
@@ -77,6 +81,7 @@ interface IStoredPreview {
   clearsScanCache: boolean;
   risk: ISettingsRisk;
   expiresAtMs: number;
+  resetScope?: SettingsResetScope;
 }
 
 const hashJson = (value: unknown): string =>
@@ -90,6 +95,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     MAX_STORED_PREVIEWS,
   );
   private readonly store: SettingsStore;
+  private readonly historyStore: SettingsHistoryStore;
   private cachedDrives: { drives: string[]; fetchedAtMs: number } | null = null;
   private drivesInFlight: Promise<string[]> | null = null;
 
@@ -123,6 +129,14 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       injectedEnv,
       configService,
     );
+    this.historyStore = new SettingsHistoryStore({
+      historyFilePath: join(appPaths.cacheDir, 'settings-history.json'),
+      dataDir: appPaths.dataDir,
+      fs,
+      platform: this.platform,
+      logger: this.logger,
+      maxEntries: resolveRecoveryConfig(injectedEnv).settingsHistoryMaxEntries,
+    });
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -154,6 +168,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
         plugins: nextPlugins,
       };
       await this.store.writeOverridesAtomic(nextOverrides);
+      if (
+        this.historyStore.hashOverrides(nextOverrides) !==
+        this.historyStore.hashOverrides(latest.overrides)
+      ) {
+        await this.historyStore.clear();
+      }
       return this.store.materializeDocument(nextOverrides).plugins;
     });
   }
@@ -179,6 +199,11 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
         ? touchedSections
         : [this.appPaths.settingsFilePath];
 
+    const historyAction =
+      touchedSections.length === 1
+        ? `preferences.${touchedSections[0]}`
+        : 'preferences.multiple';
+
     await this.withMutationGate(() =>
       this.store.enqueueWrite(async () => {
         const { overrides } = await this.store.readCurrentState();
@@ -196,7 +221,14 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
             method: 'preferences',
             risk: { level: 'low', codes: [] },
           },
-          () => this.store.writeOverridesAtomic(merged),
+          async () => {
+            await this.store.writeOverridesAtomic(merged);
+            await this.historyStore.recordTransition(
+              overrides,
+              merged,
+              historyAction,
+            );
+          },
         );
       }),
     );
@@ -381,6 +413,31 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
               latest.document,
               preview.targetDocument,
             );
+            const actionLabel =
+              expectedAction === 'reset' && preview.resetScope
+                ? `reset.${preview.resetScope}`
+                : expectedAction;
+            try {
+              if (
+                expectedAction === 'reset' &&
+                (preview.resetScope === 'plugins' ||
+                  preview.resetScope === 'all' ||
+                  Boolean(preview.targetOverrides.plugins))
+              ) {
+                await this.historyStore.clear();
+              } else {
+                await this.historyStore.recordTransition(
+                  latest.overrides,
+                  preview.targetOverrides,
+                  actionLabel,
+                );
+              }
+            } catch (historyError) {
+              this.logger.warn(
+                'Settings applied but history could not be persisted',
+                historyError,
+              );
+            }
             if (expectedAction === 'reset' && preview.targetOverrides.plugins) {
               await this.events.emitAsync('settings.plugins-reset', {
                 plugins: preview.targetDocument.plugins,
@@ -394,11 +451,128 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     return this.getSnapshot();
   }
 
+  async undo(expectedCurrentHash: string): Promise<ISettingsSnapshot> {
+    return this.stepHistory('undo', expectedCurrentHash);
+  }
+
+  async redo(expectedCurrentHash: string): Promise<ISettingsSnapshot> {
+    return this.stepHistory('redo', expectedCurrentHash);
+  }
+
+  private async stepHistory(
+    direction: 'undo' | 'redo',
+    expectedCurrentHash: string,
+  ): Promise<ISettingsSnapshot> {
+    const normalizedExpected = expectedCurrentHash.trim().toLowerCase();
+    await this.withMutationGate(() =>
+      this.store.enqueueWrite(async () => {
+        const latest = await this.store.readCurrentState();
+        const currentHash = this.historyStore.hashOverrides(latest.overrides);
+        if (currentHash !== normalizedExpected) {
+          throw new AppException(
+            409,
+            'Settings changed since last read; refresh and try again',
+            'INPUT_CHANGED',
+            { reason: 'INPUT_CHANGED' },
+          );
+        }
+
+        const step = await this.historyStore.getStepTarget(
+          direction,
+          latest.overrides,
+        );
+        if (step.status === 'diverged') {
+          throw new AppException(
+            409,
+            'Settings were modified externally; history step is no longer valid',
+            'INPUT_CHANGED',
+            { reason: 'INPUT_CHANGED' },
+          );
+        }
+        if (step.status === 'empty') {
+          throw new ValidationException(
+            direction === 'undo'
+              ? 'No settings change available to undo'
+              : 'No settings change available to redo',
+            {
+              reason:
+                direction === 'undo' ? 'NOTHING_TO_UNDO' : 'NOTHING_TO_REDO',
+            },
+          );
+        }
+
+        let targetOverrides: ISettingsOverrides;
+        try {
+          targetOverrides = parseStructuredSettingsOverrides(
+            step.entry.overrides,
+            { platform: this.platform },
+          );
+        } catch (error) {
+          throw new ValidationException((error as Error).message);
+        }
+
+        await assertPluginDirSafe(
+          targetOverrides.plugins?.directory ?? null,
+          this.pathGuard,
+          this.fs,
+        );
+        await assertPluginDirSafe(
+          targetOverrides.plugins?.harnessDirectory ?? null,
+          this.pathGuard,
+          this.fs,
+          'plugins.harnessDirectory',
+        );
+
+        const targetDocument = this.store.materializeDocument(targetOverrides);
+        const changes = diffDocuments(latest.document, targetDocument);
+        const risk = assessSettingsRisk(
+          'update',
+          latest.document,
+          targetDocument,
+          changes,
+          this.platform,
+        );
+        const targets =
+          changes.length > 0
+            ? changes.map((c) => c.path)
+            : [this.appPaths.settingsFilePath];
+
+        await this.runAuditedMutation(
+          {
+            operation: direction === 'undo' ? 'settings.undo' : 'settings.redo',
+            operationId: randomUUID(),
+            targets,
+            method: direction,
+            risk: {
+              level: risk.level,
+              codes: risk.reasons.map((r) => r.code),
+            },
+          },
+          async () => {
+            await this.store.writeOverridesAtomic(targetOverrides);
+            await this.applyRuntimeSideEffects(latest.document, targetDocument);
+            try {
+              await this.historyStore.setCursor(step.state, step.targetIndex);
+            } catch (historyError) {
+              this.logger.warn(
+                'Settings undo/redo applied but history cursor could not be saved',
+                historyError,
+              );
+            }
+          },
+        );
+      }),
+    );
+
+    return this.buildSnapshot({ reuseCachedDrives: true });
+  }
+
   private async buildSnapshot(options?: {
     reuseCachedDrives?: boolean;
   }): Promise<ISettingsSnapshot> {
-    const { document, sources } = await this.store.readCurrentState();
-    const [plugins, availableDrives] = await Promise.all([
+    const { overrides, document, sources } =
+      await this.store.readCurrentState();
+    const [plugins, availableDrives, history] = await Promise.all([
       this.pluginCatalogRegistry.discover(
         document.plugins,
         this.appPaths.pluginsDir,
@@ -406,6 +580,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       this.resolveAvailableDrives({
         forceRefresh: !(options?.reuseCachedDrives ?? false),
       }),
+      this.historyStore.getSummary(overrides),
     ]);
     return {
       document,
@@ -428,6 +603,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       },
       plugins,
       corruptBackupPath: this.store.getCorruptBackupPath(),
+      history,
     };
   }
 
@@ -514,6 +690,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       clearsScanCache,
       risk,
       expiresAtMs,
+      ...(resetScope ? { resetScope } : {}),
     });
 
     return {

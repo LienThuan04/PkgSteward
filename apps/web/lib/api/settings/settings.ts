@@ -6,8 +6,10 @@ import type { ApiResponse } from "@/lib/api/types"
 import type {
   BundledCatalogPlugin,
   PluginInstallPreviewResponse,
+  PluginRollbackPreviewResponse,
   PluginsCatalog,
   PluginSandboxDocumentResponse,
+  PluginTrashItem,
   PluginUninstallPreviewResponse,
   PreferencesPatch,
   PrivilegedSettingsPatch,
@@ -69,6 +71,18 @@ export function executeSettingsReset(input: {
   acknowledgedRisks?: string[]
 }): Promise<ApiResponse<SettingsSnapshot>> {
   return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.resetExecute, jsonInit("POST", input), null)
+}
+
+export function undoSettings(input: {
+  expectedCurrentHash: string
+}): Promise<ApiResponse<SettingsSnapshot>> {
+  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.undo, jsonInit("POST", input), null)
+}
+
+export function redoSettings(input: {
+  expectedCurrentHash: string
+}): Promise<ApiResponse<SettingsSnapshot>> {
+  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.redo, jsonInit("POST", input), null)
 }
 
 export function getPluginsCatalog(signal?: AbortSignal): Promise<ApiResponse<PluginsCatalog>> {
@@ -133,6 +147,30 @@ export function executePluginUninstall(input: {
   confirm: boolean
 }): Promise<ApiResponse<SettingsSnapshot>> {
   return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsUninstallExecute, jsonInit("POST", input), null)
+}
+
+export function listPluginTrash(signal?: AbortSignal): Promise<ApiResponse<PluginTrashItem[]>> {
+  return apiFetchEnvelope<PluginTrashItem[]>(settingsPaths.pluginsTrash, { method: "GET", signal })
+}
+
+export function previewPluginRollback(input: {
+  opId: string
+}): Promise<ApiResponse<PluginRollbackPreviewResponse>> {
+  return apiFetchEnvelope<PluginRollbackPreviewResponse>(
+    settingsPaths.pluginsRollbackPreview,
+    jsonInit("POST", input)
+  )
+}
+
+export function executePluginRollback(input: {
+  previewId: string
+  confirm: boolean
+}): Promise<ApiResponse<SettingsSnapshot>> {
+  return apiFetchEnvelope<SettingsSnapshot>(
+    settingsPaths.pluginsRollbackExecute,
+    jsonInit("POST", { previewId: input.previewId, confirm: input.confirm }),
+    null
+  )
 }
 
 export function restoreDefaultPlugins(): Promise<ApiResponse<SettingsSnapshot>> {

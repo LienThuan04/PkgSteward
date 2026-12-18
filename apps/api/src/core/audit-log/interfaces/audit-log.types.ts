@@ -11,6 +11,24 @@ export interface IAuditRecord {
   errorCode?: string | null;
 }
 
+export interface IAuditLogEntry extends IAuditRecord {
+  time: string;
+  targetCount: number;
+}
+
+export interface IAuditLogQuery {
+  limit?: number;
+  phase?: 'intent' | 'result';
+  operation?: string;
+}
+
+export interface IAuditLogQueryResult {
+  entries: IAuditLogEntry[];
+  hasMore: boolean;
+  truncated: boolean;
+}
+
 export interface IAuditLogService {
   append(record: IAuditRecord): Promise<void>;
+  readRecent?(query?: IAuditLogQuery): Promise<IAuditLogQueryResult>;
 }

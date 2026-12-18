@@ -6,7 +6,10 @@ import {
   ConflictException,
   ValidationException,
 } from '@/common/exceptions/app.exception';
-import type { PrimitiveConfigValue } from '@/config/settings-schema';
+import type {
+  IPluginEntrySetting,
+  PrimitiveConfigValue,
+} from '@/config/settings-schema';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type {
@@ -17,7 +20,9 @@ import type {
 import { syncPreinstalledCatalogPlugins } from '@/plugins/catalog/plugin-harness-catalog';
 import type {
   IPluginInstallPreviewResponse,
+  IPluginRollbackPreviewResponse,
   IPluginSandboxDocumentResponse,
+  IPluginTrashItem,
   IPluginUninstallPreviewResponse,
 } from '@/plugins/interfaces/plugins.types';
 import { PluginInstallerService } from '@/plugins/plugin-installer.service';
@@ -125,13 +130,25 @@ export class PluginsService {
     acknowledgedRisks?: string[];
   }): Promise<ISettingsSnapshot> {
     const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    const discoveredBefore = await this.pluginRegistry
+      .discover(pluginsSettings)
+      .catch(() => null);
     await this.pluginInstaller.executeInstall(
       pluginsSettings,
       input,
       async (manifest, wasPreinstalled) => {
+        const previousMeta = discoveredBefore?.discovered.find(
+          (item) => item.id === manifest.id,
+        );
+        let previousEntry: IPluginEntrySetting | null = null;
+        let previousRemovedPreinstalled: string[] = [];
         await this.settingsStore.updatePluginsOverrides((currentPlugins) => {
           const existingEntries = currentPlugins.entries ?? {};
           const existingEntry = existingEntries[manifest.id];
+          previousEntry = existingEntry ? structuredClone(existingEntry) : null;
+          previousRemovedPreinstalled = [
+            ...(currentPlugins.removedPreinstalled ?? []),
+          ];
           const defaultsFromSchema = extractSchemaDefaults(manifest);
           const mergedConfig: Record<string, PrimitiveConfigValue> = {
             ...defaultsFromSchema,
@@ -159,6 +176,12 @@ export class PluginsService {
             },
           };
         });
+        return {
+          previousEntry,
+          previousRemovedPreinstalled,
+          previousName: previousMeta?.name,
+          previousVersion: previousMeta?.version,
+        };
       },
     );
     return this.settingsStore.getSnapshot();
@@ -176,14 +199,28 @@ export class PluginsService {
     confirm: boolean;
   }): Promise<ISettingsSnapshot> {
     const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    const discoveredBefore = await this.pluginRegistry
+      .discover(pluginsSettings)
+      .catch(() => null);
     await this.pluginInstaller.executeUninstall(
       pluginsSettings,
       input,
       async (pluginId, wasPreinstalled) => {
+        const previousMeta = discoveredBefore?.discovered.find(
+          (item) => item.id === pluginId,
+        );
+        let previousEntry: IPluginEntrySetting | null = null;
+        let previousRemovedPreinstalled: string[] = [];
         await this.settingsStore.updatePluginsOverrides((currentPlugins) => {
           const nextEntries = currentPlugins.entries
             ? structuredClone(currentPlugins.entries)
             : {};
+          previousEntry = nextEntries[pluginId]
+            ? structuredClone(nextEntries[pluginId])
+            : null;
+          previousRemovedPreinstalled = [
+            ...(currentPlugins.removedPreinstalled ?? []),
+          ];
           delete nextEntries[pluginId];
 
           const existingRemoved = new Set(
@@ -196,6 +233,60 @@ export class PluginsService {
           return {
             ...currentPlugins,
             removedPreinstalled: [...existingRemoved],
+            entries: nextEntries,
+          };
+        });
+        return {
+          previousEntry,
+          previousRemovedPreinstalled,
+          previousName: previousMeta?.name,
+          previousVersion: previousMeta?.version,
+        };
+      },
+    );
+    return this.settingsStore.getSnapshot();
+  }
+
+  async listPluginTrash(): Promise<IPluginTrashItem[]> {
+    return this.pluginInstaller.listTrash();
+  }
+
+  async previewPluginRollback(
+    opId: string,
+  ): Promise<IPluginRollbackPreviewResponse> {
+    const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    return this.pluginInstaller.previewRollback(pluginsSettings, opId);
+  }
+
+  async executePluginRollback(input: {
+    previewId: string;
+    confirm: boolean;
+  }): Promise<ISettingsSnapshot> {
+    const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    await this.pluginInstaller.executeRollback(
+      pluginsSettings,
+      input,
+      async (record) => {
+        await this.settingsStore.updatePluginsOverrides((currentPlugins) => {
+          const nextEntries = currentPlugins.entries
+            ? structuredClone(currentPlugins.entries)
+            : {};
+          if (record.previousEntry) {
+            nextEntries[record.pluginId] = structuredClone(
+              record.previousEntry,
+            );
+          } else {
+            delete nextEntries[record.pluginId];
+          }
+          const removedSet = new Set(currentPlugins.removedPreinstalled ?? []);
+          if (record.previousRemovedPreinstalled.includes(record.pluginId)) {
+            removedSet.add(record.pluginId);
+          } else {
+            removedSet.delete(record.pluginId);
+          }
+          return {
+            ...currentPlugins,
+            removedPreinstalled: [...removedSet],
             entries: nextEntries,
           };
         });
@@ -304,17 +395,25 @@ export class PluginsService {
         },
         async () => {
           const pluginsSettings = await this.settingsStore.getPluginsSettings();
-          const saved = await this.pluginInstaller.saveWallpaperMedia(
+          const saved = await this.pluginInstaller.saveWallpaperMediaWithBackup(
             pluginsSettings,
             fileName,
             buffer,
           );
 
+          let previousEntry: IPluginEntrySetting | null = null;
+          let previousRemovedPreinstalled: string[] = [];
           await this.settingsStore.updatePluginsOverrides((currentPlugins) => {
             const nextEntries = currentPlugins.entries
               ? structuredClone(currentPlugins.entries)
               : {};
             const existingEntry = nextEntries[DEFAULT_WALLPAPER_PLUGIN_ID];
+            previousEntry = existingEntry
+              ? structuredClone(existingEntry)
+              : null;
+            previousRemovedPreinstalled = [
+              ...(currentPlugins.removedPreinstalled ?? []),
+            ];
             nextEntries[DEFAULT_WALLPAPER_PLUGIN_ID] = {
               enabled: true,
               source: 'builtin',
@@ -333,6 +432,15 @@ export class PluginsService {
               removedPreinstalled: nextRemoved,
               entries: nextEntries,
             };
+          });
+
+          await this.pluginInstaller.archiveWallpaperMediaChange({
+            pluginsDir: saved.pluginsDir,
+            previousFiles: saved.replacedFiles,
+            postWallpaperFile: saved.fileName,
+            postDirHash: saved.contentSha256,
+            previousEntry,
+            previousRemovedPreinstalled,
           });
         },
       ),
