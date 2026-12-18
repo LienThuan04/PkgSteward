@@ -1,3 +1,4 @@
+import { isRunActive } from "../npm-runner/runner-policy.ts"
 import type { GlobalJob, GlobalSnapshot } from "@/lib/global-packages/global-types"
 
 export type InitialGlobalPackagesState =
@@ -6,6 +7,7 @@ export type InitialGlobalPackagesState =
 
 export interface AutoLoadGlobalInventoryCheck {
   snapshot: GlobalSnapshot | null
+  snapshotError?: string | null
   latest: GlobalJob | null
   initialErrorCode: string | null
   blocked: boolean
@@ -15,10 +17,14 @@ export interface AutoLoadGlobalInventoryCheck {
 export function shouldAutoLoadGlobalInventory(
   input: AutoLoadGlobalInventoryCheck,
 ): boolean {
+  const hasActiveLatest =
+    input.latest !== null &&
+    (isRunActive(input.latest) || input.latest.phase !== "done")
   return (
     input.initialErrorCode === null &&
+    (input.snapshotError ?? null) === null &&
     input.snapshot === null &&
-    input.latest === null &&
+    !hasActiveLatest &&
     !input.blocked &&
     !input.attempted
   )

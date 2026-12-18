@@ -975,3 +975,75 @@ test("install action forwards targetVersion in preview POST and displays returne
   assert.deepEqual(h.session.getSnapshot().form.preview, installPreview)
   assert.equal(h.session.getSnapshot().phase, "idle")
 })
+
+test("inventory 409 RUNNING attaches to the active latest job even with a different requestId and refreshes snapshot", async t => {
+  const h = harness(t)
+  await h.init()
+  const started = h.session.inventory()
+  h.last("inventory").reject(new ApiError(409, "TEST", "CONFLICT", { reason: "RUNNING" }))
+  await flush()
+  assert.equal(h.all("inventory").length, 1)
+  assert.equal(h.all("latest").length, 1)
+  const runningJob = job({ jobId: "other-running-job", requestId: "other-request-id", kind: "inventory" })
+  h.last("latest").resolve(runningJob)
+  await started
+  await flush()
+  assert.equal(h.session.getSnapshot().phase, "tracking")
+  assert.equal(h.session.getSnapshot().jobId, "other-running-job")
+  assert.equal(h.session.getSnapshot().error, null)
+  assert.equal(h.all("inventory").length, 1)
+  await h.cycle(
+    terminal({ jobId: "other-running-job", requestId: "other-request-id", kind: "inventory" }),
+    page([], { jobId: "other-running-job" }),
+  )
+  h.last("snapshot").resolve({ ...snapshot, revision: "TEST-attached-done" })
+  await flush()
+  assert.equal(h.session.getSnapshot().phase, "idle")
+  assert.equal(h.session.getSnapshot().snapshot.revision, "TEST-attached-done")
+})
+
+test("inventory 409 RUNNING clears error and refreshes snapshot when latest is already a terminal inventory job", async t => {
+  const h = harness(t)
+  await h.init()
+  const started = h.session.inventory()
+  h.last("inventory").reject(new ApiError(409, "TEST", "CONFLICT", { reason: "RUNNING" }))
+  await flush()
+  assert.equal(h.all("latest").length, 1)
+  h.last("latest").resolve(terminal({ jobId: "finished-inv-job", requestId: "other-req", kind: "inventory" }))
+  await started
+  await flush()
+  assert.equal(h.session.getSnapshot().error, null)
+  assert.equal(h.all("snapshot").length, 1)
+  h.last("snapshot").resolve({ ...snapshot, revision: "TEST-after-done" })
+  await flush()
+  assert.equal(h.session.getSnapshot().snapshot.revision, "TEST-after-done")
+  const retry = h.session.inventory()
+  assert.equal(h.all("inventory").length, 2)
+  h.last("inventory").resolve({ jobId: "retry-inv-job", requestId, previewId: null, status: "running" })
+  await retry
+  await flush()
+  assert.equal(h.session.getSnapshot().phase, "tracking")
+})
+
+test("explicit refresh clears stale READERS_RUNNING when latest is a terminal non-inventory job", async t => {
+  const h = harness(t)
+  await h.init()
+  const first = h.session.inventory()
+  h.last("inventory").reject(new ApiError(409, "TEST", "CONFLICT", { reason: "READERS_RUNNING" }))
+  await first
+  assert.equal(h.session.getSnapshot().error.code, "READERS_RUNNING")
+  assert.equal(h.all("latest").length, 0)
+  const refreshing = h.session.refresh()
+  await flush()
+  h.last("snapshot").resolve({ ...snapshot, revision: "TEST-recovered-snap" })
+  h.last("latest").resolve(terminal({ jobId: "done-mutation-job", requestId: "other-mut-req", kind: "mutation", mutationSpawned: true }))
+  await refreshing
+  await flush()
+  assert.equal(h.session.getSnapshot().error, null)
+  const retry = h.session.inventory()
+  assert.equal(h.all("inventory").length, 2)
+  h.last("inventory").resolve({ jobId: "after-readers-job", requestId, previewId: null, status: "running" })
+  await retry
+  await flush()
+  assert.equal(h.session.getSnapshot().phase, "tracking")
+})

@@ -181,7 +181,7 @@ export function GlobalPackagesPanel({
   const tDisabled = useTranslations("disabledReasons")
   const { formatTimestamp } = useDateFormat()
   const controller = useGlobalPackages(snapshot, latest, retainInventory)
-  const { state, stopPreview } = controller
+  const { state, stopPreview, inventory: startInventory, refresh: refreshGlobalStatus } = controller
   const [tab, setTab] = useState<string>(snapshot?.managers[0]?.manager ?? "npm")
   const autoInventoryAttemptedRef = useRef(false)
   const [outdatedState, setOutdatedState] = useState<{
@@ -230,6 +230,7 @@ export function GlobalPackagesPanel({
     if (
       !shouldAutoLoadGlobalInventory({
         snapshot: activeSnapshot,
+        snapshotError: state.snapshotError,
         latest: latestJob,
         initialErrorCode,
         blocked,
@@ -238,9 +239,12 @@ export function GlobalPackagesPanel({
     ) {
       return
     }
-    autoInventoryAttemptedRef.current = true
-    void controller.inventory()
-  }, [activeSnapshot, blocked, controller, initialErrorCode, latestJob])
+    const timer = window.setTimeout(() => {
+      autoInventoryAttemptedRef.current = true
+      void startInventory()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [activeSnapshot, blocked, initialErrorCode, latestJob, startInventory, state.snapshotError])
   const outdatedItemsMap = useMemo(() => {
     const items = activeOutdatedResult?.items ?? []
     return items.length ? indexGlobalOutdatedItems(items) : undefined
@@ -257,7 +261,20 @@ export function GlobalPackagesPanel({
   useRegisterPageShortcuts({
     onRefresh: () => {
       if (!blocked) {
-        void controller.inventory()
+        void startInventory()
+        return
+      }
+      const canRecoverStatus =
+        !state.refreshing
+        && !state.cancelPending
+        && state.phase !== "starting"
+        && (
+          state.startUnknown
+          || state.error?.code === "RUNNING"
+          || state.error?.code === "READERS_RUNNING"
+        )
+      if (canRecoverStatus) {
+        void refreshGlobalStatus()
       }
     },
   })

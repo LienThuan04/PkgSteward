@@ -5,10 +5,12 @@ import {
   canUpgradeDependency,
   decideAutoProjectAnalysisAction,
   formatScriptCopyCommand,
+  makeProjectAnalysisAutoStartKey,
   reconcileRunnerSelectionAfterMutation,
   resolveProjectPackageMutationBlock,
   selectOutdatedBatchNames,
   shouldAutoRecheckProjectAfterMutation,
+  shouldAutoStartProjectAnalysis,
   summarizeOutdatedBatch,
 } from "./project-runner-handoff.ts"
 
@@ -295,4 +297,65 @@ test("decideAutoProjectAnalysisAction handles noop, wait, consume_only, and star
   assert.equal(decideAutoProjectAnalysisAction({ ...ready, blocked: true }), "consume_only")
   assert.equal(decideAutoProjectAnalysisAction({ ...ready, busy: true }), "consume_only")
   assert.equal(decideAutoProjectAnalysisAction(ready), "start")
+})
+
+test("shouldAutoStartProjectAnalysis triggers once per project snapshot and respects all guards", () => {
+  const ready = {
+    hydrated: true,
+    active: true,
+    requestPath: "D:\\Projects\\App",
+    scanId: "scan-1",
+    inputHash: "hash-1",
+    hasActiveAnalysisJob: false,
+    phase: "idle",
+    hasFreshJob: false,
+    hasError: false,
+    blocked: false,
+    refreshing: false,
+    runnerBusy: false,
+    hasPendingAutoRecheck: false,
+    hasPendingMemorySnapshot: false,
+    attemptedKey: null,
+  }
+  assert.equal(shouldAutoStartProjectAnalysis(ready), true)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, hydrated: false }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, active: false }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, requestPath: null }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, scanId: null }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, inputHash: null }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, hasActiveAnalysisJob: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, phase: "starting" }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, phase: "tracking" }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, phase: "lost" }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, hasFreshJob: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, hasError: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, blocked: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, refreshing: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, runnerBusy: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, hasPendingAutoRecheck: true }), false)
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, hasPendingMemorySnapshot: true }), false)
+
+  const currentKey = makeProjectAnalysisAutoStartKey("D:\\Projects\\App", "scan-1", "hash-1")
+  assert.equal(shouldAutoStartProjectAnalysis({ ...ready, attemptedKey: currentKey }), false)
+  assert.equal(
+    shouldAutoStartProjectAnalysis({
+      ...ready,
+      attemptedKey: makeProjectAnalysisAutoStartKey("D:\\Projects\\Other", "scan-1", "hash-1"),
+    }),
+    true,
+  )
+  assert.equal(
+    shouldAutoStartProjectAnalysis({
+      ...ready,
+      attemptedKey: makeProjectAnalysisAutoStartKey("D:\\Projects\\App", "scan-2", "hash-1"),
+    }),
+    true,
+  )
+  assert.equal(
+    shouldAutoStartProjectAnalysis({
+      ...ready,
+      attemptedKey: makeProjectAnalysisAutoStartKey("D:\\Projects\\App", "scan-1", "hash-2"),
+    }),
+    true,
+  )
 })

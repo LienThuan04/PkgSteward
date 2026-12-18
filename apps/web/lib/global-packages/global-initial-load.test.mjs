@@ -96,4 +96,73 @@ test("shouldAutoLoadGlobalInventory triggers once on a clean empty initial load 
     }),
     false,
   )
+
+  assert.equal(
+    shouldAutoLoadGlobalInventory({
+      snapshot: null,
+      snapshotError: "BACKEND_UNAVAILABLE",
+      latest: null,
+      initialErrorCode: null,
+      blocked: false,
+      attempted: false,
+    }),
+    false,
+  )
+
+  // Settling, stopping, and gate-held latest jobs must block auto-load.
+  assert.equal(
+    shouldAutoLoadGlobalInventory({
+      snapshot: null,
+      latest: { ...sampleJob, status: "completed", phase: "postcondition", gateHeld: false },
+      initialErrorCode: null,
+      blocked: false,
+      attempted: false,
+    }),
+    false,
+  )
+
+  assert.equal(
+    shouldAutoLoadGlobalInventory({
+      snapshot: null,
+      latest: { ...sampleJob, status: "stopping", phase: "executing", gateHeld: false },
+      initialErrorCode: null,
+      blocked: false,
+      attempted: false,
+    }),
+    false,
+  )
+
+  assert.equal(
+    shouldAutoLoadGlobalInventory({
+      snapshot: null,
+      latest: { ...sampleJob, status: "failed", phase: "done", gateHeld: true },
+      initialErrorCode: null,
+      blocked: false,
+      attempted: false,
+    }),
+    false,
+  )
+
+  // Terminal done jobs without a held gate allow auto-load when snapshot is empty.
+  assert.equal(
+    shouldAutoLoadGlobalInventory({
+      snapshot: null,
+      latest: { ...sampleJob, status: "failed", phase: "done", gateHeld: false },
+      initialErrorCode: null,
+      blocked: false,
+      attempted: false,
+    }),
+    true,
+  )
+
+  assert.equal(
+    shouldAutoLoadGlobalInventory({
+      snapshot: null,
+      latest: { ...sampleJob, status: "completed", phase: "done", gateHeld: false },
+      initialErrorCode: null,
+      blocked: false,
+      attempted: false,
+    }),
+    true,
+  )
 })
