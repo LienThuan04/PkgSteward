@@ -6,6 +6,7 @@ import {
   CUSTOM_PRESETS_STORAGE_KEY,
   deleteCustomPreset,
   parseStoredPresets,
+  restoreCustomPreset,
   serializePresets,
   upsertCustomPreset,
   type CustomCleanupPreset,
@@ -95,5 +96,11 @@ export function useCustomCleanupPresets() {
     if (next.length !== current.length) writePresets(next)
   }, [])
 
-  return { presets, savePreset, removePreset }
+  const restorePreset = useCallback((preset: CustomCleanupPreset, index: number) => {
+    const current = getSnapshot()
+    const next = restoreCustomPreset(current, preset, index)
+    if (next.length !== current.length) writePresets(next)
+  }, [])
+
+  return { presets, savePreset, removePreset, restorePreset }
 }

@@ -683,7 +683,9 @@
       "pin": "Pin path",
       "pinned": "Pinned",
       "remove": "Remove pinned path {label}",
-      "limitReached": "Maximum 8 pinned paths reached. Remove one before pinning another."
+      "limitReached": "Maximum 8 pinned paths reached. Remove one before pinning another.",
+      "removedToast": "Removed \"{label}\" from pinned targets.",
+      "undoRemove": "Undo"
     },
     "kpi": {
       "totalSize": "Total measured size",
@@ -921,6 +923,8 @@
       "reclaimed": "Estimated space freed:",
       "estimateHint": "This number comes from the preview, not from measuring again after deletion.",
       "recycledHint": "{count, plural, one {{formattedCount} item went to the Recycle Bin and can be restored in Windows} other {{formattedCount} items went to the Recycle Bin and can be restored in Windows}}; the space comes back when the Recycle Bin is emptied.",
+      "openRecycleBinCta": "Open Recycle Bin",
+      "openRecycleBinFailed": "Could not open the Windows Recycle Bin.",
       "mayBePartial": "This item may be partly deleted and may need reinstalling.",
       "status": {
         "success": "Succeeded",
@@ -1033,6 +1037,8 @@
       },
       "customHeading": "Personal presets",
       "customEmpty": "No personal presets yet. Open Advanced customization to save your own reusable criteria.",
+      "deletedToast": "Deleted preset \"{name}\".",
+      "undoDelete": "Undo",
       "customCount": "{count}/{max}",
       "edit": "Edit",
       "delete": "Delete",
@@ -1699,6 +1705,21 @@
     "retryingCleanup": "Finishing…",
     "cleanupPending": "The write task ended but its finishing steps (temporary file, operation log or data refresh) are pending; other dangerous actions stay locked. Select Retry finishing; the app does not write the file again.",
     "lostNotice": "The previous task can no longer be tracked. If it was a write, open package.json to check it before retrying.",
+    "rollback": {
+      "cta": "Undo last pin change",
+      "unavailableDrifted": "package.json changed externally since the last pin edit, so automatic rollback is disabled.",
+      "previewFailed": "Could not prepare rollback preview.",
+      "dialogTitle": "Confirm package.json rollback",
+      "dialogDescriptionRestore": "Restores the exact package.json contents saved before the latest pin edit.",
+      "dialogDescriptionRemove": "Restores the exact package.json contents saved before the latest pin edit, removing the packageManager field.",
+      "currentLabel": "Current pin",
+      "restoreToLabel": "Restore to",
+      "removedPinLabel": "Remove packageManager field",
+      "riskLevelLabel": "Risk level: {level}",
+      "confirmCta": "Restore package.json",
+      "success": "Restored package.json to the previous pin state.",
+      "failed": "Could not restore package.json."
+    },
     "statusTitle": "Status",
     "status": {
       "idle": "No task has run yet.",
@@ -1868,6 +1889,10 @@
     "title": "Settings",
     "description": "Customize appearance, defaults, runtime scanning, and server options — stored cleanly inside one portable settings.json file.",
     "refreshCta": "Reload from settings.json",
+    "undoCta": "Undo",
+    "undoTooltip": "Undo last settings change (Ctrl+Z)",
+    "redoCta": "Redo",
+    "redoTooltip": "Redo settings change (Ctrl+Y)",
     "experienceLevelLabel": "Settings view complexity",
     "experienceBasic": "Basic",
     "experienceAdvanced": "Advanced",
@@ -1899,7 +1924,9 @@
       "previewFailed": "Could not build settings preview.",
       "applyFailed": "Could not apply settings changes.",
       "refreshFailed": "Could not refresh settings from the backend.",
-      "appliedSuccess": "Settings saved and applied."
+      "appliedSuccess": "Settings saved and applied.",
+      "undoSuccess": "Undid the last settings change.",
+      "redoSuccess": "Redid the settings change."
     },
     "errorCodes": {
       "BACKEND_UNAVAILABLE": "Could not connect to the local backend service.",
@@ -1911,6 +1938,10 @@
       "PREVIEW_EXPIRED": "This preview has expired. Create a new preview and try again.",
       "PREVIEW_NOT_FOUND": "Preview session was not found on the backend. Create a new preview and try again.",
       "INPUT_CHANGED": "Underlying settings changed externally. Refresh and create a new preview.",
+      "NOTHING_TO_UNDO": "There is no settings change available to undo.",
+      "NOTHING_TO_REDO": "There is no settings change available to redo.",
+      "UNSUPPORTED_PLATFORM": "This action is only supported on Windows.",
+      "EXPLORER_LAUNCH_FAILED": "Could not launch Windows File Explorer.",
       "PAYLOAD_TOO_LARGE": "The uploaded file or payload exceeds the allowed size limit.",
       "INVALID_RESPONSE": "The backend returned an invalid response.",
       "REQUEST_TIMEOUT": "The backend request timed out.",
@@ -2004,7 +2035,8 @@
         "PLUGIN_HOST_CAPABILITY": "Plugin declares elevated host capabilities (confirm only for extensions you trust).",
         "PLUGIN_SANDBOX_SCRIPT": "Runs client-side HTML/WebGL scripts inside a network-isolated sandboxed iframe without same-origin access.",
         "PLUGIN_OVERWRITE": "Replaces an existing installed plugin directory matching the same plugin ID.",
-        "PLUGIN_UNINSTALL": "Removes the plugin folder from disk (pre-installed plugins can be restored later)."
+        "PLUGIN_UNINSTALL": "Removes the plugin folder from disk (pre-installed plugins can be restored later).",
+        "PLUGIN_ROLLBACK": "Restores the verified backup copy from the local plugin trash folder."
       },
       "effect": {
         "instant": "Instant",
@@ -2015,17 +2047,22 @@
     "pluginDialog": {
       "installTitle": "Confirm plugin installation",
       "uninstallTitle": "Confirm plugin removal",
+      "rollbackTitle": "Confirm plugin rollback",
       "installDescription": "Inspect the verified plugin package details and sandbox notices before installing.",
       "uninstallDescription": "Confirm deleting this plugin package directory from your plugins folder.",
+      "rollbackDescription": "Restores a verified backup copy from the local plugin trash into your active plugins folder.",
       "nameLabel": "Plugin name",
       "idLabel": "Plugin ID",
+      "versionLabel": "Version",
       "formatLabel": "Package format",
       "packageSizeLabel": "Files & size",
       "sourceLabel": "Source",
       "targetDirLabel": "Target directory",
       "preinstalledUninstallHint": "This is a pre-installed plugin. Uninstalling removes it completely, and you can restore it anytime.",
+      "rollbackReplaceHint": "Rolling back will replace the currently installed version or wallpaper media with this backup copy.",
       "confirmInstallCta": "Install plugin",
-      "confirmUninstallCta": "Uninstall plugin"
+      "confirmUninstallCta": "Uninstall plugin",
+      "confirmRollbackCta": "Restore backup"
     },
     "appearance": {
       "previewTitle": "Live interactive preview",
@@ -2411,7 +2448,17 @@
       "sampleManifestTitle": "Sample pkgsteward.plugin.json for future extension authors",
       "copySample": "Copy sample JSON",
       "sampleCopied": "Copied sample manifest.",
-      "sampleCopyFailed": "Could not copy sample manifest."
+      "sampleCopyFailed": "Could not copy sample manifest.",
+      "trashTitle": "Recoverable Plugin Backups ({count})",
+      "trashDescription": "Recent uninstalls, overwrites, and wallpaper media replacements are kept briefly in a bounded local trash for 1-step hash-verified rollback.",
+      "trashEmpty": "No recoverable plugin backups are stored right now.",
+      "trashItemMeta": "{size} · saved {time}",
+      "trashReason": {
+        "uninstall": "Uninstalled",
+        "overwrite": "Overwritten",
+        "wallpaper-media": "Wallpaper media"
+      },
+      "rollbackCta": "Restore"
     },
     "backup": {
       "exportTitle": "Export Portable settings.json",
@@ -2441,6 +2488,32 @@
         "all": "Entire settings.json"
       },
       "previewResetCta": "Preview reset"
+    },
+    "activityHistory": {
+      "title": "Recent Activity & Recovery",
+      "description": "Read-only view of the latest dangerous-operations audit records stored locally on this machine.",
+      "refreshCta": "Refresh history",
+      "openRecycleBinCta": "Open Recycle Bin",
+      "openRecycleBinFailed": "Could not open the Windows Recycle Bin.",
+      "loadFailed": "Could not load recent activity history.",
+      "empty": "No audited operations have been recorded yet.",
+      "nonUndoableNotice": "Package runner commands (npm-runner) and global package operations cannot be undone automatically. Review the log below and use your package manager directly if manual reversal is needed.",
+      "moreTargets": "(+{count} more)",
+      "reinstallProjectLink": "Open project to reinstall",
+      "truncatedHint": "Showing a bounded recent slice of the audit log.",
+      "operations": {
+        "settings_undo": "Settings undo",
+        "settings_redo": "Settings redo",
+        "settings_update": "Settings update",
+        "settings_import": "Settings import",
+        "settings_reset": "Settings reset",
+        "file-ops_delete": "File cleanup / delete",
+        "package-managers_project-pin": "packageManager pin change",
+        "package-managers_project-pin-rollback": "packageManager pin rollback",
+        "plugins_install": "Plugin install",
+        "plugins_uninstall": "Plugin uninstall",
+        "plugins_rollback": "Plugin rollback"
+      }
     },
     "endpoints": {
       "bannerTitle": "Hot-reload external URLs & allowlists",

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react"
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 
 import {
   ActiveCriteriaBar,
@@ -45,7 +46,7 @@ export function CleanupPanel({
   const t = useTranslations("fileOps")
   const tDisabled = useTranslations("disabledReasons")
   const controller = useFileOps()
-  const { presets: customPresets, savePreset, removePreset } = useCustomCleanupPresets()
+  const { presets: customPresets, savePreset, removePreset, restorePreset } = useCustomCleanupPresets()
   const [form, setForm] = useState<Required<CleanupFilterForm>>(initialForm)
   const [customizerOpen, setCustomizerOpen] = useState(initialCustomizerOpen)
   const [reviewSetupExpanded, setReviewSetupExpanded] = useState(false)
@@ -131,9 +132,20 @@ export function CleanupPanel({
   }
 
   function handleDeleteCustomPreset(id: string) {
+    const index = customPresets.findIndex((preset) => preset.id === id)
+    const removed = index >= 0 ? customPresets[index] : null
     if (editingPresetId === id) setEditingPresetId(null)
     if (selectedCustomPresetId === id) setSelectedCustomPresetId(null)
     removePreset(id)
+    if (removed) {
+      toast.info(t("presets.deletedToast", { name: removed.name }), {
+        duration: 8_000,
+        action: {
+          label: t("presets.undoDelete"),
+          onClick: () => restorePreset(removed, index),
+        },
+      })
+    }
   }
 
   function handleFormChange(nextForm: Required<CleanupFilterForm>) {

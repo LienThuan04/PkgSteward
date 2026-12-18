@@ -324,6 +324,41 @@ export interface PluginsCatalog {
   bundledCatalog?: BundledCatalogPlugin[]
 }
 
+export interface SettingsHistorySummary {
+  canUndo: boolean
+  canRedo: boolean
+  undoLabel: string | null
+  redoLabel: string | null
+  currentHash: string
+}
+
+export type PluginTrashReason = "uninstall" | "overwrite" | "wallpaper-media"
+
+export interface PluginTrashItem {
+  opId: string
+  pluginId: string
+  pluginName: string
+  version: string
+  reason: PluginTrashReason
+  createdAt: string
+  sizeBytes: number
+  available: boolean
+}
+
+export interface PluginRollbackPreviewResponse {
+  previewId: string
+  action: "rollback"
+  expiresAt: string
+  opId: string
+  pluginId: string
+  pluginName: string
+  version: string
+  reason: PluginTrashReason
+  sizeBytes: number
+  willReplaceCurrent: boolean
+  risk: SettingsRisk
+}
+
 export interface SettingsSnapshot {
   document: SettingsDocument
   sources: {
@@ -335,6 +370,7 @@ export interface SettingsSnapshot {
   availableDrives: string[]
   systemPaths: SystemPathsSummary
   plugins: PluginsCatalog
+  history?: SettingsHistorySummary
 }
 
 export interface PluginInstallPreviewResponse {

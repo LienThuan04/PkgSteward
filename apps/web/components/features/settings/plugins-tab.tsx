@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 
 import { PluginConfigFields } from "@/components/features/settings/plugins/plugin-config-fields"
 import { PluginStoreSection } from "@/components/features/settings/plugins/plugin-store-section"
@@ -46,9 +46,11 @@ import {
   validateTrustedRegistriesInput,
   validateUploadFileSize,
 } from "@/lib/settings/settings-validation"
+import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 import type {
   DiscoveredPlugin,
   PluginEntrySetting,
+  PluginTrashItem,
   PrimitiveConfigValue,
   PrivilegedSettingsPatch,
   SettingsSnapshot,
@@ -103,9 +105,17 @@ function parseDraftToConfig(
   return out
 }
 
+function formatTrashBytes(bytes: number): string {
+  if (bytes < 1024) return `${Math.max(0, bytes)} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
 export function PluginsTab({
   snapshot,
   busy,
+  trashItems = [],
+  trashLoading = false,
   onUpdatePreferences,
   onPreviewUpdate,
   onPreviewInstallCatalog,
@@ -113,11 +123,15 @@ export function PluginsTab({
   onPreviewInstallUrl,
   onPreviewInstallFile,
   onPreviewUninstall,
+  onPreviewRollback,
+  onRefreshTrash,
   onRestoreDefaults,
   onRefresh,
 }: {
   snapshot: SettingsSnapshot
   busy: boolean
+  trashItems?: PluginTrashItem[]
+  trashLoading?: boolean
   onUpdatePreferences: (patch: {
     plugins?: { enabled?: boolean; entries?: Record<string, PluginEntrySetting> }
   }) => Promise<unknown>
@@ -127,12 +141,15 @@ export function PluginsTab({
   onPreviewInstallUrl: (url: string) => Promise<void>
   onPreviewInstallFile: (file: File) => Promise<void>
   onPreviewUninstall: (pluginId: string) => Promise<void>
+  onPreviewRollback: (opId: string) => Promise<void>
+  onRefreshTrash: () => Promise<void>
   onRestoreDefaults: () => Promise<void>
   onRefresh: () => Promise<unknown>
 }) {
   const t = useTranslations("settings.plugins")
   const tVal = useTranslations("settings.validation")
   const tCommon = useTranslations("common")
+  const format = useFormatter()
   const behavior = useSettingsBehavior()
   const pluginsState = snapshot.document.plugins
   const catalog = snapshot.plugins
@@ -876,6 +893,77 @@ export function PluginsTab({
                 {SAMPLE_MANIFEST}
               </pre>
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <RotateCcwIcon className="size-5 text-primary" aria-hidden />
+              <CardTitle>{t("trashTitle", { count: trashItems.length })}</CardTitle>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={trashLoading}
+              onClick={() => void onRefreshTrash()}
+            >
+              <RefreshCwIcon className="size-4" aria-hidden />
+              {t("refreshCta")}
+            </Button>
+          </div>
+          <CardDescription>{t("trashDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {trashItems.length === 0 ? (
+            <p className="rounded-md border border-border bg-background p-4 text-body-sm text-muted-foreground">
+              {t("trashEmpty")}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {trashItems.map((item) => (
+                <li
+                  key={item.opId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-3.5"
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-body-md font-semibold text-foreground">
+                        {item.pluginName}
+                      </span>
+                      <Badge variant="outline" className="font-mono">
+                        {item.version}
+                      </Badge>
+                      <Badge variant="secondary">
+                        {t(`trashReason.${item.reason}`)}
+                      </Badge>
+                    </div>
+                    <p className="text-caption text-muted-foreground">
+                      {t("trashItemMeta", {
+                        size: formatTrashBytes(item.sizeBytes),
+                        time: safeFormatDateTime(format, item.createdAt, {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        }),
+                      })}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy || !item.available}
+                    onClick={() => void onPreviewRollback(item.opId)}
+                  >
+                    <RotateCcwIcon className="size-4" aria-hidden />
+                    {t("rollbackCta")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
         </CardContent>
       </Card>

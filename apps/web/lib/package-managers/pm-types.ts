@@ -27,6 +27,31 @@ export interface PmInstalledTool {
   status: "available" | "unavailable" | "unsupported"
   reason: string | null
 }
+export interface PmRollbackInfo {
+  available: boolean
+  beforePin: string | null
+  afterPin: string
+  savedAt: string
+  unavailableReason: string | null
+}
+export interface PmRollbackPreview {
+  previewId: string
+  path: string
+  projectName: string
+  beforePin: string | null
+  afterPin: string
+  savedAt: string
+  expiresAt: string
+  risk: Risk
+}
+export interface PmRollbackResult {
+  path: string
+  restored: boolean
+  beforePin: string | null
+  observedPin: string | null
+  mayHaveChanged: boolean
+  failureCode: string | null
+}
 export interface PmContext {
   path: string
   projectName: string
@@ -43,6 +68,7 @@ export interface PmContext {
   devEnginesPresent: boolean
   reason: string | null
   warnings: PmWarningCode[]
+  rollback?: PmRollbackInfo | null
 }
 export interface PmVersion { version: string; deprecated: boolean; supported: boolean; reason: string | null }
 export interface PmVersions { manager: PmManager; versions: PmVersion[]; tags: Record<string, string>; asOf: string; stale: boolean }

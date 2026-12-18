@@ -2,7 +2,14 @@ import { packageManagersPaths } from "./package-managers-paths.ts"
 import { requestApi } from "../request.ts"
 import { unwrapApiData } from "../response.ts"
 import type {
-  PmContext, PmExecuteRequest, PmJob, PmJobStart, PmPreviewRequest, PmVersionsRequest,
+  PmContext,
+  PmExecuteRequest,
+  PmJob,
+  PmJobStart,
+  PmPreviewRequest,
+  PmRollbackPreview,
+  PmRollbackResult,
+  PmVersionsRequest,
 } from "@/lib/package-managers/pm-types"
 
 // POST starts have no client timeout: execute outcome is recovered via latest, never by a resend.
@@ -23,6 +30,18 @@ export async function startBrowserPmPreview(input: PmPreviewRequest, signal?: Ab
 }
 export async function executeBrowserPmPin(input: PmExecuteRequest, signal?: AbortSignal): Promise<PmJobStart> {
   return post<PmJobStart>(packageManagersPaths.execute, input, signal)
+}
+export async function previewBrowserPmRollback(
+  path: string,
+  signal?: AbortSignal
+): Promise<PmRollbackPreview> {
+  return post<PmRollbackPreview>(packageManagersPaths.rollbackPreview, { path }, signal)
+}
+export async function executeBrowserPmRollback(
+  input: { previewId: string; confirm: true },
+  signal?: AbortSignal
+): Promise<PmRollbackResult> {
+  return post<PmRollbackResult>(packageManagersPaths.rollbackExecute, input, signal)
 }
 export async function getBrowserLatestPmJob(signal?: AbortSignal): Promise<PmJob | null> {
   return unwrapApiData(await requestApi<PmJob | null>(`/api${packageManagersPaths.latest}`, { method: "GET", signal }))

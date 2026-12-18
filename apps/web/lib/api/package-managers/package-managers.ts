@@ -4,7 +4,14 @@ import { apiFetchEnvelope } from "../client.ts"
 import { packageManagersPaths } from "./package-managers-paths.ts"
 import type { ApiResponse } from "@/lib/api/types"
 import type {
-  PmContext, PmExecuteRequest, PmJob, PmJobStart, PmPreviewRequest, PmVersionsRequest,
+  PmContext,
+  PmExecuteRequest,
+  PmJob,
+  PmJobStart,
+  PmPreviewRequest,
+  PmRollbackPreview,
+  PmRollbackResult,
+  PmVersionsRequest,
 } from "@/lib/package-managers/pm-types"
 
 const json = (input: unknown): RequestInit => ({
@@ -22,6 +29,15 @@ export async function startPmPreview(input: PmPreviewRequest): Promise<ApiRespon
 }
 export async function executePmPin(input: PmExecuteRequest): Promise<ApiResponse<PmJobStart>> {
   return apiFetchEnvelope<PmJobStart>(packageManagersPaths.execute, json(input), null)
+}
+export async function previewPmRollback(input: { path: string }): Promise<ApiResponse<PmRollbackPreview>> {
+  return apiFetchEnvelope<PmRollbackPreview>(packageManagersPaths.rollbackPreview, json(input))
+}
+export async function executePmRollback(input: {
+  previewId: string
+  confirm: true
+}): Promise<ApiResponse<PmRollbackResult>> {
+  return apiFetchEnvelope<PmRollbackResult>(packageManagersPaths.rollbackExecute, json(input), null)
 }
 export async function getLatestPmJob(signal?: AbortSignal): Promise<ApiResponse<PmJob | null>> {
   return apiFetchEnvelope<PmJob | null>(packageManagersPaths.latest, { method: "GET", signal })

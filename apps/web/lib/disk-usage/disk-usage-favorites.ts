@@ -140,3 +140,17 @@ export function removeDiskFavorite(
 ): DiskUsageFavorite[] {
   return favorites.filter((item) => item.id !== id)
 }
+
+export function restoreDiskFavorite(
+  favorites: readonly DiskUsageFavorite[],
+  favorite: DiskUsageFavorite,
+  index: number,
+): DiskUsageFavorite[] {
+  if (favorites.some((item) => item.id === favorite.id)) return [...favorites]
+  if (isPathFavorited(favorites, favorite.path, favorite.view)) return [...favorites]
+  if (favorites.length >= MAX_DISK_FAVORITES) return [...favorites]
+  const clamped = Math.max(0, Math.min(Math.trunc(index), favorites.length))
+  const next = [...favorites]
+  next.splice(clamped, 0, favorite)
+  return next
+}

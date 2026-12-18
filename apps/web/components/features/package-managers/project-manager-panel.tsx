@@ -1,8 +1,9 @@
 "use client"
 
-import { AlertTriangleIcon, CheckIcon, CircleIcon, EyeIcon, ListIcon, RefreshCwIcon, XIcon } from "lucide-react"
+import { AlertTriangleIcon, CheckIcon, CircleIcon, EyeIcon, ListIcon, RefreshCwIcon, RotateCcwIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useId, useRef, useState } from "react"
+import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import { DiscoveryControls, DiscoveryFilter, DiscoveryEmpty } from "@/components/shared/list-discovery"
 import { useDateFormat } from "@/hooks/use-date-format"
@@ -14,16 +15,36 @@ import { collectVersionTags, getVersionOptionMeta, resolveProjectVersionContext 
 import { PmActionLabel, PmCodeMessage } from "@/components/features/package-managers/pm-messages"
 import { PmPreviewDialog } from "@/components/features/package-managers/pm-preview-dialog"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { usePackageManagers } from "@/hooks/use-package-managers"
+import {
+  executeBrowserPmRollback,
+  previewBrowserPmRollback,
+} from "@/lib/api/package-managers/package-managers-browser"
 import { pmCleanupPending, pmJobSettling, pmMutationSucceeded, pmReadFailure } from "@/lib/package-managers/pm-session"
 import type { PmState } from "@/lib/package-managers/pm-session"
-import type { PmJob, PmManager, PmWritableManager } from "@/lib/package-managers/pm-types"
+import type {
+  PmJob,
+  PmManager,
+  PmRollbackPreview,
+  PmWritableManager,
+} from "@/lib/package-managers/pm-types"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
 import { pmActionDisabledReason } from "@/lib/ui/disabled-reasons"
-import { shouldAcceptEscapeCancelPreview } from "@/lib/settings/dialog-guards"
+import { isPreviewExpired, shouldAcceptEscapeCancelPreview } from "@/lib/settings/dialog-guards"
+import { extractApiReason } from "@/lib/api/error-reason"
+import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
 import { revealRegion } from "@/lib/ui/reveal-region"
 
 const WRITABLE: readonly PmWritableManager[] = ["npm", "pnpm"]
@@ -54,6 +75,8 @@ function MutationResult({ job }: { job: PmJob }) {
 export function ProjectManagerPanel({ path }: { path: string }) {
   const t = useTranslations("packageManagers")
   const tDisabled = useTranslations("disabledReasons")
+  const tConfirm = useTranslations("settings.confirmDialog")
+  const tSettings = useTranslations("settings")
   const { formatTimestamp } = useDateFormat()
   const id = useId()
   const { hydrated, currentUrl, entryId } = useNavigationContinuity()
@@ -63,6 +86,15 @@ export function ProjectManagerPanel({ path }: { path: string }) {
   const context = state.context
   const [chosen, setChosen] = useState<PmWritableManager | null>(null)
   const [target, setTarget] = useState("")
+  const [rollbackPreviewState, setRollbackPreviewState] = useState<{
+    path: string
+    data: PmRollbackPreview
+  } | null>(null)
+  const [rollbackBusy, setRollbackBusy] = useState(false)
+  const [rollbackNow, setRollbackNow] = useState(() => Date.now())
+  const activeRollbackPreview =
+    rollbackPreviewState?.path === path ? rollbackPreviewState.data : null
+  const rollbackExpired = isPreviewExpired(activeRollbackPreview?.expiresAt, rollbackNow)
   const previewButtonRef = useRef<HTMLButtonElement>(null)
   const statusRef = useRef<HTMLHeadingElement>(null)
   const stateRef = useRef(state)
@@ -361,6 +393,46 @@ export function ProjectManagerPanel({ path }: { path: string }) {
               </PmActionLabel>
             </Button>
           </DisabledTooltip>
+          {context?.rollback ? (
+            <DisabledTooltip
+              reason={
+                !context.rollback.available
+                  ? t("rollback.unavailableDrifted")
+                  : busy || otherRunning || rollbackBusy
+                    ? loadVersionsDisabledReason
+                    : null
+              }
+            >
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy || otherRunning || rollbackBusy || !context.rollback.available}
+                className="h-auto min-h-10 border-border whitespace-normal"
+                onClick={async () => {
+                  setRollbackBusy(true)
+                  try {
+                    const previewData = await previewBrowserPmRollback(path)
+                    setRollbackNow(Date.now())
+                    setRollbackPreviewState({ path, data: previewData })
+                  } catch (error) {
+                    const reason = extractApiReason(error)
+                    const codeKey = resolveSettingsErrorCodeKey(error)
+                    toast.error(
+                      reason.code !== "UNKNOWN" && codeKey
+                        ? tSettings(codeKey)
+                        : t("rollback.previewFailed")
+                    )
+                    controller.refresh()
+                  } finally {
+                    setRollbackBusy(false)
+                  }
+                }}
+              >
+                <RotateCcwIcon aria-hidden="true" className="size-4" />
+                {t("rollback.cta")}
+              </Button>
+            </DisabledTooltip>
+          ) : null}
           {state.phase === "tracking" && state.job && pmJobSettling(state.job) ? (
             <DisabledTooltip reason={cancelDisabledReason}>
               <Button
@@ -406,6 +478,85 @@ export function ProjectManagerPanel({ path }: { path: string }) {
       </div>
 
       <p className="text-caption text-muted-foreground">{t("method")} {t("registry")}</p>
+
+      <AlertDialog
+        open={activeRollbackPreview !== null}
+        onOpenChange={(open) => {
+          if (!open && !rollbackBusy) setRollbackPreviewState(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("rollback.dialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {activeRollbackPreview?.beforePin === null
+                ? t("rollback.dialogDescriptionRemove")
+                : t("rollback.dialogDescriptionRestore")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {activeRollbackPreview && (
+            <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3 text-body-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">{t("rollback.currentLabel")}</span>
+                <span className="font-mono text-foreground">{activeRollbackPreview.afterPin}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">{t("rollback.restoreToLabel")}</span>
+                <span className="font-mono text-foreground">
+                  {activeRollbackPreview.beforePin ?? t("rollback.removedPinLabel")}
+                </span>
+              </div>
+              <p className="text-caption text-muted-foreground">
+                {t("rollback.riskLevelLabel", {
+                  level: tConfirm(`riskLevel.${activeRollbackPreview.risk.level}`),
+                })}
+              </p>
+              {rollbackExpired && (
+                <p role="alert" className="text-caption font-medium text-warning">
+                  {tConfirm("previewExpired")}
+                </p>
+              )}
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollbackBusy}>{t("cancel")}</AlertDialogCancel>
+            <Button
+              type="button"
+              disabled={!activeRollbackPreview || rollbackBusy || rollbackExpired}
+              onClick={async () => {
+                if (!activeRollbackPreview) return
+                setRollbackBusy(true)
+                try {
+                  const res = await executeBrowserPmRollback({
+                    previewId: activeRollbackPreview.previewId,
+                    confirm: true,
+                  })
+                  if (res.restored) {
+                    toast.success(t("rollback.success"))
+                  } else {
+                    toast.error(t("rollback.failed"))
+                  }
+                  setRollbackPreviewState(null)
+                  controller.refresh()
+                } catch (error) {
+                  const reason = extractApiReason(error)
+                  const codeKey = resolveSettingsErrorCodeKey(error)
+                  toast.error(
+                    reason.code !== "UNKNOWN" && codeKey
+                      ? tSettings(codeKey)
+                      : t("rollback.failed")
+                  )
+                  controller.refresh()
+                } finally {
+                  setRollbackBusy(false)
+                }
+              }}
+            >
+              {rollbackBusy ? t("loadingPreview") : t("rollback.confirmCta")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="min-w-0 space-y-2 border-t border-border/60 pt-3 text-body-sm">
         <h3 ref={statusRef} tabIndex={-1} className="scroll-mt-24 rounded-sm font-semibold focus-ring">{t("statusTitle")}</h3>

@@ -7,6 +7,7 @@ import {
   MAX_DISK_FAVORITES,
   parseStoredDiskFavorites,
   removeDiskFavorite,
+  restoreDiskFavorite,
   serializeDiskFavorites,
 } from "./disk-usage-favorites.ts"
 
@@ -79,4 +80,6 @@ test("parseStoredDiskFavorites safely parses valid payload and discards corrupt 
   const parsed = parseStoredDiskFavorites(raw)
   assert.deepEqual(parsed, res.favorites)
   assert.deepEqual(removeDiskFavorite(parsed, "f1"), [])
+  assert.deepEqual(restoreDiskFavorite([], parsed[0], 0), parsed)
+  assert.deepEqual(restoreDiskFavorite(parsed, parsed[0], 0), parsed)
 })

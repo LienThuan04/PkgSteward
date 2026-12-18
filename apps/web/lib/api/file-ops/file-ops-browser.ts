@@ -4,6 +4,7 @@ import { unwrapApiData } from "../response.ts"
 import type {
   CleanupPreviewInput, FileOpsExecuteInput, FileOpsOperation, FileOpsOperationStart,
   FileOpsPreview, FileOpsPreviewStart, FileOpsSummary, FileTreeLevel, OpenInExplorerResult,
+  OpenRecycleBinResult,
 } from "@/lib/api/types"
 
 const postJson = (input: unknown, signal?: AbortSignal): RequestInit => ({
@@ -26,6 +27,17 @@ export async function openBrowserPathInExplorer(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path }),
+      signal,
+    }),
+  )
+}
+
+export async function openBrowserRecycleBin(
+  signal?: AbortSignal,
+): Promise<OpenRecycleBinResult> {
+  return unwrapApiData(
+    await requestApi<OpenRecycleBinResult>(`/api${fileOpsPaths.openRecycleBin}`, {
+      method: "POST",
       signal,
     }),
   )

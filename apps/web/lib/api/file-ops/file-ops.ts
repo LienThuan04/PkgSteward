@@ -5,6 +5,7 @@ import { fileOpsPaths } from "@/lib/api/file-ops/file-ops-paths"
 import type {
   ApiResponse, CleanupPreviewInput, FileOpsExecuteInput, FileOpsOperation, FileOpsOperationStart,
   FileOpsPreview, FileOpsPreviewStart, FileOpsSummary, FileTreeLevel, OpenInExplorerResult,
+  OpenRecycleBinResult,
 } from "@/lib/api/types"
 
 const postJson = (input: unknown): RequestInit => ({
@@ -22,6 +23,12 @@ export function openInExplorer(path: string): Promise<ApiResponse<OpenInExplorer
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path }),
+  })
+}
+
+export function openRecycleBin(): Promise<ApiResponse<OpenRecycleBinResult>> {
+  return apiFetchEnvelope<OpenRecycleBinResult>(fileOpsPaths.openRecycleBin, {
+    method: "POST",
   })
 }
 

@@ -7,14 +7,16 @@ import {
   KeyboardIcon,
   PaletteIcon,
   PuzzleIcon,
+  Redo2Icon,
   RefreshCwIcon,
   ServerIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
+  Undo2Icon,
   WrenchIcon,
   XIcon,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
@@ -38,21 +40,28 @@ import { ShortcutKeycaps } from "@/components/ui/kbd"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
+import { useSettingsUndoRedo } from "@/hooks/use-settings-undo-redo"
+import { extractApiReason } from "@/lib/api/error-reason"
 import {
   executeBrowserPluginInstall,
+  executeBrowserPluginRollback,
   executeBrowserPluginUninstall,
   executeBrowserSettingsImport,
   executeBrowserSettingsReset,
   executeBrowserSettingsUpdate,
+  listBrowserPluginTrash,
   previewBrowserPluginInstallCatalog,
   previewBrowserPluginInstallFile,
   previewBrowserPluginInstallLocalDir,
   previewBrowserPluginInstallUrl,
+  previewBrowserPluginRollback,
   previewBrowserPluginUninstall,
   previewBrowserSettingsImport,
   previewBrowserSettingsReset,
   previewBrowserSettingsUpdate,
+  redoBrowserSettings,
   restoreBrowserDefaultPlugins,
+  undoBrowserSettings,
 } from "@/lib/api/settings/settings-browser"
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
 import {
@@ -63,6 +72,7 @@ import {
 } from "@/lib/settings/settings-registry"
 import { resolveShortcuts } from "@/lib/shortcuts/shortcut-registry"
 import type {
+  PluginTrashItem,
   PrivilegedSettingsPatch,
   SettingsPreviewResponse,
   SettingsResetScope,
@@ -108,6 +118,7 @@ export function SettingsWorkspace({
     requestedTab,
     clearRequestedTab,
     updatePreferences,
+    flushPreferences,
     applySnapshot,
     refreshSettings,
     acquireModalBusy,
@@ -127,6 +138,119 @@ export function SettingsWorkspace({
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [commitGeneration, setCommitGeneration] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [trashItems, setTrashItems] = useState<PluginTrashItem[]>([])
+  const [trashLoading, setTrashLoading] = useState(false)
+  const trashReqIdRef = useRef(0)
+  const trashAbortRef = useRef<AbortController | null>(null)
+  const hasSnapshot = activeSnapshot !== null
+
+  const refreshTrash = useCallback(async () => {
+    trashAbortRef.current?.abort()
+    const controller = new AbortController()
+    trashAbortRef.current = controller
+    const reqId = ++trashReqIdRef.current
+    setTrashLoading(true)
+    try {
+      const items = await listBrowserPluginTrash(controller.signal)
+      if (!controller.signal.aborted && reqId === trashReqIdRef.current) {
+        setTrashItems(items)
+      }
+    } catch {
+      if (!controller.signal.aborted && reqId === trashReqIdRef.current) {
+        setTrashItems([])
+      }
+    } finally {
+      if (!controller.signal.aborted && reqId === trashReqIdRef.current) {
+        setTrashLoading(false)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      trashAbortRef.current?.abort()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (resolvedTab !== "plugins" || !hasSnapshot) return
+    trashAbortRef.current?.abort()
+    const controller = new AbortController()
+    trashAbortRef.current = controller
+    const reqId = ++trashReqIdRef.current
+    void listBrowserPluginTrash(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted && reqId === trashReqIdRef.current) {
+          setTrashItems(items)
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && reqId === trashReqIdRef.current) {
+          setTrashItems([])
+        }
+      })
+    return () => controller.abort()
+  }, [resolvedTab, hasSnapshot])
+
+  const historySummary = activeSnapshot?.history
+  const canUndo = Boolean(historySummary?.canUndo)
+  const canRedo = Boolean(historySummary?.canRedo)
+
+  const runHistoryStep = useCallback(
+    async (direction: "undo" | "redo") => {
+      if (busy) return
+      setBusy(true)
+      try {
+        const hadCtx = ctxSnapshot !== null
+        const flushed = await flushPreferences()
+        if (hadCtx && !flushed) return
+        const latest = flushed ?? initialSnapshot
+        const currentHash = latest?.history?.currentHash
+        if (!currentHash) {
+          toast.error(t(direction === "undo" ? "errorCodes.NOTHING_TO_UNDO" : "errorCodes.NOTHING_TO_REDO"))
+          return
+        }
+        const nextSnapshot =
+          direction === "undo"
+            ? await undoBrowserSettings(currentHash)
+            : await redoBrowserSettings(currentHash)
+        applySnapshot(nextSnapshot)
+        setCommitGeneration((gen) => gen + 1)
+        if (resolvedTab === "plugins") {
+          void refreshTrash()
+        }
+        toast.success(t(direction === "undo" ? "messages.undoSuccess" : "messages.redoSuccess"))
+      } catch (error) {
+        const extracted = extractApiReason(error)
+        if (extracted.code === "INPUT_CHANGED") {
+          void refreshSettings({ silent: true })
+        }
+        toast.error(t(resolveSettingsErrorKey(error, "applyFailed")))
+      } finally {
+        setBusy(false)
+      }
+    },
+    [
+      applySnapshot,
+      busy,
+      ctxSnapshot,
+      flushPreferences,
+      initialSnapshot,
+      refreshSettings,
+      refreshTrash,
+      resolvedTab,
+      t,
+    ]
+  )
+
+  useSettingsUndoRedo({
+    enabled: true,
+    canUndo,
+    canRedo,
+    busy: busy || preview !== null || pendingPlugin !== null,
+    onUndo: () => void runHistoryStep("undo"),
+    onRedo: () => void runHistoryStep("redo"),
+  })
 
   useEffect(() => {
     if (!busy) return
@@ -204,13 +328,19 @@ export function SettingsWorkspace({
               confirm: true,
               acknowledgedRisks,
             })
-          : await executeBrowserPluginUninstall({
-              previewId: pendingPlugin.data.previewId,
-              confirm: true,
-            })
+          : pendingPlugin.kind === "rollback"
+            ? await executeBrowserPluginRollback({
+                previewId: pendingPlugin.data.previewId,
+                confirm: true,
+              })
+            : await executeBrowserPluginUninstall({
+                previewId: pendingPlugin.data.previewId,
+                confirm: true,
+              })
       applySnapshot(nextSnapshot)
       setPendingPlugin(null)
       setCommitGeneration((gen) => gen + 1)
+      void refreshTrash()
       toast.success(t("messages.appliedSuccess"))
       return true
     } catch (error) {
@@ -340,6 +470,8 @@ export function SettingsWorkspace({
           <PluginsTab
             snapshot={activeSnapshot}
             busy={busy}
+            trashItems={trashItems}
+            trashLoading={trashLoading}
             onUpdatePreferences={updatePreferences}
             onPreviewUpdate={(patch: PrivilegedSettingsPatch) =>
               runPreview(() => previewBrowserSettingsUpdate(patch))
@@ -374,6 +506,13 @@ export function SettingsWorkspace({
                 data: await previewBrowserPluginUninstall(pluginId),
               }))
             }
+            onPreviewRollback={(opId) =>
+              runPluginPreview(async () => ({
+                kind: "rollback",
+                data: await previewBrowserPluginRollback(opId),
+              }))
+            }
+            onRefreshTrash={refreshTrash}
             onRestoreDefaults={handleRestoreDefaults}
             onRefresh={refreshSettings}
           />
@@ -444,6 +583,28 @@ export function SettingsWorkspace({
 
             <Button
               type="button"
+              size="icon-sm"
+              variant="secondary"
+              disabled={busy || !canUndo}
+              aria-label={t("undoCta")}
+              title={t("undoTooltip")}
+              onClick={() => void runHistoryStep("undo")}
+            >
+              <Undo2Icon className="size-4" aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="secondary"
+              disabled={busy || !canRedo}
+              aria-label={t("redoCta")}
+              title={t("redoTooltip")}
+              onClick={() => void runHistoryStep("redo")}
+            >
+              <Redo2Icon className="size-4" aria-hidden />
+            </Button>
+            <Button
+              type="button"
               size="sm"
               variant="secondary"
               onClick={() => void refreshSettings()}
@@ -485,6 +646,28 @@ export function SettingsWorkspace({
             </ToggleGroupItem>
           </ToggleGroup>
 
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="secondary"
+            disabled={busy || !canUndo}
+            aria-label={t("undoCta")}
+            title={t("undoTooltip")}
+            onClick={() => void runHistoryStep("undo")}
+          >
+            <Undo2Icon className="size-4" aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="secondary"
+            disabled={busy || !canRedo}
+            aria-label={t("redoCta")}
+            title={t("redoTooltip")}
+            onClick={() => void runHistoryStep("redo")}
+          >
+            <Redo2Icon className="size-4" aria-hidden />
+          </Button>
           <Button
             type="button"
             size="sm"

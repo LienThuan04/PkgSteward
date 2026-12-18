@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangleIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react"
+import { AlertTriangleIcon, RotateCcwIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 
@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { isPreviewExpired } from "@/lib/settings/dialog-guards"
 import type {
   PluginInstallPreviewResponse,
+  PluginRollbackPreviewResponse,
   PluginUninstallPreviewResponse,
 } from "@/lib/settings/types"
 import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
@@ -26,6 +27,7 @@ import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 export type PendingPluginAction =
   | { kind: "install"; data: PluginInstallPreviewResponse }
   | { kind: "uninstall"; data: PluginUninstallPreviewResponse }
+  | { kind: "rollback"; data: PluginRollbackPreviewResponse }
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -51,6 +53,8 @@ function getRiskReasonText(
       return tConfirm("riskReason.PLUGIN_OVERWRITE")
     case "PLUGIN_UNINSTALL":
       return tConfirm("riskReason.PLUGIN_UNINSTALL")
+    case "PLUGIN_ROLLBACK":
+      return tConfirm("riskReason.PLUGIN_ROLLBACK")
     default:
       return fallback
   }
@@ -102,7 +106,11 @@ export function PluginConfirmDialog({
         <AlertDialogHeader className="shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <AlertDialogTitle>
-              {pending?.kind === "uninstall" ? t("uninstallTitle") : t("installTitle")}
+              {pending?.kind === "uninstall"
+                ? t("uninstallTitle")
+                : pending?.kind === "rollback"
+                  ? t("rollbackTitle")
+                  : t("installTitle")}
             </AlertDialogTitle>
             {pending && (
               <Badge
@@ -119,7 +127,11 @@ export function PluginConfirmDialog({
             )}
           </div>
           <AlertDialogDescription>
-            {pending?.kind === "uninstall" ? t("uninstallDescription") : t("installDescription")}
+            {pending?.kind === "uninstall"
+              ? t("uninstallDescription")
+              : pending?.kind === "rollback"
+                ? t("rollbackDescription")
+                : t("installDescription")}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -162,6 +174,17 @@ export function PluginConfirmDialog({
                     </div>
                   </div>
                 </>
+              ) : pending.kind === "rollback" ? (
+                <>
+                  <div className="min-w-0">
+                    <div className="text-caption text-muted-foreground">{t("versionLabel")}</div>
+                    <div className="font-mono text-foreground">{pending.data.version}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-caption text-muted-foreground">{t("packageSizeLabel")}</div>
+                    <div className="font-mono text-foreground">{formatBytes(pending.data.sizeBytes)}</div>
+                  </div>
+                </>
               ) : (
                 <div className="min-w-0 sm:col-span-2">
                   <div className="text-caption text-muted-foreground">{t("targetDirLabel")}</div>
@@ -174,6 +197,13 @@ export function PluginConfirmDialog({
                 </div>
               )}
             </div>
+
+            {pending.kind === "rollback" && pending.data.willReplaceCurrent && (
+              <div className="flex min-w-0 items-start gap-2.5 rounded-md border border-warning/40 bg-warning-soft p-3 text-body-sm text-warning">
+                <RotateCcwIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{t("rollbackReplaceHint")}</span>
+              </div>
+            )}
 
             {pending.kind === "uninstall" && pending.data.preinstalled && (
               <div className="flex min-w-0 items-start gap-2.5 rounded-md border border-warning/40 bg-warning-soft p-3 text-body-sm text-warning">
@@ -276,7 +306,9 @@ export function PluginConfirmDialog({
               ? tCommon("loading")
               : pending?.kind === "uninstall"
                 ? t("confirmUninstallCta")
-                : t("confirmInstallCta")}
+                : pending?.kind === "rollback"
+                  ? t("confirmRollbackCta")
+                  : t("confirmInstallCta")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
