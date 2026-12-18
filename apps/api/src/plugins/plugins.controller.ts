@@ -24,11 +24,15 @@ import {
 } from '@/core/plugins/plugin-catalog.types';
 import {
   ExecutePluginActionDto,
+  ExecutePluginRollbackDto,
+  PreviewPluginRollbackDto,
   PreviewPluginUninstallDto,
 } from '@/plugins/dto/plugins.dto';
 import type {
   IPluginInstallPreviewResponse,
+  IPluginRollbackPreviewResponse,
   IPluginSandboxDocumentResponse,
+  IPluginTrashItem,
   IPluginUninstallPreviewResponse,
 } from '@/plugins/interfaces/plugins.types';
 import { PluginsService } from '@/plugins/plugins.service';
@@ -369,6 +373,54 @@ export class PluginsController {
       statusCode: 200,
       message: 'Wallpaper media uploaded successfully',
       data: await this.pluginsService.uploadWallpaperMedia(fileName, buffer),
+    };
+  }
+
+  @Get('trash')
+  @ApiOperation({
+    summary:
+      'List recoverable plugin backups in bounded local trash (newest first)',
+  })
+  async listPluginTrash(): Promise<IApiResponse<IPluginTrashItem[]>> {
+    return {
+      statusCode: 200,
+      message: 'Plugin trash retrieved successfully',
+      data: await this.pluginsService.listPluginTrash(),
+    };
+  }
+
+  @Post('rollback/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Preview restoring a plugin backup from local trash after hash verification',
+  })
+  async previewPluginRollback(
+    @Body() dto: PreviewPluginRollbackDto,
+  ): Promise<IApiResponse<IPluginRollbackPreviewResponse>> {
+    return {
+      statusCode: 200,
+      message: 'Plugin rollback preview generated successfully',
+      data: await this.pluginsService.previewPluginRollback(dto.opId),
+    };
+  }
+
+  @Post('rollback')
+  @HttpCode(200)
+  @DangerousOperation(
+    'Roll back a plugin change from bounded local trash with hash verification & audit log',
+  )
+  @ApiOperation({
+    summary:
+      'Restore a previewed plugin backup from local trash after explicit confirmation',
+  })
+  async executePluginRollback(
+    @Body() dto: ExecutePluginRollbackDto,
+  ): Promise<IApiResponse<ISettingsSnapshot>> {
+    return {
+      statusCode: 200,
+      message: 'Plugin rolled back successfully',
+      data: await this.pluginsService.executePluginRollback(dto),
     };
   }
 

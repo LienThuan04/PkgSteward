@@ -7,6 +7,7 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from 'fs/promises';
 import * as fsPromises from 'fs/promises';
@@ -399,5 +400,159 @@ describe('AuditLogService', () => {
     gate.release();
     await Promise.all([pendingAppend, destroyPromise]);
     expect(drained).toBe(true);
+  });
+
+  describe('readRecent', () => {
+    it('returns empty result when log file does not exist', async () => {
+      await expect(service.readRecent()).resolves.toEqual({
+        entries: [],
+        hasMore: false,
+        truncated: false,
+      });
+    });
+
+    it('reads newest-first across active log and rotated archives, filters phase/operation, and skips corrupt lines', async () => {
+      const reader = new AuditLogService(
+        appPaths as unknown as AppPathsService,
+        {
+          maxBytes: 10 * 1024 * 1024,
+          maxArchives: 2,
+        },
+      );
+      await mkdir(logsDir, { recursive: true });
+      const arch1Line = JSON.stringify({
+        time: '2026-12-18T09:00:00.000Z',
+        ...record('old-1'),
+        operation: 'settings.undo',
+        phase: 'result',
+        result: 'ok',
+      });
+      await writeFile(
+        join(logsDir, 'dangerous-operations.1.jsonl'),
+        `${arch1Line}\nnot-json\n`,
+        'utf8',
+      );
+      const activeLines = [
+        JSON.stringify({
+          time: '2026-12-18T09:05:00.000Z',
+          ...record('act-1'),
+          operation: 'file-ops.delete',
+          phase: 'intent',
+        }),
+        '{broken',
+        JSON.stringify({
+          time: '2026-12-18T09:10:00.000Z',
+          ...record('act-2'),
+          operation: 'settings.redo',
+          phase: 'result',
+          result: 'ok',
+        }),
+      ];
+      await writeFile(
+        appPaths.auditLogFilePath,
+        `${activeLines.join('\n')}\n`,
+        'utf8',
+      );
+
+      const all = await reader.readRecent({ limit: 2 });
+      expect(all.entries.map((e) => e.operationId)).toEqual(['act-2', 'act-1']);
+      expect(all.hasMore).toBe(true);
+      expect(all.truncated).toBe(false);
+
+      const filtered = await reader.readRecent({
+        phase: 'result',
+        operation: 'settings.',
+      });
+      expect(filtered.entries.map((e) => e.operationId)).toEqual([
+        'act-2',
+        'old-1',
+      ]);
+      expect(filtered.hasMore).toBe(false);
+    });
+
+    it('sanitizes control characters, masks URL credentials, caps targets with targetCount, and marks tail truncation', async () => {
+      const reader = new AuditLogService(
+        appPaths as unknown as AppPathsService,
+        {
+          tailReadBytes: 1800,
+        },
+      );
+      await mkdir(logsDir, { recursive: true });
+      const paddingLine = JSON.stringify({
+        time: '2026-12-18T08:00:00.000Z',
+        ...record('pad'),
+        result: 'x'.repeat(1200),
+      });
+      const targetList = Array.from({ length: 25 }, (_, i) =>
+        i === 0
+          ? 'https://user:secret@example.com/pkg\x07\x1b'
+          : `D:\\proj\\item-${i}`,
+      );
+      const richLine = JSON.stringify({
+        time: '2026-12-18T09:30:00.000Z',
+        ...record('rich-1'),
+        targets: targetList,
+        result: `done\x00 ${'r'.repeat(600)}`,
+      });
+      await writeFile(
+        appPaths.auditLogFilePath,
+        `${paddingLine}\n${richLine}\n`,
+        'utf8',
+      );
+
+      const res = await reader.readRecent({ limit: 10 });
+      expect(res.truncated).toBe(true);
+      // Only the newest valid line fits in the tail window cleanly
+      expect(res.entries[0].operationId).toBe('rich-1');
+      expect(res.entries[0].targetCount).toBe(25);
+      expect(res.entries[0].targets).toHaveLength(20);
+      expect(res.entries[0].targets[0]).toBe('https://***@example.com/pkg');
+      expect(res.entries[0].result.length).toBeLessThanOrEqual(512);
+      expect(res.entries[0].result).not.toContain('\x00');
+    });
+
+    it('skips symlinked audit log files cleanly', async () => {
+      await mkdir(logsDir, { recursive: true });
+      const outside = join(tempDir, 'outside.jsonl');
+      await writeFile(
+        outside,
+        `${JSON.stringify({ time: '2026-12-18T09:00:00.000Z', ...record('leak') })}\n`,
+        'utf8',
+      );
+      try {
+        await symlink(outside, appPaths.auditLogFilePath, 'file');
+      } catch (error) {
+        // Windows without symlink privilege (EPERM) cannot construct the fixture.
+        if ((error as NodeJS.ErrnoException).code === 'EPERM') return;
+        throw error;
+      }
+      await expect(service.readRecent()).resolves.toEqual({
+        entries: [],
+        hasMore: false,
+        truncated: false,
+      });
+    });
+
+    it('masks passwords containing @, leaves query emails intact, strips C1/bidi/tab/newline, and guards NaN limit', async () => {
+      await mkdir(logsDir, { recursive: true });
+      const line = JSON.stringify({
+        time: '2026-12-18T10:00:00.000Z',
+        ...record('sanitize-edge'),
+        targets: [
+          'https://user:p@ss@example.com/pkg',
+          'https://example.com?email=a@b.com',
+        ],
+        result: 'ok\t\n\x9b\u202eend',
+      });
+      await writeFile(appPaths.auditLogFilePath, `${line}\n`, 'utf8');
+
+      const res = await service.readRecent({ limit: Number.NaN });
+      expect(res.entries).toHaveLength(1);
+      expect(res.entries[0].targets[0]).toBe('https://***@example.com/pkg');
+      expect(res.entries[0].targets[1]).toBe(
+        'https://example.com?email=a@b.com',
+      );
+      expect(res.entries[0].result).toBe('okend');
+    });
   });
 });

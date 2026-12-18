@@ -10,6 +10,8 @@ import {
 } from '@/package-managers/__fixtures__/pm-lifecycle.fixture';
 import { root, key } from '@/npm-runner/__fixtures__/runner-test.fixture';
 import type { IPmCommitResult } from '@/package-managers/interfaces/pm.runtime';
+import { commitPmRollback } from '@/package-managers/discovery/pm-project';
+import type { IPmRollbackRecord } from '@/package-managers/pinning/pm-rollback.store';
 
 jest.mock('execa', () => ({
   execa: jest.fn(() => {
@@ -561,5 +563,208 @@ describe('M9 service PC admission and finalization', () => {
       failureCode: 'TIMED_OUT',
     });
     expect(f.commit).not.toHaveBeenCalled();
+  });
+});
+
+describe('W4.2 package manager pin rollback', () => {
+  const setupRollback = () => {
+    const f = pmLifecycleFixture('11.17.0');
+    const records = new Map<string, IPmRollbackRecord>();
+    let currentTime = new Date('2026-12-18T10:00:00.000Z');
+    f.runtime.now = () => currentTime;
+    f.runtime.rollback = {
+      get: (p) => Promise.resolve(records.get(key(p)) ?? null),
+      save: (rec) => {
+        records.set(key(rec.path), {
+          ...rec,
+          beforeBytes: Buffer.from(rec.beforeBytes),
+          afterIdentity: { ...rec.afterIdentity },
+        });
+        return Promise.resolve();
+      },
+      delete: (p) => {
+        records.delete(key(p));
+        return Promise.resolve();
+      },
+    };
+    f.runtime.commitRollback = (
+      facts,
+      targetBytes,
+      expectedBeforePin,
+      expectedAfterSha256,
+      expectedAfterIdentity,
+      signal,
+      beforeRename,
+    ) =>
+      commitPmRollback(
+        facts,
+        targetBytes,
+        expectedBeforePin,
+        expectedAfterSha256,
+        expectedAfterIdentity,
+        signal,
+        { ...f.deps, signal, now: () => currentTime, beforeRename },
+      );
+    const service = new PackageManagersService(f.runtime);
+    return {
+      ...f,
+      records,
+      service,
+      advanceMs: (ms: number) => {
+        currentTime = new Date(currentTime.getTime() + ms);
+      },
+    };
+  };
+
+  const applyPin = async (f: ReturnType<typeof setupRollback>) => {
+    await f.service.preview({
+      requestId: pmUuid(1),
+      path: root,
+      manager: 'npm',
+      targetVersion: 'latest',
+    });
+    await flushPmJobs();
+    const preview = f.service.getLatest()?.preview;
+    if (!preview) throw new Error('TEST expected preview');
+    const start = await f.service.execute({
+      requestId: pmUuid(2),
+      previewId: preview.previewId,
+      confirm: true,
+      acknowledgedRisks: preview.risk.reasons.map((reason) => reason.code),
+    });
+    await f.service.waitForPreflight(start.jobId);
+    await flushPmJobs();
+    return preview;
+  };
+
+  it('restores original manifest bytes when beforePin was null (removes packageManager)', async () => {
+    const f = setupRollback();
+    const original = JSON.stringify({ name: 'TEST-pin', version: '1.0.0' });
+    f.put(f.manifest, original);
+
+    await applyPin(f);
+    expect(f.files.get(key(f.manifest))?.toString()).toContain(
+      '"packageManager":"npm@11.17.0"',
+    );
+
+    const ctx = await f.service.getProject(root);
+    expect(ctx.rollback).toMatchObject({
+      available: true,
+      beforePin: null,
+      afterPin: 'npm@11.17.0',
+      unavailableReason: null,
+    });
+
+    const rbPreview = await f.service.previewRollback(root);
+    expect(rbPreview.beforePin).toBeNull();
+    expect(rbPreview.afterPin).toBe('npm@11.17.0');
+    expect('beforeBytes' in rbPreview).toBe(false);
+
+    const result = await f.service.executeRollback({
+      previewId: rbPreview.previewId,
+      confirm: true,
+    });
+    expect(result).toMatchObject({
+      path: root,
+      restored: true,
+      beforePin: null,
+      observedPin: null,
+      failureCode: null,
+    });
+    expect(f.files.get(key(f.manifest))?.toString()).toBe(original);
+    expect(f.records.size).toBe(0);
+    expect(
+      f.audit.write.mock.calls.filter(
+        (call) => call[3] === 'project-pin-rollback',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('restores a +sha256 pin verbatim', async () => {
+    const f = setupRollback();
+    const hashedPin = `npm@11.16.0+sha256.${'a'.repeat(64)}`;
+    const original = JSON.stringify({
+      name: 'TEST-pin',
+      packageManager: hashedPin,
+    });
+    f.put(f.manifest, original);
+
+    await applyPin(f);
+    const rbPreview = await f.service.previewRollback(root);
+    expect(rbPreview.beforePin).toBe(hashedPin);
+
+    const result = await f.service.executeRollback({
+      previewId: rbPreview.previewId,
+      confirm: true,
+    });
+    expect(result.restored).toBe(true);
+    expect(result.observedPin).toBe(hashedPin);
+    expect(f.files.get(key(f.manifest))?.toString()).toBe(original);
+  });
+
+  it('rejects rollback with INPUT_CHANGED when manifest bytes or inode drifted', async () => {
+    const f = setupRollback();
+    f.put(f.manifest, JSON.stringify({ name: 'TEST-pin' }));
+    await applyPin(f);
+
+    // Byte drift
+    const current = f.files.get(key(f.manifest))!.toString();
+    f.put(f.manifest, `${current}\n`);
+    const driftedCtx = await f.service.getProject(root);
+    expect(driftedCtx.rollback).toMatchObject({
+      available: false,
+      unavailableReason: 'INPUT_CHANGED',
+    });
+    await expect(f.service.previewRollback(root)).rejects.toMatchObject({
+      details: { reason: 'INPUT_CHANGED' },
+    });
+
+    // Inode drift with identical bytes
+    const rec = f.records.get(key(root))!;
+    f.records.set(key(root), {
+      ...rec,
+      afterIdentity: { ...rec.afterIdentity, ino: rec.afterIdentity.ino + 99 },
+    });
+    f.put(f.manifest, current);
+    await expect(f.service.previewRollback(root)).rejects.toMatchObject({
+      details: { reason: 'INPUT_CHANGED' },
+    });
+  });
+
+  it('refuses rollback when readers are active, gate is busy, or preview expired', async () => {
+    const f = setupRollback();
+    f.put(f.manifest, JSON.stringify({ name: 'TEST-pin' }));
+    await applyPin(f);
+
+    f.hasActiveReaders.mockReturnValueOnce(true);
+    await expect(f.service.previewRollback(root)).rejects.toMatchObject({
+      details: { reason: 'READERS_RUNNING' },
+    });
+
+    const rbPreview = await f.service.previewRollback(root);
+    const token = f.gate.tryEnter();
+    if (!token) throw new Error('TEST expected free gate');
+    try {
+      await expect(
+        f.service.executeRollback({
+          previewId: rbPreview.previewId,
+          confirm: true,
+        }),
+      ).rejects.toMatchObject({
+        details: { reason: 'RUNNING' },
+      });
+    } finally {
+      f.gate.leave(token);
+    }
+
+    f.advanceMs(5 * 60_000 + 1);
+    await expect(
+      f.service.executeRollback({
+        previewId: rbPreview.previewId,
+        confirm: true,
+      }),
+    ).rejects.toMatchObject({
+      details: { reason: 'PREVIEW_EXPIRED' },
+    });
   });
 });

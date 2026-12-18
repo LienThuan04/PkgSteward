@@ -747,6 +747,18 @@ describe('PluginInstallerService', () => {
       }
       return actual.realpath(p, ...rest);
     });
+    const renameMock = fsPromises.rename as jest.MockedFunction<
+      typeof fsPromises.rename
+    >;
+    renameMock.mockImplementation((from, to, ...rest) => {
+      if (
+        normalizeKey(from).startsWith('c:/data/plugins') &&
+        normalizeKey(to).startsWith('c:/data/plugins')
+      ) {
+        return Promise.resolve();
+      }
+      return actual.rename(from, to, ...rest);
+    });
     rmMock.mockImplementation((p, ...rest) => {
       if (normalizeKey(p).startsWith('c:/data/plugins')) {
         return Promise.resolve();
@@ -763,6 +775,7 @@ describe('PluginInstallerService', () => {
 
       lstatMock.mockClear();
       realpathMock.mockClear();
+      renameMock.mockClear();
       rmMock.mockClear();
 
       await expect(
@@ -775,15 +788,20 @@ describe('PluginInstallerService', () => {
 
       expect(lstatMock).toHaveBeenCalledWith(lowerTargetReal);
       expect(realpathMock).toHaveBeenCalledWith(lowerTargetReal);
-      expect(rmMock).toHaveBeenCalledWith(lowerTargetReal, {
-        recursive: true,
-        force: true,
-      });
+      expect(renameMock).toHaveBeenCalledWith(
+        lowerTargetReal,
+        expect.stringContaining('.uninstall-backup-'),
+      );
+      expect(rmMock).toHaveBeenCalledWith(
+        expect.stringContaining('.uninstall-backup-'),
+        { recursive: true, force: true },
+      );
     } finally {
       installerInternal.platform = prevPlatform;
       lstatMock.mockImplementation(actual.lstat);
       mkdirMock.mockImplementation(actual.mkdir);
       realpathMock.mockImplementation(actual.realpath);
+      renameMock.mockImplementation(actual.rename);
       rmMock.mockImplementation(actual.rm);
       resolvePluginsDirSpy.mockRestore();
       discoverSpy.mockRestore();

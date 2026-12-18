@@ -24,12 +24,14 @@ const routes = [
   ['versions', RequestMethod.POST, 'versions', 202],
   ['preview', RequestMethod.POST, 'project/preview', 202],
   ['execute', RequestMethod.POST, 'project/execute', 202],
+  ['rollbackPreview', RequestMethod.POST, 'project/rollback/preview', 200],
+  ['rollbackExecute', RequestMethod.POST, 'project/rollback', 200],
   ['getLatest', RequestMethod.GET, 'jobs/latest', 200],
   ['getJob', RequestMethod.GET, 'jobs/:id', 200],
   ['cancel', RequestMethod.POST, 'jobs/:id/cancel', 200],
 ] as const;
 describe('M9 controller HTTP contract', () => {
-  it('has exactly seven routes; latest precedes the id route', () => {
+  it('has exactly nine routes; latest precedes the id route', () => {
     const methods = Object.getOwnPropertyNames(
       PackageManagersController.prototype,
     );
@@ -57,7 +59,8 @@ describe('M9 controller HTTP contract', () => {
       expect(Reflect.getMetadata(HTTP_CODE_METADATA, handler) ?? 200).toBe(
         code,
       );
-      const dangerous = name === 'execute' || name === 'cancel';
+      const dangerous =
+        name === 'execute' || name === 'rollbackExecute' || name === 'cancel';
       expect(
         Reflect.getMetadata(IS_DANGEROUS_OPERATION_KEY, handler) === true,
       ).toBe(dangerous);
@@ -86,6 +89,8 @@ describe('M9 controller HTTP contract', () => {
     const service = {
       execute: jest.fn(() => Promise.resolve(start)),
       waitForPreflight: jest.fn(() => wait.promise),
+      previewRollback: jest.fn(),
+      executeRollback: jest.fn(),
       versions: jest.fn(() => Promise.resolve(start)),
       preview: jest.fn(() => Promise.resolve(start)),
       getProject: jest.fn(),
@@ -96,6 +101,8 @@ describe('M9 controller HTTP contract', () => {
       PackageManagersService,
       | 'execute'
       | 'waitForPreflight'
+      | 'previewRollback'
+      | 'executeRollback'
       | 'versions'
       | 'preview'
       | 'getProject'

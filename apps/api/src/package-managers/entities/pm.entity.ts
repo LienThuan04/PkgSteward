@@ -18,6 +18,9 @@ import type {
   IPmJobStart,
   IPmParsedPin,
   IPmPreview,
+  IPmRollbackInfo,
+  IPmRollbackPreview,
+  IPmRollbackResult,
   IPmVersion,
   IPmVersions,
   IPmWorkspace,
@@ -53,6 +56,17 @@ export class PmWorkspaceEntity implements IPmWorkspace {
   @ApiProperty({ enum: ['standalone', 'root', 'leaf'] })
   kind!: IPmWorkspace['kind'];
   @Expose() @ApiProperty({ type: String, nullable: true }) root!: string | null;
+}
+@Exclude()
+export class PmRollbackInfoEntity implements IPmRollbackInfo {
+  @Expose() @ApiProperty() available!: boolean;
+  @Expose() @ApiProperty({ type: String, nullable: true }) beforePin!:
+    string | null;
+  @Expose() @ApiProperty() afterPin!: string;
+  @Expose() @ApiProperty({ format: 'date-time' }) savedAt!: string;
+  @Expose()
+  @ApiProperty({ type: String, nullable: true })
+  unavailableReason!: IPmRollbackInfo['unavailableReason'];
 }
 @Exclude()
 export class PmContextEntity implements IPmContext {
@@ -91,6 +105,10 @@ export class PmContextEntity implements IPmContext {
   @Expose()
   @ApiProperty({ enum: [...PM_WARNING_CODES], isArray: true })
   warnings!: IPmContext['warnings'];
+  @Expose()
+  @ApiProperty({ type: PmRollbackInfoEntity, nullable: true, required: false })
+  @Type(() => PmRollbackInfoEntity)
+  rollback?: PmRollbackInfoEntity | null;
 }
 @Exclude()
 export class PmVersionEntity implements IPmVersion {
@@ -185,6 +203,34 @@ export class PmPreviewEntity implements IPmPreview {
     description: 'Always null for project pin changes',
   })
   confirmText!: null;
+}
+@Exclude()
+export class PmRollbackPreviewEntity implements IPmRollbackPreview {
+  @Expose() @ApiProperty({ format: 'uuid' }) previewId!: string;
+  @Expose() @ApiProperty() path!: string;
+  @Expose() @ApiProperty() projectName!: string;
+  @Expose() @ApiProperty({ type: String, nullable: true }) beforePin!:
+    string | null;
+  @Expose() @ApiProperty() afterPin!: string;
+  @Expose() @ApiProperty({ format: 'date-time' }) savedAt!: string;
+  @Expose() @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+  @Expose()
+  @ApiProperty({ type: PmRiskEntity })
+  @Type(() => PmRiskEntity)
+  risk!: PmRiskEntity;
+}
+@Exclude()
+export class PmRollbackResultEntity implements IPmRollbackResult {
+  @Expose() @ApiProperty() path!: string;
+  @Expose() @ApiProperty() restored!: boolean;
+  @Expose() @ApiProperty({ type: String, nullable: true }) beforePin!:
+    string | null;
+  @Expose() @ApiProperty({ type: String, nullable: true }) observedPin!:
+    string | null;
+  @Expose() @ApiProperty() mayHaveChanged!: boolean;
+  @Expose()
+  @ApiProperty({ type: String, nullable: true })
+  failureCode!: IPmRollbackResult['failureCode'];
 }
 @Exclude()
 export class PmJobStartEntity implements IPmJobStart {

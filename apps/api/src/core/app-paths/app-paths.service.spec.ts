@@ -46,6 +46,7 @@ describe('AppPathsService', () => {
     expect(paths.logsDir).toBe(join(tmp, 'logs'));
     expect(paths.cacheDir).toBe(join(tmp, 'cache'));
     expect(paths.pluginsDir).toBe(join(tmp, 'plugins'));
+    expect(paths.trashDir).toBe(join(tmp, 'trash'));
     expect(paths.settingsFilePath).toBe(join(tmp, 'settings.json'));
     expect(paths.auditLogFilePath).toBe(
       join(tmp, 'logs', 'dangerous-operations.jsonl'),
@@ -71,9 +72,13 @@ describe('AppPathsService', () => {
     await expect(paths.ensureDir('plugins')).resolves.toBe(
       join(tmp, 'data', 'plugins'),
     );
+    await expect(paths.ensureDir('trash')).resolves.toBe(
+      join(tmp, 'data', 'trash'),
+    );
     expect(existsSync(join(tmp, 'data', 'logs'))).toBe(true);
     expect(existsSync(join(tmp, 'data', 'cache'))).toBe(true);
     expect(existsSync(join(tmp, 'data', 'plugins'))).toBe(true);
+    expect(existsSync(join(tmp, 'data', 'trash'))).toBe(true);
   });
 
   it('derives appInstallDir from the backend package, not from cwd', () => {

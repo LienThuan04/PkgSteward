@@ -320,9 +320,11 @@ function fixture(platform: NodeJS.Platform = 'win32') {
   const openDirectory = jest.fn<Promise<void>, [string]>(() =>
     Promise.resolve(),
   );
+  const openRecycleBin = jest.fn<Promise<void>, []>(() => Promise.resolve());
   const explorerLauncher: IExplorerLauncher = {
     platform,
     openDirectory,
+    openRecycleBin,
   };
   const log = jest
     .spyOn(Logger.prototype, 'error')
@@ -3234,5 +3236,13 @@ describe('FileOpsService summary and tree', () => {
     });
     expect(linuxFixture.guard.assertAllowed).not.toHaveBeenCalled();
     expect(linuxFixture.openDirectory).not.toHaveBeenCalled();
+  });
+
+  it('delegates openRecycleBin to the explorer launcher', async () => {
+    const f = fixture();
+    await expect(f.service.openRecycleBin()).resolves.toEqual({
+      opened: true,
+      target: 'recycle-bin',
+    });
   });
 });

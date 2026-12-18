@@ -22,8 +22,10 @@ import { PmRegistry } from '@/package-managers/discovery/pm-registry';
 import {
   readPmProject,
   commitPmPin,
+  commitPmRollback,
   cleanupPmTemp,
 } from '@/package-managers/discovery/pm-project';
+import type { PmRollbackStore } from '@/package-managers/pinning/pm-rollback.store';
 import { parsePmPin } from '@/package-managers/pinning/pm-policy';
 import type {
   IPmFs,
@@ -93,6 +95,7 @@ export interface IPmRuntimeBindings {
     RuntimeConfigService,
     'getScanRootPathsRaw' | 'getNpmCommandTimeoutMs'
   >;
+  rollback?: Pick<PmRollbackStore, 'get' | 'save' | 'delete'>;
   host?: {
     platform: NodeJS.Platform;
     execPath: string;
@@ -180,6 +183,28 @@ export function createPmRuntime(bindings: IPmRuntimeBindings): IPmRuntime {
         ...projectDeps(signal),
         beforeRename,
       }),
+    commitRollback: (
+      facts,
+      targetBytes,
+      expectedBeforePin,
+      expectedAfterSha256,
+      expectedAfterIdentity,
+      signal,
+      beforeRename,
+    ) =>
+      commitPmRollback(
+        facts,
+        targetBytes,
+        expectedBeforePin,
+        expectedAfterSha256,
+        expectedAfterIdentity,
+        signal,
+        {
+          ...projectDeps(signal),
+          beforeRename,
+        },
+      ),
+    rollback: bindings.rollback,
     cleanupTemp: (temp) =>
       cleanupPmTemp(temp, projectDeps(new AbortController().signal)),
     registry: new PmRegistry(bindings.registry),

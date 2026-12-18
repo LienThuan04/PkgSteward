@@ -1,4 +1,4 @@
-export type AppDataSubdir = 'logs' | 'cache' | 'plugins';
+export type AppDataSubdir = 'logs' | 'cache' | 'plugins' | 'trash';
 
 export interface IAppPathsService {
   readonly appInstallDir: string;
@@ -9,6 +9,7 @@ export interface IAppPathsService {
   readonly logsDir: string;
   readonly cacheDir: string;
   readonly pluginsDir: string;
+  readonly trashDir: string;
   readonly settingsFilePath: string;
   readonly auditLogFilePath: string;
   ensureDir(subdir: AppDataSubdir): Promise<string>;

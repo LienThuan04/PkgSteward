@@ -56,6 +56,14 @@ export interface ISystemPathsSummary {
   nodeVersion: string;
 }
 
+export interface ISettingsHistorySummary {
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel: string | null;
+  redoLabel: string | null;
+  currentHash: string;
+}
+
 export interface ISettingsSnapshot {
   document: ISettingsDocument;
   sources: {
@@ -68,6 +76,7 @@ export interface ISettingsSnapshot {
   systemPaths: ISystemPathsSummary;
   plugins: IPluginsCatalog;
   corruptBackupPath?: string | null;
+  history: ISettingsHistorySummary;
 }
 
 export interface ISettingsPreviewResponse {

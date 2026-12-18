@@ -30,21 +30,37 @@ import { PmProjectQueryDto } from '@/package-managers/dto/pm-project-query.dto';
 import { PmVersionsDto } from '@/package-managers/dto/pm-versions.dto';
 import { PmPreviewDto } from '@/package-managers/dto/pm-preview.dto';
 import { PmExecuteDto } from '@/package-managers/dto/pm-execute.dto';
+import {
+  PmRollbackExecuteDto,
+  PmRollbackPreviewDto,
+} from '@/package-managers/dto/pm-rollback.dto';
 import { PmJobIdDto } from '@/package-managers/dto/pm-job-id.dto';
 import {
   PmContextEntity,
   PmJobEntity,
   PmJobStartEntity,
+  PmRollbackInfoEntity,
+  PmRollbackPreviewEntity,
+  PmRollbackResultEntity,
 } from '@/package-managers/entities/pm.entity';
 import { PackageManagersService } from '@/package-managers/package-managers.service';
 import type {
   IPmContext,
   IPmJob,
   IPmJobStart,
+  IPmRollbackPreview,
+  IPmRollbackResult,
 } from '@/package-managers/interfaces/pm.types';
 
 @ApiTags('package-managers')
-@ApiExtraModels(PmContextEntity, PmJobEntity, PmJobStartEntity)
+@ApiExtraModels(
+  PmContextEntity,
+  PmJobEntity,
+  PmJobStartEntity,
+  PmRollbackInfoEntity,
+  PmRollbackPreviewEntity,
+  PmRollbackResultEntity,
+)
 @ApiBadRequestResponse({
   description: 'VALIDATION_ERROR: invalid input or confirmation',
 })
@@ -137,6 +153,46 @@ export class PackageManagersController {
       statusCode: 202,
       message: 'Package manager pin change accepted',
       data: plainToInstance(PmJobStartEntity, accepted),
+    };
+  }
+  @Post('project/rollback/preview')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Preview a 1-step hash-verified rollback of the latest pin edit',
+  })
+  @ApiOkResponse({ schema: envelope(PmRollbackPreviewEntity, 200) })
+  async rollbackPreview(
+    @Body() input: PmRollbackPreviewDto,
+  ): Promise<IApiResponse<IPmRollbackPreview>> {
+    return {
+      statusCode: 200,
+      message: 'Package manager rollback preview retrieved successfully',
+      data: plainToInstance(
+        PmRollbackPreviewEntity,
+        await this.service.previewRollback(input.path),
+      ),
+    };
+  }
+  @Post('project/rollback')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @DangerousOperation()
+  @ApiOperation({
+    summary:
+      'Restore the exact previous package.json bytes from the latest pin edit',
+  })
+  @ApiOkResponse({ schema: envelope(PmRollbackResultEntity, 200) })
+  async rollbackExecute(
+    @Body() input: PmRollbackExecuteDto,
+  ): Promise<IApiResponse<IPmRollbackResult>> {
+    return {
+      statusCode: 200,
+      message: 'Package manager rollback completed',
+      data: plainToInstance(
+        PmRollbackResultEntity,
+        await this.service.executeRollback(input),
+      ),
     };
   }
   @Get('jobs/latest')

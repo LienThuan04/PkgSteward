@@ -924,4 +924,140 @@ describe('SettingsService', () => {
       bindings: {},
     });
   });
+
+  it('supports hash-verified undo/redo with hot-reload, audit logs, external edit refusal, and plugin reset invalidation', async () => {
+    const f = createFixture();
+    const initial = await f.service.getSnapshot();
+    expect(initial.history.canUndo).toBe(false);
+    expect(initial.history.canRedo).toBe(false);
+
+    const afterPref = await f.service.updatePreferences({
+      appearance: { themeMode: 'dark' },
+    });
+    expect(afterPref.history.canUndo).toBe(true);
+    expect(afterPref.history.undoLabel).toBe('preferences.appearance');
+
+    // Update runtime setting via preview -> execute to test hot-reload replay on undo/redo
+    const runtimePreview = await f.service.previewUpdate({
+      runtime: { maxScanDepth: 4 },
+    });
+    const afterRuntime = await f.service.executePreviewedAction('update', {
+      previewId: runtimePreview.previewId,
+      confirm: true,
+      acknowledgedRisks: runtimePreview.risk.reasons
+        .filter((r) => r.level === 'high')
+        .map((r) => r.code),
+    });
+    expect(afterRuntime.document.runtime.maxScanDepth).toBe(4);
+    expect(afterRuntime.history.canUndo).toBe(true);
+    expect(afterRuntime.history.undoLabel).toBe('update');
+
+    // Undo runtime update -> hot-reloads runtimeConfig back to 0 and writes audit log
+    const afterUndoRuntime = await f.service.undo(
+      afterRuntime.history.currentHash,
+    );
+    expect(afterUndoRuntime.document.runtime.maxScanDepth).toBe(0);
+    expect(f.runtimeConfig.getRuntimeSnapshot().maxScanDepth).toBe(0);
+    expect(afterUndoRuntime.history.canUndo).toBe(true);
+    expect(afterUndoRuntime.history.canRedo).toBe(true);
+    expect(afterUndoRuntime.history.redoLabel).toBe('update');
+    expect(f.auditLog.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'settings.undo',
+        phase: 'intent',
+      }),
+    );
+    expect(f.auditLog.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'settings.undo',
+        phase: 'result',
+        result: 'completed',
+      }),
+    );
+
+    // Stale hash is refused with INPUT_CHANGED (409)
+    await expect(
+      f.service.redo(afterRuntime.history.currentHash),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'INPUT_CHANGED',
+    });
+
+    // Redo with current hash reapplies runtime setting
+    const afterRedo = await f.service.redo(
+      afterUndoRuntime.history.currentHash,
+    );
+    expect(afterRedo.document.runtime.maxScanDepth).toBe(4);
+    expect(f.runtimeConfig.getRuntimeSnapshot().maxScanDepth).toBe(4);
+    expect(afterRedo.history.canRedo).toBe(false);
+
+    // Nothing to redo returns 400 NOTHING_TO_REDO
+    await expect(
+      f.service.redo(afterRedo.history.currentHash),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      details: { reason: 'NOTHING_TO_REDO' },
+    });
+
+    // Preserves restartRequiredFields on server.* undo/redo
+    const serverPreview = await f.service.previewUpdate({
+      server: { port: 24999 },
+    });
+    const afterServer = await f.service.executePreviewedAction('update', {
+      previewId: serverPreview.previewId,
+      confirm: true,
+      acknowledgedRisks: serverPreview.risk.reasons
+        .filter((r) => r.level === 'high')
+        .map((r) => r.code),
+    });
+    expect(afterServer.restartRequiredFields).toContain('port');
+    const afterUndoServer = await f.service.undo(
+      afterServer.history.currentHash,
+    );
+    expect(afterUndoServer.restartRequiredFields).not.toContain('port');
+    const afterRedoServer = await f.service.redo(
+      afterUndoServer.history.currentHash,
+    );
+    expect(afterRedoServer.restartRequiredFields).toContain('port');
+
+    // Disk plugin mutation clears history so settings cannot desync from plugin folders
+    await f.service.updatePluginsOverrides((cur) => ({
+      ...cur,
+      entries: {
+        ...(cur.entries ?? {}),
+        'test-plugin': { enabled: true, source: 'local', config: {} },
+      },
+    }));
+    const afterPluginWrite = await f.service.getSnapshot();
+    expect(afterPluginWrite.history.canUndo).toBe(false);
+
+    // External manual edit to settings.json invalidates undo with INPUT_CHANGED
+    const afterNewEdit = await f.service.updatePreferences({
+      appearance: { fontScale: 105 },
+    });
+    expect(afterNewEdit.history.canUndo).toBe(true);
+    const settingsDisk = JSON.parse(
+      readFileSync(f.appPaths.settingsFilePath, 'utf8'),
+    ) as Record<string, unknown>;
+    writeFileSync(
+      f.appPaths.settingsFilePath,
+      JSON.stringify(
+        {
+          ...settingsDisk,
+          appearance: { themeMode: 'light', fontScale: 110 },
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+    const externalSnap = await f.service.getSnapshot();
+    expect(externalSnap.history.canUndo).toBe(false);
+    await expect(
+      f.service.undo(externalSnap.history.currentHash),
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'INPUT_CHANGED',
+    });
+  });
 });

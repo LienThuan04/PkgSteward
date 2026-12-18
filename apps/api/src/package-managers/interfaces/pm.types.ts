@@ -145,6 +145,31 @@ export interface IPmWorkspace {
   /** Workspace root advice only; null for standalone projects. */
   root: string | null;
 }
+export interface IPmRollbackInfo {
+  available: boolean;
+  beforePin: string | null;
+  afterPin: string;
+  savedAt: string;
+  unavailableReason: PmReasonCode | null;
+}
+export interface IPmRollbackPreview {
+  previewId: string;
+  path: string;
+  projectName: string;
+  beforePin: string | null;
+  afterPin: string;
+  savedAt: string;
+  expiresAt: string;
+  risk: IRisk;
+}
+export interface IPmRollbackResult {
+  path: string;
+  restored: boolean;
+  beforePin: string | null;
+  observedPin: string | null;
+  mayHaveChanged: boolean;
+  failureCode: PmReasonCode | null;
+}
 export interface IPmContext extends IPmPinState {
   /** Canonical scanned project root. */
   path: string;
@@ -166,6 +191,8 @@ export interface IPmContext extends IPmPinState {
   reason: PmReasonCode | null;
   /** Declaration/runner and unmanaged-field notices. */
   warnings: PmWarningCode[];
+  /** Latest 1-step rollback status when a rollback record exists. */
+  rollback?: IPmRollbackInfo | null;
 }
 export interface IPmVersion {
   /** Public canonical exact release. */

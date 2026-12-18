@@ -16,6 +16,7 @@ import {
   ImportSettingsPreviewDto,
   PreviewSettingsDto,
   ResetSettingsPreviewDto,
+  SettingsHistoryStepDto,
   UpdatePreferencesDto,
 } from '@/settings/dto/settings.dto';
 import type {
@@ -167,6 +168,43 @@ export class SettingsController {
       statusCode: 200,
       message: 'Settings reset successfully',
       data: await this.settingsService.executePreviewedAction('reset', dto),
+    };
+  }
+
+  @Post('undo')
+  @HttpCode(200)
+  @DangerousOperation(
+    'Undo the last settings change with hash verification & audit log',
+  )
+  @ApiOperation({
+    summary: 'Undo the last settings change after verifying the current hash',
+  })
+  async undo(
+    @Body() dto: SettingsHistoryStepDto,
+  ): Promise<IApiResponse<ISettingsSnapshot>> {
+    return {
+      statusCode: 200,
+      message: 'Settings undone successfully',
+      data: await this.settingsService.undo(dto.expectedCurrentHash),
+    };
+  }
+
+  @Post('redo')
+  @HttpCode(200)
+  @DangerousOperation(
+    'Redo the previously undone settings change with hash verification & audit log',
+  )
+  @ApiOperation({
+    summary:
+      'Redo the previously undone settings change after verifying the current hash',
+  })
+  async redo(
+    @Body() dto: SettingsHistoryStepDto,
+  ): Promise<IApiResponse<ISettingsSnapshot>> {
+    return {
+      statusCode: 200,
+      message: 'Settings redone successfully',
+      data: await this.settingsService.redo(dto.expectedCurrentHash),
     };
   }
 }

@@ -66,6 +66,7 @@ import type {
   IFileTreeLevel,
   IGitProbe,
   IOpenInExplorerResult,
+  IOpenRecycleBinResult,
   IOperationStart,
   IPreviewSummary,
   ITargetIdentity,
@@ -466,6 +467,14 @@ export class FileOpsService implements OnModuleDestroy {
     return {
       opened: true,
       path: guarded.realPath,
+    };
+  }
+
+  async openRecycleBin(): Promise<IOpenRecycleBinResult> {
+    await this.explorerLauncher.openRecycleBin();
+    return {
+      opened: true,
+      target: 'recycle-bin',
     };
   }
 

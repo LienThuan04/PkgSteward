@@ -7,10 +7,22 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
+import {
+  cp,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
+  AppException,
   ConflictException,
   NotFoundException,
   ValidationException,
@@ -26,7 +38,10 @@ import {
   type IExternalEndpoints,
 } from '@/config/external-endpoints';
 import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/plugins-harness';
-import type { IPluginsSettings } from '@/config/settings-schema';
+import type {
+  IPluginEntrySetting,
+  IPluginsSettings,
+} from '@/config/settings-schema';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import {
   isDataDirWriteError,
@@ -46,6 +61,8 @@ import type {
   IPluginInstallPreviewResponse,
   IPluginRisk,
   IPluginRiskReason,
+  IPluginRollbackPreviewResponse,
+  IPluginTrashItem,
   IPluginUninstallPreviewResponse,
 } from '@/plugins/interfaces/plugins.types';
 import {
@@ -69,18 +86,33 @@ import {
 import {
   hasMatchingMediaMagic,
   readSafePluginAssetBytes,
+  resolveSafeWallpaperAssetsDir,
   saveWallpaperMediaFile,
 } from '@/plugins/storage/plugin-media';
 import {
   commitStagedPluginInstall,
   extractAndValidatePluginPackage,
-  removePluginDirectorySafely,
+  resolveContainedPluginPath,
   sweepStalePreviewDirs,
   validateAndBuildPluginPreviewPackage,
   writeStagedPreviewFiles,
   type IStoredPluginPreview,
   type PluginInstallSourceKind,
 } from '@/plugins/storage/plugin-staging';
+import {
+  computeDirectoryFingerprint,
+  computeFileSha256,
+  moveDirSafely,
+  PluginTrashStore,
+  type IPluginTrashRecord,
+} from '@/plugins/storage/plugin-trash.store';
+
+export interface IPluginRollbackMeta {
+  previousEntry: IPluginEntrySetting | null;
+  previousRemovedPreinstalled: string[];
+  previousName?: string;
+  previousVersion?: string;
+}
 
 export {
   defaultPluginDnsLookup,
@@ -99,6 +131,7 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PluginInstallerService.name);
   private readonly platform = toPathPlatform();
   private readonly previews = new Map<string, IStoredPluginPreview>();
+  private readonly trashStore: PluginTrashStore;
 
   constructor(
     private readonly registry: PluginRegistryService,
@@ -110,7 +143,18 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @Inject(PLUGIN_INSTALLER_DNS_LOOKUP)
     private readonly lookupImpl: DnsLookupFn = defaultPluginDnsLookup,
-  ) {}
+  ) {
+    const trashRoot = this.appPaths?.trashDir
+      ? join(this.appPaths.trashDir, 'plugins')
+      : this.appPaths?.dataDir
+        ? join(this.appPaths.dataDir, 'trash', 'plugins')
+        : join(tmpdir(), 'pkgsteward-plugin-trash', 'plugins');
+    this.trashStore = new PluginTrashStore({
+      trashDir: trashRoot,
+      platform: this.platform,
+      logger: this.logger,
+    });
+  }
 
   async onModuleInit(): Promise<void> {
     await sweepStalePreviewDirs(this.appPaths?.cacheDir, this.logger);
@@ -331,7 +375,7 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     onAfterInstall: (
       manifest: IPluginManifest,
       wasPreinstalledRemoved: boolean,
-    ) => Promise<void>,
+    ) => Promise<void | IPluginRollbackMeta>,
   ): Promise<{ pluginId: string }> {
     if (input.confirm !== true) {
       throw new ValidationException(
@@ -373,6 +417,7 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
       });
 
       const pluginsDir = await this.resolveSafePluginsRoot(pluginsSettings);
+      let rollbackMeta: IPluginRollbackMeta | undefined;
       try {
         await commitStagedPluginInstall({
           pluginsDir,
@@ -380,7 +425,39 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
           platform: this.platform,
           dataDirHint: this.appPaths?.dataDir,
           logger: this.logger,
-          onAfterInstall,
+          onAfterInstall: async (manifest, wasPreinstalled) => {
+            const meta = await onAfterInstall(manifest, wasPreinstalled);
+            if (meta) rollbackMeta = meta;
+          },
+          onCommitBackup: async (backupDir, targetDir) => {
+            if (!rollbackMeta) return false;
+            const postFp = await computeDirectoryFingerprint(
+              targetDir,
+              this.platform,
+              this.trashStore.getMaxBytes(),
+            );
+            const archived = await this.trashStore.archiveDirectory({
+              sourceDir: backupDir,
+              pluginsDir,
+              folderName: basename(targetDir),
+              pluginId: preview.manifest.id,
+              pluginName: rollbackMeta.previousName ?? preview.manifest.name,
+              version:
+                rollbackMeta.previousVersion ??
+                rollbackMeta.previousEntry?.version ??
+                preview.manifest.version,
+              preinstalled: Boolean(
+                preview.preinstalled ||
+                preview.manifest.id === DEFAULT_WALLPAPER_PLUGIN_ID,
+              ),
+              reason: 'overwrite',
+              postDirHash: postFp?.hash ?? null,
+              previousEntry: rollbackMeta.previousEntry,
+              previousRemovedPreinstalled:
+                rollbackMeta.previousRemovedPreinstalled,
+            });
+            return archived !== null;
+          },
         });
         await this.auditLog.append({
           operation: 'plugins.install',
@@ -487,7 +564,7 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     onAfterUninstall: (
       pluginId: string,
       wasPreinstalled: boolean,
-    ) => Promise<void>,
+    ) => Promise<void | IPluginRollbackMeta>,
   ): Promise<void> {
     if (input.confirm !== true) {
       throw new ValidationException(
@@ -522,16 +599,77 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
 
       try {
         const pluginsDir = await this.resolveSafePluginsRoot(pluginsSettings);
-        await removePluginDirectorySafely(
-          pluginsDir,
-          preview.targetDir,
-          this.platform,
+        const pluginsReal = await realpath(pluginsDir);
+        const targetStat = await lstat(preview.targetDir);
+        if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) {
+          throw new ValidationException(
+            'Plugin target directory must be a non-symlink directory',
+          );
+        }
+        const targetReal = await realpath(preview.targetDir);
+        const pluginsComparable = toComparable(pluginsReal, this.platform);
+        const targetComparable = toComparable(targetReal, this.platform);
+        if (
+          targetComparable === pluginsComparable ||
+          !isSameOrInside(targetComparable, pluginsComparable, this.platform)
+        ) {
+          throw new ValidationException(
+            'Refusing to remove directory outside configured plugins root',
+          );
+        }
+
+        const backupDir = join(
+          pluginsReal,
+          `.uninstall-backup-${randomUUID()}`,
         );
-        await onAfterUninstall(
-          preview.pluginId,
-          preview.preinstalled ||
-            preview.pluginId === DEFAULT_WALLPAPER_PLUGIN_ID,
-        );
+        await rename(targetReal, backupDir);
+
+        let rollbackMeta: IPluginRollbackMeta | undefined;
+        try {
+          const meta = await onAfterUninstall(
+            preview.pluginId,
+            preview.preinstalled ||
+              preview.pluginId === DEFAULT_WALLPAPER_PLUGIN_ID,
+          );
+          if (meta) rollbackMeta = meta;
+        } catch (afterError) {
+          await rename(backupDir, targetReal).catch(() => undefined);
+          throw afterError;
+        }
+
+        let archived = false;
+        try {
+          const rec = await this.trashStore.archiveDirectory({
+            sourceDir: backupDir,
+            pluginsDir: pluginsReal,
+            folderName: basename(targetReal),
+            pluginId: preview.pluginId,
+            pluginName: rollbackMeta?.previousName ?? preview.pluginName,
+            version:
+              rollbackMeta?.previousVersion ??
+              rollbackMeta?.previousEntry?.version ??
+              '1.0.0',
+            preinstalled:
+              preview.preinstalled ||
+              preview.pluginId === DEFAULT_WALLPAPER_PLUGIN_ID,
+            reason: 'uninstall',
+            postDirHash: null,
+            previousEntry: rollbackMeta?.previousEntry ?? null,
+            previousRemovedPreinstalled:
+              rollbackMeta?.previousRemovedPreinstalled ?? [],
+          });
+          archived = rec !== null;
+        } catch (archiveErr) {
+          this.logger.warn(
+            `Failed to archive uninstalled plugin "${preview.pluginId}" to trash`,
+            archiveErr,
+          );
+        }
+        if (!archived) {
+          await rm(backupDir, { recursive: true, force: true }).catch(
+            () => undefined,
+          );
+        }
 
         await this.auditLog.append({
           operation: 'plugins.uninstall',
@@ -576,9 +714,440 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     fileName: string,
     buffer: Buffer,
   ): Promise<{ assetPath: string; mediaType: 'image' | 'video' }> {
+    const saved = await this.saveWallpaperMediaWithBackup(
+      pluginsSettings,
+      fileName,
+      buffer,
+    );
+    return { assetPath: saved.assetPath, mediaType: saved.mediaType };
+  }
+
+  async saveWallpaperMediaWithBackup(
+    pluginsSettings: IPluginsSettings,
+    fileName: string,
+    buffer: Buffer,
+  ): Promise<{
+    assetPath: string;
+    mediaType: 'image' | 'video';
+    fileName: string;
+    contentSha256: string;
+    replacedFiles: Array<{ fileName: string; bytes: Buffer }>;
+    pluginsDir: string;
+  }> {
     const pluginsDir = await this.resolveSafePluginsRoot(pluginsSettings);
     const harnessDir = await this.resolveGuardedHarnessDir(pluginsSettings);
-    return saveWallpaperMediaFile(pluginsDir, fileName, buffer, harnessDir);
+    const saved = await saveWallpaperMediaFile(
+      pluginsDir,
+      fileName,
+      buffer,
+      harnessDir,
+      this.trashStore.getMaxBytes(),
+    );
+    return { ...saved, pluginsDir };
+  }
+
+  async archiveWallpaperMediaChange(options: {
+    pluginsDir: string;
+    previousFiles: Array<{ fileName: string; bytes: Buffer }>;
+    postWallpaperFile: string;
+    postDirHash: string;
+    previousEntry: IPluginEntrySetting | null;
+    previousRemovedPreinstalled: string[];
+  }): Promise<void> {
+    try {
+      await this.trashStore.archiveWallpaperMedia({
+        pluginsDir: options.pluginsDir,
+        pluginId: DEFAULT_WALLPAPER_PLUGIN_ID,
+        pluginName: 'Wallpaper Engine',
+        version: options.previousEntry?.version ?? '1.0.0',
+        previousFiles: options.previousFiles,
+        postWallpaperFile: options.postWallpaperFile,
+        postDirHash: options.postDirHash,
+        previousEntry: options.previousEntry,
+        previousRemovedPreinstalled: options.previousRemovedPreinstalled,
+      });
+    } catch (error) {
+      this.logger.warn(
+        'Failed to archive previous wallpaper media for rollback',
+        error,
+      );
+    }
+  }
+
+  async listTrash(): Promise<IPluginTrashItem[]> {
+    return this.trashStore.list();
+  }
+
+  async previewRollback(
+    pluginsSettings: IPluginsSettings,
+    opId: string,
+  ): Promise<IPluginRollbackPreviewResponse> {
+    const record = await this.trashStore.get(opId);
+    if (!record) {
+      throw new NotFoundException('Plugin trash item', opId);
+    }
+    const pluginsDir = await this.resolveSafePluginsRoot(pluginsSettings);
+    await this.assertRollbackPreconditions(pluginsDir, record);
+
+    const willReplaceCurrent =
+      record.reason === 'wallpaper-media' || record.postDirHash !== null;
+    const reasons: IPluginRiskReason[] = [
+      {
+        code: 'PLUGIN_ROLLBACK',
+        level: willReplaceCurrent ? 'medium' : 'low',
+        message: willReplaceCurrent
+          ? `Restores previous version of "${record.pluginName}" (${record.pluginId}) and replaces the current copy.`
+          : `Restores removed plugin "${record.pluginName}" (${record.pluginId}) from local trash.`,
+      },
+    ];
+    const risk: IPluginRisk = {
+      level: willReplaceCurrent ? 'medium' : 'low',
+      reasons,
+    };
+
+    await this.prunePreviews();
+    const previewId = randomUUID();
+    const expiresAtMs = Date.now() + PREVIEW_TTL_MS;
+
+    this.previews.set(previewId, {
+      kind: 'rollback',
+      previewId,
+      opId: record.opId,
+      pluginId: record.pluginId,
+      pluginName: record.pluginName,
+      version: record.version,
+      reason: record.reason,
+      sizeBytes: record.sizeBytes,
+      willReplaceCurrent,
+      risk,
+      expiresAtMs,
+    });
+
+    return {
+      previewId,
+      action: 'rollback',
+      opId: record.opId,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      pluginId: record.pluginId,
+      pluginName: record.pluginName,
+      version: record.version,
+      reason: record.reason,
+      sizeBytes: record.sizeBytes,
+      willReplaceCurrent,
+      risk,
+    };
+  }
+
+  async executeRollback(
+    pluginsSettings: IPluginsSettings,
+    input: { previewId: string; confirm: boolean },
+    onAfterRollback: (record: IPluginTrashRecord) => Promise<void>,
+  ): Promise<void> {
+    if (input.confirm !== true) {
+      throw new ValidationException(
+        'Explicit confirmation (confirm: true) is required',
+      );
+    }
+    const preview = await this.getValidPreview(input.previewId, 'rollback');
+    this.assertNoActiveReaders();
+    const token = this.gate.tryEnter();
+    if (!token) {
+      throw new ConflictException(
+        'A file operation or command run is already in progress',
+      );
+    }
+
+    const targets = [preview.pluginId, preview.opId];
+    try {
+      this.previews.delete(preview.previewId);
+      await this.auditLog.append({
+        operation: 'plugins.rollback',
+        operationId: preview.previewId,
+        phase: 'intent',
+        targets,
+        method: preview.reason,
+        risk: {
+          level: preview.risk.level,
+          codes: preview.risk.reasons.map((r) => r.code),
+        },
+        result: 'pending',
+        errorCode: null,
+      });
+
+      try {
+        const record = await this.trashStore.get(preview.opId);
+        if (!record) {
+          throw new NotFoundException('Plugin trash item', preview.opId);
+        }
+        const pluginsDir = await this.resolveSafePluginsRoot(pluginsSettings);
+        await this.assertRollbackPreconditions(pluginsDir, record);
+        const payloadDir = this.trashStore.getPayloadDir(record.opId);
+
+        if (record.reason === 'wallpaper-media') {
+          const assetsDir = await resolveSafeWallpaperAssetsDir(
+            pluginsDir,
+            this.platform,
+            false,
+          );
+          const postFilePath = join(assetsDir, record.postWallpaperFile!);
+          const postStat = await lstat(postFilePath);
+          if (postStat.isSymbolicLink() || !postStat.isFile()) {
+            throw new ValidationException(
+              'Current wallpaper media file must be a regular non-symlink file',
+            );
+          }
+          const postBackupBytes = await readFile(postFilePath);
+          const writeAtomicRegular = async (
+            destPath: string,
+            bytes: Buffer,
+          ): Promise<void> => {
+            const destStat = await lstat(destPath).catch(() => null);
+            if (destStat?.isSymbolicLink()) {
+              throw new ValidationException(
+                'Wallpaper destination file must not be a symbolic link',
+              );
+            }
+            const tmp = `${destPath}.${randomUUID()}.tmp`;
+            try {
+              await writeFile(tmp, bytes, { flag: 'wx' });
+              await rename(tmp, destPath);
+            } finally {
+              await unlink(tmp).catch(() => undefined);
+            }
+          };
+          const prevPayloads: Array<{ name: string; bytes: Buffer }> = [];
+          for (const prevName of record.previousWallpaperFiles) {
+            const srcPath = join(payloadDir, prevName);
+            const srcStat = await lstat(srcPath);
+            if (srcStat.isSymbolicLink() || !srcStat.isFile()) {
+              throw new ValidationException(
+                `Backup wallpaper file "${prevName}" must be a regular non-symlink file`,
+              );
+            }
+            prevPayloads.push({
+              name: prevName,
+              bytes: await readFile(srcPath),
+            });
+          }
+          const restoredFiles: string[] = [];
+          try {
+            await rm(postFilePath, { force: true });
+            const existing = await readdir(assetsDir).catch(() => []);
+            for (const f of existing) {
+              if (f.startsWith('custom-wallpaper')) {
+                const candidate = join(assetsDir, f);
+                const candidateStat = await lstat(candidate).catch(() => null);
+                if (candidateStat?.isSymbolicLink()) {
+                  throw new ValidationException(
+                    `Wallpaper entry "${f}" must not be a symbolic link`,
+                  );
+                }
+                await rm(candidate, { force: true });
+              }
+            }
+            for (const item of prevPayloads) {
+              await writeAtomicRegular(join(assetsDir, item.name), item.bytes);
+              restoredFiles.push(item.name);
+            }
+            await onAfterRollback(record);
+          } catch (rollbackErr) {
+            for (const prevName of restoredFiles) {
+              await rm(join(assetsDir, prevName), { force: true }).catch(
+                () => undefined,
+              );
+            }
+            await writeAtomicRegular(postFilePath, postBackupBytes).catch(
+              () => undefined,
+            );
+            throw rollbackErr;
+          }
+          await this.trashStore.remove(record.opId).catch((error: unknown) => {
+            this.logger.warn(
+              `Could not remove consumed plugin trash entry "${record.opId}"`,
+              error,
+            );
+          });
+        } else {
+          const targetDir = resolveContainedPluginPath(
+            pluginsDir,
+            record.folderName,
+            this.platform,
+          );
+          const stagingDir = join(
+            pluginsDir,
+            `.rollback-staging-${randomUUID()}`,
+          );
+          const backupDir = join(
+            pluginsDir,
+            `.rollback-backup-${randomUUID()}`,
+          );
+          let hasBackup = false;
+          let movedToTarget = false;
+          try {
+            await cp(payloadDir, stagingDir, {
+              recursive: true,
+              dereference: false,
+            });
+            if (record.postDirHash !== null) {
+              await rename(targetDir, backupDir);
+              hasBackup = true;
+            }
+            await moveDirSafely(stagingDir, targetDir, this.platform);
+            movedToTarget = true;
+            await onAfterRollback(record);
+          } catch (rollbackErr) {
+            if (movedToTarget) {
+              await rm(targetDir, { recursive: true, force: true }).catch(
+                () => undefined,
+              );
+            }
+            if (hasBackup) {
+              await rename(backupDir, targetDir).catch(() => undefined);
+            }
+            await rm(stagingDir, { recursive: true, force: true }).catch(
+              () => undefined,
+            );
+            throw rollbackErr;
+          }
+          await this.trashStore.remove(record.opId).catch((error: unknown) => {
+            this.logger.warn(
+              `Could not remove consumed plugin trash entry "${record.opId}"`,
+              error,
+            );
+          });
+          if (hasBackup) {
+            await rm(backupDir, { recursive: true, force: true }).catch(
+              () => undefined,
+            );
+          }
+        }
+
+        await this.auditLog.append({
+          operation: 'plugins.rollback',
+          operationId: preview.previewId,
+          phase: 'result',
+          targets,
+          method: preview.reason,
+          risk: {
+            level: preview.risk.level,
+            codes: preview.risk.reasons.map((r) => r.code),
+          },
+          result: 'completed',
+          errorCode: null,
+        });
+      } catch (error) {
+        await this.auditLog
+          .append({
+            operation: 'plugins.rollback',
+            operationId: preview.previewId,
+            phase: 'result',
+            targets,
+            method: preview.reason,
+            risk: {
+              level: preview.risk.level,
+              codes: preview.risk.reasons.map((r) => r.code),
+            },
+            result: 'failed',
+            errorCode: error instanceof Error ? error.name : 'ROLLBACK_ERROR',
+          })
+          .catch((e) =>
+            this.logger.warn('Failed to write plugin rollback audit log', e),
+          );
+        throw error;
+      }
+    } finally {
+      this.gate.leave(token);
+    }
+  }
+
+  private async assertRollbackPreconditions(
+    pluginsDir: string,
+    record: IPluginTrashRecord,
+  ): Promise<void> {
+    if (
+      toComparable(pluginsDir, this.platform) !==
+      toComparable(record.pluginsDir, this.platform)
+    ) {
+      throw new AppException(
+        409,
+        'Plugins directory changed since this backup was created',
+        'INPUT_CHANGED',
+        { reason: 'INPUT_CHANGED' },
+      );
+    }
+
+    const payloadDir = this.trashStore.getPayloadDir(record.opId);
+    const payloadFp = await computeDirectoryFingerprint(
+      payloadDir,
+      this.platform,
+      this.trashStore.getMaxBytes(),
+    );
+    if (!payloadFp || payloadFp.hash !== record.trashDirHash) {
+      throw new AppException(
+        409,
+        'Backup payload changed or is missing in local trash',
+        'INPUT_CHANGED',
+        { reason: 'INPUT_CHANGED' },
+      );
+    }
+
+    if (record.reason === 'wallpaper-media') {
+      if (!record.postWallpaperFile || !record.postDirHash) {
+        throw new AppException(
+          409,
+          'Wallpaper backup metadata is incomplete',
+          'INPUT_CHANGED',
+          { reason: 'INPUT_CHANGED' },
+        );
+      }
+      let assetsDir: string;
+      try {
+        assetsDir = await resolveSafeWallpaperAssetsDir(
+          pluginsDir,
+          this.platform,
+          false,
+        );
+      } catch {
+        throw new AppException(
+          409,
+          'Wallpaper assets directory changed externally',
+          'INPUT_CHANGED',
+          { reason: 'INPUT_CHANGED' },
+        );
+      }
+      const currentSha = await computeFileSha256(
+        join(assetsDir, record.postWallpaperFile),
+      );
+      if (currentSha !== record.postDirHash) {
+        throw new AppException(
+          409,
+          'Wallpaper media file changed externally; rollback refused',
+          'INPUT_CHANGED',
+          { reason: 'INPUT_CHANGED' },
+        );
+      }
+      return;
+    }
+
+    const targetDir = resolveContainedPluginPath(
+      pluginsDir,
+      record.folderName,
+      this.platform,
+    );
+    const currentFp = await computeDirectoryFingerprint(
+      targetDir,
+      this.platform,
+      this.trashStore.getMaxBytes(),
+    );
+    const currentHash = currentFp?.hash ?? null;
+    if (currentHash !== record.postDirHash) {
+      throw new AppException(
+        409,
+        'Plugin directory changed externally; rollback refused',
+        'INPUT_CHANGED',
+        { reason: 'INPUT_CHANGED' },
+      );
+    }
   }
 
   private currentEndpoints(): IExternalEndpoints {
@@ -809,7 +1378,7 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async getValidPreview<K extends 'install' | 'uninstall'>(
+  private async getValidPreview<K extends 'install' | 'uninstall' | 'rollback'>(
     previewId: string,
     expectedKind: K,
   ): Promise<Extract<IStoredPluginPreview, { kind: K }>> {

@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
 } from 'class-validator';
 import type { SettingsResetScope } from '@/settings/interfaces/settings.types';
 
@@ -97,4 +98,10 @@ export class ImportSettingsPreviewDto {
 export class ResetSettingsPreviewDto {
   @IsIn(RESET_SCOPES)
   scope!: SettingsResetScope;
+}
+
+export class SettingsHistoryStepDto {
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/i)
+  expectedCurrentHash!: string;
 }

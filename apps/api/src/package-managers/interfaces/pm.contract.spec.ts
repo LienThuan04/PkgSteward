@@ -178,4 +178,27 @@ describe('package manager response contracts', () => {
       context,
     );
   });
+  it('serializes rollback metadata on context while stripping private bytes and identities', () => {
+    const rollback = {
+      available: true,
+      beforePin: 'npm@11.0.0',
+      afterPin: 'npm@11.1.0',
+      savedAt: preview.createdAt,
+      unavailableReason: null,
+    };
+    const dirty = {
+      ...context,
+      rollback: {
+        ...rollback,
+        beforeBytes: Buffer.from('secret'),
+        beforeBytesBase64: 'c2VjcmV0',
+        afterIdentity: { dev: 1, ino: 2, size: 10, mtimeMs: 1, ctimeMs: 1 },
+      },
+      identities: [],
+    };
+    expect(instanceToPlain(plainToInstance(PmContextEntity, dirty))).toEqual({
+      ...context,
+      rollback,
+    });
+  });
 });

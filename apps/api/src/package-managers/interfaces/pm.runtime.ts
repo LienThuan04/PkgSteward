@@ -15,6 +15,10 @@ import type {
 } from '@/core/toolchain/toolchain.types';
 import type { IRegistryPackageMetadata } from '@/core/npm-registry/npm-registry.types';
 import type { IPmPinEdit } from '@/package-managers/pinning/pm-manifest';
+import type {
+  IPmManifestIdentity,
+  PmRollbackStore,
+} from '@/package-managers/pinning/pm-rollback.store';
 import type { IRisk } from '@/core/risk/interfaces/risk.types';
 
 export const PM_FS = Symbol('PM_FS');
@@ -68,6 +72,8 @@ export interface IPmCommitResult {
   cleanupRequired: boolean;
   failureCode: PmReasonCode | null;
   temp: IPmOwnedTemp | null;
+  committedSha256?: string | null;
+  committedIdentity?: IPmManifestIdentity | null;
 }
 export interface IPmCommitDeps extends IPmProjectDeps {
   /** Idempotent G3 local TTL/risk/consent check; called after temp IO and again
@@ -98,7 +104,7 @@ export interface IPmRegistry {
 export interface IPmAuditDetails {
   risk: IRisk;
   oldPin: string | null;
-  targetPin: string;
+  targetPin: string | null;
   observedPin: string | null;
 }
 export interface IPmRuntime {
@@ -112,6 +118,16 @@ export interface IPmRuntime {
     signal: AbortSignal,
     beforeRename: () => Promise<void>,
   ): Promise<IPmCommitResult>;
+  commitRollback?(
+    facts: IPmProjectFacts,
+    targetBytes: Buffer,
+    expectedBeforePin: string | null,
+    expectedAfterSha256: string,
+    expectedAfterIdentity: IPmManifestIdentity,
+    signal: AbortSignal,
+    beforeRename: () => Promise<void>,
+  ): Promise<IPmCommitResult>;
+  rollback?: Pick<PmRollbackStore, 'get' | 'save' | 'delete'>;
   cleanupTemp(temp: IPmOwnedTemp): Promise<void>;
   registry: IPmRegistry;
   timeoutMs: number | undefined;
@@ -124,7 +140,7 @@ export interface IPmRuntime {
       job: Readonly<IPmJob>,
       phase: 'intent' | 'result',
       details: IPmAuditDetails,
-      operation?: 'project-pin' | 'cancel',
+      operation?: 'project-pin' | 'project-pin-rollback' | 'cancel',
     ): Promise<void>;
   };
   now(): Date;
