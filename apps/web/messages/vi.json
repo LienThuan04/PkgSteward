@@ -1900,9 +1900,9 @@
     "description": "Tùy biến giao diện, hành vi, cấu hình quét và máy chủ — lưu thống nhất trong một tệp settings.json để sao lưu và đồng bộ dễ dàng.",
     "refreshCta": "Tải lại từ settings.json",
     "undoCta": "Hoàn tác",
-    "undoTooltip": "Hoàn tác thay đổi cài đặt gần nhất (Ctrl+Z)",
+    "undoTooltip": "Hoàn tác thay đổi cài đặt gần nhất",
     "redoCta": "Làm lại",
-    "redoTooltip": "Làm lại thay đổi cài đặt (Ctrl+Y)",
+    "redoTooltip": "Làm lại thay đổi cài đặt",
     "experienceLevelLabel": "Mức hiển thị cài đặt",
     "experienceBasic": "Cơ bản",
     "experienceAdvanced": "Nâng cao",
@@ -1923,6 +1923,30 @@
       "endpoints": "Nguồn ngoài & Liên kết",
       "plugins": "Tiện ích (Plugins)",
       "backup": "Sao lưu & Khôi phục"
+    },
+    "search": {
+      "label": "Tìm trong cài đặt",
+      "placeholder": "Tìm cài đặt…",
+      "clear": "Xóa tìm kiếm",
+      "resultsCount": "{count} kết quả cho “{query}”",
+      "allCategories": "Tất cả",
+      "advancedBadge": "Nâng cao",
+      "advancedHint": "Sẽ bật chế độ Nâng cao khi mở mục này.",
+      "advancedEnabledToast": "Đã bật chế độ Nâng cao để mở mục cài đặt này.",
+      "emptyTitle": "Không tìm thấy mục cài đặt phù hợp",
+      "emptyDescription": "Không có mục hay phím tắt nào khớp với “{query}”. Thử từ khóa ngắn hơn hoặc chọn gợi ý bên dưới.",
+      "suggestionsTitle": "Gợi ý nhanh",
+      "suggestions": {
+        "theme": "Chủ đề",
+        "shortcuts": "Shortcuts",
+        "scan": "Quét",
+        "backup": "Sao lưu"
+      },
+      "items": {
+        "pluginsDiscoveredTitle": "Tiện ích đã phát hiện",
+        "pluginsDiscoveredDescription": "Danh sách manifest hợp lệ, tiện ích đã cài và các manifest lỗi cần xem lại.",
+        "pluginsTrashTitle": "Thùng rác tiện ích"
+      }
     },
     "sources": {
       "default": "Mặc định",

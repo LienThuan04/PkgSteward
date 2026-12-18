@@ -833,3 +833,44 @@ html:not([data-text-readability="off"])
     cursor: pointer;
   }
 }
+
+@keyframes settings-section-flash {
+  0% {
+    box-shadow:
+      0 0 0 0px color-mix(in srgb, var(--primary) 0%, transparent),
+      0 0 0 0px var(--background);
+  }
+  18% {
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4px color-mix(in srgb, var(--primary) 72%, transparent);
+  }
+  70% {
+    box-shadow:
+      0 0 0 2px var(--background),
+      0 0 0 4px color-mix(in srgb, var(--primary) 34%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0px color-mix(in srgb, var(--primary) 0%, transparent),
+      0 0 0 0px var(--background);
+  }
+}
+
+[data-settings-section][data-search-highlight="true"] {
+  animation: settings-section-flash 1.8s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-settings-section][data-search-highlight="true"] {
+    animation: none;
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+html[data-motion="reduce"] [data-settings-section][data-search-highlight="true"] {
+  animation: none;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

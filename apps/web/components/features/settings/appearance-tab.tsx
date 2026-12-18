@@ -675,7 +675,7 @@ const SurfaceMaterialCard = memo(function SurfaceMaterialCard({
   }
 
   return (
-    <Card>
+    <Card data-settings-section="appearance.surface">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -1379,7 +1379,7 @@ const TextReadabilityCard = memo(function TextReadabilityCard({
   }
 
   return (
-    <Card>
+    <Card data-settings-section="appearance.text">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -2047,7 +2047,7 @@ export function AppearanceTab() {
   return (
     <div className="flex flex-col gap-6">
       {/* Live preview card */}
-      <Card>
+      <Card data-settings-section="appearance.preview">
         <CardHeader>
           <CardTitle>{t("previewTitle")}</CardTitle>
           <CardDescription>{t("previewDescription")}</CardDescription>
@@ -2090,7 +2090,7 @@ export function AppearanceTab() {
       </Card>
 
       {/* Theme Mode & Color Presets */}
-      <Card>
+      <Card data-settings-section="appearance.theme">
         <CardHeader>
           <CardTitle>{t("themeSectionTitle")}</CardTitle>
           <CardDescription>{t("themeSectionDescription")}</CardDescription>
@@ -2209,7 +2209,7 @@ export function AppearanceTab() {
 
       {/* Live Wallpaper Studio (Pre-installed Removable Plugin) */}
       {snapshot && (
-        <Card>
+        <Card data-settings-section="appearance.wallpaper">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -2332,7 +2332,7 @@ export function AppearanceTab() {
       )}
 
       {/* Typography */}
-      <Card>
+      <Card data-settings-section="appearance.typography">
         <CardHeader>
           <CardTitle>{t("typographySectionTitle")}</CardTitle>
           <CardDescription>{t("typographySectionDescription")}</CardDescription>
@@ -2422,7 +2422,7 @@ export function AppearanceTab() {
       </Card>
 
       {/* Shape, Density, Content Width & Shell Layout */}
-      <Card>
+      <Card data-settings-section="appearance.layout">
         <CardHeader>
           <CardTitle>{t("layoutSectionTitle")}</CardTitle>
           <CardDescription>{t("layoutSectionDescription")}</CardDescription>
@@ -2551,7 +2551,7 @@ export function AppearanceTab() {
 
       {/* Accessibility (Advanced) */}
       {behavior.advancedMode && (
-        <Card>
+        <Card data-settings-section="appearance.accessibility">
           <CardHeader>
             <CardTitle>{t("accessibilityTitle")}</CardTitle>
             <CardDescription>{t("accessibilityDescription")}</CardDescription>

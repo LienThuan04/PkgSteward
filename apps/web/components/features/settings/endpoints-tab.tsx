@@ -205,7 +205,7 @@ export function EndpointsTab({
       </div>
 
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
-        <Card>
+        <Card data-settings-section="endpoints.registries">
           <CardHeader>
             <div className="flex items-center gap-2">
               <GlobeIcon className="size-4 shrink-0 text-primary" aria-hidden />
@@ -239,7 +239,7 @@ export function EndpointsTab({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card data-settings-section="endpoints.sources">
           <CardHeader>
             <CardTitle>{t("sourcesTitle")}</CardTitle>
             <CardDescription>{t("sourcesDescription")}</CardDescription>

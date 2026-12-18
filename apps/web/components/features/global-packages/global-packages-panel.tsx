@@ -14,6 +14,7 @@ import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -367,18 +368,26 @@ export function GlobalPackagesPanel({
               </Button>
             </DisabledTooltip>
             <DisabledTooltip reason={blocked ? tDisabled("globalBusy") : null}>
-              <Button
-                type="button"
-                variant="default"
-                disabled={blocked}
-                aria-busy={refreshingInventory}
-                className="h-auto min-h-10 shrink-0 whitespace-normal"
-                onClick={() => { void controller.inventory() }}
+              <ShortcutTooltip
+                label={t("refresh")}
+                shortcutId="page.refresh"
+                side="bottom"
+                onlyWhenBound
+                suppressed={blocked}
               >
-                <GlobalActionLabel pending={refreshingInventory} icon={RefreshCwIcon}>
-                  {t(refreshingInventory ? "loadingInventory" : "refresh")}
-                </GlobalActionLabel>
-              </Button>
+                <Button
+                  type="button"
+                  variant="default"
+                  disabled={blocked}
+                  aria-busy={refreshingInventory}
+                  className="h-auto min-h-10 shrink-0 whitespace-normal"
+                  onClick={() => { void controller.inventory() }}
+                >
+                  <GlobalActionLabel pending={refreshingInventory} icon={RefreshCwIcon}>
+                    {t(refreshingInventory ? "loadingInventory" : "refresh")}
+                  </GlobalActionLabel>
+                </Button>
+              </ShortcutTooltip>
             </DisabledTooltip>
           </div>
         </div>

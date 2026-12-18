@@ -41,7 +41,7 @@ export function MobileNav({ triggerClassName = "md:hidden" }: { triggerClassName
           </SheetTitle>
         </SheetHeader>
         <nav aria-label={navigationTitle} className="px-4">
-          <NavLinks orientation="vertical" onNavigate={() => setOpen(false)} />
+          <NavLinks orientation="vertical" showShortcutTooltips={false} onNavigate={() => setOpen(false)} />
         </nav>
       </SheetContent>
     </Sheet>

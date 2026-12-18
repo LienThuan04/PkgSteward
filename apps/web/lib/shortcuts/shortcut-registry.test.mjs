@@ -6,6 +6,7 @@ import {
   DEFAULT_SHORTCUTS_SETTINGS,
   filterShortcuts,
   findShortcutConflict,
+  getActiveShortcutCombo,
   matchShortcutEvent,
   resolveShortcuts,
   sanitizeShortcutsSettings,
@@ -270,4 +271,46 @@ test("buildBindingsForUpdate automatically unbinds hidden custom duplicates such
     "nav.designSystem": null,
     "view.toggleTheme": "alt+p",
   })
+})
+
+test("getActiveShortcutCombo returns null when disabled, unbound, missing, or yielded, and returns custom/default combos", () => {
+  assert.equal(getActiveShortcutCombo(null, "app.openSettings"), null)
+  assert.equal(getActiveShortcutCombo(undefined, "app.openSettings"), null)
+  assert.equal(
+    getActiveShortcutCombo({ enabled: false, bindings: {} }, "app.openSettings"),
+    null,
+  )
+  assert.equal(
+    getActiveShortcutCombo({ enabled: true, bindings: {} }, "app.openSettings"),
+    "ctrl+,",
+  )
+  assert.equal(
+    getActiveShortcutCombo(
+      { enabled: true, bindings: { "app.openSettings": "alt+o" } },
+      "app.openSettings",
+    ),
+    "alt+o",
+  )
+  assert.equal(
+    getActiveShortcutCombo(
+      { enabled: true, bindings: { "view.toggleTheme": null } },
+      "view.toggleTheme",
+    ),
+    null,
+  )
+  // Yielded default when another command claims "alt+t"
+  assert.equal(
+    getActiveShortcutCombo(
+      { enabled: true, bindings: { "nav.projects": "alt+t" } },
+      "view.toggleTheme",
+    ),
+    null,
+  )
+  assert.equal(
+    getActiveShortcutCombo(
+      { enabled: true, bindings: { "nav.projects": "alt+t" } },
+      "nav.projects",
+    ),
+    "alt+t",
+  )
 })

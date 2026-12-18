@@ -8,6 +8,7 @@ import { ProjectItems } from "@/components/features/project-list/project-items"
 import { ProjectListKpiStrip } from "@/components/features/project-list/project-list-kpi-strip"
 import { ScanControls } from "@/components/features/project-list/scan-controls"
 import { ListDiscoveryFilter } from "@/components/shared/list-discovery"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
@@ -429,23 +430,31 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
               />
-              <Input
-                id={searchId}
-                data-shortcut-search="true"
-                type="search"
-                maxLength={512}
-                placeholder={t("search.placeholder")}
-                value={query}
-                onChange={(event) => {
-                  const nextQuery = event.target.value
-                  updateViewState((current) => ({ ...current, query: nextQuery }))
-                }}
-                className={
-                  query
-                    ? "pr-10 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-                    : "pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-                }
-              />
+              <ShortcutTooltip
+                label={t("search.label")}
+                shortcutId="page.focusSearch"
+                side="top"
+                onlyWhenBound
+                delayDuration={450}
+              >
+                <Input
+                  id={searchId}
+                  data-shortcut-search="true"
+                  type="search"
+                  maxLength={512}
+                  placeholder={t("search.placeholder")}
+                  value={query}
+                  onChange={(event) => {
+                    const nextQuery = event.target.value
+                    updateViewState((current) => ({ ...current, query: nextQuery }))
+                  }}
+                  className={
+                    query
+                      ? "pr-10 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+                      : "pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+                  }
+                />
+              </ShortcutTooltip>
               {query ? (
                 <button
                   type="button"

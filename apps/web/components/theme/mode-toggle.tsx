@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import {
   type LucideIcon,
   MonitorIcon,
@@ -11,6 +12,7 @@ import { useTranslations } from "next-intl"
 import { useTheme } from "next-themes"
 
 import { useSettingsActionsOptional } from "@/components/settings/settings-provider"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -29,10 +31,15 @@ const MODE_ICONS = {
 } satisfies Record<ThemeMode, LucideIcon>
 
 /** Chọn chế độ Sáng / Tối / Theo hệ thống và đồng bộ về settings.json. */
-export function ModeToggle() {
+export function ModeToggle({
+  tooltipSide = "bottom",
+}: {
+  tooltipSide?: "top" | "right" | "bottom" | "left"
+} = {}) {
   const t = useTranslations("theme")
   const { theme, setTheme } = useTheme()
   const settingsActions = useSettingsActionsOptional()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   function handleChange(value: string) {
     if (!themeModes.includes(value as ThemeMode)) return
@@ -44,12 +51,22 @@ export function ModeToggle() {
   }
 
   return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("label")}>
-          <SunMoonIcon />
-        </Button>
-      </DropdownMenuTrigger>
+    <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+      <ShortcutTooltip
+        label={t("label")}
+        shortcutId="view.toggleTheme"
+        side={tooltipSide}
+        suppressed={menuOpen}
+        delayDuration={250}
+      >
+        <span className="inline-flex">
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={t("label")}>
+              <SunMoonIcon />
+            </Button>
+          </DropdownMenuTrigger>
+        </span>
+      </ShortcutTooltip>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={theme} onValueChange={handleChange}>

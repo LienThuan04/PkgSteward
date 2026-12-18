@@ -269,6 +269,14 @@ export function resolveShortcuts(
   })
 }
 
+export function getActiveShortcutCombo(
+  shortcuts: ShortcutsSettings | null | undefined,
+  id: ShortcutId,
+): string | null {
+  if (!shortcuts || !shortcuts.enabled) return null
+  return resolveShortcuts(shortcuts).find((item) => item.id === id)?.combo ?? null
+}
+
 export function findShortcutConflict(
   resolved: readonly ResolvedShortcut[],
   candidateCombo: string,

@@ -1890,9 +1890,9 @@
     "description": "Customize appearance, defaults, runtime scanning, and server options — stored cleanly inside one portable settings.json file.",
     "refreshCta": "Reload from settings.json",
     "undoCta": "Undo",
-    "undoTooltip": "Undo last settings change (Ctrl+Z)",
+    "undoTooltip": "Undo last settings change",
     "redoCta": "Redo",
-    "redoTooltip": "Redo settings change (Ctrl+Y)",
+    "redoTooltip": "Redo settings change",
     "experienceLevelLabel": "Settings view complexity",
     "experienceBasic": "Basic",
     "experienceAdvanced": "Advanced",
@@ -1913,6 +1913,30 @@
       "endpoints": "External Endpoints",
       "plugins": "Plugins",
       "backup": "Backup & Reset"
+    },
+    "search": {
+      "label": "Search settings",
+      "placeholder": "Search settings…",
+      "clear": "Clear search",
+      "resultsCount": "{count, plural, one {# result} other {# results}} for “{query}”",
+      "allCategories": "All",
+      "advancedBadge": "Advanced",
+      "advancedHint": "Enables Advanced mode when opening this section.",
+      "advancedEnabledToast": "Advanced mode enabled to open this setting.",
+      "emptyTitle": "No matching settings found",
+      "emptyDescription": "Nothing matched “{query}”. Try a shorter keyword or pick a quick suggestion below.",
+      "suggestionsTitle": "Quick suggestions",
+      "suggestions": {
+        "theme": "Theme",
+        "shortcuts": "Shortcuts",
+        "scan": "Scan",
+        "backup": "Backup"
+      },
+      "items": {
+        "pluginsDiscoveredTitle": "Discovered plugins",
+        "pluginsDiscoveredDescription": "Installed extensions, valid local manifests, and invalid manifests awaiting review.",
+        "pluginsTrashTitle": "Plugin trash"
+      }
     },
     "sources": {
       "default": "Default",

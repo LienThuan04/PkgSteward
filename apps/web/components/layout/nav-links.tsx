@@ -16,7 +16,8 @@ import { useTranslations } from "next-intl"
 
 import { getNavCurrent, IS_DEV_ENVIRONMENT, type NavIconKey, navItems } from "@/components/layout/nav-items"
 import { useSettingsBehaviorOptional } from "@/components/settings/settings-provider"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
+import type { ShortcutId } from "@/lib/shortcuts/shortcut-registry"
 import { cn } from "@/lib/utils"
 
 const NAV_ICONS = {
@@ -27,6 +28,15 @@ const NAV_ICONS = {
   nodeRuntime: CpuIcon,
   designSystem: PaletteIcon,
 } satisfies Record<NavIconKey, LucideIcon>
+
+const NAV_SHORTCUT_IDS: Readonly<Record<NavIconKey, ShortcutId>> = {
+  projects: "nav.projects",
+  diskUsage: "nav.diskUsage",
+  cleanup: "nav.cleanup",
+  globalPackages: "nav.globalPackages",
+  nodeRuntime: "nav.nodeRuntime",
+  designSystem: "nav.designSystem",
+}
 
 // Mục đang chọn có gạch chân đỏ (topbar) hoặc nền nổi (sidebar/mobile).
 const navLinkVariants = cva(
@@ -49,10 +59,12 @@ export function NavLinks({
   orientation = "horizontal",
   collapsed = false,
   showIcons = false,
+  showShortcutTooltips = true,
   onNavigate,
 }: VariantProps<typeof navLinkVariants> & {
   collapsed?: boolean
   showIcons?: boolean
+  showShortcutTooltips?: boolean
   /** Gọi khi bấm 1 link — VD: đóng menu mobile. */
   onNavigate?: () => void
 }) {
@@ -75,6 +87,7 @@ export function NavLinks({
         const current = getNavCurrent(pathname, item.href)
         const Icon = NAV_ICONS[item.iconKey]
         const label = t(item.labelKey)
+        const shortcutId = showShortcutTooltips ? NAV_SHORTCUT_IDS[item.iconKey] : undefined
 
         const link = (
           <Link
@@ -96,10 +109,24 @@ export function NavLinks({
         return (
           <li key={item.href} className={cn("flex", orientation === "vertical" && "w-full")}>
             {collapsed && orientation === "vertical" ? (
-              <Tooltip>
-                <TooltipTrigger asChild>{<div className="w-full">{link}</div>}</TooltipTrigger>
-                <TooltipContent side="right">{label}</TooltipContent>
-              </Tooltip>
+              <ShortcutTooltip
+                label={label}
+                shortcutId={shortcutId}
+                side="right"
+                delayDuration={150}
+              >
+                <div className="w-full">{link}</div>
+              </ShortcutTooltip>
+            ) : showShortcutTooltips ? (
+              <ShortcutTooltip
+                label={label}
+                shortcutId={shortcutId}
+                side={orientation === "horizontal" ? "bottom" : "right"}
+                onlyWhenBound
+                delayDuration={350}
+              >
+                {link}
+              </ShortcutTooltip>
             ) : (
               link
             )}
