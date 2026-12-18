@@ -24,6 +24,7 @@ import {
 import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import {
   DiscoveryControls,
@@ -455,23 +456,31 @@ export function NodeRuntimePanel({
         <DisabledTooltip
           reason={refreshing ? tDisabled("refreshing") : null}
         >
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={refreshing}
-            aria-busy={refreshing}
-            onClick={() => {
-              void handleRefresh()
-            }}
+          <ShortcutTooltip
+            label={t("refresh")}
+            shortcutId="page.refresh"
+            side="bottom"
+            onlyWhenBound
+            suppressed={refreshing}
           >
-            <RefreshCwIcon
-              data-icon="inline-start"
-              aria-hidden="true"
-              className={refreshing ? "animate-spin" : undefined}
-            />
-            {t(refreshing ? "refreshing" : "refresh")}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={refreshing}
+              aria-busy={refreshing}
+              onClick={() => {
+                void handleRefresh()
+              }}
+            >
+              <RefreshCwIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className={refreshing ? "animate-spin" : undefined}
+              />
+              {t(refreshing ? "refreshing" : "refresh")}
+            </Button>
+          </ShortcutTooltip>
         </DisabledTooltip>
       </div>
 

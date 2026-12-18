@@ -174,7 +174,7 @@ export function ServerTab({
       </div>
 
       <form noValidate onSubmit={handleSubmit}>
-        <Card>
+        <Card data-settings-section="server.config">
           <CardHeader>
             <CardTitle>{t("configTitle")}</CardTitle>
             <CardDescription>{t("configDescription")}</CardDescription>
@@ -327,7 +327,7 @@ export function ServerTab({
         </Card>
       </form>
 
-      <Card>
+      <Card data-settings-section="server.systemPaths">
         <CardHeader>
           <CardTitle>{t("systemPathsTitle")}</CardTitle>
           <CardDescription>{t("systemPathsDescription")}</CardDescription>

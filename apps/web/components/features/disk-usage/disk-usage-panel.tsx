@@ -21,6 +21,7 @@ import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
 import { ReturnLink } from "@/components/shared/return-link"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -353,16 +354,24 @@ export function DiskUsagePanel({
               </DisabledTooltip>
             ) : null}
             <DisabledTooltip reason={busyReason}>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => measure(true)}
+              <ShortcutTooltip
+                label={t("activeBar.recalculate")}
+                shortcutId="page.refresh"
+                side="bottom"
+                onlyWhenBound
+                suppressed={Boolean(busyReason) || embedded}
               >
-                <RefreshCwIcon aria-hidden="true" />
-                {t("activeBar.recalculate")}
-              </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => measure(true)}
+                >
+                  <RefreshCwIcon aria-hidden="true" />
+                  {t("activeBar.recalculate")}
+                </Button>
+              </ShortcutTooltip>
             </DisabledTooltip>
             {state.phase === "tracking" ? (
               <DisabledTooltip reason={cancelReason}>

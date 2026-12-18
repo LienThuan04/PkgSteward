@@ -95,7 +95,7 @@ export function ActivityHistoryCard() {
   }
 
   return (
-    <Card>
+    <Card data-settings-section="backup.activityHistory">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

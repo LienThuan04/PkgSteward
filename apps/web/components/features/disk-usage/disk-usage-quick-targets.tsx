@@ -14,6 +14,7 @@ import { useFormatter, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -177,21 +178,29 @@ export function DiskUsageQuickTargets({
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
             />
-            <Input
-              id={pickerSearchId}
-              data-shortcut-search="true"
-              type="search"
-              value={pickerQuery}
-              onChange={(event) => setPickerQuery(event.target.value)}
-              placeholder={t("quickTargets.searchPlaceholder")}
-              autoComplete="off"
-              spellCheck={false}
-              className={
-                pickerQuery
-                  ? "pr-10 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-                  : "pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-              }
-            />
+            <ShortcutTooltip
+              label={t("quickTargets.searchPlaceholder")}
+              shortcutId="page.focusSearch"
+              side="top"
+              onlyWhenBound
+              delayDuration={450}
+            >
+              <Input
+                id={pickerSearchId}
+                data-shortcut-search="true"
+                type="search"
+                value={pickerQuery}
+                onChange={(event) => setPickerQuery(event.target.value)}
+                placeholder={t("quickTargets.searchPlaceholder")}
+                autoComplete="off"
+                spellCheck={false}
+                className={
+                  pickerQuery
+                    ? "pr-10 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+                    : "pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+                }
+              />
+            </ShortcutTooltip>
             {pickerQuery ? (
               <button
                 type="button"

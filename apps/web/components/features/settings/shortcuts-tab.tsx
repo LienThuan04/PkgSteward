@@ -21,6 +21,7 @@ import {
   useSettingsShortcuts,
 } from "@/components/settings/settings-provider"
 import { SHORTCUT_COMMAND_MESSAGE_KEYS } from "@/components/shortcuts/shortcut-i18n"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import {
   AlertDialog,
@@ -70,7 +71,11 @@ const FILTER_MODES = [
 
 type ShortcutsTabFilter = (typeof FILTER_MODES)[number]
 
-export function ShortcutsTab() {
+export function ShortcutsTab({
+  searchJump = null,
+}: {
+  searchJump?: { query: string; token: number } | null
+} = {}) {
   const t = useTranslations("shortcuts")
   const tCommon = useTranslations("common")
   const behavior = useSettingsBehavior()
@@ -82,9 +87,17 @@ export function ShortcutsTab() {
   const [query, setQuery] = useState("")
   const [filterMode, setFilterMode] = useState<ShortcutsTabFilter>("all")
   const [keyFilterCombo, setKeyFilterCombo] = useState<string | null>(null)
+  const [appliedJumpToken, setAppliedJumpToken] = useState<number | null>(null)
   const [keyFilterRecording, setKeyFilterRecording] = useState(false)
   const [editingTarget, setEditingTarget] = useState<ResolvedShortcut | null>(null)
   const [confirmResetAllOpen, setConfirmResetAllOpen] = useState(false)
+
+  if (searchJump && searchJump.token !== appliedJumpToken) {
+    setAppliedJumpToken(searchJump.token)
+    setQuery(searchJump.query)
+    setFilterMode("all")
+    setKeyFilterCombo(null)
+  }
 
   const includeDevOnly = IS_DEV_ENVIRONMENT && behavior.showDesignSystemInNav
 
@@ -213,7 +226,7 @@ export function ShortcutsTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card data-settings-section="shortcuts.overview">
         <CardHeader>
           <CardTitle>{t("manager.overviewTitle")}</CardTitle>
           <CardDescription>{t("manager.overviewDescription")}</CardDescription>
@@ -247,18 +260,25 @@ export function ShortcutsTab() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setSettingsOpen(false)
-                  openHelp()
-                }}
+              <ShortcutTooltip
+                label={t("manager.openCheatsheetCta")}
+                shortcutId="app.showShortcutsHelp"
+                side="top"
+                onlyWhenBound
               >
-                <KeyboardIcon className="size-4" aria-hidden />
-                {t("manager.openCheatsheetCta")}
-              </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSettingsOpen(false)
+                    openHelp()
+                  }}
+                >
+                  <KeyboardIcon className="size-4" aria-hidden />
+                  {t("manager.openCheatsheetCta")}
+                </Button>
+              </ShortcutTooltip>
               <Button
                 type="button"
                 variant="outline"
@@ -277,7 +297,7 @@ export function ShortcutsTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-settings-section="shortcuts.table">
         <CardHeader>
           <CardTitle>{t("manager.tableTitle")}</CardTitle>
           <CardDescription>{t("manager.tableDescription")}</CardDescription>

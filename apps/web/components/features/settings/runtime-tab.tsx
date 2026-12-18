@@ -254,7 +254,7 @@ export function RuntimeTab({
         <span>{t("hotReloadBanner")}</span>
       </div>
 
-      <Card>
+      <Card data-settings-section="runtime.scanRoots">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>{t("scanRootsTitle")}</CardTitle>
@@ -425,7 +425,7 @@ export function RuntimeTab({
       </Card>
 
       {behavior.advancedMode && (
-        <Card>
+        <Card data-settings-section="runtime.limits">
           <CardHeader>
             <CardTitle>{t("limitsTitle")}</CardTitle>
             <CardDescription>{t("limitsDescription")}</CardDescription>

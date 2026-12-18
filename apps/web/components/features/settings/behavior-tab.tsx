@@ -32,7 +32,7 @@ export function BehaviorTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card data-settings-section="behavior.general">
         <CardHeader>
           <CardTitle>{t("generalTitle")}</CardTitle>
           <CardDescription>{t("generalDescription")}</CardDescription>
@@ -101,7 +101,7 @@ export function BehaviorTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-settings-section="behavior.workflow">
         <CardHeader>
           <CardTitle>{t("workflowTitle")}</CardTitle>
           <CardDescription>{t("workflowDescription")}</CardDescription>
@@ -157,7 +157,7 @@ export function BehaviorTab() {
       </Card>
 
       {behavior.advancedMode && (
-        <Card>
+        <Card data-settings-section="behavior.pagination">
           <CardHeader>
             <CardTitle>{t("paginationTitle")}</CardTitle>
             <CardDescription>{t("paginationDescription")}</CardDescription>

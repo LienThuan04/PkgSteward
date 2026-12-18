@@ -328,7 +328,7 @@ export function PluginsTab({
   return (
     <div className="flex flex-col gap-6">
       {/* Architecture notice */}
-      <Card>
+      <Card data-settings-section="plugins.foundation">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -391,7 +391,7 @@ export function PluginsTab({
       />
 
       {/* 1-step Plugin Installer */}
-      <Card>
+      <Card data-settings-section="plugins.quickInstall">
         <CardHeader>
           <div className="flex items-center gap-2">
             <UploadIcon className="size-5 text-primary" aria-hidden />
@@ -524,7 +524,7 @@ export function PluginsTab({
       {/* Tier B security settings (Advanced only) */}
       {behavior.advancedMode && (
         <form noValidate onSubmit={handleSaveSecurityPolicy}>
-          <Card>
+          <Card data-settings-section="plugins.security">
             <CardHeader>
               <div className="flex items-center gap-2">
                 <ShieldCheckIcon className="size-5 text-primary" aria-hidden />
@@ -618,7 +618,7 @@ export function PluginsTab({
       )}
 
       {/* Discovered local manifests */}
-      <Card>
+      <Card data-settings-section="plugins.discovered">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -897,7 +897,7 @@ export function PluginsTab({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-settings-section="plugins.trash">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">

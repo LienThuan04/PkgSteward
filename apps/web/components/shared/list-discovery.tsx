@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import { ChevronDownIcon, RotateCcwIcon, SearchIcon, XIcon } from "lucide-react"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -41,22 +42,30 @@ export function ListDiscovery({
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
         />
-        <Input
-          id={searchId}
-          data-shortcut-search="true"
-          type="search"
-          value={query}
-          onChange={event => onQueryChange(event.target.value)}
-          placeholder={searchPlaceholder ?? searchLabel}
-          maxLength={512}
-          autoComplete="off"
-          spellCheck={false}
-          className={
-            query
-              ? "pr-10 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-              : "pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-          }
-        />
+        <ShortcutTooltip
+          label={searchLabel}
+          shortcutId="page.focusSearch"
+          side="top"
+          onlyWhenBound
+          delayDuration={450}
+        >
+          <Input
+            id={searchId}
+            data-shortcut-search="true"
+            type="search"
+            value={query}
+            onChange={event => onQueryChange(event.target.value)}
+            placeholder={searchPlaceholder ?? searchLabel}
+            maxLength={512}
+            autoComplete="off"
+            spellCheck={false}
+            className={
+              query
+                ? "pr-10 pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+                : "pl-10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+            }
+          />
+        </ShortcutTooltip>
         {query ? (
           <button
             type="button"

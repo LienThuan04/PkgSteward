@@ -117,7 +117,7 @@ export function BackupTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card data-settings-section="backup.export">
         <CardHeader>
           <CardTitle>{t("exportTitle")}</CardTitle>
           <CardDescription>{t("exportDescription")}</CardDescription>
@@ -134,7 +134,7 @@ export function BackupTab({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-settings-section="backup.import">
         <CardHeader>
           <CardTitle>{t("importTitle")}</CardTitle>
           <CardDescription>{t("importDescription")}</CardDescription>
@@ -189,7 +189,7 @@ export function BackupTab({
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-settings-section="backup.reset">
         <CardHeader>
           <CardTitle>{t("resetTitle")}</CardTitle>
           <CardDescription>{t("resetDescription")}</CardDescription>

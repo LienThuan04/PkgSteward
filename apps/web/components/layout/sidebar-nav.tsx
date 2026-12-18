@@ -9,6 +9,7 @@ import { BrandWordmark, Logo } from "@/components/layout/logo"
 import { NavLinks } from "@/components/layout/nav-links"
 import { SettingsNavButton } from "@/components/layout/settings-nav-button"
 import { useSettingsActions, useSettingsLayout } from "@/components/settings/settings-provider"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { ModeToggle } from "@/components/theme/mode-toggle"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -36,7 +37,7 @@ export function SidebarNav() {
       >
         {collapsed ? (
           <>
-            <Tooltip>
+            <Tooltip delayDuration={150}>
               <TooltipTrigger asChild>
                 <Link
                   href="/"
@@ -48,22 +49,24 @@ export function SidebarNav() {
               </TooltipTrigger>
               <TooltipContent side="right">{t("brand")}</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("expandSidebar")}
-                  onClick={() => {
-                    void updatePreferences({ appearance: { sidebarCollapsed: false } })
-                  }}
-                >
-                  <PanelLeftOpenIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">{t("expandSidebar")}</TooltipContent>
-            </Tooltip>
+            <ShortcutTooltip
+              label={t("expandSidebar")}
+              shortcutId="view.toggleSidebar"
+              side="right"
+              delayDuration={150}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("expandSidebar")}
+                onClick={() => {
+                  void updatePreferences({ appearance: { sidebarCollapsed: false } })
+                }}
+              >
+                <PanelLeftOpenIcon />
+              </Button>
+            </ShortcutTooltip>
           </>
         ) : (
           <>
@@ -74,17 +77,24 @@ export function SidebarNav() {
               <Logo className="size-7 shrink-0" />
               <BrandWordmark label={t("brand")} className="truncate" />
             </Link>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("collapseSidebar")}
-              onClick={() => {
-                void updatePreferences({ appearance: { sidebarCollapsed: true } })
-              }}
+            <ShortcutTooltip
+              label={t("collapseSidebar")}
+              shortcutId="view.toggleSidebar"
+              side="bottom"
+              delayDuration={300}
             >
-              <PanelLeftCloseIcon />
-            </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("collapseSidebar")}
+                onClick={() => {
+                  void updatePreferences({ appearance: { sidebarCollapsed: true } })
+                }}
+              >
+                <PanelLeftCloseIcon />
+              </Button>
+            </ShortcutTooltip>
           </>
         )}
       </div>
@@ -99,8 +109,8 @@ export function SidebarNav() {
           collapsed ? "flex-col" : "justify-between"
         )}
       >
-        <LocaleSwitcher />
-        <ModeToggle />
+        <LocaleSwitcher tooltipSide={collapsed ? "right" : "top"} />
+        <ModeToggle tooltipSide={collapsed ? "right" : "top"} />
         <SettingsNavButton tooltipSide={collapsed ? "right" : "top"} />
       </div>
     </aside>

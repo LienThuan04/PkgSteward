@@ -4,6 +4,7 @@ import { FolderSearchIcon, Loader2Icon } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
 import type { ScanController } from "@/hooks/use-scan"
 import { scanStartDisabledReason } from "@/lib/ui/disabled-reasons"
@@ -33,10 +34,18 @@ export function ScanControls({ controller, mode }: ScanControlsProps) {
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         <DisabledTooltip reason={startDisabledReason}>
-          <Button type="button" disabled={state.phase !== "idle"} onClick={() => void controller.start()}>
-            <FolderSearchIcon aria-hidden="true" />
-            {t(mode === "first" ? "actions.first" : "actions.rescan")}
-          </Button>
+          <ShortcutTooltip
+            label={t(mode === "first" ? "actions.first" : "actions.rescan")}
+            shortcutId="page.refresh"
+            side="bottom"
+            onlyWhenBound
+            suppressed={Boolean(startDisabledReason)}
+          >
+            <Button type="button" disabled={state.phase !== "idle"} onClick={() => void controller.start()}>
+              <FolderSearchIcon aria-hidden="true" />
+              {t(mode === "first" ? "actions.first" : "actions.rescan")}
+            </Button>
+          </ShortcutTooltip>
         </DisabledTooltip>
         {tracking ? (
           <>
