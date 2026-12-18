@@ -148,7 +148,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
     id: "page.refresh",
     category: "pageActions",
     defaultCombo: "alt+r",
-    allowInInput: false,
+    allowInInput: true,
     keywords: ["refresh", "reload", "scan", "làm mới", "tải lại"],
   },
 ]
@@ -378,7 +378,8 @@ export function matchShortcutEvent(input: {
     return null
   }
 
-  if (!matched.allowInInput && input.isEditableTarget) {
+  const hasModifier = input.event.ctrlKey || input.event.metaKey || input.event.altKey
+  if (input.isEditableTarget && (!matched.allowInInput || !hasModifier)) {
     return null
   }
 

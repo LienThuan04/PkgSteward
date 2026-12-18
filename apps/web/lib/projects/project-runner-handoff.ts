@@ -222,3 +222,58 @@ export function decideAutoProjectAnalysisAction({
   if (blocked || busy) return "consume_only"
   return "start"
 }
+
+export interface AutoStartProjectAnalysisCheck {
+  hydrated: boolean
+  active: boolean
+  requestPath: string | null
+  scanId: string | null
+  inputHash: string | null
+  hasActiveAnalysisJob: boolean
+  phase: "idle" | "starting" | "tracking" | "lost"
+  hasFreshJob: boolean
+  hasError: boolean
+  blocked: boolean
+  refreshing: boolean
+  runnerBusy: boolean
+  hasPendingAutoRecheck: boolean
+  hasPendingMemorySnapshot: boolean
+  attemptedKey: string | null
+}
+
+export function makeProjectAnalysisAutoStartKey(
+  requestPath: string,
+  scanId: string,
+  inputHash: string,
+): string {
+  return JSON.stringify([requestPath, scanId, inputHash])
+}
+
+export function shouldAutoStartProjectAnalysis(
+  input: AutoStartProjectAnalysisCheck,
+): boolean {
+  if (
+    !input.hydrated
+    || !input.active
+    || !input.requestPath
+    || !input.scanId
+    || !input.inputHash
+    || input.hasActiveAnalysisJob
+    || input.phase !== "idle"
+    || input.hasFreshJob
+    || input.hasError
+    || input.blocked
+    || input.refreshing
+    || input.runnerBusy
+    || input.hasPendingAutoRecheck
+    || input.hasPendingMemorySnapshot
+  ) {
+    return false
+  }
+  const currentKey = makeProjectAnalysisAutoStartKey(
+    input.requestPath,
+    input.scanId,
+    input.inputHash,
+  )
+  return input.attemptedKey !== currentKey
+}

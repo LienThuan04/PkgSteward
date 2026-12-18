@@ -32,7 +32,11 @@ type DependencyStatusFilter = (typeof DEPENDENCY_STATUS_FILTERS)[number]
 import { projectAnalysisStatusKey, projectAuditIsClean, projectDetailHref } from "@/lib/projects/project-detail-list"
 import { resolveProjectDriftState } from "@/lib/projects/project-drift"
 import { analysisProgressPercent, computeProjectDetailMetrics } from "@/lib/projects/project-metrics"
-import { decideAutoProjectAnalysisAction } from "@/lib/projects/project-runner-handoff"
+import {
+  decideAutoProjectAnalysisAction,
+  makeProjectAnalysisAutoStartKey,
+  shouldAutoStartProjectAnalysis,
+} from "@/lib/projects/project-runner-handoff"
 import { projectAnalysisDisabledReason } from "@/lib/ui/disabled-reasons"
 import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation-targets"
 import { revealRegion } from "@/lib/ui/reveal-region"
@@ -181,7 +185,33 @@ export function ProjectDetailPanel({
   })
 
   const consumedAutoRecheckRef = useRef<string | null>(null)
+  const autoStartAnalysisKeyRef = useRef<string | null>(null)
   const requestPath = local?.requestPath ?? null
+  const localMatchesDetail =
+    detail !== null
+    && local !== null
+    && local.requestPath === detail.requestPath
+    && local.scanId === detail.scanId
+    && local.inputHash === detail.inputHash
+  const localScanId = localMatchesDetail ? local.scanId : null
+  const localInputHash = localMatchesDetail ? local.inputHash : null
+  const localRequestPath = localMatchesDetail ? local.requestPath : null
+  const currentAutoStartKey =
+    localRequestPath && localScanId && localInputHash
+      ? makeProjectAnalysisAutoStartKey(localRequestPath, localScanId, localInputHash)
+      : null
+  const hasActiveAnalysisJob = Boolean(detail?.activeAnalysisJobId)
+  const hasFreshJob = Boolean(
+    job
+    && !job.stale
+    && localRequestPath
+    && localScanId
+    && localInputHash
+    && job.requestPath === localRequestPath
+    && job.scanId === localScanId
+    && job.inputHash === localInputHash,
+  )
+  const hasAnalysisError = state.error !== null || state.startUnknown
   const { start: startAnalysis } = controller
   useEffect(() => {
     const decision = decideAutoProjectAnalysisAction({
@@ -196,10 +226,75 @@ export function ProjectDetailPanel({
     if (decision === "noop" || decision === "wait") return
     consumedAutoRecheckRef.current = autoRecheckJobId
     if (decision === "start" && requestPath) {
+      if (currentAutoStartKey) autoStartAnalysisKeyRef.current = currentAutoStartKey
       toast.info(t("analysis.autoRecheckToast"))
       void startAnalysis(requestPath)
     }
-  }, [autoRecheckJobId, blocked, busy, isRefreshing, requestPath, runnerBusy, startAnalysis, t])
+  }, [autoRecheckJobId, blocked, busy, currentAutoStartKey, isRefreshing, requestPath, runnerBusy, startAnalysis, t])
+
+  useEffect(() => {
+    const cached = analysisKey
+      ? getMemorySnapshot<ProjectAnalysisMemorySnapshot>(analysisKey)
+      : null
+    const hasPendingMemorySnapshot = Boolean(
+      cached
+      && !cached.invalid
+      && !cached.value.job.stale
+      && cached.value.job.status !== "running"
+      && cached.value.job.requestPath === localRequestPath
+      && cached.value.job.scanId === localScanId
+      && cached.value.job.inputHash === localInputHash
+      && cached.value.scanId === localScanId
+      && cached.value.inputHash === localInputHash,
+    )
+    const hasPendingAutoRecheck =
+      autoRecheckJobId !== null && autoRecheckJobId !== consumedAutoRecheckRef.current
+    if (
+      !shouldAutoStartProjectAnalysis({
+        hydrated,
+        active,
+        requestPath: localRequestPath,
+        scanId: localScanId,
+        inputHash: localInputHash,
+        hasActiveAnalysisJob,
+        phase: state.phase,
+        hasFreshJob,
+        hasError: hasAnalysisError,
+        blocked: Boolean(blocked),
+        refreshing: isRefreshing,
+        runnerBusy,
+        hasPendingAutoRecheck,
+        hasPendingMemorySnapshot,
+        attemptedKey: autoStartAnalysisKeyRef.current,
+      })
+    ) {
+      return
+    }
+    if (!localRequestPath || !currentAutoStartKey) return
+    const timer = window.setTimeout(() => {
+      autoStartAnalysisKeyRef.current = currentAutoStartKey
+      void startAnalysis(localRequestPath)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [
+    active,
+    analysisKey,
+    autoRecheckJobId,
+    blocked,
+    currentAutoStartKey,
+    getMemorySnapshot,
+    hasActiveAnalysisJob,
+    hasAnalysisError,
+    hasFreshJob,
+    hydrated,
+    isRefreshing,
+    localInputHash,
+    localRequestPath,
+    localScanId,
+    runnerBusy,
+    startAnalysis,
+    state.phase,
+  ])
 
   function scrollToSection(node: HTMLElement | null) {
     revealRegion(node, { reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches })
@@ -207,6 +302,7 @@ export function ProjectDetailPanel({
 
   function startOnlineAnalysis(reveal = false) {
     if (!local || busy || isRefreshing || blocked || runnerBusy) return
+    if (currentAutoStartKey) autoStartAnalysisKeyRef.current = currentAutoStartKey
     if (reveal) scrollToSection(analysisSectionRef.current)
     void controller.start(local.requestPath)
   }

@@ -309,7 +309,7 @@ export function createGlobalSession({ api, clock, visibility, onChange, onMutate
     return job.requestId === state.requestId && (state.previewId === null || job.previewId === state.previewId)
       && (requestKind === null || job.kind === requestKind)
   }
-  async function recoverLatest(): Promise<void> {
+  async function recoverLatest(skipSnapshotRefresh = false): Promise<void> {
     if (disposed || !pendingRecovery || latestRequest || !visibility.isVisible()) return
     pendingRecovery = false
     const controller = new AbortController()
@@ -321,9 +321,22 @@ export function createGlobalSession({ api, clock, visibility, onChange, onMutate
       const job = await api.latest(controller.signal)
       if (!active(controller, generation)) return
       if (job && (!recoveringStart || matchesPending(job))) {
-        if (recoveringStart || isRunActive(job) || job.jobId === state.jobId) {
+        if (recoveringStart || isRunActive(job) || settling(job) || job.jobId === state.jobId) {
           if (job.jobId === state.jobId) checkJob(job, job.jobId)
           track(job)
+        } else if (
+          !recoveringStart
+          && (state.error?.code === "RUNNING" || state.error?.code === "READERS_RUNNING")
+        ) {
+          publish({ ...state, error: null })
+          if (!skipSnapshotRefresh && (job.kind === "inventory" || job.mutationSpawned)) {
+            const key = `${job.jobId}:${job.gateHeld}:${job.refreshRequired}`
+            if (refreshedJob !== key || state.snapshotError !== null) {
+              refreshedJob = key
+              pendingSnapshot = true
+              void refreshSnapshot()
+            }
+          }
         }
       } else if (!job && !recoveringStart && state.phase !== "lost" && !state.jobId) {
         publish({ ...state, error: null })
@@ -371,6 +384,7 @@ export function createGlobalSession({ api, clock, visibility, onChange, onMutate
     const controller = new AbortController()
     commandRequest = controller
     commandKind = "start"
+    let recoverRunning = false
     try {
       const started = await send(controller.signal)
       if (!active(controller, generation) || commandRequest !== controller) return
@@ -383,13 +397,19 @@ export function createGlobalSession({ api, clock, visibility, onChange, onMutate
       if (active(controller, generation) && commandRequest === controller) {
         const error = globalError(cause)
         const startUnknown = !state.job && (error.statusCode === undefined || error.statusCode >= 500)
+        recoverRunning = kind === "inventory" && !state.job && error.statusCode === 409 && error.code === "RUNNING"
         publish({ ...state, phase: state.job ? state.phase : "idle", error, startUnknown,
           form: error.statusCode === 409 ? clearGlobalPreview(state.form) : state.form })
         if (startUnknown) { pendingRecovery = true; await recoverLatest() }
       }
     } finally {
       if (commandRequest === controller) { commandRequest = null; commandKind = null }
-      if (active(controller, generation)) void poll()
+      if (recoverRunning && active(controller, generation)) {
+        pendingRecovery = true
+        await recoverLatest()
+      } else if (active(controller, generation)) {
+        void poll()
+      }
       maybeRefreshInventory()
     }
   }
@@ -503,7 +523,7 @@ export function createGlobalSession({ api, clock, visibility, onChange, onMutate
     }
     pendingSnapshot = true
     pendingRecovery = true
-    await Promise.all([refreshSnapshot(), recoverLatest()])
+    await Promise.all([refreshSnapshot(), recoverLatest(true)])
     if (state.phase === "tracking" && state.pollError) retryPoll()
   }
   const unsubscribe = visibility.subscribe(() => {

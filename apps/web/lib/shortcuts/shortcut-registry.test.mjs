@@ -130,6 +130,39 @@ test("matchShortcutEvent enforces enabled flag, IME/repeat/AlertDialog/busy/inpu
   // devOnly nav.designSystem respects includeDevOnly
   assert.equal(matchShortcutEvent({ ...baseInput, event: alt6, includeDevOnly: false }), null)
   assert.equal(matchShortcutEvent({ ...baseInput, event: alt6, includeDevOnly: true }), "nav.designSystem")
+
+  // Modifier-based page.refresh (Alt+R) works inside editable inputs,
+  // while rebinding it to bare "/" never hijacks typing in editable inputs.
+  const altR = {
+    key: "r",
+    code: "KeyR",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: true,
+    shiftKey: false,
+  }
+  const bareSlash = {
+    key: "/",
+    code: "Slash",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+  }
+  assert.equal(
+    matchShortcutEvent({ ...baseInput, event: altR, keyCode: 82, isEditableTarget: true }),
+    "page.refresh",
+  )
+  assert.equal(
+    matchShortcutEvent({
+      ...baseInput,
+      shortcuts: { enabled: true, bindings: { "page.refresh": "/" } },
+      event: bareSlash,
+      keyCode: 191,
+      isEditableTarget: true,
+    }),
+    null,
+  )
 })
 
 test("sanitizeShortcutsSettings and shortcutsEquals handle malformed input and order-insensitive map equality", () => {
