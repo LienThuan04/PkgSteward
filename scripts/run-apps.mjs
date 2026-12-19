@@ -9,7 +9,12 @@ import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { stripVTControlCharacters } from 'node:util';
+import { parseEnv, stripVTControlCharacters } from 'node:util';
+import {
+  FIXED_LOOPBACK_HOST,
+  parseLauncherCliArgs,
+  resolveLauncherPorts,
+} from './port-resolver.mjs';
 import {
   createLogRingBuffer,
   createSpinner,
@@ -83,6 +88,12 @@ if (!Object.hasOwn(tasks, taskName)) {
 }
 const task = tasks[taskName];
 
+const cliOptions = parseLauncherCliArgs(process.argv.slice(3));
+if (!cliOptions.ok) {
+  console.error(`[run-apps] ${cliOptions.message}`);
+  process.exit(1);
+}
+
 // Every supported package manager sets these for scripts:
 // npm_config_user_agent = "<name>/<version> ..." and npm_execpath = the CLI file that is running.
 const context = resolvePackageManagerContext({
@@ -110,6 +121,17 @@ if (!task.sequential) {
 
 // Validate manifests before printing any branded banner so validation errors keep stdout empty.
 const depChecks = inspectAppDependencies(task.apps);
+let portPlan;
+let apiBaseUrl;
+if (!task.sequential) {
+  portPlan = await resolveLauncherPorts({ cliPort: cliOptions.port, env: process.env });
+  if (!portPlan.ok) {
+    console.error(`[run-apps] ${portPlan.message}`);
+    process.exit(1);
+  }
+  apiBaseUrl = buildApiBaseUrl(portPlan.apiPort);
+}
+
 const caps = detectTerminalCapabilities();
 const errCaps = detectTerminalCapabilities({ stream: process.stderr });
 
@@ -122,7 +144,42 @@ ensureInstalled(depChecks);
 if (task.sequential) {
   runSequential(task.apps);
 } else {
-  runServices(task.apps, task.openBrowser === true && !process.env.PKGSTEWARD_NO_BROWSER, startupTimeoutMs);
+  printPortShiftNotices(portPlan);
+  runServices(task.apps, task.openBrowser === true && !process.env.PKGSTEWARD_NO_BROWSER, startupTimeoutMs, portPlan, apiBaseUrl);
+}
+
+function readApiEnvFile() {
+  try {
+    return parseEnv(readFileSync(join(root, 'apps', 'api', '.env'), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function buildApiBaseUrl(apiPort) {
+  const apiEnvFile = readApiEnvFile();
+  const rawPrefix = process.env.GLOBAL_PREFIX ?? apiEnvFile.GLOBAL_PREFIX ?? 'api';
+  const rawVersion = process.env.VERSION ?? apiEnvFile.VERSION ?? '1';
+  const prefix = String(rawPrefix).trim().replace(/^\/+|\/+$/g, '') || 'api';
+  const version = String(rawVersion).trim().replace(/^v+/i, '') || '1';
+  return `http://${FIXED_LOOPBACK_HOST}:${apiPort}/${prefix}/v${version}`;
+}
+
+function printPortShiftNotices(plan) {
+  const shifts = [];
+  if (plan.webShifted) {
+    shifts.push(['Web Studio', plan.webRequestedPort, `http://${FIXED_LOOPBACK_HOST}:${plan.webPort}`]);
+  }
+  if (plan.apiShifted) {
+    shifts.push(['Backend API', plan.apiRequestedPort, `http://${FIXED_LOOPBACK_HOST}:${plan.apiPort}`]);
+  }
+  for (const [label, requested, actualUrl] of shifts) {
+    if (caps.mode === 'branded') {
+      console.log(renderRailStep('warn', `Default ${label} port ${requested} in use — using ${actualUrl}`, '', caps));
+    } else {
+      console.log(`[run-apps] Port ${requested} is in use on ${FIXED_LOOPBACK_HOST}; using ${actualUrl} instead.`);
+    }
+  }
 }
 
 function printHero() {
@@ -296,10 +353,34 @@ function runSequential(apps) {
   }
 }
 
-function runServices(apps, openBrowser, startupTimeoutMs) {
+function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiBaseUrl) {
   // Output is piped for the prefix, so children would drop colors; keep them when the terminal has colors.
-  const env = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
-  if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) env.FORCE_COLOR = '1';
+  const baseEnv = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
+  if (process.stdout.isTTY && baseEnv.FORCE_COLOR === undefined && baseEnv.NO_COLOR === undefined) baseEnv.FORCE_COLOR = '1';
+  const resolvedWebUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.webPort}`;
+
+  const envForApp = (app) => {
+    if (app === 'api') {
+      return {
+        ...baseEnv,
+        HOST: FIXED_LOOPBACK_HOST,
+        PORT: String(portPlan.apiPort),
+        FRONTEND_PORT: String(portPlan.webPort),
+        LIST_ORIGIN_CORS: portPlan.allowedOrigins,
+        ...(cliOptions.mode ? { MODE: cliOptions.mode, NODE_ENV: cliOptions.mode } : {}),
+      };
+    }
+    if (app === 'web') {
+      return {
+        ...baseEnv,
+        HOST: FIXED_LOOPBACK_HOST,
+        PORT: String(portPlan.webPort),
+        API_BASE_URL: resolvedApiBaseUrl,
+        ...(cliOptions.mode ? { NODE_ENV: cliOptions.mode } : {}),
+      };
+    }
+    return baseEnv;
+  };
 
   const compactBoot = caps.mode === 'branded' && process.env.PKGSTEWARD_VERBOSE !== '1';
   const spinner = compactBoot && process.stdout.isTTY ? createSpinner(process.stdout, caps) : null;
@@ -364,7 +445,7 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
 
     const child = spawn(command, runArgs(script), {
       cwd: join(root, 'apps', app),
-      env,
+      env: envForApp(app),
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -407,9 +488,9 @@ function runServices(apps, openBrowser, startupTimeoutMs) {
         if (ready.size === apps.length && caps.mode === 'branded' && !dashboardPrinted) {
           dashboardPrinted = true;
           printLiveDashboard({
-            apiUrl,
+            apiUrl: apiUrl ?? resolvedApiBaseUrl,
             swaggerUrl,
-            webUrl,
+            webUrl: webUrl ?? resolvedWebUrl,
             bootElapsed: formatDuration(performance.now() - bootStart),
             openBrowser,
           });

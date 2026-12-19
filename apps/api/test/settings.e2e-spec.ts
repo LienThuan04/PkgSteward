@@ -442,10 +442,18 @@ describe('SettingsModule (e2e)', () => {
 
     const assetRes = await request(app.getHttpServer())
       .get('/api/v1/settings/plugins/neon-grid/assets/assets/thumb.png')
+      .set('Origin', 'http://localhost:24680')
       .expect(200);
     expect(assetRes.headers['x-content-type-options']).toBe('nosniff');
     expect(assetRes.headers['cache-control']).toBe('no-store');
     expect(assetRes.headers['content-type']).toContain('image/png');
+
+    for (const badOrigin of ['null', 'http://127.0.0.1.evil.com']) {
+      await request(app.getHttpServer())
+        .get('/api/v1/settings/plugins/neon-grid/assets/assets/thumb.png')
+        .set('Origin', badOrigin)
+        .expect(403);
+    }
 
     await request(app.getHttpServer())
       .get('/api/v1/settings/plugins/neon-grid/assets/..%2F..%2Fsecret.txt')
@@ -1024,5 +1032,51 @@ describe('SettingsModule (e2e)', () => {
     expect(resetExecBody.data?.sources.recovery.auditLogMaxLimit).toBe(
       'default',
     );
+  });
+
+  it('silently ignores legacy server keys when importing a backup and omits them from settings.json', async () => {
+    const legacyBackup = {
+      schemaVersion: 1,
+      server: {
+        host: '0.0.0.0',
+        port: 80,
+        mode: 'production',
+        listOriginCors: '*',
+      },
+      appearance: {
+        fontScale: 105,
+      },
+    };
+
+    const previewRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/import/preview')
+      .send({ document: legacyBackup })
+      .expect(200);
+    const previewBody =
+      previewRes.body as IApiResponse<ISettingsPreviewResponse>;
+
+    const execRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/import')
+      .send({
+        previewId: previewBody.data!.previewId,
+        confirm: true,
+        acknowledgedRisks: previewBody
+          .data!.risk.reasons.filter((r) => r.level === 'high')
+          .map((r) => r.code),
+      })
+      .expect(200);
+    const execBody = execRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(execBody.data?.document.appearance.fontScale).toBe(105);
+    expect(
+      Object.prototype.hasOwnProperty.call(
+        execBody.data?.document ?? {},
+        'server',
+      ),
+    ).toBe(false);
+
+    const saved = JSON.parse(
+      readFileSync(join(dataDir, 'settings.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(saved, 'server')).toBe(false);
   });
 });

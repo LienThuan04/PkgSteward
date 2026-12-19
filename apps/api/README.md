@@ -64,9 +64,9 @@ Full list in `.env.example`.
 | Variable | Default | Purpose |
 |---|---|---|
 | `MODE` | `development` (or `NODE_ENV`) | Internal env: `development` enables Swagger |
-| `PORT` | `24681` | Backend listen port; bind host is always hardcoded to `127.0.0.1` |
+| `PORT` | `24681` | Backend listen port (`1024`–`65535`); bind host is always hardcoded to `127.0.0.1`. Explicit `--port` / `PORT` busy fails immediately; default port probes up to 20 times on `EADDRINUSE` |
 | `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Internal env URL prefix, e.g. `/api/v1` |
-| `LIST_ORIGIN_CORS` | `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680` | Internal env derived from `FRONTEND_PORT` (default `24680`) |
+| `LIST_ORIGIN_CORS` | Auto-derived | Always auto-derived from `FRONTEND_PORT` (default `24680` → `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680`); external overrides are ignored |
 | `EXPORT_SWAGGER_API_JSON` | `true` | Internal env `true` / `false`: export `docs_API/swagger.json` inside the backend folder in development (this folder is not committed) |
 | `SCAN_ROOT_PATHS` | `*` | Comma-separated absolute root folders to scan (e.g. `D:\Projects`), or `*` (also when empty) for every local fixed drive; `*` must be used alone. Also the path allowlist (system folders are always excluded) |
 | `MAX_SCAN_DEPTH` | `0` | Maximum folder depth below each scan root (below each drive root for `*`); `0` means no limit |
@@ -84,10 +84,11 @@ default to `src/config/recovery-defaults.config.json`. Both groups can be edited
 
 See [Settings API](#settings-api) for the persisted format and how settings override environment variables.
 
-The frontend has its own `PORT` (default `24680`, integer `1`–`65535`; listen host is hardcoded to `127.0.0.1`),
-set in `apps/web/.env.local` or `apps/web/.env`.
-For frontend `PORT`, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
-When changing the frontend port, set `FRONTEND_PORT` (or internal `LIST_ORIGIN_CORS`) on the backend to match.
+The frontend has its own `PORT` (default `24680`, integer `1024`–`65535`; listen host is hardcoded to `127.0.0.1`),
+set via `--port`, `process.env.PORT`, `apps/web/.env.local`, or `apps/web/.env`.
+For frontend `PORT`, the first nonempty value wins: CLI `--port` → real environment → `.env.local` → `.env` → default.
+When running apps standalone with a custom frontend port, set `FRONTEND_PORT` on the backend to match.
+The `Host`/`Origin` middleware strictly parses `Origin` via URL comparison (exact protocol, hostname, and port) on all methods and returns `403` for `null` or spoofed origins.
 Update the frontend's `API_BASE_URL` (default `http://127.0.0.1:24681/api/v1`) when changing this backend's
 `PORT`, `GLOBAL_PREFIX` or `VERSION`.
 

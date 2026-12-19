@@ -6,15 +6,13 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
   Min,
   validateSync,
 } from 'class-validator';
 import { isFullyQualifiedPath, toPathPlatform } from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
-import {
-  EXTERNAL_ENDPOINTS,
-  resolveExternalEndpoints,
-} from '@/config/external-endpoints';
+import { resolveExternalEndpoints } from '@/config/external-endpoints';
 import { RECOVERY_CONFIG_ENV_KEYS } from '@/config/recovery-config';
 import {
   parseScanRootPaths,
@@ -50,25 +48,46 @@ export const SETTINGS_FILE_KEYS: readonly string[] = [
   ...Object.values(RECOVERY_CONFIG_ENV_KEYS),
 ];
 
-const DEFAULT_FRONTEND_PORT = 24680;
+export const MIN_SERVER_PORT = 1024;
+export const MAX_SERVER_PORT = 65535;
+export const DEFAULT_FRONTEND_PORT = 24680;
+export const DEFAULT_API_PORT = 24681;
 
-const defaultAllowedCorsOrigins = (frontendPort?: unknown): string => {
-  const rawPort =
-    typeof frontendPort === 'number'
-      ? String(frontendPort)
-      : typeof frontendPort === 'string'
-        ? frontendPort.trim()
-        : '';
-  const parsed = /^\d+$/.test(rawPort) ? Number(rawPort) : NaN;
-  const port =
-    Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
-      ? parsed
-      : DEFAULT_FRONTEND_PORT;
-  return [
+export const buildLoopbackOrigins = (port: number): string =>
+  [
     `http://localhost:${port}`,
     `http://127.0.0.1:${port}`,
     `http://[::1]:${port}`,
   ].join(',');
+
+const parseStrictPort = (
+  raw: unknown,
+  field: string,
+  fallback: number,
+): { ok: true; value: number } | { ok: false; message: string } => {
+  if (raw === undefined || raw === null) return { ok: true, value: fallback };
+  const normalized =
+    typeof raw === 'number'
+      ? String(raw)
+      : typeof raw === 'string'
+        ? raw.trim()
+        : '';
+  if (normalized === '' && typeof raw === 'string') {
+    return { ok: true, value: fallback };
+  }
+  const parsed = Number(normalized);
+  if (
+    !/^\d+$/.test(normalized) ||
+    !Number.isInteger(parsed) ||
+    parsed < MIN_SERVER_PORT ||
+    parsed > MAX_SERVER_PORT
+  ) {
+    return {
+      ok: false,
+      message: `${field} must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT} (got ${JSON.stringify(raw)})`,
+    };
+  }
+  return { ok: true, value: parsed };
 };
 
 const blankToUndefined = ({ value }: { value: unknown }) =>
@@ -138,9 +157,30 @@ export class EnvironmentVariables {
   HOST?: string = FIXED_LOOPBACK_HOST;
 
   @Type(() => Number)
-  @IsInt({ message: 'PORT must be an integer' })
+  @IsInt({
+    message: `PORT must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT}`,
+  })
+  @Min(MIN_SERVER_PORT, {
+    message: `PORT must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT}`,
+  })
+  @Max(MAX_SERVER_PORT, {
+    message: `PORT must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT}`,
+  })
   @IsOptional()
-  PORT?: number = 24681;
+  PORT?: number = DEFAULT_API_PORT;
+
+  @Type(() => Number)
+  @IsInt({
+    message: `FRONTEND_PORT must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT}`,
+  })
+  @Min(MIN_SERVER_PORT, {
+    message: `FRONTEND_PORT must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT}`,
+  })
+  @Max(MAX_SERVER_PORT, {
+    message: `FRONTEND_PORT must be an integer from ${MIN_SERVER_PORT} to ${MAX_SERVER_PORT}`,
+  })
+  @IsOptional()
+  FRONTEND_PORT?: number = DEFAULT_FRONTEND_PORT;
 
   @IsString()
   @IsOptional()
@@ -150,17 +190,20 @@ export class EnvironmentVariables {
   @IsOptional()
   VERSION?: string = '1';
 
-  @Transform(
-    ({ obj, value }: { obj: Record<string, unknown>; value: unknown }) => {
-      if (typeof value === 'string' && value.trim() !== '') {
-        return value.trim();
-      }
-      return defaultAllowedCorsOrigins(obj.FRONTEND_PORT);
-    },
-  )
+  // Always auto-derived from the resolved FRONTEND_PORT; external overrides are ignored.
+  @Transform(({ obj }: { obj: Record<string, unknown> }) => {
+    const parsed = parseStrictPort(
+      obj.FRONTEND_PORT,
+      'FRONTEND_PORT',
+      DEFAULT_FRONTEND_PORT,
+    );
+    return buildLoopbackOrigins(
+      parsed.ok ? parsed.value : DEFAULT_FRONTEND_PORT,
+    );
+  })
   @IsString()
   @IsOptional()
-  LIST_ORIGIN_CORS?: string = EXTERNAL_ENDPOINTS.defaultCorsOrigin;
+  LIST_ORIGIN_CORS?: string = buildLoopbackOrigins(DEFAULT_FRONTEND_PORT);
 
   @Transform(toBooleanFlag)
   @IsBoolean({ message: 'EXPORT_SWAGGER_API_JSON must be true or false' })
@@ -373,14 +416,39 @@ export const validateEnv = (
     normalizedConfig.MODE =
       nodeEnv === 'production' ? AppMode.Production : AppMode.Development;
   }
-  if (
-    normalizedConfig.LIST_ORIGIN_CORS === undefined ||
-    normalizedConfig.LIST_ORIGIN_CORS === null ||
-    (typeof normalizedConfig.LIST_ORIGIN_CORS === 'string' &&
-      normalizedConfig.LIST_ORIGIN_CORS.trim() === '')
-  ) {
-    normalizedConfig.LIST_ORIGIN_CORS = defaultAllowedCorsOrigins(
-      normalizedConfig.FRONTEND_PORT,
+  const portErrors: FieldErrors = [];
+  const parsedPort = parseStrictPort(
+    normalizedConfig.PORT,
+    'PORT',
+    DEFAULT_API_PORT,
+  );
+  if (!parsedPort.ok) {
+    portErrors.push({ field: 'PORT', messages: [parsedPort.message] });
+  } else {
+    normalizedConfig.PORT = parsedPort.value;
+  }
+
+  const parsedFrontendPort = parseStrictPort(
+    normalizedConfig.FRONTEND_PORT,
+    'FRONTEND_PORT',
+    DEFAULT_FRONTEND_PORT,
+  );
+  if (!parsedFrontendPort.ok) {
+    portErrors.push({
+      field: 'FRONTEND_PORT',
+      messages: [parsedFrontendPort.message],
+    });
+  } else {
+    normalizedConfig.FRONTEND_PORT = parsedFrontendPort.value;
+    // LIST_ORIGIN_CORS is strictly auto-derived from FRONTEND_PORT and not configurable.
+    normalizedConfig.LIST_ORIGIN_CORS = buildLoopbackOrigins(
+      parsedFrontendPort.value,
+    );
+  }
+
+  if (portErrors.length > 0) {
+    throw new Error(
+      `Environment validation failed: ${JSON.stringify(portErrors)}`,
     );
   }
   const validatedConfig = plainToInstance(

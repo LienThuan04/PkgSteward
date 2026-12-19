@@ -288,3 +288,39 @@ test('run-api operates cleanly when shared console-ui module is unavailable', (t
   assert.equal(postRes.status, 0);
   assert.equal(postRes.stdout, '');
 });
+
+test('run-api validates --port/-p/--mode, strips them from Nest args, and injects env', (t) => {
+  const { root, runApi } = createRunApiFixture(t, {
+    nestCliSource: [
+      "const { writeFileSync } = require('node:fs');",
+      "writeFileSync(process.env.TEST_OUT, JSON.stringify({ argv: process.argv.slice(2), PORT: process.env.PORT, MODE: process.env.MODE }));",
+      'process.exit(0);',
+    ].join('\n'),
+  });
+  const outFile = join(root, 'api-cli.json');
+
+  for (const args of [
+    ['dev', '--port', '80'],
+    ['dev', '--port', '70000'],
+    ['dev', '--port', 'abc'],
+    ['dev', '--port'],
+    ['start:prod', '--mode', 'staging'],
+  ]) {
+    const bad = runApi(args, { PKGSTEWARD_CONSOLE_UI: 'plain' });
+    assert.equal(bad.status, 1, JSON.stringify(args));
+    assert.equal(bad.stdout, '', JSON.stringify(args));
+    assert.match(bad.stderr, /\[run-api\].*(--port|--mode)/, JSON.stringify(args));
+  }
+
+  const ok = runApi(['dev', '--', '--port', '24700', '--mode', 'production'], {
+    PKGSTEWARD_CONSOLE_UI: 'plain',
+    TEST_OUT: outFile,
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+  const payload = JSON.parse(readFileSync(outFile, 'utf8'));
+  assert.equal(payload.PORT, '24700');
+  assert.equal(payload.MODE, 'production');
+  assert.ok(!payload.argv.includes('--port'));
+  assert.ok(!payload.argv.includes('24700'));
+  assert.ok(!payload.argv.includes('--mode'));
+});
