@@ -169,7 +169,7 @@ export function visibleWidth(text) {
 }
 
 /**
- * Reads root `package.json` version with a safe fallback when unavailable.
+ * Reads root `package.json` version with a neutral dev fallback when unavailable.
  */
 export function readRootVersion(rootDir = ROOT_DIR) {
   try {
@@ -180,7 +180,7 @@ export function readRootVersion(rootDir = ROOT_DIR) {
   } catch {
     // Root package.json is optional in isolated test fixtures.
   }
-  return '1.0.0';
+  return '0.0.0-dev';
 }
 
 /**
@@ -458,7 +458,7 @@ export function createLogRingBuffer({ maxLines = 200, maxBytes = 64 * 1024 } = {
 export function renderHeroBanner({
   modeBadge,
   subtitle,
-  version = '1.0.0',
+  version = readRootVersion(),
   meta = '',
   caps,
 }) {

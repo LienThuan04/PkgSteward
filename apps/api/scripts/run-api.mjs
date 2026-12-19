@@ -259,14 +259,17 @@ function detectPackageManagerLabel() {
 function readPackageVersion() {
   if (ui) {
     const rootVer = ui.readRootVersion(repoRoot);
-    if (rootVer) return rootVer;
+    if (rootVer && rootVer !== '0.0.0-dev') return rootVer;
   }
-  try {
-    const pkg = JSON.parse(readFileSync(join(apiDirectory, 'package.json'), 'utf8'));
-    return typeof pkg?.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '1.0.0';
-  } catch {
-    return '1.0.0';
+  for (const candidate of [join(repoRoot, 'package.json'), join(apiDirectory, 'package.json')]) {
+    try {
+      const pkg = JSON.parse(readFileSync(candidate, 'utf8'));
+      if (typeof pkg?.version === 'string' && pkg.version.trim()) return pkg.version.trim();
+    } catch {
+      // Fallback to next candidate or neutral dev placeholder.
+    }
   }
+  return '0.0.0-dev';
 }
 
 function commandFor(scriptName) {
