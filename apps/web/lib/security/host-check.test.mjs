@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as hostCheck from "./host-check.ts"
 
-const { frontendOrigins, isAllowedApiWrite, isAllowedHost } = hostCheck
+const { evaluateProxyRequest, frontendOrigins, isAllowedApiWrite, isAllowedHost, isAllowedOrigin } = hostCheck
 const port = 24680
 const origins = ["http://localhost:24680", "http://127.0.0.1:24680", "http://[::1]:24680"]
 
@@ -124,4 +124,56 @@ test("rejects API writes from the former frontend origin", () => {
 test("rejects cross-site API writes even from the configured frontend origin", () => {
   assert.equal(write({ origin: "http://localhost:3500", secFetchSite: "cross-site" }, 3500), false)
   assert.equal(write({ secFetchSite: "cross-site" }, 3500), false)
+})
+
+test("isAllowedOrigin strictly parses URL and compares exact protocol, hostname, and port", () => {
+  for (const valid of ["http://localhost:24680", "http://127.0.0.1:24680", "http://[::1]:24680", "HTTP://LOCALHOST:24680/"]) {
+    assert.equal(isAllowedOrigin(valid, 24680), true, valid)
+  }
+  for (const invalid of [
+    null,
+    undefined,
+    "",
+    "null",
+    "NULL",
+    "http://127.0.0.1.evil.com",
+    "http://127.0.0.1.evil.com:24680",
+    "http://127.0.0.1:24680@evil.com",
+    "http://0177.0.0.1:24680",
+    "http://localhost:24680/path",
+    "http://localhost:24680?a=1",
+    "http://localhost:24680#hash",
+    "https://127.0.0.1:24680",
+    "http://127.0.0.1:24681",
+  ]) {
+    assert.equal(isAllowedOrigin(invalid, 24680), false, String(invalid))
+  }
+})
+
+test("evaluateProxyRequest checks Host and Origin on all methods while keeping polling/SSE valid", () => {
+  assert.deepEqual(
+    evaluateProxyRequest(
+      { host: "evil.com:24680", method: "GET", pathname: "/api/scans", origin: null, secFetchSite: null },
+      24680
+    ),
+    { allowed: false, message: "Host not allowed" }
+  )
+  for (const badOrigin of ["null", "http://127.0.0.1.evil.com", "http://127.0.0.1.evil.com:24680"]) {
+    assert.deepEqual(
+      evaluateProxyRequest(
+        { host: "127.0.0.1:24680", method: "GET", pathname: "/api/scans", origin: badOrigin, secFetchSite: null },
+        24680
+      ),
+      { allowed: false, message: "Cross-site request not allowed" }
+    )
+  }
+  for (const validOrigin of [null, "http://127.0.0.1:24680", "http://localhost:24680", "http://[::1]:24680"]) {
+    assert.deepEqual(
+      evaluateProxyRequest(
+        { host: "127.0.0.1:24680", method: "GET", pathname: "/api/scans", origin: validOrigin, secFetchSite: "same-origin" },
+        24680
+      ),
+      { allowed: true }
+    )
+  }
 })

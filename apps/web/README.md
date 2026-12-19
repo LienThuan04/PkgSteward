@@ -55,14 +55,13 @@ Set `PORT` in `apps/web/.env.local` or `apps/web/.env` (listen host is always ha
 
 | Variable | Default when empty or unset | Allowed values |
 |---|---|---|
-| `PORT` | `24680` | Decimal integer from `1` to `65535` |
+| `PORT` | `24680` | Decimal integer from `1024` to `65535` |
 
-The first nonempty value wins: real environment → `.env.local` → `.env` → default.
+The first nonempty value wins: CLI `--port` → real environment `PORT` → `.env.local` → `.env` → default.
 Whitespace-only values count as empty. `pnpm dev` and `pnpm start` validate the port before starting Next.js;
-invalid values stop startup with an error. The Host/Origin checks follow the configured port.
+invalid values stop startup with an error. An occupied explicit port (`--port` or `PORT`) fails immediately without switching; only default `24680` probes up to 20 sequential ports on `EADDRINUSE` and syncs the bound `PORT` down to Next.js so `proxy.ts` enforces strict URL-parsed `Host`/`Origin` checks (`403` for `null` or spoofed origins) on the exact active port.
 
-When changing the frontend's `PORT`, set `FRONTEND_PORT` (or internal `LIST_ORIGIN_CORS`) on the backend to match the frontend
-origin used in your browser (for example, `http://127.0.0.1:24680`).
+When changing the frontend's `PORT` in standalone mode, set `FRONTEND_PORT` on the backend to match (the root launcher sets both automatically).
 
 ## Backend connection
 
