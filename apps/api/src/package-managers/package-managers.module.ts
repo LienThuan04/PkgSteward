@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { noStoreMiddleware } from '@/common/middleware/no-store.middleware';
 import { toPathPlatform } from '@/common/utils/path.util';
 import { EXTERNAL_ENDPOINTS } from '@/config/external-endpoints';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
 import { AppPathsModule } from '@/core/app-paths/app-paths.module';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { AuditLogModule } from '@/core/audit-log/audit-log.module';
@@ -86,6 +87,12 @@ import { PackageManagersController } from '@/package-managers/package-managers.c
           filePath: join(appPaths.cacheDir, 'pm-pin-rollback.json'),
           platform: toPathPlatform(),
           logger: new Logger(PmRollbackStore.name),
+          maxEntries: () =>
+            runtimeConfig?.getRecoveryConfig().pmRollbackMaxEntries ??
+            DEFAULT_RECOVERY_CONFIG.pmRollbackMaxEntries,
+          maxTotalBytes: () =>
+            runtimeConfig?.getRecoveryConfig().pmRollbackMaxTotalBytes ??
+            DEFAULT_RECOVERY_CONFIG.pmRollbackMaxTotalBytes,
         });
         return createPmRuntime({
           fs,

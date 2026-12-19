@@ -22,6 +22,13 @@ import {
 import { AppMode, validateEnv } from '@/config/environment/env.validation';
 import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
 import {
+  buildRecoveryConfig,
+  createDefaultRecoveryConfig,
+  RECOVERY_CONFIG_ENV_KEYS,
+  resolveRecoveryConfig,
+  type IRecoveryConfig,
+} from '@/config/recovery-config';
+import {
   applyOverridesToDocument,
   createDefaultSettingsDocument,
   parseStructuredSettingsOverrides,
@@ -174,16 +181,25 @@ export class SettingsStore {
     return { overrides, document, sources };
   }
 
+  resolveUnclampedRecovery(overrides: ISettingsOverrides): IRecoveryConfig {
+    const envBase = this.readEnvBaseline();
+    return { ...envBase.recovery, ...overrides.recovery };
+  }
+
   materializeDocument(overrides: ISettingsOverrides): ISettingsDocument {
     const envBase = this.readEnvBaseline();
     const base = createDefaultSettingsDocument();
     base.runtime = envBase.runtime;
     base.server = envBase.server;
     base.endpoints = envBase.endpoints;
+    base.recovery = envBase.recovery;
     if (envBase.pluginsHarnessDir !== undefined) {
       base.plugins.harnessDirectory = envBase.pluginsHarnessDir;
     }
-    return applyOverridesToDocument(base, overrides);
+    const merged = applyOverridesToDocument(base, overrides);
+    // Keep read snapshots aligned with RuntimeConfigService if a manual file edit or lowered env conflicts.
+    merged.recovery = { ...buildRecoveryConfig(merged.recovery) };
+    return merged;
   }
 
   computeRestartRequiredFields(
@@ -243,11 +259,13 @@ export class SettingsStore {
     runtime: IRuntimeSettings;
     server: IServerSettings;
     endpoints: IEndpointsSettings;
+    recovery: IRecoveryConfig;
     pluginsHarnessDir?: string;
   } {
     const defaults = createDefaultSettingsDocument();
     const sourceEnv = this.envSource();
     const endpointDefaults = createDefaultEndpointsSettings();
+    const recoveryDefaults = createDefaultRecoveryConfig();
     const envHarnessDir = hasNonBlankEnv(sourceEnv, PLUGINS_HARNESS_ENV_KEY)
       ? sourceEnv[PLUGINS_HARNESS_ENV_KEY]!.trim()
       : this.runtimeConfig.getPluginsHarnessDirOverride();
@@ -268,6 +286,11 @@ export class SettingsStore {
           envOnly[envKey] = sourceEnv[envKey];
         }
       }
+      for (const envKey of Object.values(RECOVERY_CONFIG_ENV_KEYS)) {
+        if (hasNonBlankEnv(sourceEnv, envKey)) {
+          envOnly[envKey] = sourceEnv[envKey];
+        }
+      }
       if (envHarnessDir !== undefined) {
         envOnly[PLUGINS_HARNESS_ENV_KEY] = envHarnessDir;
       }
@@ -276,10 +299,12 @@ export class SettingsStore {
           runtime: { ...defaults.runtime },
           server: { ...defaults.server },
           endpoints: endpointDefaults,
+          recovery: recoveryDefaults,
         };
       }
       const validated = validateEnv(envOnly, this.platform);
       const resolvedEndpoints = resolveExternalEndpoints(envOnly);
+      const resolvedRecovery = resolveRecoveryConfig(envOnly);
       return {
         ...(validated.PKGSTEWARD_PLUGINS_HARNESS_DIR !== undefined
           ? { pluginsHarnessDir: validated.PKGSTEWARD_PLUGINS_HARNESS_DIR }
@@ -316,6 +341,7 @@ export class SettingsStore {
           githubCodeloadOrigin: resolvedEndpoints.githubCodeloadOrigin,
           advisoryAllowedHosts: [...resolvedEndpoints.advisoryAllowedHosts],
         },
+        recovery: { ...resolvedRecovery },
       };
     } catch {
       return {
@@ -325,6 +351,7 @@ export class SettingsStore {
         runtime: this.runtimeConfig.getRuntimeSnapshot(),
         server: { ...this.runtimeConfig.getStartupServerConfig() },
         endpoints: endpointDefaults,
+        recovery: recoveryDefaults,
       };
     }
   }
@@ -354,6 +381,7 @@ export class SettingsStore {
       runtime: resolveGroup(RUNTIME_ENV_KEYS, overrides.runtime),
       server: resolveGroup(SERVER_ENV_KEYS, overrides.server),
       endpoints: resolveGroup(EXTERNAL_ENDPOINTS_ENV_KEYS, overrides.endpoints),
+      recovery: resolveGroup(RECOVERY_CONFIG_ENV_KEYS, overrides.recovery),
     };
   }
 }

@@ -69,7 +69,7 @@ export interface ISettingsHistoryStoreOptions {
   fs: ISettingsFs;
   platform: PathPlatform;
   logger: Logger;
-  maxEntries?: number;
+  maxEntries?: number | (() => number);
 }
 
 /**
@@ -83,7 +83,7 @@ export class SettingsHistoryStore {
   private readonly fs: ISettingsFs;
   private readonly platform: PathPlatform;
   private readonly logger: Logger;
-  private readonly maxEntries: number;
+  private readonly maxEntriesResolver: () => number;
 
   constructor(options: ISettingsHistoryStoreOptions) {
     this.historyFilePath = options.historyFilePath;
@@ -91,8 +91,18 @@ export class SettingsHistoryStore {
     this.fs = options.fs;
     this.platform = options.platform;
     this.logger = options.logger;
-    this.maxEntries =
-      options.maxEntries ?? resolveRecoveryConfig().settingsHistoryMaxEntries;
+    const raw = options.maxEntries;
+    this.maxEntriesResolver =
+      typeof raw === 'function'
+        ? raw
+        : () => raw ?? resolveRecoveryConfig().settingsHistoryMaxEntries;
+  }
+
+  private get maxEntries(): number {
+    const resolved = this.maxEntriesResolver();
+    return Number.isSafeInteger(resolved) && resolved >= 1
+      ? resolved
+      : resolveRecoveryConfig().settingsHistoryMaxEntries;
   }
 
   async read(): Promise<ISettingsHistoryDocument> {

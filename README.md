@@ -35,9 +35,18 @@ manager version) safely.
 
 ## Settings
 
-Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, and display preferences. Supported runtime changes take effect without restarting; server settings are marked when a restart is required. Turn on **Advanced** to edit server settings, third-party registry/endpoint overrides, or export, import, and reset settings under **Backup & Reset**. Changes to runtime, server, and endpoint settings use preview and confirmation.
+Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, keyboard **Shortcuts**, and display preferences. Press `Ctrl+K` inside Settings for bilingual **Settings Search**. Supported runtime, endpoint, and recovery changes take effect without restarting (hot-reload); server settings that need a restart are marked. Turn on **Advanced** to edit server settings, third-party registry/endpoint overrides, **Recovery & Audit Limits** (settings history depth, plugin trash, PM pin rollback cache, audit log read limits, File Explorer launch timeout), or export, import, reset, and review **Recent Activity & Recovery** under **Backup & Reset**. Changes to runtime, server, endpoint, and recovery settings use preview, confirmation, and audit logging.
 
 See the [Settings guide](apps/web/README.md#settings) for appearance and plugins, or [`apps/plugins/README.md`](apps/plugins/README.md) for the standalone Plugin Harness (`pnpm plugins:setup`, `pnpm plugin`).
+
+## Package Manager Support Matrix
+
+| Manager | Scan & Project Analysis | Global Packages | Command Runner | `packageManager` Pin |
+|---|---|---|---|---|
+| **npm 10–12** (stable) | Supported (`package-lock.json` v2/v3; shrinkwrap rules apply for npm 12) | Supported (install, change, remove, outdated, npm self-switch/restore/repair) | Supported (CMD / PowerShell native console) | Supported |
+| **pnpm 10–12** (stable) | Supported (`pnpm-lock.yaml` v9, including pnpm 12 two-document lockfiles) | Supported (requires `pnpm setup` & `PNPM_HOME`) | Supported (CMD / PowerShell native console) | Supported |
+| **Yarn Classic 1.x** | Supported (`yarn.lock` Classic) | Supported (requires global bin on `PATH` or explicit `prefix`) | Not supported (read-only analysis only) | Read-only (not writable) |
+| **Yarn Berry (2+)** | Manifest read-only (audit unavailable) | Not supported (`yarn global` removed upstream) | Not supported | Read-only |
 
 ## Node Runtime Inspector
 
@@ -136,7 +145,7 @@ Copy `apps/api/.env.example` to `apps/api/.env` and set `SCAN_ROOT_PATHS`. Main 
 | `PKGSTEWARD_DATA_DIR` | (empty) | Folder for runtime data (logs, cache, `settings.json`): explicit absolute path (or relative in dev checkout/portable mode), else `PkgStewardLog` in a `.git` checkout or portable mode (`PORTABLE_EXECUTABLE_DIR` / `portable.flag`), else the OS user data folder (`%LOCALAPPDATA%\PkgSteward` on Windows, `~/Library/Application Support/PkgSteward` on macOS, `$XDG_DATA_HOME/PkgSteward` or `~/.local/share/PkgSteward` on Linux). Reports a clear error if the resolved folder is not writable |
 | `NPM_COMMAND_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop an npm or pnpm command after that long |
 
-Values in settings.json inside the data folder override environment variables.
+Values in `settings.json` inside the data folder override environment variables. Recovery, trash, rollback, audit-log, and File Explorer timeout limits also support `settings.json → .env → src/config/recovery-defaults.config.json` precedence; see [`apps/api/.env.example`](apps/api/.env.example) for all 9 optional `PKGSTEWARD_*` recovery variables.
 
 Frontend variables go in `apps/web/.env.local` or `apps/web/.env` (copy the frontend's `.env.example`):
 

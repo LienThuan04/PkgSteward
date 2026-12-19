@@ -18,6 +18,7 @@ import { TtlPreviewStore } from '@/common/stores/ttl-preview.store';
 import { toPathPlatform } from '@/common/utils/path.util';
 import { resolveRecoveryConfig } from '@/config/recovery-config';
 import {
+  assertValidRecoveryCrossFields,
   migrateLegacyFlatSettings,
   parseStructuredSettingsOverrides,
   SETTINGS_SCHEMA_VERSION,
@@ -135,7 +136,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       fs,
       platform: this.platform,
       logger: this.logger,
-      maxEntries: resolveRecoveryConfig(injectedEnv).settingsHistoryMaxEntries,
+      maxEntries: () =>
+        this.runtimeConfig.hasAppliedRecoveryUpdate()
+          ? this.runtimeConfig.getRecoveryConfig().settingsHistoryMaxEntries
+          : injectedEnv
+            ? resolveRecoveryConfig(injectedEnv).settingsHistoryMaxEntries
+            : this.runtimeConfig.getRecoveryConfig().settingsHistoryMaxEntries,
     });
   }
 
@@ -262,6 +268,13 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     );
     const current = await this.store.readCurrentState();
     const targetOverrides = mergeOverrides(current.overrides, parsedPatch);
+    try {
+      assertValidRecoveryCrossFields(
+        this.store.resolveUnclampedRecovery(targetOverrides),
+      );
+    } catch (error) {
+      throw new ValidationException((error as Error).message);
+    }
     const targetDocument = this.store.materializeDocument(targetOverrides);
     return this.createAndStorePreview(
       'update',
@@ -313,6 +326,13 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       'plugins.harnessDirectory',
     );
     const current = await this.store.readCurrentState();
+    try {
+      assertValidRecoveryCrossFields(
+        this.store.resolveUnclampedRecovery(targetOverrides),
+      );
+    } catch (error) {
+      throw new ValidationException((error as Error).message);
+    }
     const targetDocument = this.store.materializeDocument(targetOverrides);
     return this.createAndStorePreview(
       'import',
@@ -523,6 +543,13 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
           'plugins.harnessDirectory',
         );
 
+        try {
+          assertValidRecoveryCrossFields(
+            this.store.resolveUnclampedRecovery(targetOverrides),
+          );
+        } catch (error) {
+          throw new ValidationException((error as Error).message);
+        }
         const targetDocument = this.store.materializeDocument(targetOverrides);
         const changes = diffDocuments(latest.document, targetDocument);
         const risk = assessSettingsRisk(
@@ -805,6 +832,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     const liveRuntime = this.runtimeConfig.getRuntimeSnapshot();
     this.runtimeConfig.applyRuntimeUpdate(nextDoc.runtime);
     this.runtimeConfig.applyEndpointsUpdate(nextDoc.endpoints);
+    this.runtimeConfig.applyRecoveryUpdate(nextDoc.recovery);
 
     if (
       prevDoc.runtime.scanRootPaths !== nextDoc.runtime.scanRootPaths ||

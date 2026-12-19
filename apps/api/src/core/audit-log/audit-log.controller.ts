@@ -1,6 +1,8 @@
 import { Controller, Get, Header, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ValidationException } from '@/common/exceptions/app.exception';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { AuditLogQueryDto } from '@/core/audit-log/dto/audit-log-query.dto';
 import type { IAuditLogQueryResult } from '@/core/audit-log/interfaces/audit-log.types';
@@ -20,6 +22,14 @@ export class AuditLogController {
   async getRecent(
     @Query() query: AuditLogQueryDto,
   ): Promise<IApiResponse<IAuditLogQueryResult>> {
+    const maxLimit =
+      this.auditLog.getLiveRecoveryLimits?.().auditLogMaxLimit ??
+      DEFAULT_RECOVERY_CONFIG.auditLogMaxLimit;
+    if (query.limit !== undefined && query.limit > maxLimit) {
+      throw new ValidationException(
+        `limit must not be greater than ${maxLimit}`,
+      );
+    }
     return {
       statusCode: 200,
       message: 'Audit log retrieved successfully',

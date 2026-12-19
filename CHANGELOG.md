@@ -8,28 +8,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 First stable release of **PkgSteward**, a local single-user Windows workspace to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js 22.18 or newer; development uses Node.js 24.
 
-### Highlights since `v0.2.4-alpha`
+### Highlights since `v0.5.0-alpha`
 
-- **Unified Settings:** Manage appearance, navigation, language, pagination, scan roots, and timeouts in one place. Runtime settings apply live; server settings that need a restart are flagged. Export, import, and reset the `settings.json` v1 configuration. Runtime and server changes use preview and confirmation.
-- **Plugins & Wallpapers:** Install or remove compatible plugins with preview and confirmation. The removable Wallpaper Engine plugin supports images, video, and built-in animations. Other compatible wallpaper plugins can render HTML in a sandboxed frame.
-- **pnpm 12 project and global package support:** Native `pnpm.exe` discovery for project commands, package-manager pinning, and supported global layouts. Dependency inspection also reads two-document pnpm 12 lockfiles.
-- **Performance & Diagnostics:**
-  - Bounded parallel `git.status` probing across project owners in `FileOps` target assessment (up to `GIT_PROBE_CONCURRENCY = 4`) and deduplicated initial `git.exe` lookup in `GitProbe`.
-  - Distinct status and outcome labeling (`Cancelled late (exited 0)`) when cancellation arrives after a global mutation has already exited `0`, while preserving `mayHaveChanged` and inventory refresh safeguards.
-- **Security & Dependency Hygiene:**
-  - Moved the `shadcn` build tool to `devDependencies`, resolving the web app’s production audit finding, and updated `THIRD_PARTY_NOTICES.md`.
-  - Updated `SECURITY.md`, `CONTRIBUTING.md`, issue templates, and root/app READMEs for `1.x`.
+- **Global Packages & Project Detail UX:**
+  - Automatic first-load inventory on `/global-packages` and automatic project analysis on `/projects?path=...` when opening clean pages, avoiding unnecessary manual clicks.
+  - Inline filterable version/tag selector for global package updates and parity between the top-right **Refresh** button and `Alt+R` (`resolveGlobalRefreshAction`).
+  - Upfront Yarn Classic 1.x scope clarity in the command runner and package-manager pin panel so users know npm/pnpm 10–12 vs Yarn Classic 1.x coverage before acting.
+  - Relative timestamps clamp slight future clock skew to `"bây giờ"` / `"now"` by default (`allowFuture` opt-in).
+- **Shortcuts & Settings Search:**
+  - Global customizable keyboard shortcuts system (`shortcuts` section in `settings.json` v1) with a **Shortcuts** manager tab, conflict/reserved checks, and hover tooltips showing active bindings.
+  - Diacritic-insensitive bilingual **Settings Search** (`Ctrl+K`) covering all 30 settings cards and shortcut entries with category filters.
+- **Recovery, Undo/Redo & Configurable Limits (`I8`):**
+  - Four-tier scoped Undo/Redo (`settings.undo` / `settings.redo` with hash guard), bounded Plugin Trash rollback, package-manager pin `package.json` rollback, read-only **Activity History** (`GET /api/v1/audit-log`), and Windows **File Explorer** / **Recycle Bin** quick actions.
+  - Exposed all 9 recovery/audit/trash/rollback/Explorer limits (`settings.json` → `.env` → `recovery-defaults.config.json`) with live hot-reload, cross-field validation (`auditLogDefaultLimit <= auditLogMaxLimit`), `'recovery'` reset scope, and Advanced Settings UI (`backup.recoveryLimits`).
+- **Security & Docs Hygiene:**
+  - Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root/app READMEs, `.env.example`, and Package Manager Support Matrix (`0` production audit findings across `apps/api` and `apps/web`).
 
 ### Core Capabilities in v1.0.0
 
 - **Scanner (`ScannerModule`):** Whole-machine or root-scoped discovery under `SCAN_ROOT_PATHS` with realpath/junction guards, system denylist protection, cancellation, and cached snapshots.
-- **Projects & Dependencies (`ProjectsModule`):** Read-only manifest and lockfile analysis (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` Classic), outdated package lookups, and bulk vulnerability advisory checks.
-- **Native Command Runner (`NpmRunnerModule`):** Run install/update/uninstall or declared scripts in dedicated Windows CMD or PowerShell windows with process-tree tracking, recovery hold, and project-command trust safeguards.
-- **Disk Usage & Safe Cleanup (`DiskUsageModule`, `FileOpsModule`):** Lazy directory size inspection and bulk `node_modules`/build-cache cleanup gated behind mandatory **preview → confirm → execute** with severity-based confirmation, and bounded parallel Git checks. `node_modules` and build caches are deleted permanently; project and project-content targets go to the Windows Recycle Bin, with no permanent fallback.
-- **Global Packages & Package-Manager Pinning (`GlobalPackagesModule`, `PackageManagerModule`):** Preview/confirm management of global npm (`10–12`) and pnpm (`10–12`) packages (including global `npm` version change/restore/repair) and format-preserving `packageManager` manifest pinning.
-- **Web UI (`@pkgsteward/web`):** Next.js 16 App Router workspace with light/dark themes (WCAG AA contrast), Vietnamese/English i18n (`next-intl`), disabled-reason tooltips, URL- and session-persisted workspace filters, and a development-only `/design-system`.
+- **Projects & Dependencies (`ProjectsModule`):** Read-only manifest and lockfile analysis (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` Classic, including ancestor workspace-root lockfile fallback), outdated package lookups, and bulk vulnerability advisory checks.
+- **Native Command Runner (`NpmRunnerModule`):** Run `install_all`, `install_one`, `update_all`, `update_one`, `upgrade_one`, `update_many`, `uninstall_one`, `ci`, `audit_fix`, or declared scripts in dedicated Windows CMD or PowerShell windows with process-tree tracking, recovery hold, and project-command trust safeguards (npm 10–12 and pnpm 10–12).
+- **Disk Usage & Safe Cleanup (`DiskUsageModule`, `FileOpsModule`):** Lazy directory size inspection, bulk `node_modules`/build-cache cleanup gated behind mandatory **preview → confirm → execute** with severity-based confirmation, bounded parallel Git checks, and Windows File Explorer / Recycle Bin launch actions.
+- **Global Packages & Package-Manager Pinning (`GlobalPackagesModule`, `PackageManagerModule`):** Preview/confirm management (including install & batch outdated checks) of global npm (`10–12`), pnpm (`10–12`), and Yarn Classic (`1.x`) packages, global `npm` version change/restore/repair, format-preserving `packageManager` manifest pinning (`npm`/`pnpm` 10–12), and 1-step hash- and identity-verified pin rollback.
+- **Plugins Harness & Settings (`PluginsModule`, `SettingsModule`):** Decoupled `apps/plugins/` catalog and CLI (`pnpm plugins:setup`, `pnpm plugin`), unified `settings.json` v1 with hot-reload runtime/endpoints/recovery limits, Shortcuts manager, Settings Search, scoped Undo/Redo, and audit-log Activity History.
+- **Web UI (`@pkgsteward/web`):** Next.js 16 App Router workspace with light/dark themes (WCAG AA contrast), Vietnamese/English i18n (`next-intl`), disabled-reason and shortcut tooltips, URL- and session-persisted workspace filters, and a development-only `/design-system`.
 
-## [0.2.4-alpha] - 2026-11-16
+## [0.5.0-alpha] - 2026-12-13
+
+- Added decoupled `apps/plugins/` harness foundation, bundled catalog & local-dir install, Plugin Store UI, and safe `css-theme` slot.
+- Added branded interactive console UI (with ASCII/plain fallback and pixel emblem synced to `logo.tsx`) for root and standalone `apps/api` + `apps/web` scripts.
+- Hardened root launcher/notices scripts and fixed Windows 8.3 short-path containment checks in plugin directory tests.
+
+## [0.4.0-alpha] - 2026-12-12
+
+- Completed backend architecture modularization (Phases 1–5): layer inversions fixed, reader leases & domain events, standardized DI tokens, extracted `PluginsModule`, and ESLint boundary rules.
+- Turned Project Detail into an actionable dependency, advisory, and script hub (extended runner actions, ancestor workspace-root lockfile fallback, workspace leaf gating).
+- Added global package install flow, batch outdated checks, KPI filters, external endpoints hot-reload settings tab, and current-version indicators in PM pinning.
+
+## [0.3.0-alpha] - 2026-11-27
+
+- Adopted the new PkgSteward logo, favicons, two-tone wordmark, and theme-independent pill badge wordmark in root READMEs.
+
+## [0.2.5-alpha] - 2026-11-27
+
+- Added Unified Settings (`settings.json` v1), Glass/Text readability appearance controls, removable Wallpaper Engine plugin, Node Runtime Inspector, Yarn Classic 1.x global packages, pnpm 12 runner/lockfile/pinning support, and 3-tier `PKGSTEWARD_DATA_DIR` resolution.
+
+## [0.2.4-alpha] - 2026-11-20
 
 - Native Windows CMD / PowerShell project terminal runner with persistent shell window & recovery hold (replacing the embedded terminal), bounded checkbox filter popovers, and workspace-wide FE UX overhaul across Home/Projects, Disk Usage, Project Detail, Files, Global Packages, `/cleanup` presets, WCAG AA warning tokens, and disabled-reason tooltips.
 
@@ -53,7 +78,11 @@ First stable release of **PkgSteward**, a local single-user Windows workspace to
 
 - Initial alpha release with Host/Origin safety foundation, `ScannerModule`, `DiskUsageModule`, and `FileOpsModule` (`node_modules` and build-cache cleanup).
 
-[1.0.0]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.4-alpha...v1.0.0
+[1.0.0]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...v1.0.0
+[0.5.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.4.0-alpha...v0.5.0-alpha
+[0.4.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.3.0-alpha...v0.4.0-alpha
+[0.3.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.5-alpha...v0.3.0-alpha
+[0.2.5-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.4-alpha...v0.2.5-alpha
 [0.2.4-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.3-alpha...v0.2.4-alpha
 [0.2.3-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.2-alpha...v0.2.3-alpha
 [0.2.2-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.1-alpha...v0.2.2-alpha

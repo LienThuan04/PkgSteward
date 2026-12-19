@@ -1060,4 +1060,85 @@ describe('SettingsService', () => {
       code: 'INPUT_CHANGED',
     });
   });
+
+  it('tracks recovery sources, validates cross-field limits against env, hot-reloads RuntimeConfig, and supports recovery reset', async () => {
+    const f = createFixture({
+      PKGSTEWARD_SETTINGS_HISTORY_MAX: '2',
+      PKGSTEWARD_AUDIT_LOG_MAX_LIMIT: '60',
+    });
+
+    const initial = await f.service.getSnapshot();
+    expect(initial.sources.recovery.settingsHistoryMaxEntries).toBe('env');
+    expect(initial.sources.recovery.auditLogMaxLimit).toBe('env');
+    expect(initial.sources.recovery.explorerLaunchTimeoutMs).toBe('default');
+    expect(initial.document.recovery.settingsHistoryMaxEntries).toBe(2);
+    expect(initial.document.recovery.auditLogMaxLimit).toBe(60);
+
+    // Reject recovery inside non-privileged preferences patch
+    await expect(
+      f.service.updatePreferences({
+        recovery: { settingsHistoryMaxEntries: 10 },
+      }),
+    ).rejects.toThrow(ValidationException);
+
+    // Reject cross-field conflict against env auditLogMaxLimit (60)
+    await expect(
+      f.service.previewUpdate({
+        recovery: { auditLogDefaultLimit: 61 },
+      }),
+    ).rejects.toThrow(ValidationException);
+
+    // Hot-reload recovery settings via preview -> execute
+    const preview = await f.service.previewUpdate({
+      recovery: {
+        settingsHistoryMaxEntries: 10,
+        auditLogDefaultLimit: 25,
+        auditLogMaxLimit: 100,
+        explorerLaunchTimeoutMs: 12_000,
+      },
+    });
+    expect(preview.hotReloadFields).toEqual([
+      'recovery.auditLogDefaultLimit',
+      'recovery.auditLogMaxLimit',
+      'recovery.explorerLaunchTimeoutMs',
+      'recovery.settingsHistoryMaxEntries',
+    ]);
+
+    const applied = await f.service.executePreviewedAction('update', {
+      previewId: preview.previewId,
+      confirm: true,
+    });
+    expect(applied.sources.recovery.settingsHistoryMaxEntries).toBe('settings');
+    expect(f.runtimeConfig.getRecoveryConfig()).toMatchObject({
+      settingsHistoryMaxEntries: 10,
+      auditLogDefaultLimit: 25,
+      auditLogMaxLimit: 100,
+      explorerLaunchTimeoutMs: 12_000,
+    });
+
+    // Reset recovery scope restores env/default precedence cleanly
+    const resetPreview = await f.service.previewReset('recovery');
+    expect(resetPreview.risk.level).toBe('medium');
+    const resetDone = await f.service.executePreviewedAction('reset', {
+      previewId: resetPreview.previewId,
+      confirm: true,
+    });
+    expect(resetDone.document.recovery.settingsHistoryMaxEntries).toBe(2);
+    expect(resetDone.sources.recovery.settingsHistoryMaxEntries).toBe('env');
+    expect(resetDone.document.recovery.explorerLaunchTimeoutMs).toBe(5_000);
+    expect(resetDone.sources.recovery.explorerLaunchTimeoutMs).toBe('default');
+
+    // Manual partial conflict on disk clamps on read to stay aligned with RuntimeConfigService
+    writeFileSync(
+      f.appPaths.settingsFilePath,
+      JSON.stringify({
+        schemaVersion: 1,
+        recovery: { auditLogDefaultLimit: 300 },
+      }),
+      'utf8',
+    );
+    const clampedSnap = await f.service.getSnapshot();
+    expect(clampedSnap.document.recovery.auditLogMaxLimit).toBe(60);
+    expect(clampedSnap.document.recovery.auditLogDefaultLimit).toBe(60);
+  });
 });

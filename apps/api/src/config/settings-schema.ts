@@ -14,6 +14,12 @@ import {
 } from '@/config/environment/env.validation';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import {
+  createDefaultRecoveryConfig,
+  RECOVERY_CONFIG_BOUNDS,
+  RECOVERY_CONFIG_ENV_KEYS,
+} from '@/config/recovery-config';
+import type { IRecoveryConfig } from '@/config/recovery-config';
+import {
   createDefaultShortcutsSettings,
   isReservedShortcutCombo,
   MAX_SETTINGS_SHORTCUT_BINDINGS,
@@ -22,6 +28,7 @@ import {
   type IShortcutsSettings,
 } from '@/config/shortcuts-config';
 
+export type { IRecoveryConfig } from '@/config/recovery-config';
 export type { IShortcutsSettings } from '@/config/shortcuts-config';
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
@@ -236,6 +243,7 @@ export interface ISettingsDocument {
   runtime: IRuntimeSettings;
   server: IServerSettings;
   endpoints: IEndpointsSettings;
+  recovery: IRecoveryConfig;
   appearance: IAppearanceSettings;
   behavior: IBehaviorSettings;
   shortcuts: IShortcutsSettings;
@@ -248,6 +256,7 @@ export interface ISettingsOverrides {
   runtime?: Partial<IRuntimeSettings>;
   server?: Partial<IServerSettings>;
   endpoints?: Partial<IEndpointsSettings>;
+  recovery?: Partial<IRecoveryConfig>;
   appearance?: Partial<IAppearanceSettings>;
   behavior?: Partial<IBehaviorSettings>;
   shortcuts?: {
@@ -349,6 +358,7 @@ export function createDefaultSettingsDocument(): ISettingsDocument {
     runtime: { ...DEFAULT_RUNTIME_SETTINGS },
     server: { ...DEFAULT_SERVER_SETTINGS },
     endpoints: createDefaultEndpointsSettings(),
+    recovery: createDefaultRecoveryConfig(),
     appearance: { ...DEFAULT_APPEARANCE_SETTINGS },
     behavior: { ...DEFAULT_BEHAVIOR_SETTINGS },
     shortcuts: createDefaultShortcutsSettings(),
@@ -368,6 +378,7 @@ const TOP_LEVEL_SECTIONS = new Set([
   'runtime',
   'server',
   'endpoints',
+  'recovery',
   'appearance',
   'behavior',
   'shortcuts',
@@ -381,6 +392,17 @@ const ENDPOINTS_KEYS = new Set([
   'githubOrigin',
   'githubCodeloadOrigin',
   'advisoryAllowedHosts',
+]);
+const RECOVERY_KEYS = new Set<keyof IRecoveryConfig>([
+  'settingsHistoryMaxEntries',
+  'pluginTrashMaxEntries',
+  'pluginTrashMaxBytes',
+  'pmRollbackMaxEntries',
+  'pmRollbackMaxTotalBytes',
+  'auditLogDefaultLimit',
+  'auditLogMaxLimit',
+  'auditLogTailReadBytes',
+  'explorerLaunchTimeoutMs',
 ]);
 const RUNTIME_KEYS = new Set([
   'scanRootPaths',
@@ -752,6 +774,52 @@ const parseEndpointsSection = (
     } catch (error) {
       throw new Error(`${ctx}${(error as Error).message}`, { cause: error });
     }
+  }
+  return out;
+};
+
+export function assertValidRecoveryCrossFields(
+  recovery: Pick<IRecoveryConfig, 'auditLogDefaultLimit' | 'auditLogMaxLimit'>,
+  filePath?: string,
+): void {
+  if (recovery.auditLogDefaultLimit > recovery.auditLogMaxLimit) {
+    throw new Error(
+      `${formatContext(filePath)}"recovery.auditLogDefaultLimit" (${recovery.auditLogDefaultLimit}) must be less than or equal to "recovery.auditLogMaxLimit" (${recovery.auditLogMaxLimit})`,
+    );
+  }
+}
+
+const parseRecoverySection = (
+  raw: unknown,
+  filePath?: string,
+): Partial<IRecoveryConfig> => {
+  if (!isPlainRecord(raw)) {
+    throw new Error(`${formatContext(filePath)}"recovery" must be an object`);
+  }
+  const keys = assertSafeObjectKeys(raw, RECOVERY_KEYS, 'recovery', filePath);
+  const out: Partial<Record<keyof IRecoveryConfig, number>> = {};
+  for (const key of keys) {
+    const typedKey = key as keyof IRecoveryConfig;
+    const bound = RECOVERY_CONFIG_BOUNDS[typedKey];
+    out[typedKey] = assertIntInRange(
+      raw[key],
+      bound.min,
+      bound.max,
+      `recovery.${typedKey}`,
+      filePath,
+    );
+  }
+  if (
+    out.auditLogDefaultLimit !== undefined &&
+    out.auditLogMaxLimit !== undefined
+  ) {
+    assertValidRecoveryCrossFields(
+      {
+        auditLogDefaultLimit: out.auditLogDefaultLimit,
+        auditLogMaxLimit: out.auditLogMaxLimit,
+      },
+      filePath,
+    );
   }
   return out;
 };
@@ -1500,6 +1568,8 @@ export function parseStructuredSettingsOverrides(
       out.server = parseServerSection(raw.server, filePath);
     } else if (key === 'endpoints' && raw.endpoints !== undefined) {
       out.endpoints = parseEndpointsSection(raw.endpoints, filePath);
+    } else if (key === 'recovery' && raw.recovery !== undefined) {
+      out.recovery = parseRecoverySection(raw.recovery, filePath);
     } else if (key === 'appearance' && raw.appearance !== undefined) {
       out.appearance = parseAppearanceSection(raw.appearance, filePath);
     } else if (key === 'behavior' && raw.behavior !== undefined) {
@@ -1549,6 +1619,7 @@ export function applyOverridesToDocument(
           ? [...overrides.endpoints.advisoryAllowedHosts]
           : [...base.endpoints.advisoryAllowedHosts],
     },
+    recovery: { ...base.recovery, ...overrides.recovery },
     appearance: { ...base.appearance, ...overrides.appearance },
     behavior: { ...base.behavior, ...overrides.behavior },
     shortcuts: {
@@ -1657,6 +1728,16 @@ export function projectStructuredSettingsToEnvMap(
       envMap.ADVISORY_ALLOWED_HOSTS = e.advisoryAllowedHosts.join(',');
     }
   }
+  if (overrides.recovery) {
+    const rec = overrides.recovery;
+    for (const [key, envKey] of Object.entries(RECOVERY_CONFIG_ENV_KEYS) as [
+      keyof IRecoveryConfig,
+      string,
+    ][]) {
+      const value = rec[key];
+      if (value !== undefined) envMap[envKey] = value;
+    }
+  }
   return envMap;
 }
 
@@ -1723,6 +1804,7 @@ export function migrateLegacyFlatSettings(
   const runtimeRaw: Record<string, unknown> = {};
   const serverRaw: Record<string, unknown> = {};
   const endpointsRaw: Record<string, unknown> = {};
+  const recoveryRaw: Record<string, unknown> = {};
 
   if ('SCAN_ROOT_PATHS' in flat)
     runtimeRaw.scanRootPaths = flat.SCAN_ROOT_PATHS;
@@ -1799,6 +1881,25 @@ export function migrateLegacyFlatSettings(
       .filter(Boolean);
   }
 
+  for (const [field, envKey] of Object.entries(RECOVERY_CONFIG_ENV_KEYS) as [
+    keyof IRecoveryConfig,
+    string,
+  ][]) {
+    if (envKey in flat) {
+      if (typeof flat[envKey] === 'boolean') {
+        throw new Error(
+          `${formatContext(options.filePath)}"${envKey}" must be an integer`,
+        );
+      }
+      const parsed = parseLegacyIntOrNull(
+        flat[envKey],
+        envKey,
+        options.filePath,
+      );
+      if (parsed !== null) recoveryRaw[field] = parsed;
+    }
+  }
+
   return parseStructuredSettingsOverrides(
     {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
@@ -1807,6 +1908,7 @@ export function migrateLegacyFlatSettings(
       ...(Object.keys(endpointsRaw).length > 0
         ? { endpoints: endpointsRaw }
         : {}),
+      ...(Object.keys(recoveryRaw).length > 0 ? { recovery: recoveryRaw } : {}),
     },
     options,
   );

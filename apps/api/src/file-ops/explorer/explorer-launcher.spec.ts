@@ -100,4 +100,29 @@ describe('WindowsExplorerLauncher', () => {
       code: 'UNSUPPORTED_PLATFORM',
     });
   });
+
+  it('reads explorer launch timeout dynamically from the injected getter', async () => {
+    let timeoutMs = 4000;
+    const launcher = new WindowsExplorerLauncher('win32', () => timeoutMs);
+    mockExeca.mockResolvedValue({
+      exitCode: 0,
+      failed: false,
+      timedOut: false,
+    });
+
+    await launcher.openDirectory('D:\\Projects\\app');
+    expect(mockExeca).toHaveBeenLastCalledWith(
+      'explorer.exe',
+      ['D:\\Projects\\app'],
+      expect.objectContaining({ timeout: 4000 }),
+    );
+
+    timeoutMs = 15000;
+    await launcher.openRecycleBin();
+    expect(mockExeca).toHaveBeenLastCalledWith(
+      'explorer.exe',
+      ['shell:RecycleBinFolder'],
+      expect.objectContaining({ timeout: 15000 }),
+    );
+  });
 });

@@ -9,19 +9,22 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import {
+  DEFAULT_RECOVERY_CONFIG,
+  RECOVERY_CONFIG_BOUNDS,
+} from '@/config/recovery-config';
 
 export class AuditLogQueryDto {
   @ApiPropertyOptional({
     minimum: 1,
-    maximum: DEFAULT_RECOVERY_CONFIG.auditLogMaxLimit,
+    maximum: RECOVERY_CONFIG_BOUNDS.auditLogMaxLimit.max,
     default: DEFAULT_RECOVERY_CONFIG.auditLogDefaultLimit,
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(DEFAULT_RECOVERY_CONFIG.auditLogMaxLimit)
+  @Max(RECOVERY_CONFIG_BOUNDS.auditLogMaxLimit.max)
   limit?: number;
 
   @ApiPropertyOptional({ enum: ['intent', 'result'] })

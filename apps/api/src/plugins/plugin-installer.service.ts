@@ -38,6 +38,7 @@ import {
   type IExternalEndpoints,
 } from '@/config/external-endpoints';
 import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/plugins-harness';
+import { resolveRecoveryConfig } from '@/config/recovery-config';
 import type {
   IPluginEntrySetting,
   IPluginsSettings,
@@ -153,6 +154,12 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
       trashDir: trashRoot,
       platform: this.platform,
       logger: this.logger,
+      maxEntries: () =>
+        this.runtimeConfig?.getRecoveryConfig().pluginTrashMaxEntries ??
+        resolveRecoveryConfig().pluginTrashMaxEntries,
+      maxBytes: () =>
+        this.runtimeConfig?.getRecoveryConfig().pluginTrashMaxBytes ??
+        resolveRecoveryConfig().pluginTrashMaxBytes,
     });
   }
 

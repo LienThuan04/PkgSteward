@@ -74,6 +74,9 @@ export function mergeOverrides(
     ...(current.endpoints || patch.endpoints
       ? { endpoints: { ...current.endpoints, ...patch.endpoints } }
       : {}),
+    ...(current.recovery || patch.recovery
+      ? { recovery: { ...current.recovery, ...patch.recovery } }
+      : {}),
     ...(current.appearance || patch.appearance
       ? { appearance: { ...current.appearance, ...patch.appearance } }
       : {}),
@@ -215,6 +218,9 @@ export function buildResetOverrides(
   if (scope === 'endpoints' || scope === 'all') {
     delete nextOverrides.endpoints;
   }
+  if (scope === 'recovery' || scope === 'all') {
+    delete nextOverrides.recovery;
+  }
   if (scope === 'all') {
     nextOverrides.desktop = {};
   }
@@ -262,6 +268,12 @@ export function diffDocuments(
     'endpoints',
     beforeDoc.endpoints as unknown as Record<string, unknown>,
     afterDoc.endpoints as unknown as Record<string, unknown>,
+    'hot-reload',
+  );
+  compareFlat(
+    'recovery',
+    beforeDoc.recovery as unknown as Record<string, unknown>,
+    afterDoc.recovery as unknown as Record<string, unknown>,
     'hot-reload',
   );
   compareFlat(
@@ -375,7 +387,8 @@ export function assessSettingsRisk(
         resetScope === 'all' ||
         resetScope === 'runtime' ||
         resetScope === 'server' ||
-        resetScope === 'endpoints'
+        resetScope === 'endpoints' ||
+        resetScope === 'recovery'
           ? 'medium'
           : 'low',
       message: `Resets ${resetScope ?? 'selected'} settings section(s) cleanly.`,

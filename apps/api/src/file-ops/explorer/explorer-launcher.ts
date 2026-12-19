@@ -4,7 +4,11 @@ import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
 import type { IExplorerLauncher } from '@/file-ops/interfaces/file-ops.types';
 
 export class WindowsExplorerLauncher implements IExplorerLauncher {
-  constructor(readonly platform: NodeJS.Platform = process.platform) {}
+  constructor(
+    readonly platform: NodeJS.Platform = process.platform,
+    private readonly getTimeoutMs: () => number = () =>
+      DEFAULT_RECOVERY_CONFIG.explorerLaunchTimeoutMs,
+  ) {}
 
   async openDirectory(realPath: string): Promise<void> {
     await this.launchExplorer(
@@ -41,7 +45,7 @@ export class WindowsExplorerLauncher implements IExplorerLauncher {
       result = await execa('explorer.exe', args, {
         shell: false,
         windowsHide: false,
-        timeout: DEFAULT_RECOVERY_CONFIG.explorerLaunchTimeoutMs,
+        timeout: this.getTimeoutMs(),
         reject: false,
       });
     } catch {
