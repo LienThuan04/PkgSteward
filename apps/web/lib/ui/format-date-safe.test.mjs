@@ -116,3 +116,42 @@ test("formatDateWithPreference formats relative, absolute, and iso modes safely"
   assert.equal(formatDateWithPreference(stubFormat, "bad", { mode: "iso" }), "—")
   assert.equal(formatDateWithPreference(stubFormat, null, { mode: "iso", fallback: "none" }), "none")
 })
+
+test("safeFormatRelativeTime clamps future clock skew to now unless allowFuture is true", () => {
+  const calls = []
+  const stubFormat = {
+    dateTime() {
+      return "ABS"
+    },
+    relativeTime(date, now) {
+      calls.push({ date: date.toISOString(), now: now ? now.toISOString() : null })
+      return `REL:${date.toISOString()}@${now ? now.toISOString() : "none"}`
+    },
+  }
+
+  assert.equal(
+    safeFormatRelativeTime(stubFormat, "2026-12-08T09:00:40.000Z", "2026-12-08T09:00:00.000Z"),
+    "REL:2026-12-08T09:00:00.000Z@2026-12-08T09:00:00.000Z",
+  )
+
+  assert.equal(
+    formatDateWithPreference(stubFormat, "2026-12-08T09:00:40.000Z", {
+      mode: "relative",
+      now: "2026-12-08T09:00:00.000Z",
+    }),
+    "REL:2026-12-08T09:00:00.000Z@2026-12-08T09:00:00.000Z",
+  )
+
+  assert.equal(
+    safeFormatRelativeTime(
+      stubFormat,
+      "2026-12-08T09:00:40.000Z",
+      "2026-12-08T09:00:00.000Z",
+      "—",
+      { allowFuture: true },
+    ),
+    "REL:2026-12-08T09:00:40.000Z@2026-12-08T09:00:00.000Z",
+  )
+
+  assert.equal(calls.length, 3)
+})

@@ -31,6 +31,7 @@ export type SettingsSearchSectionId =
   | "backup.export"
   | "backup.import"
   | "backup.reset"
+  | "backup.recoveryLimits"
   | "backup.activityHistory"
 
 export interface SettingsSearchSectionDefinition {
@@ -537,6 +538,26 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SettingsSearchSectionDefinition[
       "clear",
       "đặt lại",
       "mặc định",
+    ],
+  },
+  {
+    id: "backup.recoveryLimits",
+    categoryId: "backup",
+    advancedOnly: true,
+    requiresSnapshot: true,
+    keywords: [
+      "recovery",
+      "limits",
+      "trash",
+      "rollback",
+      "audit",
+      "explorer",
+      "timeout",
+      "history",
+      "giới hạn",
+      "khôi phục",
+      "thùng rác",
+      "nhật ký",
     ],
   },
   {

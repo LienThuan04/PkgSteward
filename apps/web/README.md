@@ -89,8 +89,7 @@ shows a localized `BACKEND_UNAVAILABLE` error state instead of crashing.
 
 Select **View details** in the project list to open `/projects?path=...`. A single path is required; missing,
 invalid, deleted or no-longer-scanned projects show a localized guide/error with a link back to the list.
-Opening, prefetching, reloading or refreshing the page reads local detail only, without starting a scan or
-online check. The list retains its selection, size and file-operation controls without per-row data requests.
+Opening a clean project detail page reads local detail and automatically starts one online package analysis when idle (refreshing manually stays available). The list retains its selection, size and file-operation controls without per-row data requests.
 
 The initial view shows manifest dependencies, declared specs/groups, locked versions, detected manager and pin,
 read time, scripts as inert text, and an existing cached `node_modules` size. Installed tool versions remain
@@ -266,9 +265,7 @@ Installed npm 12 needs valid `engines.node` metadata
 satisfied by the backend's Node: missing/malformed metadata returns `TOOL_LAYOUT_UNSUPPORTED`, incompatible/invalid
 Node returns `TOOL_VERSION_MISMATCH`. Verified with npm 10.9.9, npm 11.17.0, npm 12.2.2, pnpm 10.34.9, pnpm 11.22.0, pnpm 12.21.0, yarn 1.22.22
 and Node 22.23.5, 24.19.0; how npm 12 handles install scripts of global packages has not been verified.
-Missing, Corepack-only or unsupported tools show an unavailable reason. Opening or reloading the page reads
-retained inventory and job state only, without starting a command. Select **Refresh** to discover global locations
-and read the installed inventory. pnpm and Yarn 1 discovery and listing read configuration and filesystem metadata statically;
+Missing, Corepack-only or unsupported tools show an unavailable reason. Opening `/global-packages` on a clean empty state automatically starts one inventory read without requiring a manual click; select **Refresh** (or press `Alt+R`, sharing the same recovery-aware refresh action) to re-discover global locations and installed inventory. pnpm and Yarn 1 discovery and listing read configuration and filesystem metadata statically;
 no pnpm or Yarn command runs until execute. Each manager tab shows tool version, global root, bin directory, package
 versions and bins, with an as-of time and stale indicator. Empty, unavailable, protected, linked and invalid
 states remain distinct; protected and linked packages have no mutation controls.
@@ -381,9 +378,15 @@ fetched only when you ask. See [Package manager pin API](../api/README.md#packag
 
 ## Settings
 
-Open **Settings** from the navigation bar. Themes, light/dark/system mode, typography, glass surfaces, layout, language, and list preferences apply as you change them. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server, third-party endpoint overrides, and backup controls. Changes to runtime, server, and endpoint settings require preview and confirmation; server changes that need a restart are marked.
+Open **Settings** from the navigation bar. Themes, light/dark/system mode, typography, glass surfaces, layout, language, **Shortcuts** (customizable global keyboard shortcuts with conflict checks and hover tooltips showing active bindings), and list preferences apply as you change them. Press `Ctrl+K` inside Settings for diacritic-insensitive bilingual **Settings Search** covering all 30 cards and shortcut entries. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server, third-party endpoint overrides, **Recovery & Audit Limits** (all 9 hot-reload limits for Undo/Redo history depth, plugin trash, PM pin rollback cache, audit-log read limits, and File Explorer launch timeout, with `settings.json → .env → default` precedence and a `recovery` reset scope), **Recent Activity & Recovery** (`GET /api/audit-log`), and backup controls. Changes to runtime, server, endpoint, and recovery settings require preview, confirmation, and audit logging; server changes that need a restart are marked.
 
 The **Plugins** section manages plugins from the bundled harness catalog (`apps/plugins/`) as well as compatible local folders, archives, or remote sources — including Wallpaper Engine, theme presets, and capability kits. Wallpaper sources include images, video, and supported HTML wallpapers, which run in a sandboxed frame. Install only plugins from sources you trust. Use the backup controls to export, import, or reset the settings document; a settings backup does not include plugin files.
+
+## Package Manager Support Scope
+
+- **npm 10–12 & pnpm 10–12 (stable):** supported across Scan & Project Analysis, Global Packages, Command Runner (CMD / PowerShell native console), and `packageManager` manifest pinning (with 1-step rollback).
+- **Yarn Classic 1.x:** supported in Scan & Project Analysis (`yarn.lock` Classic) and Global Packages (when global bin is on `PATH` or an explicit `prefix` is configured). The Command Runner and `packageManager` pin panel show this scope upfront and remain unavailable/read-only for Yarn.
+- **Yarn Berry (2+):** read-only manifest view (audit unavailable, `yarn global` removed upstream, runner and pin unavailable).
 
 ## Theme system
 
@@ -418,7 +421,7 @@ Each translated key must have the same structure as the default catalog. A messa
 
 ```
 app/                  Routes, root layout, global styles
-app/api/              Same-origin Route Handlers (disk-usage, file-ops, global-packages, npm-runs, package-managers, projects, scans, settings)
+app/api/              Same-origin Route Handlers (audit-log, disk-usage, file-ops, global-packages, node-runtime, npm-runs, package-managers, projects, scans, settings)
 app/design-system/    Development-only style guide (adding a component or variant requires a showcase sample)
 components/ui/        shadcn/ui components (adapted to theme tokens)
 components/layout/    Top / mobile navigation, container, nav items

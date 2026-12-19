@@ -740,7 +740,13 @@ export function SettingsWorkspace({
       case "backup":
         return (
           <BackupTab
+            snapshot={activeSnapshot}
+            snapshotLoading={loading}
+            commitGeneration={commitGeneration}
             busy={busy}
+            onPreviewUpdate={(patch: PrivilegedSettingsPatch) =>
+              runPreview(() => previewBrowserSettingsUpdate(patch))
+            }
             onPreviewImport={(doc) => runPreview(() => previewBrowserSettingsImport(doc))}
             onPreviewReset={(scope: SettingsResetScope) =>
               runPreview(() => previewBrowserSettingsReset(scope))

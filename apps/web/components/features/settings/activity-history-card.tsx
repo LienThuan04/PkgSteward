@@ -2,52 +2,100 @@
 
 import { ExternalLinkIcon, HistoryIcon, InfoIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import Link from "next/link"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { useFormatter, useTranslations } from "next-intl"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useDateFormat } from "@/hooks/use-date-format"
 import { getBrowserAuditLog } from "@/lib/api/audit-log/audit-log-browser"
 import { openBrowserRecycleBin } from "@/lib/api/file-ops/file-ops-browser"
 import type { AuditLogEntry } from "@/lib/api/types"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
-import { resolveAuditRecoveryAction } from "@/lib/settings/activity-history"
+import {
+  AUDIT_HISTORY_FILTERS,
+  countAuditHistoryByFilter,
+  isNonUndoableOperation,
+  matchesAuditHistoryFilter,
+  resolveAuditRecoveryAction,
+  type AuditHistoryFilter,
+} from "@/lib/settings/activity-history"
 import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
-import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 
 const OPERATION_LABEL_KEYS = {
+  "settings.preferences": "operations.settings_preferences",
   "settings.undo": "operations.settings_undo",
   "settings.redo": "operations.settings_redo",
   "settings.update": "operations.settings_update",
   "settings.import": "operations.settings_import",
   "settings.reset": "operations.settings_reset",
   "file-ops.delete": "operations.file-ops_delete",
+  "npm-runner.run": "operations.npm-runner_run",
+  "npm-runner.recovery-clear": "operations.npm-runner_recovery-clear",
+  "global-packages.install": "operations.global-packages_install",
+  "global-packages.change": "operations.global-packages_change",
+  "global-packages.remove": "operations.global-packages_remove",
+  "global-packages.repair": "operations.global-packages_repair",
+  "global-packages.cancel": "operations.global-packages_cancel",
   "package-managers.project-pin": "operations.package-managers_project-pin",
   "package-managers.project-pin-rollback": "operations.package-managers_project-pin-rollback",
+  "package-managers.cancel": "operations.package-managers_cancel",
   "plugins.install": "operations.plugins_install",
   "plugins.uninstall": "operations.plugins_uninstall",
   "plugins.rollback": "operations.plugins_rollback",
+  "plugins.restore-defaults": "operations.plugins_restore-defaults",
+  "plugins.wallpaper-media": "operations.plugins_wallpaper-media",
 } as const
 
-export function ActivityHistoryCard() {
+const FILTER_LABEL_KEYS: Record<AuditHistoryFilter, string> = {
+  all: "filters.all",
+  settings: "filters.settings",
+  "file-ops": "filters.fileOps",
+  packages: "filters.packages",
+  plugins: "filters.plugins",
+  failed: "filters.failed",
+}
+
+export function ActivityHistoryCard({
+  defaultLimit = 50,
+  ready = true,
+}: {
+  defaultLimit?: number
+  ready?: boolean
+} = {}) {
+  const effectiveLimit =
+    Number.isSafeInteger(defaultLimit) && defaultLimit >= 1 ? defaultLimit : 50
   const t = useTranslations("settings.activityHistory")
   const tSettings = useTranslations("settings")
   const tConfirm = useTranslations("settings.confirmDialog")
   const format = useFormatter()
+  const { formatTimestamp } = useDateFormat()
   const [entries, setEntries] = useState<AuditLogEntry[]>([])
+  const [filter, setFilter] = useState<AuditHistoryFilter>("all")
   const [hasMore, setHasMore] = useState(false)
   const [truncated, setTruncated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [openingBin, setOpeningBin] = useState(false)
 
+  const counts = useMemo(() => countAuditHistoryByFilter(entries), [entries])
+  const visibleFilters = useMemo(
+    () => AUDIT_HISTORY_FILTERS.filter((key) => key === "all" || counts[key] > 0 || filter === key),
+    [counts, filter],
+  )
+  const filteredEntries = useMemo(
+    () => entries.filter((entry) => matchesAuditHistoryFilter(entry, filter)),
+    [entries, filter],
+  )
+
   const loadEntries = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setErrorMsg(null)
     try {
-      const res = await getBrowserAuditLog({ limit: 30, phase: "result" }, signal)
+      const res = await getBrowserAuditLog({ limit: effectiveLimit, phase: "result" }, signal)
       if (signal?.aborted) return
       setEntries(res.entries)
       setHasMore(res.hasMore)
@@ -59,11 +107,12 @@ export function ActivityHistoryCard() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [t, tSettings])
+  }, [effectiveLimit, t, tSettings])
 
   useEffect(() => {
+    if (!ready) return
     const controller = new AbortController()
-    void getBrowserAuditLog({ limit: 30, phase: "result" }, controller.signal)
+    void getBrowserAuditLog({ limit: effectiveLimit, phase: "result" }, controller.signal)
       .then((res) => {
         if (controller.signal.aborted) return
         setEntries(res.entries)
@@ -80,7 +129,7 @@ export function ActivityHistoryCard() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [t, tSettings])
+  }, [effectiveLimit, ready, t, tSettings])
 
   const handleOpenRecycleBin = async () => {
     setOpeningBin(true)
@@ -147,89 +196,124 @@ export function ActivityHistoryCard() {
             {t("empty")}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2.5">
-            {entries.map((entry) => {
-              const opKey =
-                entry.operation in OPERATION_LABEL_KEYS
-                  ? OPERATION_LABEL_KEYS[entry.operation as keyof typeof OPERATION_LABEL_KEYS]
-                  : null
-              const opLabel = opKey ? t(opKey) : entry.operation
-              const riskLabel = tConfirm(`riskLevel.${entry.risk.level}`)
-              const recovery = resolveAuditRecoveryAction(entry)
+          <>
+            {entries.length > 0 && (
+              <ToggleGroup
+                type="single"
+                value={filter}
+                onValueChange={(value) => {
+                  if (value && AUDIT_HISTORY_FILTERS.includes(value as AuditHistoryFilter)) {
+                    setFilter(value as AuditHistoryFilter)
+                  }
+                }}
+                aria-label={t("filterLabel")}
+              >
+                {visibleFilters.map((key) => (
+                  <ToggleGroupItem key={key} value={key}>
+                    {t(FILTER_LABEL_KEYS[key] as `filters.${"all" | "settings" | "fileOps" | "packages" | "plugins" | "failed"}`)}{" "}
+                    <span className="tabular-nums opacity-75">({format.number(counts[key])})</span>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
 
-              return (
-                <li
-                  key={`${entry.operationId}-${entry.phase}-${entry.time}`}
-                  className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3 text-body-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="font-semibold text-foreground">{opLabel}</span>
-                      <Badge
-                        variant={
-                          entry.errorCode
-                            ? "destructive"
-                            : entry.risk.level === "high"
-                              ? "destructive"
-                              : entry.risk.level === "medium"
-                                ? "warning"
-                                : "secondary"
-                        }
-                      >
-                        {riskLabel}
-                      </Badge>
-                      {entry.errorCode && (
-                        <Badge variant="outline" className="font-mono">
-                          {entry.errorCode}
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="text-caption text-muted-foreground">
-                      {safeFormatDateTime(format, entry.time, {
-                        dateStyle: "short",
-                        timeStyle: "medium",
-                      })}
-                    </span>
-                  </div>
+            {filteredEntries.length === 0 && entries.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-background p-4 text-body-sm text-muted-foreground">
+                <p>{t("noFilterMatches")}</p>
+                <Button type="button" size="sm" variant="secondary" onClick={() => setFilter("all")}>
+                  {t("showAllCta")}
+                </Button>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-2.5">
+                {filteredEntries.map((entry) => {
+                  const opKey =
+                    entry.operation in OPERATION_LABEL_KEYS
+                      ? OPERATION_LABEL_KEYS[entry.operation as keyof typeof OPERATION_LABEL_KEYS]
+                      : null
+                  const opLabel = opKey ? t(opKey) : entry.operation
+                  const riskLabel = tConfirm(`riskLevel.${entry.risk.level}`)
+                  const recovery = resolveAuditRecoveryAction(entry)
+                  const nonUndoable = isNonUndoableOperation(entry.operation)
 
-                  {entry.targets.length > 0 && (
-                    <p className="truncate font-mono text-caption text-muted-foreground" title={entry.targets[0]}>
-                      {entry.targets[0]}
-                      {entry.targetCount > 1
-                        ? ` ${t("moreTargets", { count: entry.targetCount - 1 })}`
-                        : ""}
-                    </p>
-                  )}
-
-                  {recovery && (
-                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                      {recovery.kind === "recycle-bin" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={openingBin}
-                          onClick={() => void handleOpenRecycleBin()}
+                  return (
+                    <li
+                      key={`${entry.operationId}-${entry.phase}-${entry.time}`}
+                      className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3 text-body-sm"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span className="font-semibold text-foreground">{opLabel}</span>
+                          <Badge
+                            variant={
+                              entry.errorCode
+                                ? "destructive"
+                                : entry.risk.level === "high"
+                                  ? "destructive"
+                                  : entry.risk.level === "medium"
+                                    ? "warning"
+                                    : "secondary"
+                            }
+                          >
+                            {riskLabel}
+                          </Badge>
+                          {nonUndoable && (
+                            <Badge variant="outline">{t("nonUndoableBadge")}</Badge>
+                          )}
+                          {entry.errorCode && (
+                            <Badge variant="outline" className="font-mono">
+                              {entry.errorCode}
+                            </Badge>
+                          )}
+                        </div>
+                        <time
+                          dateTime={entry.time}
+                          className="text-caption text-muted-foreground"
                         >
-                          <Trash2Icon className="size-3.5" aria-hidden />
-                          {t("openRecycleBinCta")}
-                        </Button>
-                      ) : (
-                        <Link
-                          href={projectDetailHref(recovery.projectPath)}
-                          prefetch={false}
-                          className="inline-flex items-center gap-1 rounded-sm text-caption font-medium text-ink-soft underline focus-ring"
-                        >
-                          <ExternalLinkIcon className="size-3.5" aria-hidden />
-                          {t("reinstallProjectLink")}
-                        </Link>
+                          {formatTimestamp(entry.time)}
+                        </time>
+                      </div>
+
+                      {entry.targets.length > 0 && (
+                        <p className="truncate font-mono text-caption text-muted-foreground" title={entry.targets[0]}>
+                          {entry.targets[0]}
+                          {entry.targetCount > 1
+                            ? ` ${t("moreTargets", { count: entry.targetCount - 1 })}`
+                            : ""}
+                        </p>
                       )}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+
+                      {recovery && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          {recovery.kind === "recycle-bin" ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              disabled={openingBin}
+                              onClick={() => void handleOpenRecycleBin()}
+                            >
+                              <Trash2Icon className="size-3.5" aria-hidden />
+                              {t("openRecycleBinCta")}
+                            </Button>
+                          ) : (
+                            <Link
+                              href={projectDetailHref(recovery.projectPath)}
+                              prefetch={false}
+                              className="inline-flex items-center gap-1 rounded-sm text-caption font-medium text-ink-soft underline focus-ring"
+                            >
+                              <ExternalLinkIcon className="size-3.5" aria-hidden />
+                              {t("reinstallProjectLink")}
+                            </Link>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </>
         )}
 
         {(hasMore || truncated) && (

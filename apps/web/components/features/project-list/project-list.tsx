@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
-import { AlertTriangleIcon, FolderSearchIcon, RotateCcwIcon, SearchIcon, XIcon } from "lucide-react"
+import { AlertTriangleIcon, FolderSearchIcon, RotateCcwIcon, SearchIcon, Settings2Icon, XIcon } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 
 import { ProjectItems } from "@/components/features/project-list/project-items"
@@ -12,6 +12,7 @@ import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
+import { useSettingsModalOptional } from "@/components/settings/settings-provider"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -163,6 +164,7 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
   const t = useTranslations("projects")
   const format = useFormatter()
   const { formatTimestamp } = useDateFormat()
+  const settingsModal = useSettingsModalOptional()
   const locale = useLocale()
   const searchId = useId()
   const sortId = useId()
@@ -392,9 +394,31 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
           </div>
         </ProjectEmpty>
       ) : initial.kind === "empty" ? (
-        <ProjectEmpty title={t("empty.title")} description={t("empty.description")} />
+        <ProjectEmpty title={t("empty.title")} description={t("empty.description")}>
+          {settingsModal ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => settingsModal.openSettings({ tab: "runtime" })}
+            >
+              <Settings2Icon data-icon="inline-start" aria-hidden="true" />
+              {t("empty.configureRootsCta")}
+            </Button>
+          ) : null}
+        </ProjectEmpty>
       ) : snapshot?.projects.length === 0 ? (
-        <ProjectEmpty title={t("noProjects.title")} description={t("noProjects.description")} />
+        <ProjectEmpty title={t("noProjects.title")} description={t("noProjects.description")}>
+          {settingsModal ? (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => settingsModal.openSettings({ tab: "runtime" })}
+            >
+              <Settings2Icon data-icon="inline-start" aria-hidden="true" />
+              {t("empty.configureRootsCta")}
+            </Button>
+          ) : null}
+        </ProjectEmpty>
       ) : (
         <>
           <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-card p-4">

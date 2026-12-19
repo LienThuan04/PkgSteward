@@ -256,4 +256,13 @@ test("SETTINGS_SEARCH_SECTIONS has unique valid IDs and matches data-settings-se
   const expectedSorted = [...seenIds].sort()
   const actualSorted = [...foundIds].sort()
   assert.deepEqual(actualSorted, expectedSorted)
+  assert.equal(expectedSorted.length, 30)
+
+  const sections = makeSampleSections()
+  const recoveryHit = searchSettings({ query: "recovery khoi phuc", sections })
+  assert.ok(
+    recoveryHit.items.some(
+      (item) => item.kind === "section" && item.sectionId === "backup.recoveryLimits",
+    ),
+  )
 })

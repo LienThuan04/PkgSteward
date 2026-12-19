@@ -14,6 +14,8 @@ import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { ReturnLink } from "@/components/shared/return-link"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
+import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useFileOps } from "@/hooks/use-file-ops"
@@ -50,6 +52,7 @@ export function FilesPanel({
   const reviewAction = useRef<HTMLButtonElement>(null)
   const picking = state.phase === "idle" || state.phase === "starting"
   const busy = state.phase === "starting"
+  const treeLoading = tree.levels.get(project.path)?.status === "loading"
   // Job là toàn cục: preview bắt đầu ở /cleanup có thể nối lại ngay trên trang này.
   const startedElsewhere = state.preview?.targets.some(({ path }) => (
     path !== project.path && !isInsidePath(project.path, path)
@@ -59,6 +62,17 @@ export function FilesPanel({
   const busyReason = busy ? tDisabled("fileOpsBusy") : null
   const previewReasonKey = fileSelectionActionDisabledReason({ busy, selectedCount: count, tooMany })
   const previewDisabledReason = previewReasonKey ? tDisabled(previewReasonKey) : null
+
+  function handleRefreshTree() {
+    if (busy || treeLoading) return
+    setSelected(new Set())
+    tree.reload()
+    toast.success(t("files.treeRefreshed"))
+  }
+
+  useRegisterPageShortcuts({
+    onRefresh: active && picking ? handleRefreshTree : undefined,
+  })
 
   useRouteScrollContinuity({
     routeKey: makeViewStateKey("files", project.path),
@@ -125,20 +139,24 @@ export function FilesPanel({
           {picking ? (
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <DisabledTooltip reason={busyReason}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || tree.levels.get(project.path)?.status === "loading"}
-                  onClick={() => {
-                    setSelected(new Set())
-                    tree.reload()
-                    toast.success(t("files.treeRefreshed"))
-                  }}
+                <ShortcutTooltip
+                  label={t("files.refreshTree")}
+                  shortcutId="page.refresh"
+                  side="bottom"
+                  onlyWhenBound
+                  suppressed={Boolean(busyReason) || !active || treeLoading}
                 >
-                  <RefreshCwIcon aria-hidden="true" className={tree.levels.get(project.path)?.status === "loading" ? "animate-spin" : undefined} />
-                  {tree.levels.get(project.path)?.status === "loading" ? t("files.refreshingTree") : t("files.refreshTree")}
-                </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy || treeLoading}
+                    onClick={handleRefreshTree}
+                  >
+                    <RefreshCwIcon aria-hidden="true" className={treeLoading ? "animate-spin" : undefined} />
+                    {treeLoading ? t("files.refreshingTree") : t("files.refreshTree")}
+                  </Button>
+                </ShortcutTooltip>
               </DisabledTooltip>
               {project.nodeModules.exists ? (
                 <DisabledTooltip reason={busyReason}>

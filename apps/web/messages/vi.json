@@ -172,7 +172,8 @@
       "auditFixNotice": "Chạy audit fix an toàn (không dùng --force). Các nâng cấp major có thể cần tự kiểm tra lại.",
       "ciNotice": "Yêu cầu dự án có lockfile khớp với package.json (npm ci / pnpm install --frozen-lockfile).",
       "handoffToast": "Đã chuẩn bị thao tác «{action}» trong khung Chạy lệnh.",
-      "quickScripts": "Chạy nhanh script:"
+      "quickScripts": "Chạy nhanh script:",
+      "yarnScopeNotice": "Trình chạy lệnh hiện chỉ thực thi lệnh cho dự án npm 10–12 và pnpm 10–12. Dự án Yarn Classic 1.x vẫn được hỗ trợ tại Phân tích dự án và Gói global."
     },
     "trust": {
       "summary": "Lưu ý tin cậy và an toàn trước khi chạy",
@@ -240,7 +241,7 @@
       "PROJECT_NOT_SCANNED": "Dự án chưa có trong kết quả quét hiện tại.",
       "INPUT_CHANGED": "Dữ liệu dự án đã đổi. Làm mới ngữ cảnh trước khi chạy lại.",
       "WORKSPACE_LEAF": "Thao tác package cần chạy tại thư mục gốc workspace. Tại dự án con chỉ hỗ trợ script.",
-      "UNSUPPORTED_MANAGER": "Trình quản lý package này chưa được hỗ trợ. Chỉ hỗ trợ npm 10 bản ổn định, npm 11, npm 12 bản ổn định, pnpm 10 bản ổn định, pnpm 11 và pnpm 12 bản ổn định; chưa hỗ trợ Yarn.",
+      "UNSUPPORTED_MANAGER": "Trình quản lý package này chưa được hỗ trợ trong trình chạy lệnh. Chỉ hỗ trợ npm 10–12 (ổn định) và pnpm 10–12 (ổn định); Yarn Classic 1.x hiện chỉ được hỗ trợ ở Phân tích dự án và Gói global.",
       "LOCKFILE_MISMATCH": "Lockfile và trình quản lý package không khớp.",
       "NO_LOCKFILE": "Dự án chưa có lockfile nên không thể chạy cài sạch theo lockfile.",
       "TOOL_NOT_FOUND": "Không tìm thấy công cụ đã cài. Hãy thiết lập công cụ bên ngoài ứng dụng.",
@@ -377,7 +378,8 @@
     "listLabel": "Danh sách dự án quét được",
     "empty": {
       "title": "Chưa có kết quả quét",
-      "description": "Quét dự án để tìm các dự án Node.js trong những thư mục gốc đã cấu hình. Kết quả sẽ hiện ở đây."
+      "description": "Quét dự án để tìm các dự án Node.js trong những thư mục gốc đã cấu hình. Kết quả sẽ hiện ở đây.",
+      "configureRootsCta": "Cấu hình thư mục quét"
     },
     "noProjects": {
       "title": "Chưa tìm thấy dự án",
@@ -1671,7 +1673,7 @@
   },
   "packageManagers": {
     "title": "Phiên bản trình quản lý gói của project",
-    "scope": "Chỉ đổi khai báo packageManager trong package.json của project này. Phiên bản npm/pnpm cài trên máy (global) không đổi.",
+    "scope": "Chỉ đổi khai báo packageManager trong package.json của project này cho npm 10–12 và pnpm 10–12 (phiên bản cài global không đổi). Dự án Yarn Classic 1.x được hỗ trợ ở Phân tích dự án và Gói global.",
     "method": "PkgSteward chỉ ghi một trường trong package.json: không tải công cụ, không chạy install, không dùng Corepack. Terminal chỉ theo pin nếu bạn dùng Corepack hoặc pnpm tự quản lý phiên bản.",
     "registry": "Danh sách phiên bản lấy từ registry npm công khai (registry.npmjs.org).",
     "refresh": "Đọc lại",
@@ -1804,7 +1806,7 @@
       "PROJECT_NOT_SCANNED": "Project không có trong kết quả quét mới nhất; hãy quét lại.",
       "INPUT_CHANGED": "Thông tin project đã đổi trong lúc đọc; hãy đọc lại.",
       "WORKSPACE_LEAF": "Đây là project con trong workspace; hãy đổi pin ở thư mục gốc workspace.",
-      "UNSUPPORTED_MANAGER": "Trình quản lý gói này chưa được hỗ trợ.",
+      "UNSUPPORTED_MANAGER": "Tính năng đổi pin packageManager chỉ hỗ trợ npm 10–12 và pnpm 10–12. Dự án Yarn Classic 1.x được hỗ trợ ở Phân tích dự án và Gói global.",
       "LOCKFILE_MISMATCH": "Lockfile của project không khớp trình quản lý gói đã chọn.",
       "TOOL_NOT_FOUND": "Không tìm thấy công cụ đã cài.",
       "TOOL_LAYOUT_UNSUPPORTED": "Không nhận diện được bản cài của công cụ.",
@@ -2034,7 +2036,9 @@
       "ENDPOINT_ORIGIN_HTTPS": "Endpoint phải là gốc URL https:// sạch, không chứa tài khoản/mật khẩu, đường dẫn con, tham số hay #.",
       "ENDPOINT_HOSTS_REQUIRED": "Hãy nhập ít nhất một tên miền hợp lệ.",
       "ENDPOINT_HOSTS_INVALID": "Mỗi mục phải là hostname thuần (chữ, số, dấu chấm, gạch ngang) không kèm giao thức hay đường dẫn.",
-      "ENDPOINT_HOSTS_MAX": "Chỉ cấu hình tối đa 20 hostname cho mỗi danh sách."
+      "ENDPOINT_HOSTS_MAX": "Chỉ cấu hình tối đa 20 hostname cho mỗi danh sách.",
+      "RECOVERY_INT_RANGE": "Nhập số nguyên trong khoảng {min} đến {max}.",
+      "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX": "Số dòng nhật ký mặc định không được lớn hơn giới hạn tối đa."
     },
     "confirmDialog": {
       "updateTitle": "Xác nhận cập nhật cài đặt",
@@ -2519,9 +2523,65 @@
         "server": "Máy chủ",
         "plugins": "Plugins",
         "endpoints": "Nguồn ngoài & Liên kết",
+        "recovery": "Giới hạn khôi phục",
         "all": "Toàn bộ settings.json"
       },
-      "previewResetCta": "Xem trước khôi phục"
+      "previewResetCta": "Xem trước khôi phục",
+      "recoveryLimits": {
+        "title": "Giới hạn khôi phục & Nhật ký",
+        "description": "Tùy chỉnh số bản lưu lịch sử, dung lượng thùng rác plugin, bộ nhớ đệm rollback PM, giới hạn nhật ký kiểm toán và thời gian chờ mở File Explorer. Ưu tiên: settings.json → .env → mặc định.",
+        "hotReloadBadge": "Áp dụng ngay (hot-reload)",
+        "rangeHint": "Khoảng cho phép: {min} – {max}",
+        "resetDraftCta": "Hoàn nguyên nháp",
+        "previewCta": "Xem trước & áp dụng",
+        "fields": {
+          "settingsHistoryMaxEntries": {
+            "label": "Số bản lưu Hoàn tác / Làm lại",
+            "unit": "bản",
+            "description": "Số bước lịch sử cài đặt tối đa giữ lại cho Ctrl+Z / Ctrl+Y."
+          },
+          "explorerLaunchTimeoutMs": {
+            "label": "Thời gian chờ mở File Explorer",
+            "unit": "ms",
+            "description": "Giới hạn thời gian chờ tiến trình explorer.exe phản hồi khi mở thư mục hoặc Thùng rác."
+          },
+          "pluginTrashMaxEntries": {
+            "label": "Số mục tối đa trong thùng rác plugin",
+            "unit": "mục",
+            "description": "Số bản sao lưu plugin hoặc media hình nền giữ lại để hoàn tác."
+          },
+          "pluginTrashMaxBytes": {
+            "label": "Dung lượng tối đa thùng rác plugin",
+            "unit": "B",
+            "description": "Tổng dung lượng byte tối đa lưu trữ trong thư mục thùng rác plugin."
+          },
+          "pmRollbackMaxEntries": {
+            "label": "Số mục tối đa hoàn tác pin PM",
+            "unit": "mục",
+            "description": "Số bản sao package.json lưu trữ cho tính năng hoàn tác đổi pin packageManager."
+          },
+          "pmRollbackMaxTotalBytes": {
+            "label": "Giới hạn dung lượng hoàn tác pin PM",
+            "unit": "B",
+            "description": "Tổng dung lượng byte tối đa cho bộ nhớ đệm hoàn tác pin packageManager."
+          },
+          "auditLogDefaultLimit": {
+            "label": "Số dòng nhật ký mặc định",
+            "unit": "dòng",
+            "description": "Số bản ghi lịch sử thao tác tải mặc định (không lớn hơn giới hạn tối đa)."
+          },
+          "auditLogMaxLimit": {
+            "label": "Số dòng nhật ký tối đa mỗi lần đọc",
+            "unit": "dòng",
+            "description": "Trần số bản ghi tối đa mà API nhật ký chấp nhận cho mỗi truy vấn."
+          },
+          "auditLogTailReadBytes": {
+            "label": "Cửa sổ đọc cuối tệp nhật ký",
+            "unit": "B",
+            "description": "Số byte tối đa đọc từ cuối mỗi tệp nhật ký kiểm toán khi truy vấn."
+          }
+        }
+      }
     },
     "activityHistory": {
       "title": "Lịch sử thao tác & Khôi phục",
@@ -2532,21 +2592,44 @@
       "loadFailed": "Không tải được lịch sử thao tác gần đây.",
       "empty": "Chưa có thao tác kiểm toán nào được ghi lại.",
       "nonUndoableNotice": "Các lệnh chạy gói (npm-runner) và thao tác gói global không thể hoàn tác tự động. Hãy xem nhật ký bên dưới và thao tác trực tiếp bằng trình quản lý gói nếu cần đảo ngược thủ công.",
+      "nonUndoableBadge": "Không hoàn tác",
+      "filterLabel": "Lọc lịch sử thao tác",
+      "noFilterMatches": "Không có mục lịch sử nào khớp bộ lọc hiện tại.",
+      "showAllCta": "Hiện tất cả",
+      "filters": {
+        "all": "Tất cả",
+        "settings": "Cài đặt",
+        "fileOps": "Tệp & dọn dẹp",
+        "packages": "Gói & lệnh",
+        "plugins": "Plugin",
+        "failed": "Có lỗi"
+      },
       "moreTargets": "(+{count} mục khác)",
       "reinstallProjectLink": "Mở dự án để cài lại",
       "truncatedHint": "Đang hiển thị phần dữ liệu gần nhất trong giới hạn đọc của nhật ký.",
       "operations": {
+        "settings_preferences": "Cập nhật tuỳ chọn giao diện / hành vi",
         "settings_undo": "Hoàn tác cài đặt",
         "settings_redo": "Làm lại cài đặt",
         "settings_update": "Cập nhật cài đặt",
         "settings_import": "Nhập cài đặt",
         "settings_reset": "Khôi phục mặc định cài đặt",
         "file-ops_delete": "Dọn dẹp / xoá tệp",
+        "npm-runner_run": "Chạy lệnh package manager",
+        "npm-runner_recovery-clear": "Xoá trạng thái khôi phục runner",
+        "global-packages_install": "Cài gói global",
+        "global-packages_change": "Đổi phiên bản gói global",
+        "global-packages_remove": "Gỡ gói global",
+        "global-packages_repair": "Sửa chữa gói global",
+        "global-packages_cancel": "Huỷ thao tác gói global",
         "package-managers_project-pin": "Đổi pin packageManager",
         "package-managers_project-pin-rollback": "Hoàn tác pin packageManager",
+        "package-managers_cancel": "Huỷ thao tác pin packageManager",
         "plugins_install": "Cài đặt plugin",
         "plugins_uninstall": "Gỡ cài đặt plugin",
-        "plugins_rollback": "Khôi phục plugin"
+        "plugins_rollback": "Khôi phục plugin",
+        "plugins_restore-defaults": "Khôi phục plugin mặc định",
+        "plugins_wallpaper-media": "Cập nhật nền wallpaper"
       }
     },
     "endpoints": {

@@ -2,6 +2,7 @@ import type {
   ExternalEndpointsSettings,
   PluginSettingFieldSchema,
   PrimitiveConfigValue,
+  RecoverySettings,
 } from "./types.ts"
 import { inferMediaKindFromUrl, normalizeWallpaperMediaUrl } from "./wallpaper-presets.ts"
 
@@ -31,6 +32,22 @@ export const TEXT_READABILITY_BOUNDS = {
   textShadowOpacity: { min: 0, max: 100 },
   textOutlineWidthPx: { min: 0, max: 3 },
 } as const
+
+export const RECOVERY_LIMIT_BOUNDS = {
+  settingsHistoryMaxEntries: { min: 1, max: 100 },
+  pluginTrashMaxEntries: { min: 1, max: 50 },
+  pluginTrashMaxBytes: { min: 1_048_576, max: 1_073_741_824 },
+  pmRollbackMaxEntries: { min: 1, max: 100 },
+  pmRollbackMaxTotalBytes: { min: 1_048_576, max: 52_428_800 },
+  auditLogDefaultLimit: { min: 1, max: 500 },
+  auditLogMaxLimit: { min: 1, max: 1_000 },
+  auditLogTailReadBytes: { min: 65_536, max: 10_485_760 },
+  explorerLaunchTimeoutMs: { min: 1_000, max: 60_000 },
+} as const
+
+export type RecoveryValidationCode =
+  | "RECOVERY_INT_RANGE"
+  | "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX"
 
 export type ScanRootValidationCode =
   | "SCAN_ROOTS_WILDCARD"
@@ -105,6 +122,7 @@ export type AnySettingsValidationCode =
   | TimeoutValidationCode
   | DepthValidationCode
   | EndpointValidationCode
+  | RecoveryValidationCode
   | ServerValidationCode
   | WallpaperValidationCode
   | SurfaceGlassValidationCode
@@ -820,6 +838,53 @@ export function validateEndpointsDraftFields(
   for (const field of hostFields) {
     const err = validateEndpointHostListInput(input[field])
     if (err) errors[field] = err
+  }
+  return errors
+}
+
+export function formatBytesHint(rawBytes: string, locale: "vi" | "en"): string | null {
+  const trimmed = rawBytes.trim()
+  if (trimmed === "") return null
+  const bytes = Number(trimmed)
+  if (!Number.isSafeInteger(bytes) || bytes < 0) return null
+  const fmt = (val: number) => (Number.isInteger(val) ? String(val) : val.toFixed(1).replace(/\.0$/, ""))
+  if (bytes >= 1_073_741_824) {
+    return `≈ ${fmt(bytes / 1_073_741_824)} GiB`
+  }
+  if (bytes >= 1_048_576) {
+    return `≈ ${fmt(bytes / 1_048_576)} MiB`
+  }
+  if (bytes >= 1024) {
+    return `≈ ${fmt(bytes / 1024)} KiB`
+  }
+  return locale === "vi" ? `≈ ${bytes} byte` : `≈ ${bytes} B`
+}
+
+export function validateRecoveryDraftFields(
+  input: Record<keyof RecoverySettings, string>
+): Partial<Record<keyof RecoverySettings, RecoveryValidationCode>> {
+  const errors: Partial<Record<keyof RecoverySettings, RecoveryValidationCode>> = {}
+  const keys = Object.keys(RECOVERY_LIMIT_BOUNDS) as (keyof RecoverySettings)[]
+  for (const key of keys) {
+    const bound = RECOVERY_LIMIT_BOUNDS[key]
+    const trimmed = input[key].trim()
+    const num = Number(trimmed)
+    if (
+      trimmed === "" ||
+      !/^\d+$/.test(trimmed) ||
+      !Number.isSafeInteger(num) ||
+      num < bound.min ||
+      num > bound.max
+    ) {
+      errors[key] = "RECOVERY_INT_RANGE"
+    }
+  }
+  if (!errors.auditLogDefaultLimit && !errors.auditLogMaxLimit) {
+    const defVal = Number(input.auditLogDefaultLimit.trim())
+    const maxVal = Number(input.auditLogMaxLimit.trim())
+    if (defVal > maxVal) {
+      errors.auditLogDefaultLimit = "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX"
+    }
   }
   return errors
 }

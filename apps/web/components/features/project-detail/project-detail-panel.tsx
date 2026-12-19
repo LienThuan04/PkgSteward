@@ -18,6 +18,8 @@ import { ProjectDriftBanner } from "@/components/features/project-detail/project
 import { ProjectErrorMessage } from "@/components/features/project-detail/project-error-message"
 import { ProjectScripts } from "@/components/features/project-detail/project-scripts"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
+import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { useDateFormat } from "@/hooks/use-date-format"
@@ -172,6 +174,14 @@ export function ProjectDetailPanel({
   })
   const startDisabledReason = startReasonKey ? tDisabled(startReasonKey) : null
   const refreshDisabledReason = busy ? tDisabled("analysisRunning") : isRefreshing ? tDisabled("refreshing") : null
+
+  useRegisterPageShortcuts({
+    onRefresh: active
+      ? () => {
+          if (!busy && !isRefreshing) beginRefresh(() => router.refresh())
+        }
+      : undefined,
+  })
   const cancelDisabledReason = state.phase === "tracking" && state.cancelPending ? tDisabled("stopping") : null
   const previous = job !== null && (state.phase === "starting" || state.startUnknown
     || (state.phase === "tracking" && state.jobId !== job.jobId))
@@ -382,15 +392,23 @@ export function ProjectDetailPanel({
                   </Button>
                 </DisabledTooltip>
                 <DisabledTooltip reason={refreshDisabledReason}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy || isRefreshing}
-                    className="h-auto min-h-10 whitespace-normal"
-                    onClick={() => beginRefresh(() => router.refresh())}
+                  <ShortcutTooltip
+                    label={t("analysis.refresh")}
+                    shortcutId="page.refresh"
+                    side="bottom"
+                    onlyWhenBound
+                    suppressed={Boolean(refreshDisabledReason) || !active}
                   >
-                    {t(isRefreshing ? "analysis.refreshing" : "analysis.refresh")}
-                  </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || isRefreshing}
+                      className="h-auto min-h-10 whitespace-normal"
+                      onClick={() => beginRefresh(() => router.refresh())}
+                    >
+                      {t(isRefreshing ? "analysis.refreshing" : "analysis.refresh")}
+                    </Button>
+                  </ShortcutTooltip>
                 </DisabledTooltip>
                 {state.phase === "tracking" ? (
                   <DisabledTooltip reason={cancelDisabledReason}>

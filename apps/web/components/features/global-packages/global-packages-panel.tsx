@@ -26,7 +26,10 @@ import { checkBrowserGlobalOutdated } from "@/lib/api/global-packages/global-pac
 import { GLOBAL_DISCOVERY, globalDiscoveryCodec } from "@/lib/global-packages/discovery"
 import { computeGlobalManagerMetrics } from "@/lib/global-packages/global-metrics"
 import { indexGlobalOutdatedItems, toggleGlobalKpiStatuses } from "@/lib/global-packages/global-outdated"
-import { shouldAutoLoadGlobalInventory } from "@/lib/global-packages/global-initial-load"
+import {
+  resolveGlobalRefreshAction,
+  shouldAutoLoadGlobalInventory,
+} from "@/lib/global-packages/global-initial-load"
 import { globalActionPending } from "@/lib/global-packages/global-session"
 import { globalError, type GlobalJob, type GlobalManager, type GlobalManagerInventory, type GlobalOutdatedItem, type GlobalOutdatedResult, type GlobalSnapshot } from "@/lib/global-packages/global-types"
 import { isRunActive } from "@/lib/npm-runner/runner-policy"
@@ -258,25 +261,25 @@ export function GlobalPackagesPanel({
         ? tDisabled("outdatedUnavailable")
         : null
 
+  const refreshAction = resolveGlobalRefreshAction({
+    blocked,
+    refreshing: state.refreshing,
+    cancelPending: state.cancelPending,
+    phase: state.phase,
+    startUnknown: state.startUnknown,
+    errorCode: state.error?.code ?? null,
+  })
+
+  function triggerGlobalRefresh() {
+    if (refreshAction === "inventory") {
+      void startInventory()
+    } else if (refreshAction === "recover") {
+      void refreshGlobalStatus()
+    }
+  }
+
   useRegisterPageShortcuts({
-    onRefresh: () => {
-      if (!blocked) {
-        void startInventory()
-        return
-      }
-      const canRecoverStatus =
-        !state.refreshing
-        && !state.cancelPending
-        && state.phase !== "starting"
-        && (
-          state.startUnknown
-          || state.error?.code === "RUNNING"
-          || state.error?.code === "READERS_RUNNING"
-        )
-      if (canRecoverStatus) {
-        void refreshGlobalStatus()
-      }
-    },
+    onRefresh: triggerGlobalRefresh,
   })
 
   useEffect(() => {
@@ -384,21 +387,21 @@ export function GlobalPackagesPanel({
                 </GlobalActionLabel>
               </Button>
             </DisabledTooltip>
-            <DisabledTooltip reason={blocked ? tDisabled("globalBusy") : null}>
+            <DisabledTooltip reason={refreshAction === "blocked" ? tDisabled("globalBusy") : null}>
               <ShortcutTooltip
                 label={t("refresh")}
                 shortcutId="page.refresh"
                 side="bottom"
                 onlyWhenBound
-                suppressed={blocked}
+                suppressed={refreshAction === "blocked"}
               >
                 <Button
                   type="button"
                   variant="default"
-                  disabled={blocked}
+                  disabled={refreshAction === "blocked"}
                   aria-busy={refreshingInventory}
                   className="h-auto min-h-10 shrink-0 whitespace-normal"
-                  onClick={() => { void controller.inventory() }}
+                  onClick={triggerGlobalRefresh}
                 >
                   <GlobalActionLabel pending={refreshingInventory} icon={RefreshCwIcon}>
                     {t(refreshingInventory ? "loadingInventory" : "refresh")}
