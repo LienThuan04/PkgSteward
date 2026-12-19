@@ -351,8 +351,7 @@
     "designSystem": "Design system",
     "settings": "Cài đặt",
     "collapseSidebar": "Thu gọn thanh bên",
-    "expandSidebar": "Mở rộng thanh bên",
-    "restartBadge": "Có cấu hình máy chủ cần khởi động lại"
+    "expandSidebar": "Mở rộng thanh bên"
   },
   "theme": {
     "label": "Giao diện",
@@ -1914,7 +1913,6 @@
     "shortcutToggleHint": "Đóng/mở nhanh:",
     "shortcutDisabledHint": "Shortcuts đang tắt",
     "shortcutUnboundHint": "Đóng/mở nhanh: Chưa gán",
-    "restartRequiredGlobalBanner": "Một số cấu hình máy chủ đã lưu trong settings.json ({fields}) khác với cấu hình khởi động hiện tại. Hãy khởi động lại backend để áp dụng.",
     "apiUnavailableHint": "Hiện chưa kết nối được backend API để đọc/ghi mục cài đặt này. Hãy bật backend rồi bấm Tải lại.",
     "tabs": {
       "appearance": "Giao diện & Bố cục",
@@ -1990,11 +1988,6 @@
       "TIMEOUT_MIN_1000": "Thời gian chờ phải là số nguyên tối thiểu 1000 ms (1 giây).",
       "TIMEOUT_MAX_24H": "Thời gian chờ không được vượt quá 86400000 ms (24 giờ).",
       "DEPTH_RANGE": "Độ sâu quét phải là số nguyên từ 0 (không giới hạn) đến 20 cấp.",
-      "SERVER_HOST": "HOST chỉ được là địa chỉ loopback: 127.0.0.1, localhost hoặc ::1.",
-      "SERVER_PORT": "Cổng (PORT) phải là số nguyên từ 1 đến 65535.",
-      "SERVER_PREFIX": "GLOBAL_PREFIX chỉ gồm chữ, số, dấu gạch dưới hoặc gạch ngang (1–32 ký tự).",
-      "SERVER_VERSION": "VERSION chỉ gồm chữ, số, dấu gạch dưới hoặc gạch ngang (1–32 ký tự).",
-      "SERVER_CORS": "Mỗi origin CORS phải là URL http:// hoặc https:// hợp lệ, không chứa dấu * hay đường dẫn con.",
       "WALLPAPER_URL_REQUIRED": "Hãy dán địa chỉ URL ảnh hoặc video HTTPS trước khi áp dụng.",
       "WALLPAPER_URL_HTTPS": "Liên kết phải dùng chuẩn https:// hợp lệ và không chứa mật khẩu/tài khoản.",
       "WALLPAPER_URL_TOO_LONG": "Liên kết hình nền vượt quá giới hạn 2048 ký tự.",
@@ -2046,7 +2039,6 @@
       "resetTitle": "Xác nhận khôi phục cài đặt",
       "description": "Kiểm tra kỹ danh sách thay đổi, mức độ ảnh hưởng và tác động hệ thống trước khi ghi vào settings.json.",
       "clearsScanCache": "Thay đổi thư mục quét hoặc độ sâu sẽ xoá kết quả quét và bộ nhớ đệm dung lượng hiện tại (nếu đang rảnh). Bạn cần quét lại sau khi áp dụng.",
-      "restartRequired": "Các trường cần khởi động lại backend sau khi lưu: {fields}.",
       "acknowledgeHighRisk": "Tôi hiểu rủi ro này và xác nhận áp dụng.",
       "expiresAt": "Hiệu lực xem trước đến: {time}",
       "previewExpired": "Bản xem trước đã hết hạn. Hãy đóng hộp thoại này và tạo lại bản xem trước mới.",
@@ -2066,7 +2058,6 @@
         "PLUGINS_LOCAL_ENABLED": "Cho phép đọc tệp manifest plugin cục bộ từ ổ đĩa (không chạy mã máy chủ chưa kiểm chứng).",
         "EXTERNAL_ENDPOINTS_CHANGED": "Thay đổi URL registry, GitHub hoặc danh sách tên miền cảnh báo lỗ hổng sẽ điều hướng trực tiếp nơi tải metadata gói, plugin từ xa và liên kết bảo mật.",
         "SCAN_SCOPE_CHANGED": "Thay đổi đường dẫn quét hoặc độ sâu sẽ xoá bộ nhớ đệm quét và đo dung lượng hiện tại.",
-        "SERVER_RESTART_REQUIRED": "Thay đổi cấu hình máy chủ, CORS hoặc tiền tố API cần khởi động lại backend mới có hiệu lực.",
         "SETTINGS_RESET": "Khôi phục nhóm cài đặt đã chọn về giá trị mặc định hoặc biến môi trường khởi động.",
         "PLUGIN_INSTALL_REMOTE": "Tải và kiểm tra gói plugin từ liên kết từ xa hoặc registry (không chạy mã ngoài trên backend).",
         "PLUGIN_INSTALL_LOCAL_DIR": "Sao chép các tệp plugin từ thư mục cục bộ được chỉ định vào thư mục plugin thực thi.",
@@ -2078,8 +2069,7 @@
       },
       "effect": {
         "instant": "Tức thì",
-        "hot-reload": "Đổi nóng ngay",
-        "restart-required": "Cần khởi động lại"
+        "hot-reload": "Đổi nóng ngay"
       }
     },
     "pluginDialog": {
@@ -2372,19 +2362,13 @@
       "wildcardConfirmCta": "Chuyển sang \"*\""
     },
     "server": {
-      "restartPendingBanner": "Cấu hình máy chủ đã lưu thay đổi ({fields}) nhưng backend đang chạy vẫn giữ giá trị lúc khởi động. Khởi động lại backend để áp dụng hoàn toàn.",
-      "restartInfoBanner": "Các tham số bên dưới thay thế việc sửa file .env thủ công. Sau khi xác nhận ghi vào settings.json, cần khởi động lại tiến trình backend để có hiệu lực.",
-      "configTitle": "Tham số lắng nghe & API máy chủ",
-      "configDescription": "Chỉ cho phép bind trên địa chỉ loopback cục bộ theo chuẩn bảo mật của PkgSteward.",
-      "modeLabel": "Chế độ chạy (MODE)",
-      "hostLabel": "Địa chỉ lắng nghe (HOST)",
-      "portLabel": "Cổng API (PORT)",
-      "portUnit": "TCP",
-      "prefixLabel": "Tiền tố route (GLOBAL_PREFIX)",
-      "versionLabel": "Đoạn đường dẫn API (VERSION)",
-      "corsLabel": "Origin cho phép (LIST_ORIGIN_CORS)",
-      "swaggerLabel": "Xuất tệp OpenAPI JSON khi phát triển (EXPORT_SWAGGER_API_JSON)",
-      "previewSaveCta": "Xem lại & lưu cấu hình máy chủ",
+      "runningTitle": "Máy chủ đang chạy",
+      "runningDescription": "Thông tin máy chủ cục bộ hiện tại (chỉ đọc). Địa chỉ luôn khóa ở 127.0.0.1; cổng chỉ cấu hình qua dòng lệnh hoặc biến môi trường PORT.",
+      "runningAddressLabel": "Địa chỉ",
+      "runningModeLabel": "Chế độ",
+      "runningVersionLabel": "Phiên bản",
+      "copyAddress": "Sao chép địa chỉ máy chủ",
+      "addressCopied": "Đã sao chép địa chỉ máy chủ.",
       "systemPathsTitle": "Đường dẫn hệ thống (chỉ đọc)",
       "systemPathsDescription": "Vị trí thực tế của settings.json, nhật ký kiểm toán và bộ nhớ đệm trên máy hiện tại.",
       "copied": "Đã sao chép đường dẫn.",
@@ -2500,7 +2484,7 @@
     },
     "backup": {
       "exportTitle": "Xuất cấu hình ra tệp settings.json",
-      "exportDescription": "Tạo bản sao lưu đầy đủ toàn bộ cấu hình (giao diện, hành vi, quét, máy chủ, plugin) để chuyển máy hoặc chuẩn bị nâng cấp Desktop Electron.",
+      "exportDescription": "Tạo bản sao lưu đầy đủ toàn bộ cấu hình (giao diện, hành vi, quét, plugin, nguồn ngoài, giới hạn khôi phục) để chuyển sang máy khác.",
       "downloadJsonCta": "Tải xuống settings.json",
       "copyJsonCta": "Sao chép toàn bộ JSON",
       "exportSuccess": "Đã tải xuống tệp sao lưu settings.json.",
@@ -2513,14 +2497,13 @@
       "fileReadFailed": "Không đọc được tệp đã chọn.",
       "previewImportCta": "Kiểm tra & xem trước nhập cấu hình",
       "resetTitle": "Khôi phục mặc định theo từng phần",
-      "resetDescription": "Đưa nhóm cài đặt được chọn về mặc định (nhóm Quét & Máy chủ sẽ xoá ghi đè trong settings.json để quay lại giá trị .env hoặc mặc định hệ thống).",
+      "resetDescription": "Đưa nhóm cài đặt được chọn về mặc định (nhóm Quét sẽ xoá ghi đè trong settings.json để quay lại giá trị .env hoặc mặc định hệ thống).",
       "resetScopeLabel": "Phạm vi khôi phục",
       "resetScopes": {
         "appearance": "Giao diện & Bố cục",
         "behavior": "Hành vi",
         "shortcuts": "Shortcuts",
         "runtime": "Quét & Timeout",
-        "server": "Máy chủ",
         "plugins": "Plugins",
         "endpoints": "Nguồn ngoài & Liên kết",
         "recovery": "Giới hạn khôi phục",

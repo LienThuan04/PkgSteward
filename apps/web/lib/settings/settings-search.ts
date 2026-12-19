@@ -24,7 +24,7 @@ export type SettingsSearchSectionId =
   | "plugins.security"
   | "plugins.discovered"
   | "plugins.trash"
-  | "server.config"
+  | "server.running"
   | "server.systemPaths"
   | "endpoints.registries"
   | "endpoints.sources"
@@ -438,20 +438,21 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SettingsSearchSectionDefinition[
     ],
   },
   {
-    id: "server.config",
+    id: "server.running",
     categoryId: "server",
     advancedOnly: true,
     keywords: [
       "server",
+      "running",
+      "address",
       "port",
-      "host",
-      "prefix",
-      "api version",
-      "cors",
-      "swagger",
+      "mode",
+      "version",
+      "127.0.0.1",
       "máy chủ",
+      "địa chỉ",
       "cổng",
-      "phiên bản api",
+      "phiên bản",
     ],
   },
   {

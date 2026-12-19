@@ -14,15 +14,6 @@ function makeSnapshot(overrides = {}) {
     document: {
       schemaVersion: 1,
       runtime: { scanRootPaths: "*", maxScanDepth: 0, scanTimeoutMs: null, npmCommandTimeoutMs: null },
-      server: {
-        mode: "development",
-        host: "127.0.0.1",
-        port: 24681,
-        globalPrefix: "api",
-        version: "1",
-        listOriginCors: "http://localhost:24680",
-        exportSwaggerApiJson: true,
-      },
       appearance: {
         themeMode: "system",
         themePreset: "default",
@@ -324,15 +315,6 @@ test("findInteractiveWallpaperPlugin discovers capability-matched plugin without
     document: {
       schemaVersion: 1,
       runtime: { scanRootPaths: "*", maxScanDepth: 0, scanTimeoutMs: null, npmCommandTimeoutMs: null },
-      server: {
-        mode: "development",
-        host: "127.0.0.1",
-        port: 24681,
-        globalPrefix: "api",
-        version: "1",
-        listOriginCors: [],
-        exportSwaggerApiJson: false,
-      },
       appearance: {
         theme: "ocean",
         colorMode: "dark",

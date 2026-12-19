@@ -7,7 +7,6 @@ import type {
   BehaviorSettings,
   PluginEntrySetting,
   PreferencesPatch,
-  ServerSettings,
   SettingsSnapshot,
   ShortcutsSettings,
 } from "./types.ts"
@@ -17,7 +16,6 @@ export interface PreferencesCoordinatorState {
   behavior: BehaviorSettings
   shortcuts: ShortcutsSettings
   snapshot: SettingsSnapshot | null
-  restartRequiredFields: (keyof ServerSettings)[]
 }
 
 export interface ScheduleUpdateOptions {
@@ -299,7 +297,6 @@ export function createPreferencesCoordinator(
     behavior: confirmedBehavior,
     shortcuts: confirmedShortcuts,
     snapshot: confirmedSnapshot,
-    restartRequiredFields: confirmedSnapshot?.restartRequiredFields ?? [],
   }
 
   const clearDebounce = () => {
@@ -395,7 +392,6 @@ export function createPreferencesCoordinator(
       behavior: working.behavior,
       shortcuts: working.shortcuts,
       snapshot: working.snapshot,
-      restartRequiredFields: working.snapshot?.restartRequiredFields ?? [],
     }
     return currentState
   }

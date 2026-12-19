@@ -51,19 +51,18 @@ without duplicate framing. Set `PKGSTEWARD_CONSOLE_UI=plain` or `branded` to ove
 
 ## Frontend listen address
 
-Set these variables in `apps/web/.env.local` or `apps/web/.env`:
+Set `PORT` in `apps/web/.env.local` or `apps/web/.env` (listen host is always hardcoded to `127.0.0.1`):
 
 | Variable | Default when empty or unset | Allowed values |
 |---|---|---|
 | `PORT` | `24680` | Decimal integer from `1` to `65535` |
-| `HOST` | `127.0.0.1` | `127.0.0.1`, `localhost` or `::1` only |
 
-For each variable, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
-Whitespace-only values count as empty. `pnpm dev` and `pnpm start` validate the address before starting Next.js;
+The first nonempty value wins: real environment → `.env.local` → `.env` → default.
+Whitespace-only values count as empty. `pnpm dev` and `pnpm start` validate the port before starting Next.js;
 invalid values stop startup with an error. The Host/Origin checks follow the configured port.
 
-When changing the frontend's `PORT` or `HOST`, update the backend's `LIST_ORIGIN_CORS` to match the frontend
-origin used in your browser (for example, `http://localhost:24680`; IPv6 uses `http://[::1]:24680`).
+When changing the frontend's `PORT`, set `FRONTEND_PORT` (or internal `LIST_ORIGIN_CORS`) on the backend to match the frontend
+origin used in your browser (for example, `http://127.0.0.1:24680`).
 
 ## Backend connection
 
@@ -73,10 +72,9 @@ In `apps/web/`, copy `.env.example` to `.env.local` before starting the frontend
 Copy-Item .env.example .env.local
 ```
 
-`API_BASE_URL` defaults to `http://127.0.0.1:24681/api/v1`. Its host, port, prefix and version must match
-the backend's `HOST`, `PORT`, `GLOBAL_PREFIX` and `VERSION`. For example, if the backend sets
+`API_BASE_URL` defaults to `http://127.0.0.1:24681/api/v1`. Its port, prefix and version must match
+the backend's `PORT`, `GLOBAL_PREFIX` and `VERSION` on `127.0.0.1`. For example, if the backend sets
 `GLOBAL_PREFIX=steward` and `VERSION=2` on its default address, use `http://127.0.0.1:24681/steward/v2`.
-Use `http://[::1]:24681/api/v1` for an IPv6 loopback backend.
 This variable is read only on the server; do not add the `NEXT_PUBLIC_` prefix.
 Start the backend first by running `pnpm dev` in `apps/api/`, then start the frontend as above.
 
@@ -381,7 +379,7 @@ fetched only when you ask. See [Package manager pin API](../api/README.md#packag
 
 ## Settings
 
-Open **Settings** from the navigation bar (or click **Configure scan roots** in the empty `/` project list state to jump straight to **Runtime**). Themes, light/dark/system mode, typography, glass surfaces, layout, language, **Shortcuts** (customizable global keyboard shortcuts with conflict checks, inactive-tab protection across `forceMount` tabs, and hover tooltips showing active bindings), and list preferences apply as you change them. Press `Ctrl+K` inside Settings for diacritic-insensitive bilingual **Settings Search** covering all 30 cards and shortcut entries. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server, third-party endpoint overrides, **Recovery & Audit Limits** (all 9 hot-reload limits for Undo/Redo history depth, plugin trash, PM pin rollback cache, audit-log read limits, and File Explorer launch timeout, with `settings.json → .env → default` precedence and a `recovery` reset scope), **Recent Activity & Recovery** (`GET /api/audit-log`, mapping all 22 backend audit operations with client-side category filters, Tier 4 non-undoable badges, and shared `dateFormat` timestamps matching Plugin Trash), and backup controls. Changes to runtime, server, endpoint, and recovery settings require preview, confirmation, and audit logging; server changes that need a restart are marked.
+Open **Settings** from the navigation bar (or click **Configure scan roots** in the empty `/` project list state to jump straight to **Runtime**). Themes, light/dark/system mode, typography, glass surfaces, layout, language, **Shortcuts** (customizable global keyboard shortcuts with conflict checks, inactive-tab protection across `forceMount` tabs, and hover tooltips showing active bindings), and list preferences apply as you change them. Press `Ctrl+K` inside Settings for diacritic-insensitive bilingual **Settings Search** covering all 30 cards and shortcut entries. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to view the read-only **Running server** card (`127.0.0.1:<port>`, mode, version, copy address) and system paths, edit third-party endpoint overrides, **Recovery & Audit Limits** (all 9 hot-reload limits for Undo/Redo history depth, plugin trash, PM pin rollback cache, audit-log read limits, and File Explorer launch timeout, with `settings.json → .env → default` precedence and a `recovery` reset scope), **Recent Activity & Recovery** (`GET /api/audit-log`, mapping all 22 backend audit operations with client-side category filters, Tier 4 non-undoable badges, and shared `dateFormat` timestamps matching Plugin Trash), and backup controls. Server host, port, mode, and internal API parameters are excluded from `settings.json`; legacy keys in old settings or backup files are silently ignored. Changes to runtime, endpoint, and recovery settings require preview, confirmation, and audit logging.
 
 The **Plugins** section manages plugins from the bundled harness catalog (`apps/plugins/`) as well as compatible local folders, archives, or remote sources — including Wallpaper Engine, theme presets, and capability kits. Wallpaper sources include images, video, and supported HTML wallpapers, which run in a sandboxed frame. Install only plugins from sources you trust. Use the backup controls to export, import, or reset the settings document; a settings backup does not include plugin files.
 

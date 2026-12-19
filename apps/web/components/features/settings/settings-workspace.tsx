@@ -136,7 +136,6 @@ export function SettingsWorkspace({
     snapshot: ctxSnapshot,
     behavior,
     shortcuts,
-    restartRequiredFields,
     loading,
     requestedTab,
     clearRequestedTab,
@@ -644,14 +643,7 @@ export function SettingsWorkspace({
         )
       case "server":
         return activeSnapshot ? (
-          <ServerTab
-            snapshot={activeSnapshot}
-            commitGeneration={commitGeneration}
-            busy={busy}
-            onPreviewUpdate={(patch: PrivilegedSettingsPatch) =>
-              runPreview(() => previewBrowserSettingsUpdate(patch))
-            }
-          />
+          <ServerTab snapshot={activeSnapshot} />
         ) : loading ? (
           <Skeleton className="h-64 w-full rounded-md" />
         ) : (
@@ -1070,19 +1062,6 @@ export function SettingsWorkspace({
           />
         ) : (
           <>
-            {restartRequiredFields.length > 0 && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-md border border-warning/40 bg-warning-soft p-3.5 text-body-sm text-warning"
-              >
-                <RefreshCwIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span>
-                  {t("restartRequiredGlobalBanner", {
-                    fields: restartRequiredFields.join(", "),
-                  })}
-                </span>
-              </div>
-            )}
             {renderPanelContent()}
           </>
         )}

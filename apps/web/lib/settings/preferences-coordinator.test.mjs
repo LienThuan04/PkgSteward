@@ -43,15 +43,6 @@ function makeSnapshot(overrides = {}) {
         scanTimeoutMs: null,
         npmCommandTimeoutMs: null,
       },
-      server: {
-        mode: "development",
-        host: "127.0.0.1",
-        port: 24681,
-        globalPrefix: "api",
-        version: "1",
-        listOriginCors: "http://localhost:24680",
-        exportSwaggerApiJson: true,
-      },
       endpoints: {
         npmRegistryOrigin: "https://registry.npmjs.org",
         yarnRegistryOrigin: "https://registry.yarnpkg.com",
@@ -85,15 +76,6 @@ function makeSnapshot(overrides = {}) {
         scanTimeoutMs: "default",
         npmCommandTimeoutMs: "default",
       },
-      server: {
-        mode: "default",
-        host: "default",
-        port: "default",
-        globalPrefix: "default",
-        version: "default",
-        listOriginCors: "default",
-        exportSwaggerApiJson: "default",
-      },
       endpoints: {
         npmRegistryOrigin: "default",
         yarnRegistryOrigin: "default",
@@ -103,7 +85,13 @@ function makeSnapshot(overrides = {}) {
         advisoryAllowedHosts: "default",
       },
     },
-    restartRequiredFields: [],
+    runningServer: {
+      host: "127.0.0.1",
+      port: 24681,
+      address: "127.0.0.1:24681",
+      mode: "development",
+      version: "1.0.0",
+    },
     availableDrives: ["C:\\", "D:\\"],
     systemPaths: {
       settingsFilePath: "D:\\PkgStewardLog\\settings.json",

@@ -23,15 +23,11 @@ export function SettingsNavButton({
   const onSettingsRoute = Boolean(getNavCurrent(pathname, "/settings"))
   const isOpen = Boolean(modal?.settingsOpen)
   const isActive = onSettingsRoute || isOpen
-  const hasRestartPending = Boolean(modal?.hasRestartPending)
   const label = t("settings")
-  const restartBadge = t("restartBadge")
-  const accessibleLabel = hasRestartPending ? `${label} — ${restartBadge}` : label
-  const tooltipLabel = hasRestartPending ? `${label} (${restartBadge})` : label
 
   return (
     <ShortcutTooltip
-      label={tooltipLabel}
+      label={label}
       shortcutId={onSettingsRoute ? undefined : "app.openSettings"}
       side={tooltipSide}
       delayDuration={200}
@@ -40,7 +36,7 @@ export function SettingsNavButton({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={accessibleLabel}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-current={onSettingsRoute ? "page" : undefined}
@@ -49,15 +45,9 @@ export function SettingsNavButton({
             modal?.openSettings()
           }
         }}
-        className={cn("relative", isActive && "bg-muted text-foreground")}
+        className={cn(isActive && "bg-muted text-foreground")}
       >
         <SettingsIcon aria-hidden />
-        {hasRestartPending && (
-          <span
-            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-warning"
-            aria-hidden
-          />
-        )}
       </Button>
     </ShortcutTooltip>
   )

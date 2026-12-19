@@ -7,7 +7,7 @@ for (const value of [undefined, "", " \t "]) {
     assert.deepEqual(parseFrontendPort(value), { ok: true, value: 24680 })
   })
 
-  test(`defaults an unset HOST (${JSON.stringify(value)}) to 127.0.0.1`, () => {
+  test(`locks HOST (${JSON.stringify(value)}) to 127.0.0.1`, () => {
     assert.deepEqual(parseFrontendHost(value), { ok: true, value: "127.0.0.1" })
   })
 }
@@ -28,75 +28,42 @@ for (const value of ["0", "65536", "abc", "3500.5", "-1", "+3500", "1e3", "0x10"
   })
 }
 
-for (const [value, expected] of [
-  ["127.0.0.1", "127.0.0.1"],
-  ["localhost", "localhost"],
-  ["::1", "::1"],
-  ["LOCALHOST", "localhost"],
-  [" \tLocalHost \t", "localhost"],
-]) {
-  test(`parses and normalizes loopback HOST ${JSON.stringify(value)}`, () => {
-    assert.deepEqual(parseFrontendHost(value), { ok: true, value: expected })
+for (const value of ["127.0.0.1", "localhost", "::1", "0.0.0.0", "192.168.1.5", "example.com"]) {
+  test(`ignores HOST override ${JSON.stringify(value)} and locks to 127.0.0.1`, () => {
+    assert.deepEqual(parseFrontendHost(value), { ok: true, value: "127.0.0.1" })
   })
 }
 
-for (const value of ["0.0.0.0", "192.168.1.5", "[::1]", "::", "127.0.0.2", "localhost.", "example.com"]) {
-  test(`rejects invalid HOST ${JSON.stringify(value)} with an actionable error`, () => {
-    const result = parseFrontendHost(value)
-    assert.equal(result.ok, false)
-    assert.match(result.message, /HOST/)
-    assert.ok(result.message.includes(value), result.message)
-    for (const allowed of ["127.0.0.1", "localhost", "::1"]) {
-      assert.ok(result.message.includes(allowed), result.message)
-    }
-  })
-}
-
-test("real environment values take precedence over both env files", () => {
+test("real environment PORT takes precedence over both env files while HOST stays 127.0.0.1", () => {
   assert.deepEqual(resolveServerAddress([
     { PORT: "3500", HOST: "localhost" },
     { PORT: "4500", HOST: "::1" },
-    { PORT: "5500", HOST: "127.0.0.1" },
-  ]), { ok: true, port: 3500, host: "localhost" })
+    { PORT: "5500", HOST: "0.0.0.0" },
+  ]), { ok: true, port: 3500, host: "127.0.0.1" })
 })
 
-test(".env.local takes precedence over .env when real environment values are absent", () => {
+test(".env.local PORT takes precedence over .env when real environment PORT is absent", () => {
   assert.deepEqual(resolveServerAddress([
     {},
     { PORT: "4500", HOST: "::1" },
     { PORT: "5500", HOST: "localhost" },
-  ]), { ok: true, port: 4500, host: "::1" })
+  ]), { ok: true, port: 4500, host: "127.0.0.1" })
 })
 
-test("empty real environment values fall through to .env.local", () => {
+test("empty real environment PORT falls through to .env.local", () => {
   assert.deepEqual(resolveServerAddress([
     { PORT: "", HOST: " \t " },
     { PORT: "4500", HOST: "localhost" },
     { PORT: "5500", HOST: "::1" },
-  ]), { ok: true, port: 4500, host: "localhost" })
+  ]), { ok: true, port: 4500, host: "127.0.0.1" })
 })
 
-test("empty or missing higher-priority values fall through to .env", () => {
+test("empty or missing higher-priority PORT falls through to .env", () => {
   assert.deepEqual(resolveServerAddress([
     { PORT: " \t ", HOST: "" },
     { PORT: undefined, HOST: " " },
     { PORT: "5500", HOST: "::1" },
-  ]), { ok: true, port: 5500, host: "::1" })
-})
-
-test("PORT and HOST are resolved independently from different sources", () => {
-  assert.deepEqual(resolveServerAddress([
-    { PORT: "3500", HOST: "" },
-    { PORT: "4500", HOST: " localhost " },
-    { PORT: "5500", HOST: "::1" },
-  ]), { ok: true, port: 3500, host: "localhost" })
-})
-
-test("HOST can come from the real environment while PORT comes from a file", () => {
-  assert.deepEqual(resolveServerAddress([
-    { PORT: " ", HOST: "::1" },
-    { PORT: "4500", HOST: "localhost" },
-  ]), { ok: true, port: 4500, host: "::1" })
+  ]), { ok: true, port: 5500, host: "127.0.0.1" })
 })
 
 test("no sources use the default server address", () => {
@@ -111,17 +78,15 @@ test("exhausted empty sources use the default server address", () => {
   ]), { ok: true, port: 24680, host: "127.0.0.1" })
 })
 
-for (const [name, invalid] of [["PORT", "abc"], ["HOST", "0.0.0.0"]]) {
-  for (const source of ["real environment", ".env.local"]) {
-    test(`invalid ${name} in ${source} fails instead of falling through to a valid value`, () => {
-      const invalidSource = { [name]: invalid }
-      const sources = source === "real environment"
-        ? [invalidSource, { PORT: "4500", HOST: "localhost" }, { PORT: "5500", HOST: "::1" }]
-        : [{}, invalidSource, { PORT: "5500", HOST: "::1" }]
-      const result = resolveServerAddress(sources)
-      assert.equal(result.ok, false)
-      assert.ok(result.message.includes(name), result.message)
-      assert.ok(result.message.includes(invalid), result.message)
-    })
-  }
+for (const source of ["real environment", ".env.local"]) {
+  test(`invalid PORT in ${source} fails instead of falling through to a valid value`, () => {
+    const invalidSource = { PORT: "abc" }
+    const sources = source === "real environment"
+      ? [invalidSource, { PORT: "4500" }, { PORT: "5500" }]
+      : [{}, invalidSource, { PORT: "5500" }]
+    const result = resolveServerAddress(sources)
+    assert.equal(result.ok, false)
+    assert.ok(result.message.includes("PORT"), result.message)
+    assert.ok(result.message.includes("abc"), result.message)
+  })
 }

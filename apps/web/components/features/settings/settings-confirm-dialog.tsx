@@ -1,6 +1,6 @@
 "use client"
 
-import { AlertTriangleIcon, RefreshCwIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react"
+import { AlertTriangleIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 
@@ -41,8 +41,6 @@ function getRiskReasonText(
       return t("riskReason.EXTERNAL_ENDPOINTS_CHANGED")
     case "SCAN_SCOPE_CHANGED":
       return t("riskReason.SCAN_SCOPE_CHANGED")
-    case "SERVER_RESTART_REQUIRED":
-      return t("riskReason.SERVER_RESTART_REQUIRED")
     case "SETTINGS_RESET":
       return t("riskReason.SETTINGS_RESET")
     case "PLUGIN_INSTALL_REMOTE":
@@ -142,17 +140,6 @@ export function SettingsConfirmDialog({
               </div>
             )}
 
-            {preview.restartRequiredFields.length > 0 && (
-              <div className="flex min-w-0 items-start gap-2.5 rounded-md border border-warning/40 bg-warning-soft p-3 text-body-sm text-warning">
-                <RefreshCwIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  {t("restartRequired", {
-                    fields: preview.restartRequiredFields.join(", "),
-                  })}
-                </span>
-              </div>
-            )}
-
             {preview.risk.reasons.length > 0 && (
               <div className="flex min-w-0 flex-col gap-2">
                 {preview.risk.reasons.map((reason) => {
@@ -244,11 +231,9 @@ export function SettingsConfirmDialog({
                             <td className="w-px whitespace-nowrap px-3 py-2">
                               <Badge
                                 variant={
-                                  item.effect === "restart-required"
-                                    ? "warning"
-                                    : item.effect === "hot-reload"
-                                      ? "success"
-                                      : "secondary"
+                                  item.effect === "hot-reload"
+                                    ? "success"
+                                    : "secondary"
                                 }
                               >
                                 {t(`effect.${item.effect}`)}

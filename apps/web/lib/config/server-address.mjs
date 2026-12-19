@@ -2,7 +2,7 @@ export const DEFAULT_FRONTEND_PORT = 24680
 export const DEFAULT_FRONTEND_HOST = "127.0.0.1"
 
 /** @template T @typedef {{ ok: true, value: T } | { ok: false, message: string }} Result */
-/** @typedef {"127.0.0.1" | "localhost" | "::1"} FrontendHost */
+/** @typedef {"127.0.0.1"} FrontendHost */
 
 /** @param {string | undefined} value @returns {Result<number>} */
 export function parseFrontendPort(value) {
@@ -20,15 +20,8 @@ export function parseFrontendPort(value) {
 
 /** @param {string | undefined} value @returns {Result<FrontendHost>} */
 export function parseFrontendHost(value) {
-  const host = value?.trim().toLowerCase()
-  if (!host) return { ok: true, value: DEFAULT_FRONTEND_HOST }
-  if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1") {
-    return {
-      ok: false,
-      message: `HOST must be 127.0.0.1, localhost or ::1 (got ${JSON.stringify(value)})`,
-    }
-  }
-  return { ok: true, value: host }
+  void value
+  return { ok: true, value: DEFAULT_FRONTEND_HOST }
 }
 
 /**
@@ -36,12 +29,8 @@ export function parseFrontendHost(value) {
  * @returns {{ ok: true, port: number, host: FrontendHost } | { ok: false, message: string }}
  */
 export function resolveServerAddress(sources) {
-  /** @param {"PORT" | "HOST"} key */
-  const firstNonEmpty = (key) =>
-    sources.find((source) => source[key]?.trim())?.[key]
-  const port = parseFrontendPort(firstNonEmpty("PORT"))
+  const firstNonEmptyPort = sources.find((source) => source.PORT?.trim())?.PORT
+  const port = parseFrontendPort(firstNonEmptyPort)
   if (!port.ok) return port
-  const host = parseFrontendHost(firstNonEmpty("HOST"))
-  if (!host.ok) return host
-  return { ok: true, port: port.value, host: host.value }
+  return { ok: true, port: port.value, host: DEFAULT_FRONTEND_HOST }
 }
