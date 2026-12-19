@@ -6,8 +6,12 @@ import {
 } from '@nestjs/common';
 import { constants as fsConstants } from 'node:fs';
 import { lstat, open, rename, rm, stat } from 'fs/promises';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import {
+  DEFAULT_RECOVERY_CONFIG,
+  type IRecoveryConfig,
+} from '@/config/recovery-config';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
+import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import type {
   IAuditLogEntry,
   IAuditLogQuery,
@@ -108,18 +112,33 @@ export class AuditLogService implements IAuditLogService, OnModuleDestroy {
   private pending: Promise<void> = Promise.resolve();
   private readonly maxBytes: number;
   private readonly maxArchives: number;
-  private readonly tailReadBytes: number;
+  private readonly explicitTailReadBytes?: number;
 
   constructor(
     private readonly appPaths: AppPathsService,
     @Optional()
     @Inject(AUDIT_LOG_OPTIONS)
     options?: IAuditLogOptions,
+    @Optional()
+    private readonly runtimeConfig?: RuntimeConfigService,
   ) {
     this.maxBytes = options?.maxBytes ?? AUDIT_LOG_MAX_BYTES;
     this.maxArchives = options?.maxArchives ?? AUDIT_LOG_MAX_ARCHIVES;
-    this.tailReadBytes =
-      options?.tailReadBytes ?? DEFAULT_RECOVERY_CONFIG.auditLogTailReadBytes;
+    this.explicitTailReadBytes = options?.tailReadBytes;
+  }
+
+  getLiveRecoveryLimits(): Pick<
+    IRecoveryConfig,
+    'auditLogDefaultLimit' | 'auditLogMaxLimit' | 'auditLogTailReadBytes'
+  > {
+    const live =
+      this.runtimeConfig?.getRecoveryConfig() ?? DEFAULT_RECOVERY_CONFIG;
+    return {
+      auditLogDefaultLimit: live.auditLogDefaultLimit,
+      auditLogMaxLimit: live.auditLogMaxLimit,
+      auditLogTailReadBytes:
+        this.explicitTailReadBytes ?? live.auditLogTailReadBytes,
+    };
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -184,14 +203,15 @@ export class AuditLogService implements IAuditLogService, OnModuleDestroy {
   async readRecent(query?: IAuditLogQuery): Promise<IAuditLogQueryResult> {
     await this.pending.catch(() => undefined);
 
+    const limits = this.getLiveRecoveryLimits();
     const rawLimit = query?.limit;
     const requested =
       typeof rawLimit === 'number' && Number.isFinite(rawLimit)
         ? rawLimit
-        : DEFAULT_RECOVERY_CONFIG.auditLogDefaultLimit;
+        : limits.auditLogDefaultLimit;
     const limit = Math.min(
       Math.max(1, Math.trunc(requested)),
-      DEFAULT_RECOVERY_CONFIG.auditLogMaxLimit,
+      limits.auditLogMaxLimit,
     );
     const phaseFilter = query?.phase;
     const opPrefix = (query?.operation ?? '')
@@ -220,7 +240,7 @@ export class AuditLogService implements IAuditLogService, OnModuleDestroy {
       if (fileStat.isSymbolicLink() || !fileStat.isFile()) continue;
       if (fileStat.size === 0) continue;
 
-      const offset = Math.max(0, fileStat.size - this.tailReadBytes);
+      const offset = Math.max(0, fileStat.size - limits.auditLogTailReadBytes);
       const readLength = fileStat.size - offset;
       const openFlags =
         fsConstants.O_RDONLY |

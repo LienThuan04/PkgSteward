@@ -371,7 +371,7 @@ export function useRegisterPageShortcuts(handlers: PageShortcutHandlers): void {
   const hasRefresh = Boolean(handlers.onRefresh)
 
   useEffect(() => {
-    if (!ctx) return
+    if (!ctx || (!hasFocusSearch && !hasRefresh)) return
     return ctx.registerPageHandlers({
       ...(hasFocusSearch ? { onFocusSearch: () => handlersRef.current.onFocusSearch?.() } : {}),
       ...(hasRefresh ? { onRefresh: () => handlersRef.current.onRefresh?.() } : {}),

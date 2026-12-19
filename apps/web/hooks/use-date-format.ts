@@ -37,6 +37,7 @@ export function useDateFormat(): {
         absoluteOptions: options?.absoluteOptions,
         fallback: options?.fallback,
         dateOnly: options?.dateOnly,
+        allowFuture: options?.allowFuture,
       }),
     [dateFormat, format, now],
   )

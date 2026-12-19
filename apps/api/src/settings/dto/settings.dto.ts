@@ -18,6 +18,7 @@ export const RESET_SCOPES: readonly SettingsResetScope[] = [
   'server',
   'plugins',
   'endpoints',
+  'recovery',
   'all',
 ];
 
@@ -75,6 +76,10 @@ export class PreviewSettingsDto {
   @IsObject()
   @IsOptional()
   endpoints?: Record<string, unknown>;
+
+  @IsObject()
+  @IsOptional()
+  recovery?: Record<string, unknown>;
 }
 
 export class ExecuteSettingsDto {

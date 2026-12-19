@@ -299,8 +299,8 @@ export interface IPluginTrashStoreOptions {
   trashDir: string;
   platform: PathPlatform;
   logger: Logger;
-  maxEntries?: number;
-  maxBytes?: number;
+  maxEntries?: number | (() => number);
+  maxBytes?: number | (() => number);
 }
 
 /**
@@ -311,16 +311,38 @@ export class PluginTrashStore {
   private readonly trashDir: string;
   private readonly platform: PathPlatform;
   private readonly logger: Logger;
-  private readonly maxEntries: number;
-  private readonly maxBytes: number;
+  private readonly maxEntriesResolver: () => number;
+  private readonly maxBytesResolver: () => number;
 
   constructor(options: IPluginTrashStoreOptions) {
     this.trashDir = options.trashDir;
     this.platform = options.platform;
     this.logger = options.logger;
     const defaults = resolveRecoveryConfig();
-    this.maxEntries = options.maxEntries ?? defaults.pluginTrashMaxEntries;
-    this.maxBytes = options.maxBytes ?? defaults.pluginTrashMaxBytes;
+    const rawEntries = options.maxEntries;
+    const rawBytes = options.maxBytes;
+    this.maxEntriesResolver =
+      typeof rawEntries === 'function'
+        ? rawEntries
+        : () => rawEntries ?? defaults.pluginTrashMaxEntries;
+    this.maxBytesResolver =
+      typeof rawBytes === 'function'
+        ? rawBytes
+        : () => rawBytes ?? defaults.pluginTrashMaxBytes;
+  }
+
+  private get maxEntries(): number {
+    const resolved = this.maxEntriesResolver();
+    return Number.isSafeInteger(resolved) && resolved >= 1
+      ? resolved
+      : resolveRecoveryConfig().pluginTrashMaxEntries;
+  }
+
+  private get maxBytes(): number {
+    const resolved = this.maxBytesResolver();
+    return Number.isSafeInteger(resolved) && resolved >= 1
+      ? resolved
+      : resolveRecoveryConfig().pluginTrashMaxBytes;
   }
 
   getMaxBytes(): number {

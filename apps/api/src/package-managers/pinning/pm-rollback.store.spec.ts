@@ -107,4 +107,25 @@ describe('PmRollbackStore', () => {
     writeFileSync(storePath, '{bad json', 'utf8');
     expect(await store.get('/test/any')).toBeNull();
   });
+
+  it('reads maxEntries dynamically from a resolver function', async () => {
+    let limit = 1;
+    const liveStore = new PmRollbackStore({
+      filePath: storePath,
+      platform,
+      logger: new Logger('PmRollbackStoreLiveTest'),
+      maxEntries: () => limit,
+      maxTotalBytes: 2_000,
+    });
+
+    await liveStore.save(makeRecord('/test/a', null, 'npm@11.1.0'));
+    await liveStore.save(makeRecord('/test/b', null, 'npm@11.2.0'));
+    expect(await liveStore.get('/test/a')).toBeNull();
+    expect(await liveStore.get('/test/b')).not.toBeNull();
+
+    limit = 2;
+    await liveStore.save(makeRecord('/test/c', null, 'npm@11.3.0'));
+    expect(await liveStore.get('/test/b')).not.toBeNull();
+    expect(await liveStore.get('/test/c')).not.toBeNull();
+  });
 });

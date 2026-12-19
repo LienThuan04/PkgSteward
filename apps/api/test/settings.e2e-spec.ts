@@ -914,4 +914,103 @@ describe('SettingsModule (e2e)', () => {
     expect(ops).toContain('settings.undo');
     expect(ops).toContain('settings.redo');
   });
+
+  it('manages recovery limits via preview->execute hot-reload, rejects preferences & cross-field errors, and resets cleanly', async () => {
+    // Reject recovery inside non-privileged preferences PATCH
+    await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({ recovery: { settingsHistoryMaxEntries: 10 } })
+      .expect(400);
+
+    // Reject cross-field invalid auditLogDefaultLimit > auditLogMaxLimit
+    await request(app.getHttpServer())
+      .post('/api/v1/settings/preview')
+      .send({
+        recovery: {
+          auditLogDefaultLimit: 120,
+          auditLogMaxLimit: 60,
+        },
+      })
+      .expect(400);
+
+    // Preview valid recovery update (hot-reload)
+    const previewRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/preview')
+      .send({
+        recovery: {
+          settingsHistoryMaxEntries: 35,
+          auditLogDefaultLimit: 15,
+          auditLogMaxLimit: 40,
+          explorerLaunchTimeoutMs: 9000,
+        },
+      })
+      .expect(200);
+    const previewBody =
+      previewRes.body as IApiResponse<ISettingsPreviewResponse>;
+    expect(previewBody.data!.hotReloadFields).toEqual(
+      expect.arrayContaining([
+        'recovery.settingsHistoryMaxEntries',
+        'recovery.auditLogDefaultLimit',
+        'recovery.auditLogMaxLimit',
+        'recovery.explorerLaunchTimeoutMs',
+      ]),
+    );
+
+    const execRes = await request(app.getHttpServer())
+      .patch('/api/v1/settings')
+      .send({
+        previewId: previewBody.data!.previewId,
+        confirm: true,
+      })
+      .expect(200);
+    const execBody = execRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(execBody.data?.document.recovery.settingsHistoryMaxEntries).toBe(35);
+    expect(execBody.data?.document.recovery.auditLogMaxLimit).toBe(40);
+    expect(execBody.data?.sources.recovery.auditLogMaxLimit).toBe('settings');
+
+    // Audit log enforces the live auditLogMaxLimit (40)
+    await request(app.getHttpServer())
+      .get('/api/v1/audit-log?limit=41')
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/v1/audit-log?limit=40')
+      .expect(200);
+
+    // Undo reverts live recovery limits
+    const undoRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/undo')
+      .send({ expectedCurrentHash: execBody.data!.history.currentHash })
+      .expect(200);
+    const undoBody = undoRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(undoBody.data?.document.recovery.auditLogMaxLimit).toBe(200);
+
+    // Redo then reset scope "recovery"
+    const redoRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/redo')
+      .send({ expectedCurrentHash: undoBody.data!.history.currentHash })
+      .expect(200);
+    const redoBody = redoRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(redoBody.data?.document.recovery.auditLogMaxLimit).toBe(40);
+
+    const resetPreviewRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/reset/preview')
+      .send({ scope: 'recovery' })
+      .expect(200);
+    const resetPreviewBody =
+      resetPreviewRes.body as IApiResponse<ISettingsPreviewResponse>;
+    expect(resetPreviewBody.data?.risk.level).toBe('medium');
+
+    const resetExecRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/reset')
+      .send({
+        previewId: resetPreviewBody.data!.previewId,
+        confirm: true,
+      })
+      .expect(200);
+    const resetExecBody = resetExecRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(resetExecBody.data?.document.recovery.auditLogMaxLimit).toBe(200);
+    expect(resetExecBody.data?.sources.recovery.auditLogMaxLimit).toBe(
+      'default',
+    );
+  });
 });

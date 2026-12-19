@@ -464,5 +464,25 @@ describe('loadAppConfig', () => {
         server: { port: 24690 },
       });
     });
+
+    it('lets structured recovery settings override env in loadAppConfig and preserves env baseline', () => {
+      writeSettings({
+        schemaVersion: 1,
+        recovery: {
+          settingsHistoryMaxEntries: 42,
+          explorerLaunchTimeoutMs: 9000,
+        },
+      });
+      const loaded = loadAppConfig({
+        env: {
+          PKGSTEWARD_DATA_DIR: dataDir,
+          PKGSTEWARD_SETTINGS_HISTORY_MAX: '12',
+          PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT: '30',
+        },
+      }) as unknown as Record<string, unknown>;
+      expect(loaded.PKGSTEWARD_SETTINGS_HISTORY_MAX).toBe('42');
+      expect(loaded.PKGSTEWARD_EXPLORER_TIMEOUT_MS).toBe('9000');
+      expect(loaded.PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT).toBe('30');
+    });
   });
 });

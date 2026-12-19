@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { shouldAutoLoadGlobalInventory } from "./global-initial-load.ts"
+import {
+  resolveGlobalRefreshAction,
+  shouldAutoLoadGlobalInventory,
+} from "./global-initial-load.ts"
 
 const sampleSnapshot = {
   revision: "rev-1",
@@ -165,4 +168,50 @@ test("shouldAutoLoadGlobalInventory triggers once on a clean empty initial load 
     }),
     true,
   )
+})
+
+test("resolveGlobalRefreshAction aligns button and Alt+R shortcut across inventory, recover, and blocked states", () => {
+  assert.equal(
+    resolveGlobalRefreshAction({
+      blocked: false,
+      refreshing: false,
+      cancelPending: false,
+      phase: "idle",
+      startUnknown: false,
+      errorCode: null,
+    }),
+    "inventory",
+  )
+
+  for (const patch of [
+    { startUnknown: true, errorCode: null },
+    { startUnknown: false, errorCode: "RUNNING" },
+    { startUnknown: false, errorCode: "READERS_RUNNING" },
+  ]) {
+    assert.equal(
+      resolveGlobalRefreshAction({
+        blocked: true,
+        refreshing: false,
+        cancelPending: false,
+        phase: "idle",
+        ...patch,
+      }),
+      "recover",
+    )
+  }
+
+  for (const blockedPatch of [
+    { refreshing: true, cancelPending: false, phase: "idle", startUnknown: true, errorCode: "RUNNING" },
+    { refreshing: false, cancelPending: true, phase: "idle", startUnknown: true, errorCode: "RUNNING" },
+    { refreshing: false, cancelPending: false, phase: "starting", startUnknown: true, errorCode: "RUNNING" },
+    { refreshing: false, cancelPending: false, phase: "tracking", startUnknown: false, errorCode: null },
+  ]) {
+    assert.equal(
+      resolveGlobalRefreshAction({
+        blocked: true,
+        ...blockedPatch,
+      }),
+      "blocked",
+    )
+  }
 })

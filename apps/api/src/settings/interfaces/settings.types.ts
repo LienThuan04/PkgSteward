@@ -34,6 +34,7 @@ export type SettingsResetScope =
   | 'server'
   | 'plugins'
   | 'endpoints'
+  | 'recovery'
   | 'all';
 
 export interface ISettingDiffItem {
@@ -70,6 +71,7 @@ export interface ISettingsSnapshot {
     runtime: Record<keyof ISettingsDocument['runtime'], SettingValueSource>;
     server: Record<keyof ISettingsDocument['server'], SettingValueSource>;
     endpoints: Record<keyof ISettingsDocument['endpoints'], SettingValueSource>;
+    recovery: Record<keyof ISettingsDocument['recovery'], SettingValueSource>;
   };
   restartRequiredFields: (keyof ISettingsDocument['server'])[];
   availableDrives: string[];

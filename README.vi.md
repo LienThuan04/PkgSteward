@@ -36,9 +36,18 @@ từng dự án) một cách an toàn.
 
 ## Cài đặt ứng dụng
 
-Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ và tùy chọn hiển thị. Các thiết lập vận hành được hỗ trợ áp dụng ngay; thiết lập máy chủ cần khởi động lại sẽ được đánh dấu. Bật chế độ **Nâng cao** để chỉnh thiết lập máy chủ, ghi đè URL endpoint/registry bên thứ ba, hoặc xuất, nhập và đặt lại cài đặt trong mục sao lưu. Thay đổi thiết lập vận hành, máy chủ và endpoint đều cần xem trước và xác nhận.
+Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ, **Shortcuts** (phím tắt tùy chỉnh) và tùy chọn hiển thị. Nhấn `Ctrl+K` trong Cài đặt để dùng **Tìm kiếm cài đặt** song ngữ Việt/Anh. Các thiết lập vận hành, nguồn ngoài và giới hạn khôi phục được hỗ trợ áp dụng ngay (hot-reload); thiết lập máy chủ cần khởi động lại sẽ được đánh dấu. Bật chế độ **Nâng cao** để chỉnh thiết lập máy chủ, ghi đè URL endpoint/registry bên thứ ba, **Giới hạn khôi phục & Nhật ký** (độ sâu lịch sử Hoàn tác/Làm lại, thùng rác plugin, bộ nhớ đệm rollback pin PM, giới hạn nhật ký kiểm toán, thời gian chờ mở File Explorer), hoặc xuất, nhập, đặt lại và xem **Lịch sử thao tác & Khôi phục** trong mục Sao lưu. Thay đổi thiết lập vận hành, máy chủ, endpoint và giới hạn khôi phục đều đi qua bước xem trước, xác nhận và ghi nhật ký kiểm toán.
 
 Xem [hướng dẫn Cài đặt](apps/web/README.md#settings) để biết thêm về giao diện và plugin (tiếng Anh), hoặc [`apps/plugins/README.md`](apps/plugins/README.md) cho Plugin Harness độc lập (`pnpm plugins:setup`, `pnpm plugin`).
+
+## Ma trận hỗ trợ Package Manager
+
+| Trình quản lý | Quét & Phân tích dự án | Gói global | Chạy lệnh dự án | Ghim `packageManager` |
+|---|---|---|---|---|
+| **npm 10–12** (ổn định) | Hỗ trợ (`package-lock.json` v2/v3; quy tắc shrinkwrap áp dụng với npm 12) | Hỗ trợ (cài, đổi phiên bản, gỡ, kiểm tra cập nhật, đổi/khôi phục/sửa npm) | Hỗ trợ (console CMD / PowerShell) | Hỗ trợ |
+| **pnpm 10–12** (ổn định) | Hỗ trợ (`pnpm-lock.yaml` v9, gồm lockfile hai tài liệu của pnpm 12) | Hỗ trợ (cần `pnpm setup` & `PNPM_HOME`) | Hỗ trợ (console CMD / PowerShell) | Hỗ trợ |
+| **Yarn Classic 1.x** | Hỗ trợ (`yarn.lock` Classic) | Hỗ trợ (cần thư mục bin global trong `PATH` hoặc `prefix` rõ ràng) | Không hỗ trợ (chỉ phân tích đọc) | Chỉ đọc (không ghi) |
+| **Yarn Berry (2+)** | Chỉ đọc manifest (không kiểm tra lỗ hổng) | Không hỗ trợ (upstream đã bỏ `yarn global`) | Không hỗ trợ | Chỉ đọc |
 
 ## Kiểm tra môi trường Node.js
 
@@ -136,7 +145,7 @@ Sao chép `apps/api/.env.example` thành `apps/api/.env` rồi điền `SCAN_ROO
 | `PKGSTEWARD_DATA_DIR` | (trống) | Thư mục dữ liệu runtime (log, cache, `settings.json`): đường dẫn tuyệt đối (hoặc tương đối trong dev checkout/portable) nếu đặt rõ; nếu để trống thì dùng `PkgStewardLog` khi chạy từ checkout `.git` hoặc chế độ portable (`PORTABLE_EXECUTABLE_DIR` / `portable.flag`), ngược lại dùng thư mục dữ liệu người dùng của OS (`%LOCALAPPDATA%\PkgSteward` trên Windows, `~/Library/Application Support/PkgSteward` trên macOS, `$XDG_DATA_HOME/PkgSteward` hoặc `~/.local/share/PkgSteward` trên Linux). Báo lỗi rõ ràng nếu thư mục không ghi được |
 | `NPM_COMMAND_TIMEOUT_MS` | (trống) | Không giới hạn thời gian; đặt số mili giây (tối thiểu `1000`) để dừng lệnh npm hoặc pnpm sau khoảng đó |
 
-Giá trị trong settings.json ở thư mục dữ liệu ghi đè biến môi trường.
+Giá trị trong `settings.json` ở thư mục dữ liệu ghi đè biến môi trường. Các giới hạn khôi phục, thùng rác plugin, hoàn tác pin PM, nhật ký kiểm toán và thời gian chờ mở File Explorer cũng áp dụng thứ tự ưu tiên `settings.json → .env → src/config/recovery-defaults.config.json`; xem [`apps/api/.env.example`](apps/api/.env.example) để biết cả 9 biến môi trường `PKGSTEWARD_*` tùy chọn.
 
 Biến của frontend đặt trong `apps/web/.env.local` hoặc `apps/web/.env` (sao chép từ `.env.example` của frontend):
 

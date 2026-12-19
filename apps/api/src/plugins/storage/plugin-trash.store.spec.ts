@@ -256,4 +256,69 @@ describe('PluginTrashStore', () => {
       resolveSafeWallpaperAssetsDir(pluginsDir, platform, false),
     ).rejects.toThrow();
   });
+
+  it('reads maxEntries and maxBytes dynamically from resolver functions', async () => {
+    let maxEntries = 1;
+    let maxBytes = 256;
+    const liveStore = new PluginTrashStore({
+      trashDir: trashRoot,
+      platform,
+      logger: new Logger('PluginTrashStoreLiveTest'),
+      maxEntries: () => maxEntries,
+      maxBytes: () => maxBytes,
+    });
+
+    expect(liveStore.getMaxBytes()).toBe(256);
+    const p1 = makePluginFolder('live-1', '1234');
+    const p2 = makePluginFolder('live-2', '5678');
+    await liveStore.archiveDirectory({
+      sourceDir: p1,
+      pluginsDir,
+      folderName: 'live-1',
+      pluginId: 'live-1',
+      pluginName: 'Live 1',
+      version: '1.0.0',
+      preinstalled: false,
+      reason: 'uninstall',
+      postDirHash: null,
+      previousEntry: null,
+      previousRemovedPreinstalled: [],
+    });
+    await liveStore.archiveDirectory({
+      sourceDir: p2,
+      pluginsDir,
+      folderName: 'live-2',
+      pluginId: 'live-2',
+      pluginName: 'Live 2',
+      version: '1.0.0',
+      preinstalled: false,
+      reason: 'uninstall',
+      postDirHash: null,
+      previousEntry: null,
+      previousRemovedPreinstalled: [],
+    });
+    expect((await liveStore.list()).map((x) => x.pluginId)).toEqual(['live-2']);
+
+    maxEntries = 2;
+    maxBytes = 512;
+    expect(liveStore.getMaxBytes()).toBe(512);
+    const p3 = makePluginFolder('live-3', 'abcd');
+    await liveStore.archiveDirectory({
+      sourceDir: p3,
+      pluginsDir,
+      folderName: 'live-3',
+      pluginId: 'live-3',
+      pluginName: 'Live 3',
+      version: '1.0.0',
+      preinstalled: false,
+      reason: 'uninstall',
+      postDirHash: null,
+      previousEntry: null,
+      previousRemovedPreinstalled: [],
+    });
+    expect((await liveStore.list()).map((x) => x.pluginId)).toEqual([
+      'live-3',
+      'live-2',
+    ]);
+  });
 });

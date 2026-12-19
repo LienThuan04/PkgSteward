@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+  formatBytesHint,
   formatDurationHintMs,
   inferScanRootMode,
   MAX_BACKUP_JSON_BYTES,
@@ -10,6 +11,7 @@ import {
   normalizeDrivePath,
   parseEndpointHostList,
   parseImportSettingsJson,
+  RECOVERY_LIMIT_BOUNDS,
   resolvePluginFieldUnit,
   resolveWallpaperImagePreviewUrl,
   validateBackupFileSize,
@@ -22,6 +24,7 @@ import {
   validatePluginLocalDirInput,
   validatePluginDirectoryInput,
   validatePluginInstallUrlInput,
+  validateRecoveryDraftFields,
   validateScanRootInput,
   validateServerDraft,
   validateServerDraftFields,
@@ -464,6 +467,54 @@ test("endpoint validators enforce clean https origins and bounded lowercase host
       npmWebHosts: "ENDPOINT_HOSTS_REQUIRED",
       githubOrigin: "ENDPOINT_ORIGIN_HTTPS",
       advisoryAllowedHosts: "ENDPOINT_HOSTS_INVALID",
+    }
+  )
+})
+
+test("formatBytesHint and validateRecoveryDraftFields enforce bounds and audit default <= max", () => {
+  assert.equal(formatBytesHint("157286400", "vi"), "≈ 150 MiB")
+  assert.equal(formatBytesHint("524288", "en"), "≈ 512 KiB")
+  assert.equal(formatBytesHint("1073741824", "en"), "≈ 1 GiB")
+  assert.equal(formatBytesHint("512", "vi"), "≈ 512 byte")
+  assert.equal(formatBytesHint("bad", "en"), null)
+
+  assert.equal(RECOVERY_LIMIT_BOUNDS.explorerLaunchTimeoutMs.max, 60_000)
+
+  const okDraft = {
+    settingsHistoryMaxEntries: "20",
+    pluginTrashMaxEntries: "5",
+    pluginTrashMaxBytes: "157286400",
+    pmRollbackMaxEntries: "20",
+    pmRollbackMaxTotalBytes: "5242880",
+    auditLogDefaultLimit: "50",
+    auditLogMaxLimit: "200",
+    auditLogTailReadBytes: "524288",
+    explorerLaunchTimeoutMs: "5000",
+  }
+  assert.deepEqual(validateRecoveryDraftFields(okDraft), {})
+
+  assert.deepEqual(
+    validateRecoveryDraftFields({
+      ...okDraft,
+      auditLogDefaultLimit: "120",
+      auditLogMaxLimit: "100",
+    }),
+    { auditLogDefaultLimit: "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX" }
+  )
+
+  assert.deepEqual(
+    validateRecoveryDraftFields({
+      ...okDraft,
+      settingsHistoryMaxEntries: "0",
+      pluginTrashMaxBytes: "100",
+      auditLogTailReadBytes: "12.5",
+      explorerLaunchTimeoutMs: "99999",
+    }),
+    {
+      settingsHistoryMaxEntries: "RECOVERY_INT_RANGE",
+      pluginTrashMaxBytes: "RECOVERY_INT_RANGE",
+      auditLogTailReadBytes: "RECOVERY_INT_RANGE",
+      explorerLaunchTimeoutMs: "RECOVERY_INT_RANGE",
     }
   )
 })

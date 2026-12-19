@@ -29,3 +29,29 @@ export function shouldAutoLoadGlobalInventory(
     !input.attempted
   )
 }
+
+export type GlobalRefreshAction = "inventory" | "recover" | "blocked"
+
+export interface GlobalRefreshActionInput {
+  blocked: boolean
+  refreshing: boolean
+  cancelPending: boolean
+  phase: string
+  startUnknown: boolean
+  errorCode?: string | null
+}
+
+/** Shared refresh policy for /global-packages Refresh button and Alt+R shortcut. */
+export function resolveGlobalRefreshAction(
+  input: GlobalRefreshActionInput,
+): GlobalRefreshAction {
+  if (!input.blocked) return "inventory"
+  const canRecoverStatus =
+    !input.refreshing &&
+    !input.cancelPending &&
+    input.phase !== "starting" &&
+    (input.startUnknown ||
+      input.errorCode === "RUNNING" ||
+      input.errorCode === "READERS_RUNNING")
+  return canRecoverStatus ? "recover" : "blocked"
+}

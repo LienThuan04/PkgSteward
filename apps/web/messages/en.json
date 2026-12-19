@@ -172,7 +172,8 @@
       "auditFixNotice": "Runs safe non-force audit fix without --force. Major-version upgrades with breaking changes may still require manual review.",
       "ciNotice": "Requires a matching lockfile next to package.json (npm ci / pnpm install --frozen-lockfile).",
       "handoffToast": "Prepared \"{action}\" in the command runner.",
-      "quickScripts": "Quick scripts:"
+      "quickScripts": "Quick scripts:",
+      "yarnScopeNotice": "The command runner executes commands for npm 10–12 and pnpm 10–12 projects only. Yarn Classic 1.x projects are supported in Project Analysis and Global Packages."
     },
     "trust": {
       "summary": "Trust and safety notes — read before running",
@@ -240,7 +241,7 @@
       "PROJECT_NOT_SCANNED": "This project is not in the current scan.",
       "INPUT_CHANGED": "Project inputs changed. Refresh context before running again.",
       "WORKSPACE_LEAF": "Run package operations at the workspace root. Only scripts are supported in a workspace leaf.",
-      "UNSUPPORTED_MANAGER": "This package manager is unsupported. Only stable npm 10, npm 11, stable npm 12, stable pnpm 10, pnpm 11 and stable pnpm 12 are supported; Yarn is unavailable.",
+      "UNSUPPORTED_MANAGER": "This package manager is unsupported in the command runner. Only stable npm 10–12 and stable pnpm 10–12 are supported; Yarn Classic 1.x is supported in Project Analysis and Global Packages.",
       "LOCKFILE_MISMATCH": "The lockfile does not match the package manager.",
       "NO_LOCKFILE": "No lockfile is present, so a frozen clean install cannot run.",
       "TOOL_NOT_FOUND": "The installed tool was not found. Set it up outside this app.",
@@ -377,7 +378,8 @@
     "listLabel": "Scanned projects",
     "empty": {
       "title": "No scan results yet",
-      "description": "Scan for Node.js projects in your configured root folders. Results will appear here."
+      "description": "Scan for Node.js projects in your configured root folders. Results will appear here.",
+      "configureRootsCta": "Configure scan roots"
     },
     "noProjects": {
       "title": "No projects found",
@@ -1661,7 +1663,7 @@
   },
   "packageManagers": {
     "title": "Project package manager version",
-    "scope": "Changes only the packageManager declaration in this project's package.json. The npm/pnpm installed on this machine (global) does not change.",
+    "scope": "Changes only the packageManager declaration in this project's package.json for npm 10–12 and pnpm 10–12 (global installs do not change). Yarn Classic 1.x projects are supported in Project Analysis and Global Packages.",
     "method": "PkgSteward writes one field in package.json: no tool download, no install, no Corepack. Terminals follow the pin only if you use Corepack or pnpm's own version management.",
     "registry": "Versions come from the public npm registry (registry.npmjs.org).",
     "refresh": "Refresh",
@@ -1794,7 +1796,7 @@
       "PROJECT_NOT_SCANNED": "The project is not in the latest scan; scan again.",
       "INPUT_CHANGED": "Project files changed while reading; refresh.",
       "WORKSPACE_LEAF": "This is a workspace member; change the pin in the workspace root.",
-      "UNSUPPORTED_MANAGER": "This package manager is not supported yet.",
+      "UNSUPPORTED_MANAGER": "Pinning packageManager is supported for npm 10–12 and pnpm 10–12 only. Yarn Classic 1.x projects are supported in Project Analysis and Global Packages.",
       "LOCKFILE_MISMATCH": "The project's lockfile does not match the selected package manager.",
       "TOOL_NOT_FOUND": "The installed tool was not found.",
       "TOOL_LAYOUT_UNSUPPORTED": "The tool installation layout is not recognized.",
@@ -2024,7 +2026,9 @@
       "ENDPOINT_ORIGIN_HTTPS": "Endpoint must be a clean https:// origin without credentials, paths, queries, or hashes.",
       "ENDPOINT_HOSTS_REQUIRED": "Enter at least one valid hostname.",
       "ENDPOINT_HOSTS_INVALID": "Each host must be a plain hostname (letters, digits, dots, dashes) without schemes or paths.",
-      "ENDPOINT_HOSTS_MAX": "You can configure at most 20 hosts per list."
+      "ENDPOINT_HOSTS_MAX": "You can configure at most 20 hosts per list.",
+      "RECOVERY_INT_RANGE": "Enter a whole number between {min} and {max}.",
+      "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX": "Default audit log limit cannot exceed the maximum audit log limit."
     },
     "confirmDialog": {
       "updateTitle": "Review & confirm settings update",
@@ -2509,9 +2513,65 @@
         "server": "Server",
         "plugins": "Plugins",
         "endpoints": "External Endpoints",
+        "recovery": "Recovery Limits",
         "all": "Entire settings.json"
       },
-      "previewResetCta": "Preview reset"
+      "previewResetCta": "Preview reset",
+      "recoveryLimits": {
+        "title": "Recovery & Audit Limits",
+        "description": "Tune settings history retention, plugin trash capacity, package manager rollback cache, audit log read limits, and File Explorer launch timeout. Precedence: settings.json → .env → default.",
+        "hotReloadBadge": "Applies immediately (hot-reload)",
+        "rangeHint": "Allowed range: {min} – {max}",
+        "resetDraftCta": "Discard draft",
+        "previewCta": "Preview & apply",
+        "fields": {
+          "settingsHistoryMaxEntries": {
+            "label": "Undo / Redo history depth",
+            "unit": "entries",
+            "description": "Maximum settings snapshots retained for Ctrl+Z / Ctrl+Y."
+          },
+          "explorerLaunchTimeoutMs": {
+            "label": "File Explorer launch timeout",
+            "unit": "ms",
+            "description": "Maximum wait time for explorer.exe when opening a folder or Recycle Bin."
+          },
+          "pluginTrashMaxEntries": {
+            "label": "Plugin trash max entries",
+            "unit": "entries",
+            "description": "Maximum removed plugin or wallpaper media archives retained for rollback."
+          },
+          "pluginTrashMaxBytes": {
+            "label": "Plugin trash max size",
+            "unit": "B",
+            "description": "Maximum total bytes kept in the local plugin trash folder."
+          },
+          "pmRollbackMaxEntries": {
+            "label": "PM pin rollback max entries",
+            "unit": "entries",
+            "description": "Maximum pre-pin package.json snapshots retained for rollback."
+          },
+          "pmRollbackMaxTotalBytes": {
+            "label": "PM pin rollback max size",
+            "unit": "B",
+            "description": "Maximum total bytes allocated for the PM pin rollback cache."
+          },
+          "auditLogDefaultLimit": {
+            "label": "Audit log default entries",
+            "unit": "rows",
+            "description": "Default number of recent activity records loaded (must not exceed max)."
+          },
+          "auditLogMaxLimit": {
+            "label": "Audit log max entries per read",
+            "unit": "rows",
+            "description": "Upper limit enforced by the audit-log API for any single query."
+          },
+          "auditLogTailReadBytes": {
+            "label": "Audit log tail read window",
+            "unit": "B",
+            "description": "Maximum bytes read from the tail of each audit-log file per query."
+          }
+        }
+      }
     },
     "activityHistory": {
       "title": "Recent Activity & Recovery",
@@ -2522,21 +2582,44 @@
       "loadFailed": "Could not load recent activity history.",
       "empty": "No audited operations have been recorded yet.",
       "nonUndoableNotice": "Package runner commands (npm-runner) and global package operations cannot be undone automatically. Review the log below and use your package manager directly if manual reversal is needed.",
+      "nonUndoableBadge": "Non-undoable",
+      "filterLabel": "Filter activity history",
+      "noFilterMatches": "No activity records match the current filter.",
+      "showAllCta": "Show all",
+      "filters": {
+        "all": "All",
+        "settings": "Settings",
+        "fileOps": "Files & cleanup",
+        "packages": "Packages & runs",
+        "plugins": "Plugins",
+        "failed": "Failed"
+      },
       "moreTargets": "(+{count} more)",
       "reinstallProjectLink": "Open project to reinstall",
       "truncatedHint": "Showing a bounded recent slice of the audit log.",
       "operations": {
+        "settings_preferences": "Appearance / behavior preferences",
         "settings_undo": "Settings undo",
         "settings_redo": "Settings redo",
         "settings_update": "Settings update",
         "settings_import": "Settings import",
         "settings_reset": "Settings reset",
         "file-ops_delete": "File cleanup / delete",
+        "npm-runner_run": "Package manager command run",
+        "npm-runner_recovery-clear": "Clear runner recovery hold",
+        "global-packages_install": "Global package install",
+        "global-packages_change": "Global package version change",
+        "global-packages_remove": "Global package remove",
+        "global-packages_repair": "Global package repair",
+        "global-packages_cancel": "Global package cancel",
         "package-managers_project-pin": "packageManager pin change",
         "package-managers_project-pin-rollback": "packageManager pin rollback",
+        "package-managers_cancel": "packageManager pin cancel",
         "plugins_install": "Plugin install",
         "plugins_uninstall": "Plugin uninstall",
-        "plugins_rollback": "Plugin rollback"
+        "plugins_rollback": "Plugin rollback",
+        "plugins_restore-defaults": "Restore default plugins",
+        "plugins_wallpaper-media": "Wallpaper media update"
       }
     },
     "endpoints": {

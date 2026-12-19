@@ -554,5 +554,46 @@ describe('AuditLogService', () => {
       );
       expect(res.entries[0].result).toBe('okend');
     });
+
+    it('reads live recovery limits from RuntimeConfigService without restart', async () => {
+      await mkdir(logsDir, { recursive: true });
+      const lines = [1, 2, 3].map((i) =>
+        JSON.stringify({
+          time: `2026-12-18T10:00:0${i}.000Z`,
+          ...record(`live-${i}`),
+        }),
+      );
+      await writeFile(
+        appPaths.auditLogFilePath,
+        `${lines.join('\n')}\n`,
+        'utf8',
+      );
+
+      let recovery = {
+        auditLogDefaultLimit: 1,
+        auditLogMaxLimit: 2,
+        auditLogTailReadBytes: 65_536,
+      };
+      const liveService = new AuditLogService(
+        appPaths as unknown as AppPathsService,
+        undefined,
+        {
+          getRecoveryConfig: () => recovery,
+        } as unknown as import('@/core/runtime-config/runtime-config.service').RuntimeConfigService,
+      );
+
+      const first = await liveService.readRecent();
+      expect(first.entries).toHaveLength(1);
+      expect(first.hasMore).toBe(true);
+
+      recovery = {
+        auditLogDefaultLimit: 3,
+        auditLogMaxLimit: 5,
+        auditLogTailReadBytes: 65_536,
+      };
+      const second = await liveService.readRecent();
+      expect(second.entries).toHaveLength(3);
+      expect(second.hasMore).toBe(false);
+    });
   });
 });

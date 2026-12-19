@@ -7,6 +7,12 @@ import {
   EXTERNAL_ENDPOINTS,
   resolveExternalEndpoints,
 } from '@/config/external-endpoints';
+import {
+  buildRecoveryConfig,
+  RECOVERY_CONFIG_ENV_KEYS,
+  resolveRecoveryConfig,
+} from '@/config/recovery-config';
+import type { IRecoveryConfig } from '@/config/recovery-config';
 import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
 import type {
   IEndpointsSettings,
@@ -36,6 +42,8 @@ const normalizeScanRootPaths = (raw: string | undefined): string => {
 export class RuntimeConfigService {
   private runtime: IRuntimeSettings;
   private endpoints: IExternalEndpoints;
+  private recovery: IRecoveryConfig;
+  private recoveryUpdatedAtRuntime = false;
   private readonly startupServer: Readonly<IServerSettings>;
   private readonly startupEnvOnly:
     Readonly<Record<string, string | undefined>> | undefined;
@@ -94,6 +102,16 @@ export class RuntimeConfigService {
         'ADVISORY_ALLOWED_HOSTS',
       ),
     });
+    const recoveryEnv: Record<string, string | undefined> = {};
+    for (const envKey of Object.values(RECOVERY_CONFIG_ENV_KEYS)) {
+      const value = configService.get<unknown>(envKey);
+      if (typeof value === 'string') {
+        recoveryEnv[envKey] = value;
+      } else if (typeof value === 'number' && Number.isFinite(value)) {
+        recoveryEnv[envKey] = String(value);
+      }
+    }
+    this.recovery = resolveRecoveryConfig(recoveryEnv);
     const rawHarness = configService.get<string>(PLUGINS_HARNESS_ENV_KEY);
     this.startupPluginsHarnessDir =
       typeof rawHarness === 'string' && rawHarness.trim() !== ''
@@ -167,5 +185,18 @@ export class RuntimeConfigService {
       next,
       this.endpoints.defaultCorsOrigin,
     );
+  }
+
+  getRecoveryConfig(): IRecoveryConfig {
+    return { ...this.recovery };
+  }
+
+  hasAppliedRecoveryUpdate(): boolean {
+    return this.recoveryUpdatedAtRuntime;
+  }
+
+  applyRecoveryUpdate(next: IRecoveryConfig): void {
+    this.recovery = buildRecoveryConfig(next);
+    this.recoveryUpdatedAtRuntime = true;
   }
 }

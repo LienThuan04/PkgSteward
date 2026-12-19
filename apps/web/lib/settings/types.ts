@@ -53,6 +53,18 @@ export interface ExternalEndpointsSettings {
   advisoryAllowedHosts: string[]
 }
 
+export interface RecoverySettings {
+  settingsHistoryMaxEntries: number
+  pluginTrashMaxEntries: number
+  pluginTrashMaxBytes: number
+  pmRollbackMaxEntries: number
+  pmRollbackMaxTotalBytes: number
+  auditLogDefaultLimit: number
+  auditLogMaxLimit: number
+  auditLogTailReadBytes: number
+  explorerLaunchTimeoutMs: number
+}
+
 export interface AppearanceSettings {
   themeMode: SettingsThemeMode
   themePreset: SettingsThemePreset
@@ -120,6 +132,7 @@ export interface SettingsDocument {
   runtime: RuntimeSettings
   server: ServerSettings
   endpoints: ExternalEndpointsSettings
+  recovery: RecoverySettings
   appearance: AppearanceSettings
   behavior: BehaviorSettings
   shortcuts: ShortcutsSettings
@@ -365,6 +378,7 @@ export interface SettingsSnapshot {
     runtime: Record<keyof RuntimeSettings, SettingValueSource>
     server: Record<keyof ServerSettings, SettingValueSource>
     endpoints: Record<keyof ExternalEndpointsSettings, SettingValueSource>
+    recovery: Record<keyof RecoverySettings, SettingValueSource>
   }
   restartRequiredFields: (keyof ServerSettings)[]
   availableDrives: string[]
@@ -450,6 +464,7 @@ export type SettingsResetScope =
   | "server"
   | "plugins"
   | "endpoints"
+  | "recovery"
   | "all"
 
 export interface PreferencesPatch {
@@ -470,6 +485,7 @@ export interface PrivilegedSettingsPatch {
   runtime?: Partial<RuntimeSettings>
   server?: Partial<ServerSettings>
   endpoints?: Partial<ExternalEndpointsSettings>
+  recovery?: Partial<RecoverySettings>
   appearance?: Partial<AppearanceSettings>
   behavior?: Partial<BehaviorSettings>
   shortcuts?: {

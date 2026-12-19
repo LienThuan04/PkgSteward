@@ -159,6 +159,10 @@ export function useSettingsSearchSections(): ResolvedSettingsSection[] {
         title: t("backup.resetTitle"),
         description: t("backup.resetDescription"),
       },
+      "backup.recoveryLimits": {
+        title: t("backup.recoveryLimits.title"),
+        description: t("backup.recoveryLimits.description"),
+      },
       "backup.activityHistory": {
         title: t("activityHistory.title"),
         description: t("activityHistory.description"),

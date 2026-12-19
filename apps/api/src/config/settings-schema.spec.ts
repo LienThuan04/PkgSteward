@@ -610,4 +610,86 @@ describe('settings.schema', () => {
       ).toThrow(/reserved shortcut binding/);
     }
   });
+
+  it('parses, projects, migrates, and strictly validates recovery section', () => {
+    const parsed = parseStructuredSettingsOverrides({
+      schemaVersion: 1,
+      recovery: {
+        settingsHistoryMaxEntries: 40,
+        pluginTrashMaxEntries: 10,
+        pluginTrashMaxBytes: 2_097_152,
+        pmRollbackMaxEntries: 30,
+        pmRollbackMaxTotalBytes: 8_388_608,
+        auditLogDefaultLimit: 75,
+        auditLogMaxLimit: 300,
+        auditLogTailReadBytes: 1_048_576,
+        explorerLaunchTimeoutMs: 12_000,
+      },
+    });
+    expect(parsed.recovery).toEqual({
+      settingsHistoryMaxEntries: 40,
+      pluginTrashMaxEntries: 10,
+      pluginTrashMaxBytes: 2_097_152,
+      pmRollbackMaxEntries: 30,
+      pmRollbackMaxTotalBytes: 8_388_608,
+      auditLogDefaultLimit: 75,
+      auditLogMaxLimit: 300,
+      auditLogTailReadBytes: 1_048_576,
+      explorerLaunchTimeoutMs: 12_000,
+    });
+    expect(projectStructuredSettingsToEnvMap(parsed)).toEqual({
+      PKGSTEWARD_SETTINGS_HISTORY_MAX: 40,
+      PKGSTEWARD_PLUGIN_TRASH_MAX_ENTRIES: 10,
+      PKGSTEWARD_PLUGIN_TRASH_MAX_BYTES: 2_097_152,
+      PKGSTEWARD_PM_ROLLBACK_MAX_ENTRIES: 30,
+      PKGSTEWARD_PM_ROLLBACK_MAX_BYTES: 8_388_608,
+      PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT: 75,
+      PKGSTEWARD_AUDIT_LOG_MAX_LIMIT: 300,
+      PKGSTEWARD_AUDIT_LOG_TAIL_BYTES: 1_048_576,
+      PKGSTEWARD_EXPLORER_TIMEOUT_MS: 12_000,
+    });
+
+    const migrated = migrateLegacyFlatSettings({
+      PKGSTEWARD_SETTINGS_HISTORY_MAX: 15,
+      PKGSTEWARD_EXPLORER_TIMEOUT_MS: '8000',
+    });
+    expect(migrated.recovery).toEqual({
+      settingsHistoryMaxEntries: 15,
+      explorerLaunchTimeoutMs: 8_000,
+    });
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        recovery: { settingsHistoryMaxEntries: 0 },
+      }),
+    ).toThrow(/recovery\.settingsHistoryMaxEntries/);
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        recovery: { pluginTrashMaxBytes: 1024.5 },
+      }),
+    ).toThrow(/recovery\.pluginTrashMaxBytes/);
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        recovery: {
+          auditLogDefaultLimit: 250,
+          auditLogMaxLimit: 100,
+        },
+      }),
+    ).toThrow(/auditLogDefaultLimit.*auditLogMaxLimit/);
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        recovery: { unknownLimit: 1 },
+      }),
+    ).toThrow(/unknown key "unknownLimit"/);
+
+    expect(() =>
+      migrateLegacyFlatSettings({
+        PKGSTEWARD_SETTINGS_HISTORY_MAX: true,
+      }),
+    ).toThrow(/PKGSTEWARD_SETTINGS_HISTORY_MAX.*must be an integer/);
+  });
 });

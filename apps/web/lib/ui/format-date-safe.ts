@@ -29,6 +29,7 @@ export interface FormatDateWithPreferenceOptions {
   now?: string | number | Date | null
   fallback?: string
   dateOnly?: boolean
+  allowFuture?: boolean
 }
 
 /** Parses string, epoch ms, or Date into a valid Date, returning null if empty or invalid. */
@@ -67,19 +68,27 @@ export function safeFormatDateTime(
   }
 }
 
-/** Formats a relative timestamp safely with fallback when target or reference dates are invalid. */
+/** Formats a relative timestamp safely, clamping slight future clock skew to "now" unless allowFuture is set. */
 export function safeFormatRelativeTime(
   formatter: RelativeTimeFormatterLike,
   value: string | number | Date | null | undefined,
   now?: string | number | Date | null | undefined,
-  fallback = "—"
+  fallback = "—",
+  options?: { allowFuture?: boolean }
 ): string {
   const parsedValue = safeParseDate(value)
   if (parsedValue === null) return fallback
   const parsedNow = now === undefined ? undefined : safeParseDate(now)
   if (now !== undefined && parsedNow === null) return fallback
+  const effectiveValue =
+    !(options?.allowFuture ?? false) &&
+    parsedNow !== undefined &&
+    parsedNow !== null &&
+    parsedValue.getTime() > parsedNow.getTime()
+      ? parsedNow
+      : parsedValue
   try {
-    return formatter.relativeTime(parsedValue, parsedNow ?? undefined)
+    return formatter.relativeTime(effectiveValue, parsedNow ?? undefined)
   } catch {
     return fallback
   }
@@ -97,6 +106,7 @@ export function formatDateWithPreference(
     now,
     fallback = "—",
     dateOnly = false,
+    allowFuture = false,
   } = options
   const parsed = safeParseDate(value)
   if (parsed === null) return fallback
@@ -116,5 +126,5 @@ export function formatDateWithPreference(
     return safeFormatDateTime(formatter, parsed, resolvedOptions, fallback)
   }
 
-  return safeFormatRelativeTime(formatter, parsed, now, fallback)
+  return safeFormatRelativeTime(formatter, parsed, now, fallback, { allowFuture })
 }

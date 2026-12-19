@@ -36,4 +36,21 @@ describe('AuditLogController', () => {
       data: result,
     });
   });
+
+  it('rejects limit above live auditLogMaxLimit with ValidationException', async () => {
+    const readRecent = jest.fn();
+    const controller = new AuditLogController({
+      readRecent,
+      getLiveRecoveryLimits: () => ({
+        auditLogDefaultLimit: 20,
+        auditLogMaxLimit: 50,
+        auditLogTailReadBytes: 65_536,
+      }),
+    } as unknown as AuditLogService);
+
+    await expect(controller.getRecent({ limit: 51 })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(readRecent).not.toHaveBeenCalled();
+  });
 });

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
 import { DomainEventsModule } from '@/core/events/domain-events.module';
 import { DiskFsModule } from '@/core/fs/disk-fs.module';
+import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import { createFileOpsFs } from '@/file-ops/deletion/file-ops-fs';
 import { WindowsExplorerLauncher } from '@/file-ops/explorer/explorer-launcher';
 import { FileOpsController } from '@/file-ops/file-ops.controller';
@@ -22,7 +24,14 @@ import { ScannerModule } from '@/scanner';
     { provide: FILE_OPS_FS, useFactory: createFileOpsFs },
     {
       provide: EXPLORER_LAUNCHER,
-      useFactory: () => new WindowsExplorerLauncher(),
+      inject: [{ token: RuntimeConfigService, optional: true }],
+      useFactory: (runtimeConfig?: RuntimeConfigService) =>
+        new WindowsExplorerLauncher(
+          process.platform,
+          () =>
+            runtimeConfig?.getRecoveryConfig().explorerLaunchTimeoutMs ??
+            DEFAULT_RECOVERY_CONFIG.explorerLaunchTimeoutMs,
+        ),
     },
   ],
   exports: [FileOpsService],

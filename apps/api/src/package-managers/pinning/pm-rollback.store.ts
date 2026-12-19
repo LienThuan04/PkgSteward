@@ -83,8 +83,8 @@ export interface IPmRollbackStoreOptions {
   filePath: string;
   platform: PathPlatform;
   logger: Logger;
-  maxEntries?: number;
-  maxTotalBytes?: number;
+  maxEntries?: number | (() => number);
+  maxTotalBytes?: number | (() => number);
 }
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
@@ -111,17 +111,38 @@ export class PmRollbackStore {
   private readonly filePath: string;
   private readonly platform: PathPlatform;
   private readonly logger: Logger;
-  private readonly maxEntries: number;
-  private readonly maxTotalBytes: number;
+  private readonly maxEntriesResolver: () => number;
+  private readonly maxTotalBytesResolver: () => number;
 
   constructor(options: IPmRollbackStoreOptions) {
     this.filePath = options.filePath;
     this.platform = options.platform;
     this.logger = options.logger;
-    this.maxEntries =
-      options.maxEntries ?? DEFAULT_RECOVERY_CONFIG.pmRollbackMaxEntries;
-    this.maxTotalBytes =
-      options.maxTotalBytes ?? DEFAULT_RECOVERY_CONFIG.pmRollbackMaxTotalBytes;
+    const rawEntries = options.maxEntries;
+    const rawTotalBytes = options.maxTotalBytes;
+    this.maxEntriesResolver =
+      typeof rawEntries === 'function'
+        ? rawEntries
+        : () => rawEntries ?? DEFAULT_RECOVERY_CONFIG.pmRollbackMaxEntries;
+    this.maxTotalBytesResolver =
+      typeof rawTotalBytes === 'function'
+        ? rawTotalBytes
+        : () =>
+            rawTotalBytes ?? DEFAULT_RECOVERY_CONFIG.pmRollbackMaxTotalBytes;
+  }
+
+  private get maxEntries(): number {
+    const resolved = this.maxEntriesResolver();
+    return Number.isSafeInteger(resolved) && resolved >= 1
+      ? resolved
+      : DEFAULT_RECOVERY_CONFIG.pmRollbackMaxEntries;
+  }
+
+  private get maxTotalBytes(): number {
+    const resolved = this.maxTotalBytesResolver();
+    return Number.isSafeInteger(resolved) && resolved >= 1
+      ? resolved
+      : DEFAULT_RECOVERY_CONFIG.pmRollbackMaxTotalBytes;
   }
 
   async get(projectPath: string): Promise<IPmRollbackRecord | null> {

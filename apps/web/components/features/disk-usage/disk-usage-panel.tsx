@@ -215,7 +215,7 @@ export function DiskUsagePanel({
   }
 
   useRegisterPageShortcuts({
-    onRefresh: !embedded
+    onRefresh: active
       ? () => {
           if (!busy && (job !== null || path.trim() !== "")) {
             measure(true)
@@ -359,7 +359,7 @@ export function DiskUsagePanel({
                 shortcutId="page.refresh"
                 side="bottom"
                 onlyWhenBound
-                suppressed={Boolean(busyReason) || embedded}
+                suppressed={Boolean(busyReason) || !active}
               >
                 <Button
                   type="button"

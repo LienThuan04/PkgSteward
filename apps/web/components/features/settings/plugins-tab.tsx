@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
-import { useFormatter, useTranslations } from "next-intl"
+import { useTranslations } from "next-intl"
 
 import { PluginConfigFields } from "@/components/features/settings/plugins/plugin-config-fields"
 import { PluginStoreSection } from "@/components/features/settings/plugins/plugin-store-section"
@@ -46,7 +46,7 @@ import {
   validateTrustedRegistriesInput,
   validateUploadFileSize,
 } from "@/lib/settings/settings-validation"
-import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
+import { useDateFormat } from "@/hooks/use-date-format"
 import type {
   DiscoveredPlugin,
   PluginEntrySetting,
@@ -149,7 +149,7 @@ export function PluginsTab({
   const t = useTranslations("settings.plugins")
   const tVal = useTranslations("settings.validation")
   const tCommon = useTranslations("common")
-  const format = useFormatter()
+  const { formatTimestamp } = useDateFormat()
   const behavior = useSettingsBehavior()
   const pluginsState = snapshot.document.plugins
   const catalog = snapshot.plugins
@@ -944,10 +944,7 @@ export function PluginsTab({
                     <p className="text-caption text-muted-foreground">
                       {t("trashItemMeta", {
                         size: formatTrashBytes(item.sizeBytes),
-                        time: safeFormatDateTime(format, item.createdAt, {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        }),
+                        time: formatTimestamp(item.createdAt),
                       })}
                     </p>
                   </div>

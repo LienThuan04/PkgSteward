@@ -77,8 +77,10 @@ Full list in `.env.example`.
 | `PKGSTEWARD_VERBOSE` | (empty) | Set to `1` to stream raw startup logs during `dev` / `start` instead of the compact boot view (clear-screen escapes stay suppressed) |
 
 Optional third-party endpoint overrides (`NPM_REGISTRY_URL`, `YARN_REGISTRY_URL`, `NPM_WEB_HOSTS`,
-`GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`) default to `src/config/external-endpoints.config.json`
-and can also be edited hot-reload under **Settings → Advanced** with preview and confirmation.
+`GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`) default to `src/config/external-endpoints.config.json`,
+and optional recovery/trash/rollback/audit-log/Explorer limits (9 `PKGSTEWARD_*` keys listed in `.env.example`)
+default to `src/config/recovery-defaults.config.json`. Both groups can be edited with live hot-reload under
+**Settings → Advanced** with preview, confirmation, and audit logging.
 
 See [Settings API](#settings-api) for the persisted format and how settings override environment variables.
 
@@ -91,13 +93,15 @@ browser (for example, `http://localhost:24680`). Update the frontend's `API_BASE
 
 ## Settings API
 
-`settings.json` lives in the runtime data folder. Settings saved by the app use `schemaVersion: 1`, with sections such as `runtime`, `server`, `endpoints`, `appearance`, `behavior`, and `plugins`. Legacy flat files using environment variable names are still accepted. Settings override environment variables, which override defaults. Set `PKGSTEWARD_DATA_DIR` through the environment: the app resolves the data folder before reading settings.
+`settings.json` lives in the runtime data folder. Settings saved by the app use `schemaVersion: 1`, with sections `runtime`, `server`, `endpoints`, `recovery`, `appearance`, `behavior`, `shortcuts`, `plugins`, and `desktop`. Legacy flat files using environment variable names are still accepted. Settings override environment variables, which override defaults. Set `PKGSTEWARD_DATA_DIR` through the environment: the app resolves the data folder before reading settings.
 
-- `GET /settings` returns effective values, configuration sources, and server fields requiring a restart.
-- `PATCH /settings/preferences` saves appearance and behavior without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to runtime, server, or external endpoint fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
-- Runtime settings and third-party endpoint overrides apply without restarting. Changes to the listen address, port, and other server fields take effect after restarting the API.
-- `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset have separate preview and confirmation steps.
-- `GET /settings/plugins/catalog` lists packages from the configured bundled plugin harness directory (`apps/plugins/`); plugin installation (catalog, local folder, archive, or remote) and removal also require preview and confirmation, and the API never runs plugin lifecycle scripts or loads plugin code into the backend process.
+- `GET /settings` returns effective values, configuration sources, restart flags, and undo/redo history summary.
+- `PATCH /settings/preferences` saves `appearance`, `behavior`, `shortcuts`, `desktop`, and allowed `plugins` toggles without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to `runtime`, `server`, `endpoints`, `recovery`, or privileged plugin fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
+- Runtime, external endpoint, and recovery limit settings apply without restarting (hot-reload). Changes to the listen address, port, and other server fields take effect after restarting the API.
+- `POST /settings/undo` and `POST /settings/redo` step through bounded settings history using `{ expectedCurrentHash }` optimistic locking (`409 INPUT_CHANGED` on mismatch).
+- `GET /audit-log` returns sanitized recent entries from `logs/dangerous-operations.jsonl` with `Cache-Control: no-store`, enforcing the live `recovery.auditLogMaxLimit` (`400` if `limit` exceeds it).
+- `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset (including the `recovery` reset scope) have separate preview and confirmation steps.
+- `GET /settings/plugins/catalog` lists packages from the configured bundled plugin harness directory (`apps/plugins/`); `GET /settings/plugins/trash` lists bounded local trash archives for plugin/wallpaper rollback. Plugin installation (catalog, local folder, archive, or remote) and removal require preview and confirmation, and the API never runs plugin lifecycle scripts or loads plugin code into the backend process.
 
 Paths above are relative to the API prefix (default `/api/v1`).
 
@@ -153,15 +157,15 @@ from the latest scan return `409 CONFLICT` with reason `PROJECT_NOT_SCANNED`.
   report `UNSUPPORTED_SPEC`.
   No credentials, custom registries, redirects, project-selected URLs, user/global config or environment proxy
   configuration are used. A bounded project-level config text check for registry/authentication keys disables
-  online checks with `REGISTRY_CONFIG_UNSUPPORTED`, including when those keys occur in comments. Local detail
+  online checks with `REGISTRY_CONFIG_UNSUPPORTED` (comment-only lines are ignored). Local detail
   remains available. Offline/registry failures retain local information and any positive findings.
 - **Lock support:** npm lock v2/v3, pnpm lock v9 (including pnpm 12's two-document `packageManagerDependencies`/`configDependencies` + project lockfiles), and Yarn Classic v1. For npm, shrinkwrap takes precedence,
   except that an explicit valid `npm@12.x` pin selects `package-lock.json` only (shrinkwrap alone returns
   `NO_LOCKFILE`). Analysis reads the stored lock: without an explicit npm 12 pin it cannot promise which lock an
   active npm 12 would choose. Yarn Berry
   and other schemas have unavailable audit coverage (`UNSUPPORTED_LOCKFILE`). Missing or mismatched local locks
-  likewise prevent a complete audit; manifest-based wanted/latest checks may still work. No parent lock search,
-  package resolver, dependency graph or installed-tree traversal is performed.
+  likewise prevent a complete audit; manifest-based wanted/latest checks may still work. Ancestor workspace-root
+  lockfile fallback is supported for workspace leaf projects; no package resolver, dependency graph or installed-tree traversal is performed.
 - **Coverage:** vulnerability checks cover every registry-sourced package entry in the selected lockfile,
   including entries for other workspaces/importers, deduplicated by name/version. A finding is direct only when
   its actual registry name is declared by the root manifest. Results describe **locked versions**, not installed
@@ -195,8 +199,7 @@ are clickable only for validated HTTPS GitHub/npm advisory URLs; other titles re
 
 ## Command runner API
 
-Run one command in a project from the latest scan: install all dependencies, install one package, update all,
-update one, uninstall one, or run one script declared in `package.json`. Supported tools are **npm 10, npm 11, npm 12,
+Run one command in a project from the latest scan: `install_all`, `install_one`, `update_all`, `update_one`, `upgrade_one`, `update_many`, `uninstall_one`, `ci`, `audit_fix`, or one declared `script` in `package.json`. Supported tools are **npm 10, npm 11, npm 12,
 pnpm 10, pnpm 11 and pnpm 12**; npm 10, npm 12, pnpm 10 and pnpm 12 prereleases and other majors are refused. Verified with npm 10.9.3,
 npm 10.9.9, npm 11.17.0, npm 12.2.2, pnpm 10.34.9, pnpm 11.22.0, pnpm 12.21.0 and Node 22.18.0, 22.23.5, 24.19.0. pnpm 10 receives
 `--config.manage-package-manager-versions=false` instead of pnpm 11/12's `--pm-on-fail=warn` (pnpm 10 rejects that
@@ -392,6 +395,8 @@ caller confirms for a selection of that preview. Both run in the background and 
 | Endpoint | Result |
 |---|---|
 | `GET /api/v1/file-ops/tree?path=` | One directory level of a scanned project, at most 2,000 entries (`truncated` when cut) |
+| `POST /api/v1/file-ops/open-in-explorer` | Open a validated scanned path in Windows File Explorer (`explorer.exe`, bounded by `recovery.explorerLaunchTimeoutMs`) |
+| `POST /api/v1/file-ops/open-recycle-bin` | Open the Windows Recycle Bin (`shell:RecycleBinFolder`, bounded by `recovery.explorerLaunchTimeoutMs`) |
 | `POST /api/v1/file-ops/cleanup/preview` | Optional `{ includeKinds, olderThanDays, minSizeBytes, projectPaths }`; `202` with `{ previewId, status }` |
 | `POST /api/v1/file-ops/delete/preview` | `{ paths }`, 1 to 1,000 paths of at most 32,767 characters, in a request body of at most 10 MB; `202` with `{ previewId, status }` |
 | `GET /api/v1/file-ops/previews/:previewId` | Targets as they are measured, with risk; not rate limited, `Cache-Control: no-store` |
@@ -472,6 +477,7 @@ All routes below use `/api/v1/global-packages` and the standard response envelop
 | `GET /api/v1/global-packages` | `200` with inventory, availability, `asOf` and `stale`, or `data: null` before refresh |
 | `POST /api/v1/global-packages/inventory` | `{ requestId }`; `202` with `{ jobId, requestId, previewId, status }` |
 | `POST /api/v1/global-packages/versions` | `{ requestId, manager, package }`; `202` with a job whose completed snapshot contains `versions` and `tags` |
+| `POST /api/v1/global-packages/outdated` | Non-mutating batch outdated check for the requested manager |
 | `POST /api/v1/global-packages/preview` | `{ requestId, manager, package, action, targetVersion? }`; `202` with a job whose ready snapshot contains `preview` |
 | `POST /api/v1/global-packages/execute` | `{ requestId, previewId, confirm: true, acknowledgedRisks: ["MACHINE_WIDE"], confirmText }`; `202` after preflight with the accepted mutation job |
 | `GET /api/v1/global-packages/jobs/latest` | `200` with the latest retained activity, or `data: null` |
@@ -479,7 +485,7 @@ All routes below use `/api/v1/global-packages` and the standard response envelop
 | `GET /api/v1/global-packages/jobs/:id/logs?cursor=0` | `200` with a bounded output page and `nextCursor` |
 | `POST /api/v1/global-packages/jobs/:id/cancel` | No body; `200` with current status; cancels or retries cleanup without repeating a mutation |
 
-`manager` is `npm`, `pnpm` or `yarn`; `action` is `remove`, `change` or `repair` (in-process cleanup of broken global `npm` files with `manager: 'npm'` and `package: 'npm'`, without spawning npm). For `manager: 'npm'` and `package: 'npm'`, `change` switches terminal npm to a stable npm 10–12 release and `remove` restores Node-bundled npm. `targetVersion` is required only for `change` and
+`manager` is `npm`, `pnpm` or `yarn`; `action` is `install`, `remove`, `change` or `repair` (in-process cleanup of broken global `npm` files with `manager: 'npm'` and `package: 'npm'`, without spawning npm). For `manager: 'npm'` and `package: 'npm'`, `change` switches terminal npm to a stable npm 10–12 release and `remove` restores Node-bundled npm. `targetVersion` is required for `change` and `install` and
 must be a canonical exact version or dist-tag. Ranges, URLs, Git specs, paths, aliases and command flags are refused.
 Names may be scoped. IDs and `requestId` are UUID v4; the log cursor is a nonnegative safe integer. Extra fields
 are rejected. Only latest/status/log polling bypasses throttling; other requests remain rate limited.
@@ -649,6 +655,8 @@ All routes below use `/api/v1/package-managers` and the standard response envelo
 | `POST /api/v1/package-managers/versions` | `{ requestId, path, manager }`; `202` with a job whose completed snapshot contains `versions` (exact, `supported`, `deprecated`, disabled `reason`) and `tags` |
 | `POST /api/v1/package-managers/project/preview` | `{ requestId, path, manager, targetVersion }`; `202` with a job whose ready snapshot contains `preview` |
 | `POST /api/v1/package-managers/project/execute` | `{ requestId, previewId, confirm: true, acknowledgedRisks }`; `202` after preflight with the accepted mutation job |
+| `POST /api/v1/package-managers/project/rollback/preview` | Preview 1-step hash- and identity-verified rollback of the last `packageManager` pin edit |
+| `POST /api/v1/package-managers/project/rollback` | Execute the previewed pin rollback with `confirm: true` |
 | `GET /api/v1/package-managers/jobs/latest` | `200` with the latest retained job, or `data: null` |
 | `GET /api/v1/package-managers/jobs/:id` | `200` with status, phase, preview/version results and write flags |
 | `POST /api/v1/package-managers/jobs/:id/cancel` | No body; `200` with current status; cancels before the write or retries cleanup, never writes again |
@@ -677,8 +685,10 @@ All routes below use `/api/v1/package-managers` and the standard response envelo
   A retained identical request returns its job; do not automatically resend execute.
 - **Write:** the new bytes differ from the original only in the `packageManager` value or its insertion; BOM, line
   endings, key order and indentation are kept. They are written to a sibling temporary file opened exclusively,
-  then every identity is rechecked and the file is renamed over `package.json` once, then read back. There is no
-  rollback. Job flags: `mutationStarted`, `mayHaveChanged`, `fileCommitted`, `cleanupRequired`. A locked file
+  then every identity is rechecked and the file is renamed over `package.json` once, then read back. Pre-pin bytes
+  are stored in a bounded LRU cache (`cache/pm-pin-rollback.json`, tuned via `recovery.pmRollbackMaxEntries` and
+  `recovery.pmRollbackMaxTotalBytes`) for 1-step hash- and identity-verified rollback via the rollback endpoints.
+  Job flags: `mutationStarted`, `mayHaveChanged`, `fileCommitted`, `cleanupRequired`. A locked file
   reports `FILE_IN_USE` (unchanged when the original is proven intact); `ACCESS_DENIED`,
   `MANIFEST_WRITE_FAILED`, `POSTCONDITION_FAILED` and `TEMP_CLEANUP_FAILED` are also possible.
 - **Residual risks:** another program editing the same `package.json` in the last moment before the rename can

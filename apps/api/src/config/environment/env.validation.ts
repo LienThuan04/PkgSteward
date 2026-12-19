@@ -16,6 +16,7 @@ import {
   EXTERNAL_ENDPOINTS,
   resolveExternalEndpoints,
 } from '@/config/external-endpoints';
+import { RECOVERY_CONFIG_ENV_KEYS } from '@/config/recovery-config';
 import {
   parseScanRootPaths,
   SCAN_ALL_FIXED_DRIVES,
@@ -44,6 +45,7 @@ export const SETTINGS_FILE_KEYS: readonly string[] = [
   'GITHUB_WEB_URL',
   'GITHUB_CODELOAD_URL',
   'ADVISORY_ALLOWED_HOSTS',
+  ...Object.values(RECOVERY_CONFIG_ENV_KEYS),
 ];
 
 const blankToUndefined = ({ value }: { value: unknown }) =>
@@ -201,6 +203,51 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   ADVISORY_ALLOWED_HOSTS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_SETTINGS_HISTORY_MAX?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_PLUGIN_TRASH_MAX_ENTRIES?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_PLUGIN_TRASH_MAX_BYTES?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_PM_ROLLBACK_MAX_ENTRIES?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_PM_ROLLBACK_MAX_BYTES?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_AUDIT_LOG_MAX_LIMIT?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_AUDIT_LOG_TAIL_BYTES?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_EXPLORER_TIMEOUT_MS?: string;
 }
 
 type FieldErrors = { field: string; messages: string[] }[];
