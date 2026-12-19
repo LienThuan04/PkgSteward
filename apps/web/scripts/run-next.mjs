@@ -126,14 +126,17 @@ function detectPackageManagerDisplay(ui) {
 function readVersion(ui) {
   if (ui) {
     const ver = ui.readRootVersion(repoRoot)
-    if (ver) return ver
+    if (ver && ver !== "0.0.0-dev") return ver
   }
-  try {
-    const pkg = JSON.parse(readFileSync(join(frontendDirectory, "package.json"), "utf8"))
-    return typeof pkg?.version === "string" && pkg.version.trim() ? pkg.version.trim() : "1.0.0"
-  } catch {
-    return "1.0.0"
+  for (const candidate of [join(repoRoot, "package.json"), join(frontendDirectory, "package.json")]) {
+    try {
+      const pkg = JSON.parse(readFileSync(candidate, "utf8"))
+      if (typeof pkg?.version === "string" && pkg.version.trim()) return pkg.version.trim()
+    } catch {
+      // Fallback to next candidate or neutral dev placeholder.
+    }
   }
+  return "0.0.0-dev"
 }
 
 async function runNext() {
