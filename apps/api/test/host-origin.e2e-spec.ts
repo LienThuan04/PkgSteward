@@ -34,6 +34,26 @@ describe('Host/Origin guard (e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.get(ConfigService).set('EXPORT_SWAGGER_API_JSON', true);
     configureApp(app);
+    // Test SSE route registered after configureApp so Host/Origin middleware protects it too.
+    const httpAdapter = app.getHttpAdapter();
+    httpAdapter.get(
+      '/api/v1/test-stream',
+      (
+        _req: unknown,
+        res: {
+          setHeader: (name: string, value: string) => void;
+          flushHeaders: () => void;
+          write: (chunk: string) => void;
+          end: () => void;
+        },
+      ) => {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.flushHeaders();
+        res.write('data: ok\n\n');
+        res.end();
+      },
+    );
     await app.listen(0, '127.0.0.1');
     port = (app.getHttpServer().address() as AddressInfo).port;
   });
@@ -143,12 +163,70 @@ describe('Host/Origin guard (e2e)', () => {
       .set('Origin', 'http://localhost:24680')
       .expect(404));
 
-  it('does not check Origin on GET', () =>
-    request(server())
-      .get('/api/v1')
-      .set('Host', `localhost:${port}`)
-      .set('Origin', 'http://evil.example')
-      .expect(200));
+  it('rejects a foreign or spoofed Origin on GET, POST, and OPTIONS', async () => {
+    for (const origin of [
+      'http://evil.example',
+      'null',
+      'http://127.0.0.1.evil.com',
+      'http://127.0.0.1.evil.com:24680',
+    ]) {
+      await request(server())
+        .get('/api/v1')
+        .set('Host', `localhost:${port}`)
+        .set('Origin', origin)
+        .expect(403);
+      await request(server())
+        .post('/api/v1')
+        .set('Host', `localhost:${port}`)
+        .set('Origin', origin)
+        .expect(403);
+      await request(server())
+        .options('/api/v1')
+        .set('Host', `localhost:${port}`)
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST')
+        .expect(403);
+    }
+  });
+
+  it('keeps polling and SSE streams working for valid loopback origins and rejects bad origins', async () => {
+    for (const validOrigin of [
+      undefined,
+      'http://localhost:24680',
+      'http://127.0.0.1:24680',
+      'http://[::1]:24680',
+    ]) {
+      const pollReq = request(server())
+        .get('/api/v1/scans/active')
+        .set('Host', `127.0.0.1:${port}`);
+      const auditReq = request(server())
+        .get('/api/v1/audit-log')
+        .set('Host', `127.0.0.1:${port}`);
+      const sseReq = request(server())
+        .get('/api/v1/test-stream')
+        .set('Host', `127.0.0.1:${port}`)
+        .set('Accept', 'text/event-stream');
+      if (validOrigin) {
+        pollReq.set('Origin', validOrigin);
+        auditReq.set('Origin', validOrigin);
+        sseReq.set('Origin', validOrigin);
+      }
+      await pollReq.expect(200);
+      await auditReq.expect(200);
+      const sseRes = await sseReq.expect(200);
+      expect(sseRes.headers['content-type']).toContain('text/event-stream');
+      expect(sseRes.text).toContain('data: ok');
+    }
+
+    for (const badOrigin of ['null', 'http://127.0.0.1.evil.com']) {
+      await request(server())
+        .get('/api/v1/test-stream')
+        .set('Host', `127.0.0.1:${port}`)
+        .set('Accept', 'text/event-stream')
+        .set('Origin', badOrigin)
+        .expect(403);
+    }
+  });
 
   it('answers CORS preflight without allowing credentials', () =>
     request(server())
@@ -164,13 +242,13 @@ describe('Host/Origin guard (e2e)', () => {
         expect(res.headers['access-control-allow-credentials']).toBeUndefined();
       }));
 
-  it('does not allow a foreign Origin in CORS preflight', () =>
+  it('rejects a foreign Origin in CORS preflight before CORS headers', () =>
     request(server())
       .options('/api/v1')
       .set('Host', `localhost:${port}`)
       .set('Origin', 'http://evil.example')
       .set('Access-Control-Request-Method', 'POST')
-      .expect(204)
+      .expect(403)
       .expect((res) => {
         expect(res.headers['access-control-allow-origin']).toBeUndefined();
         expect(res.headers['access-control-allow-credentials']).toBeUndefined();

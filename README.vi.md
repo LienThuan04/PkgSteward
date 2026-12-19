@@ -36,7 +36,7 @@ từng dự án) một cách an toàn.
 
 ## Cài đặt ứng dụng
 
-Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ, **Shortcuts** (phím tắt tùy chỉnh) và tùy chọn hiển thị. Nhấn `Ctrl+K` trong Cài đặt để dùng **Tìm kiếm cài đặt** song ngữ Việt/Anh. Các thiết lập vận hành, nguồn ngoài và giới hạn khôi phục được hỗ trợ áp dụng ngay (hot-reload). Bật chế độ **Nâng cao** để xem thẻ chỉ đọc **Máy chủ đang chạy** (`127.0.0.1:<port>`, chế độ, phiên bản, nút sao chép địa chỉ) và đường dẫn hệ thống, chỉnh ghi đè URL endpoint/registry bên thứ ba, **Giới hạn khôi phục & Nhật ký** (độ sâu lịch sử Hoàn tác/Làm lại, thùng rác plugin, bộ nhớ đệm rollback pin PM, giới hạn nhật ký kiểm toán, thời gian chờ mở File Explorer), hoặc xuất, nhập, đặt lại và xem **Lịch sử thao tác & Khôi phục** trong mục Sao lưu. Địa chỉ lắng nghe (`127.0.0.1`), cổng và chế độ máy chủ không còn lưu trong `settings.json` (khóa cũ còn sót sẽ bị bỏ qua im lặng); đổi cổng qua biến môi trường `PORT` (hoặc `--port` trên CLI khi đóng gói). Thay đổi thiết lập vận hành, endpoint và giới hạn khôi phục đều đi qua bước xem trước, xác nhận và ghi nhật ký kiểm toán.
+Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ, **Shortcuts** (phím tắt tùy chỉnh) và tùy chọn hiển thị. Nhấn `Ctrl+K` trong Cài đặt để dùng **Tìm kiếm cài đặt** song ngữ Việt/Anh. Các thiết lập vận hành, nguồn ngoài và giới hạn khôi phục được hỗ trợ áp dụng ngay (hot-reload). Bật chế độ **Nâng cao** để xem thẻ chỉ đọc **Máy chủ đang chạy** (`127.0.0.1:<port>`, chế độ, phiên bản, nút sao chép địa chỉ) và đường dẫn hệ thống, chỉnh ghi đè URL endpoint/registry bên thứ ba, **Giới hạn khôi phục & Nhật ký** (độ sâu lịch sử Hoàn tác/Làm lại, thùng rác plugin, bộ nhớ đệm rollback pin PM, giới hạn nhật ký kiểm toán, thời gian chờ mở File Explorer), hoặc xuất, nhập, đặt lại và xem **Lịch sử thao tác & Khôi phục** trong mục Sao lưu. Địa chỉ lắng nghe (`127.0.0.1`), cổng và chế độ máy chủ không còn lưu trong `settings.json` (khóa cũ còn sót sẽ bị bỏ qua im lặng); đổi cổng qua cờ CLI `--port <n>` (`pnpm dev -- --port 3000`, `node scripts/run-apps.mjs dev --port 3000`) hoặc biến môi trường `PORT` (`1024`–`65535`). Thay đổi thiết lập vận hành, endpoint và giới hạn khôi phục đều đi qua bước xem trước, xác nhận và ghi nhật ký kiểm toán.
 
 Xem [hướng dẫn Cài đặt](apps/web/README.md#settings) để biết thêm về giao diện và plugin (tiếng Anh), hoặc [`apps/plugins/README.md`](apps/plugins/README.md) cho Plugin Harness độc lập (`pnpm plugins:setup`, `pnpm plugin`).
 
@@ -136,9 +136,9 @@ Sao chép `apps/api/.env.example` thành `apps/api/.env` rồi điền `SCAN_ROO
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `MODE` | `development` (hoặc `NODE_ENV`) | Biến nội bộ: `development` bật Swagger |
-| `PORT` | `24681` | Cổng lắng nghe của backend; host luôn khóa cố định ở `127.0.0.1` |
+| `PORT` | `24681` | Cổng lắng nghe của backend (`1024`–`65535`); host luôn khóa cố định ở `127.0.0.1`. Khi chạy qua `scripts/run-apps.mjs`, launcher gốc tự chọn và đồng bộ cả hai cổng |
 | `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Biến nội bộ tiền tố URL, ví dụ `/api/v1` |
-| `LIST_ORIGIN_CORS` | `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680` | Biến nội bộ tự suy ra từ cổng frontend (`FRONTEND_PORT`, mặc định `24680`) |
+| `LIST_ORIGIN_CORS` | Tự suy ra | Giá trị nội bộ luôn tự suy ra từ `FRONTEND_PORT` (mặc định `24680` → `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680`); bỏ qua mọi ghi đè từ bên ngoài |
 | `SCAN_ROOT_PATHS` | `*` | Các thư mục gốc (đường dẫn tuyệt đối, VD `D:\Projects`) để quét, phân cách bằng dấu phẩy, hoặc `*` (hay để trống) để quét mọi ổ đĩa cố định; `*` phải đứng một mình. Đồng thời là danh sách path cho phép (thư mục hệ thống luôn bị loại) |
 | `MAX_SCAN_DEPTH` | `0` | Độ sâu tối đa khi quét, tính từ mỗi thư mục gốc (từ gốc mỗi ổ đĩa khi dùng `*`); `0` là không giới hạn |
 | `SCAN_TIMEOUT_MS` | (trống) | Không giới hạn thời gian; đặt số mili giây (tối thiểu `1000`) để dừng lần quét sau khoảng đó |
@@ -151,47 +151,33 @@ Biến của frontend đặt trong `apps/web/.env.local` hoặc `apps/web/.env` 
 
 | Biến | Mặc định khi trống hoặc không đặt | Ý nghĩa |
 |---|---|---|
-| `PORT` | `24680` | Cổng lắng nghe của frontend; số nguyên thập phân từ `1` đến `65535` (host luôn khóa ở `127.0.0.1`) |
+| `PORT` | `24680` | Cổng lắng nghe của frontend; số nguyên thập phân từ `1024` đến `65535` (host luôn khóa ở `127.0.0.1`) |
 | `API_BASE_URL` | `http://127.0.0.1:24681/api/v1` | URL backend, chỉ đọc phía server, gồm cả tiền tố và phiên bản API |
 
-Với `PORT` của frontend, giá trị không rỗng đầu tiên được dùng: biến môi trường thật → `.env.local` → `.env` → mặc định.
-Giá trị chỉ có khoảng trắng tính là rỗng; giá trị sai sẽ dừng khởi động. Khi đổi `PORT` của frontend, đặt
-`FRONTEND_PORT` (hoặc biến nội bộ `LIST_ORIGIN_CORS`) trên backend cho khớp origin mở trên trình duyệt. Cập nhật
+Với `PORT` của frontend, giá trị không rỗng đầu tiên được dùng: cờ CLI `--port` → biến môi trường `PORT` → `.env.local` → `.env` → mặc định.
+Giá trị chỉ có khoảng trắng tính là rỗng; giá trị sai sẽ dừng khởi động. Nếu cổng do người dùng chỉ định (`--port` hoặc `PORT`) bị chiếm, ứng dụng báo lỗi rõ ràng và không tự đổi cổng; chỉ cổng mặc định mới tự dò tối đa 20 cổng liên tiếp khi gặp `EADDRINUSE` và in địa chỉ thực tế. Khi chạy độc lập với cổng tùy chỉnh, đặt `FRONTEND_PORT` trên backend cho khớp origin mở trên trình duyệt (backend luôn tự suy ra danh sách origin loopback từ `FRONTEND_PORT` và kiểm tra `Host`/`Origin` chặt chẽ bằng parse URL trên mọi phương thức). Cập nhật
 `API_BASE_URL` của frontend khi đổi `PORT`, `GLOBAL_PREFIX` hoặc `VERSION` của backend. Ví dụ, với
 `GLOBAL_PREFIX=steward` và `VERSION=2` trên địa chỉ mặc định, đặt `API_BASE_URL=http://127.0.0.1:24681/steward/v2`
 trong `apps/web/.env.local`.
 
 #### Đổi cổng khi khởi động cả hai ứng dụng
 
-Lệnh `dev` và `start` ở thư mục gốc truyền biến môi trường của terminal cho cả hai ứng dụng.
-Một biến `PORT` dùng chung có thể khiến cả hai cùng lắng nghe trên một cổng. Ví dụ này dùng hai
-cổng khác nhau và giữ tiền tố, phiên bản API mặc định.
+Launcher gốc (`scripts/run-apps.mjs`) là nguồn duy nhất chọn và đồng bộ cổng cho cả hai ứng dụng. Truyền `--port <n>` (`1024`–`65535`) hoặc đặt `PORT` (và tùy chọn `API_PORT`):
 
-Trong `apps/api/.env`, đặt:
-
-```dotenv
-PORT=24781
-LIST_ORIGIN_CORS=http://127.0.0.1:24780
+```bash
+pnpm dev -- --port 24780      # hoặc: node scripts/run-apps.mjs dev --port 24780
 ```
 
-Trong `apps/web/.env.local`, đặt:
+Launcher tự truyền `PORT`, `API_BASE_URL`, `FRONTEND_PORT` và `LIST_ORIGIN_CORS` đã đồng bộ xuống cả hai ứng dụng và khóa `127.0.0.1`. Nếu `--port` / `PORT` chỉ định sẵn đang bị chiếm, lệnh dừng với lỗi rõ ràng thay vì tự chuyển cổng; nếu cổng mặc định (`24680` / `24681`) bị chiếm, launcher tự dò tối đa 20 lần khi gặp `EADDRINUSE` và in địa chỉ thực tế.
 
-```dotenv
-PORT=24780
-API_BASE_URL=http://127.0.0.1:24781/api/v1
-```
-
-Nếu đã đặt `PORT` trong phiên PowerShell hiện tại, hãy xóa biến đó trước khi chạy
-lệnh ở thư mục gốc để mỗi ứng dụng dùng cấu hình riêng:
+Nếu đã đặt `PORT` trong phiên PowerShell và muốn quay về cổng mặc định:
 
 ```powershell
 Remove-Item Env:PORT -ErrorAction SilentlyContinue
 ```
 
-Mở `http://127.0.0.1:24780` để khớp với `LIST_ORIGIN_CORS`.
-
 > [!IMPORTANT]
-> API không có xác thực theo thiết kế. Cả hai máy chủ luôn khóa cố định tại `127.0.0.1` và bỏ qua mọi giá trị ghi đè `HOST`.
+> API không có xác thực theo thiết kế. Cả hai máy chủ luôn khóa cố định tại `127.0.0.1`, bỏ qua mọi giá trị ghi đè `HOST`, và trả `403` cho header `Host` ngoài loopback hoặc `Origin` lạ/giả mạo (kể cả `null` và tên miền giả dạng) bằng so sánh URL chính xác.
 
 ### 3. Chạy
 

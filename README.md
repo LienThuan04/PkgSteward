@@ -35,7 +35,7 @@ manager version) safely.
 
 ## Settings
 
-Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, keyboard **Shortcuts**, and display preferences. Press `Ctrl+K` inside Settings for bilingual **Settings Search**. Supported runtime, endpoint, and recovery changes take effect without restarting (hot-reload). Turn on **Advanced** to view the read-only **Running server** card (`127.0.0.1:<port>`, mode, version, copy address) and system paths, edit third-party registry/endpoint overrides and **Recovery & Audit Limits** (settings history depth, plugin trash, PM pin rollback cache, audit log read limits, File Explorer launch timeout), or export, import, reset, and review **Recent Activity & Recovery** under **Backup & Reset**. Server bind host (`127.0.0.1`), port, and mode are no longer stored in `settings.json` (any legacy server keys in older files are silently ignored); change ports via `PORT` (and CLI `--port` once packaged). Changes to runtime, endpoint, and recovery settings use preview, confirmation, and audit logging.
+Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, keyboard **Shortcuts**, and display preferences. Press `Ctrl+K` inside Settings for bilingual **Settings Search**. Supported runtime, endpoint, and recovery changes take effect without restarting (hot-reload). Turn on **Advanced** to view the read-only **Running server** card (`127.0.0.1:<port>`, mode, version, copy address) and system paths, edit third-party registry/endpoint overrides and **Recovery & Audit Limits** (settings history depth, plugin trash, PM pin rollback cache, audit log read limits, File Explorer launch timeout), or export, import, reset, and review **Recent Activity & Recovery** under **Backup & Reset**. Server bind host (`127.0.0.1`), port, and mode are no longer stored in `settings.json` (any legacy server keys in older files are silently ignored); change ports via `--port <n>` (`pnpm dev -- --port 3000`, `node scripts/run-apps.mjs dev --port 3000`) or the `PORT` environment variable (`1024`–`65535`). Changes to runtime, endpoint, and recovery settings use preview, confirmation, and audit logging.
 
 See the [Settings guide](apps/web/README.md#settings) for appearance and plugins, or [`apps/plugins/README.md`](apps/plugins/README.md) for the standalone Plugin Harness (`pnpm plugins:setup`, `pnpm plugin`).
 
@@ -136,9 +136,9 @@ Copy `apps/api/.env.example` to `apps/api/.env` and set `SCAN_ROOT_PATHS`. Main 
 | Variable | Default | Purpose |
 |---|---|---|
 | `MODE` | `development` (or `NODE_ENV`) | Internal env: `development` enables Swagger |
-| `PORT` | `24681` | Backend listen port; bind host is always hardcoded to `127.0.0.1` |
+| `PORT` | `24681` | Backend listen port (`1024`–`65535`); bind host is always hardcoded to `127.0.0.1`. When launched via `scripts/run-apps.mjs`, the root launcher picks and syncs both ports |
 | `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Internal env URL prefix, e.g. `/api/v1` |
-| `LIST_ORIGIN_CORS` | `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680` | Internal env derived from the frontend port (`FRONTEND_PORT`, default `24680`) |
+| `LIST_ORIGIN_CORS` | Auto-derived | Internal value always derived from `FRONTEND_PORT` (default `24680` → `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680`); external overrides are ignored |
 | `SCAN_ROOT_PATHS` | `*` | Comma-separated absolute root folders to scan (e.g. `D:\Projects`), or `*` (also when empty) for every local fixed drive; `*` must be used alone. Also the path allowlist (system folders are always excluded) |
 | `MAX_SCAN_DEPTH` | `0` | Maximum folder depth below each scan root (below each drive root for `*`); `0` means no limit |
 | `SCAN_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop a scan after that long |
@@ -151,46 +151,33 @@ Frontend variables go in `apps/web/.env.local` or `apps/web/.env` (copy the fron
 
 | Variable | Default when empty or unset | Purpose |
 |---|---|---|
-| `PORT` | `24680` | Frontend listen port; decimal integer from `1` to `65535` (listen host is always `127.0.0.1`) |
+| `PORT` | `24680` | Frontend listen port; decimal integer from `1024` to `65535` (listen host is always `127.0.0.1`) |
 | `API_BASE_URL` | `http://127.0.0.1:24681/api/v1` | Server-only backend URL, including its API prefix and version |
 
-For frontend `PORT`, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
-Whitespace-only values count as empty; invalid values stop startup. When changing the frontend `PORT`,
-set `FRONTEND_PORT` (or internal `LIST_ORIGIN_CORS`) on the backend to match the origin used in the browser.
+For frontend `PORT`, the first nonempty value wins: CLI `--port` → real environment `PORT` → `.env.local` → `.env` → default.
+Whitespace-only values count as empty; invalid values stop startup. An explicit port (`--port` or `PORT`) that is already in use exits with an error without switching; only the default port probes up to 20 sequential ports on `EADDRINUSE` and prints the actual address. When running standalone apps on custom ports,
+set `FRONTEND_PORT` on the backend to match the origin used in the browser (the backend always auto-derives allowed loopback CORS origins from `FRONTEND_PORT` and validates `Host`/`Origin` strictly via URL parsing across all methods).
 Update the frontend's `API_BASE_URL` when changing the backend `PORT`, `GLOBAL_PREFIX` or `VERSION`. For example, with `GLOBAL_PREFIX=steward` and `VERSION=2` on the default address,
 set `API_BASE_URL=http://127.0.0.1:24681/steward/v2` in `apps/web/.env.local`.
 
 #### Custom ports when starting both apps
 
-Root `dev` and `start` pass the terminal's environment to both apps. A shared `PORT` can make
-both try to listen on the same port. This example uses distinct ports and the default API prefix
-and version.
+The root launcher (`scripts/run-apps.mjs`) is the single source of truth for port selection when starting both apps. Pass `--port <n>` (`1024`–`65535`) or set `PORT` (and optional `API_PORT`):
 
-In `apps/api/.env`, set:
-
-```dotenv
-PORT=24781
-LIST_ORIGIN_CORS=http://127.0.0.1:24780
+```bash
+pnpm dev -- --port 24780      # or: node scripts/run-apps.mjs dev --port 24780
 ```
 
-In `apps/web/.env.local`, set:
+The launcher passes the resolved `PORT`, `API_BASE_URL`, `FRONTEND_PORT`, and auto-derived loopback `LIST_ORIGIN_CORS` to both apps automatically and locks both servers to `127.0.0.1`. If an explicit `--port` / `PORT` is already occupied, startup fails with a clear error instead of switching ports; if the default ports (`24680` / `24681`) are occupied, it probes up to 20 sequential ports on `EADDRINUSE` and prints the actual URLs.
 
-```dotenv
-PORT=24780
-API_BASE_URL=http://127.0.0.1:24781/api/v1
-```
-
-If you set `PORT` in the current PowerShell session, clear it before running the root
-command so the apps can use their own settings:
+If you previously exported `PORT` in PowerShell and want defaults back:
 
 ```powershell
 Remove-Item Env:PORT -ErrorAction SilentlyContinue
 ```
 
-Open `http://127.0.0.1:24780` to match `LIST_ORIGIN_CORS`.
-
 > [!IMPORTANT]
-> The API has no authentication by design. Both servers always bind strictly to `127.0.0.1` and ignore any external `HOST` override.
+> The API has no authentication by design. Both servers always bind strictly to `127.0.0.1`, ignore any external `HOST` override, and return `403` for non-loopback `Host` headers or invalid/spoofed `Origin` headers (including `null` and look-alike hostnames) parsed with strict URL equality.
 
 ### 3. Run
 

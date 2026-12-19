@@ -32,9 +32,15 @@ describe('isAllowedHost', () => {
 });
 
 describe('isAllowedOrigin', () => {
-  const allowed = ['http://localhost:24680'];
+  const allowed = [
+    'http://localhost:24680',
+    'http://127.0.0.1:24680',
+    'http://[::1]:24680',
+  ];
   it.each([
     'http://localhost:24680',
+    'http://127.0.0.1:24680',
+    'http://[::1]:24680',
     'HTTP://LOCALHOST:24680',
     'http://localhost:24680/',
   ])('accepts %s', (origin) =>
@@ -43,8 +49,17 @@ describe('isAllowedOrigin', () => {
   it.each([
     'http://evil.example',
     'null',
+    'NULL',
     '',
     'http://localhost:24680.evil.example',
+    'http://127.0.0.1.evil.com',
+    'http://127.0.0.1.evil.com:24680',
+    'http://127.0.0.1:24680@evil.com',
+    'http://0177.0.0.1:24680',
+    'http://localhost:24680/path',
+    'http://localhost:24680?a=1',
+    'http://localhost:24680#frag',
+    'http://127.0.0.1:24681',
     'https://localhost:24680',
   ])('rejects %p', (origin) =>
     expect(isAllowedOrigin(origin, allowed)).toBe(false),
@@ -73,11 +88,12 @@ describe('isWriteMethod / parseAllowedOrigins', () => {
     for (const m of ['GET', 'HEAD', 'OPTIONS'])
       expect(isWriteMethod(m)).toBe(false);
   });
-  it('splits and trims LIST_ORIGIN_CORS', () =>
-    expect(parseAllowedOrigins(' http://a , ,http://b ')).toEqual([
-      'http://a',
-      'http://b',
-    ]));
+  it('splits, trims, and keeps only valid parsed loopback origins', () =>
+    expect(
+      parseAllowedOrigins(
+        ' http://localhost:24680 , ,http://evil.example, http://127.0.0.1:24680/ ',
+      ),
+    ).toEqual(['http://localhost:24680', 'http://127.0.0.1:24680']));
 });
 
 describe('createHostOriginMiddleware', () => {
@@ -139,10 +155,29 @@ describe('createHostOriginMiddleware', () => {
   it('lets a write without Origin through (server-to-server from Next)', () =>
     expect(run({ host: 'localhost:24681' }, 'POST').next).toHaveBeenCalled());
 
-  it('does not check Origin on reads', () =>
-    expect(
-      run({ host: 'localhost:24681', origin: 'http://evil.example' }).next,
-    ).toHaveBeenCalled());
+  it('rejects a foreign or spoofed Origin on GET, HEAD, and OPTIONS too', () => {
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      for (const origin of [
+        'http://evil.example',
+        'null',
+        'http://127.0.0.1.evil.com',
+        'http://127.0.0.1.evil.com:24680',
+      ]) {
+        const { status, json, next } = run(
+          { host: 'localhost:24681', origin },
+          method,
+        );
+        expect(next).not.toHaveBeenCalled();
+        expect(status).toHaveBeenCalledWith(403);
+        expect(json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            message: 'Origin not allowed',
+            code: 'FORBIDDEN',
+          }),
+        );
+      }
+    }
+  });
 
   it('compares the Host port with the socket that received the request', () => {
     expect(

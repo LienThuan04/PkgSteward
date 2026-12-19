@@ -9,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -29,6 +30,7 @@ function setupFakeLauncher(t, cliSource) {
   const eventsFile = join(root, 'events.log');
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(cli, cliSource);
   return { launcher, cli, eventsFile };
@@ -408,6 +410,7 @@ test('root launcher installs missing app dependencies before running tasks and a
   const eventsFile = join(root, 'events.log');
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(
     cli,
@@ -638,6 +641,7 @@ test('root dependency repair preserves supported explicit Yarn flags and ignores
     const eventsFile = join(root, 'events.log');
     copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
     copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+    copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
     copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
     writeFileSync(
       join(root, 'apps', 'api', 'package.json'),
@@ -1182,6 +1186,7 @@ test('root launcher sets PKGSTEWARD_ROOT_MANAGED=1 across dependency repair, seq
   const eventsFile = join(root, 'events.log');
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(join(root, 'apps/api/package.json'), JSON.stringify({ dependencies: { depA: '1.0.0' } }));
   writeFileSync(join(root, 'apps/web/package.json'), '{}');
@@ -1235,4 +1240,199 @@ test('root launcher sets PKGSTEWARD_ROOT_MANAGED=1 across dependency repair, seq
   assert.equal(devRes.status, 1, devRes.stderr);
   const devEvents = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
   assert.deepEqual(devEvents.map((e) => e.rootManaged), ['1', '1']);
+});
+
+test('root launcher validates --port and PORT strictly (1024..65535) before launching any app', (t) => {
+  const { launcher, cli } = setupFakeLauncher(t, "console.log('unexpected launch'); process.exit(17);");
+  for (const args of [['dev', '--port', '80'], ['dev', '--port', '70000'], ['dev', '--port', 'abc'], ['dev', '--port']]) {
+    const res = spawnSync(process.execPath, [launcher, ...args], {
+      env: { ...process.env, npm_execpath: cli, npm_config_user_agent: 'pnpm/11' },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(res.status, 1, JSON.stringify(args));
+    assert.equal(res.stdout, '', JSON.stringify(args));
+    assert.match(res.stderr, /--port.*1024.*65535/, JSON.stringify(args));
+  }
+  for (const badPort of ['80', '70000', 'abc']) {
+    const res = spawnSync(process.execPath, [launcher, 'dev'], {
+      env: { ...process.env, npm_execpath: cli, npm_config_user_agent: 'pnpm/11', PORT: badPort },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(res.status, 1, badPort);
+    assert.equal(res.stdout, '', badPort);
+    assert.match(res.stderr, /PORT.*1024.*65535/, badPort);
+  }
+});
+
+test('root launcher synchronizes ports across api/web, follows CLI > env precedence, and runs from outside monorepo', async (t) => {
+  const { launcher, cli, eventsFile } = setupFakeLauncher(t, [
+    "const { appendFileSync } = require('node:fs');",
+    "const { basename } = require('node:path');",
+    "const app = basename(process.cwd());",
+    "appendFileSync(process.env.TEST_EVENTS_FILE, JSON.stringify({ app, HOST: process.env.HOST, PORT: process.env.PORT, FRONTEND_PORT: process.env.FRONTEND_PORT, LIST_ORIGIN_CORS: process.env.LIST_ORIGIN_CORS, API_BASE_URL: process.env.API_BASE_URL }) + '\\n');",
+    "if (app === 'api') {",
+    "  console.log('Application is running on: http://127.0.0.1:' + process.env.PORT + '/api/v1');",
+    "  setTimeout(() => process.exit(0), 2000);",
+    "} else {",
+    "  console.log('Local: http://127.0.0.1:' + process.env.PORT);",
+    "  console.log('Ready in 5 ms');",
+    "  process.exit(0);",
+    "}",
+  ].join('\n'));
+
+  const findFreePair = () =>
+    new Promise((resolve, reject) => {
+      const s1 = net.createServer();
+      s1.once('error', reject);
+      s1.listen({ host: '127.0.0.1', port: 0, exclusive: true }, () => {
+        const p1 = s1.address().port;
+        s1.close(() => resolve(p1 < 65535 ? p1 : p1 - 2));
+      });
+    });
+
+  const cliPort = await findFreePair();
+  const envPort = cliPort === 40000 ? 40002 : 40000;
+  const outsideDir = mkdtempSync(join(tmpdir(), 'pkgsteward-outside-cwd-'));
+  t.after(() => rmSync(outsideDir, { recursive: true, force: true }));
+
+  writeFileSync(eventsFile, '');
+  const res = spawnSync(process.execPath, [launcher, 'dev', '--port', String(cliPort)], {
+    cwd: outsideDir,
+    env: {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PORT: String(envPort),
+      PKGSTEWARD_NO_BROWSER: '1',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_EVENTS_FILE: eventsFile,
+    },
+    encoding: 'utf8',
+    timeout: 8000,
+  });
+  assert.equal(res.error, undefined);
+  assert.equal(res.status, 1, res.stderr);
+  const events = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  assert.equal(events.length, 2);
+  const apiEvt = events.find((e) => e.app === 'api');
+  const webEvt = events.find((e) => e.app === 'web');
+  assert.equal(webEvt.HOST, '127.0.0.1');
+  assert.equal(webEvt.PORT, String(cliPort));
+  assert.equal(apiEvt.HOST, '127.0.0.1');
+  assert.equal(apiEvt.PORT, String(cliPort + 1));
+  assert.equal(apiEvt.FRONTEND_PORT, String(cliPort));
+  assert.equal(
+    apiEvt.LIST_ORIGIN_CORS,
+    `http://localhost:${cliPort},http://127.0.0.1:${cliPort},http://[::1]:${cliPort}`,
+  );
+  assert.equal(webEvt.API_BASE_URL, `http://127.0.0.1:${cliPort + 1}/api/v1`);
+
+  const badOutside = spawnSync(process.execPath, [launcher, 'dev', '--port', '80'], {
+    cwd: outsideDir,
+    env: { ...process.env, npm_execpath: cli, npm_config_user_agent: 'pnpm/11' },
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  assert.equal(badOutside.status, 1);
+  assert.match(badOutside.stderr, /--port.*1024.*65535/);
+});
+
+test('root launcher rejects busy explicit ports and auto-probes busy default ports deterministically', async (t) => {
+  const { launcher, cli, eventsFile } = setupFakeLauncher(t, [
+    "const { appendFileSync } = require('node:fs');",
+    "const { basename } = require('node:path');",
+    "const app = basename(process.cwd());",
+    "appendFileSync(process.env.TEST_EVENTS_FILE, JSON.stringify({ app, PORT: process.env.PORT, FRONTEND_PORT: process.env.FRONTEND_PORT, LIST_ORIGIN_CORS: process.env.LIST_ORIGIN_CORS, API_BASE_URL: process.env.API_BASE_URL }) + '\\n');",
+    "if (app === 'api') {",
+    "  console.log('Application is running on: http://127.0.0.1:' + process.env.PORT + '/api/v1');",
+    "  setTimeout(() => process.exit(0), 2000);",
+    "} else {",
+    "  console.log('Local: http://127.0.0.1:' + process.env.PORT);",
+    "  console.log('Ready in 5 ms');",
+    "  process.exit(0);",
+    "}",
+  ].join('\n'));
+
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen({ host: '127.0.0.1', port: 0, exclusive: true }, resolve);
+  });
+  t.after(() => new Promise((resolve) => server.close(() => resolve())));
+  const busyPort = server.address().port;
+
+  for (const [args, extraEnv, expectedSource] of [
+    [['dev', '--port', String(busyPort)], {}, '--port'],
+    [['dev'], { PORT: String(busyPort) }, 'PORT'],
+  ]) {
+    writeFileSync(eventsFile, '');
+    const res = spawnSync(process.execPath, [launcher, ...args], {
+      env: { ...process.env, npm_execpath: cli, npm_config_user_agent: 'pnpm/11', ...extraEnv, TEST_EVENTS_FILE: eventsFile },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, new RegExp(`Port ${busyPort}.*${expectedSource}.*already in use`));
+    assert.equal(readFileSync(eventsFile, 'utf8'), '');
+  }
+
+  // Simulate EADDRINUSE on default 24680 and 24681 deterministically without touching user's ports.
+  const preload = join(dirname(launcher), 'mock-busy-defaults.cjs');
+  writeFileSync(
+    preload,
+    [
+      "const net = require('node:net');",
+      "const { EventEmitter } = require('node:events');",
+      "const { syncBuiltinESMExports } = require('node:module');",
+      "const origCreateServer = net.createServer;",
+      "const busy = new Set([24680, 24681, 24682]);",
+      "net.createServer = function (...args) {",
+      "  const s = new EventEmitter();",
+      "  s.unref = () => s;",
+      "  s.listen = (opts, cb) => {",
+      "    const port = typeof opts === 'object' ? opts.port : opts;",
+      "    if (busy.has(port)) {",
+      "      const err = new Error('listen EADDRINUSE');",
+      "      err.code = 'EADDRINUSE';",
+      "      queueMicrotask(() => s.emit('error', err));",
+      "    } else {",
+      "      queueMicrotask(() => cb && cb());",
+      "    }",
+      "    return s;",
+      "  };",
+      "  s.close = (cb) => { queueMicrotask(() => cb && cb()); return s; };",
+      "  return s;",
+      "};",
+      "syncBuiltinESMExports();",
+      "void origCreateServer;",
+    ].join('\n'),
+  );
+  writeFileSync(eventsFile, '');
+  const env = {
+    ...process.env,
+    npm_execpath: cli,
+    npm_config_user_agent: 'pnpm/11',
+    PKGSTEWARD_NO_BROWSER: '1',
+    PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+    TEST_EVENTS_FILE: eventsFile,
+  };
+  delete env.PORT;
+  delete env.API_PORT;
+  const shiftedRes = spawnSync(process.execPath, ['--require', preload, launcher, 'dev'], {
+    env,
+    encoding: 'utf8',
+    timeout: 8000,
+  });
+  assert.equal(shiftedRes.error, undefined);
+  assert.equal(shiftedRes.status, 1, shiftedRes.stderr);
+  assert.match(shiftedRes.stdout, /24680.*http:\/\/127\.0\.0\.1:24683/);
+  const events = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  const apiEvt = events.find((e) => e.app === 'api');
+  const webEvt = events.find((e) => e.app === 'web');
+  assert.equal(webEvt.PORT, '24683');
+  assert.equal(apiEvt.PORT, '24684');
+  assert.equal(apiEvt.FRONTEND_PORT, '24683');
+  assert.equal(webEvt.API_BASE_URL, 'http://127.0.0.1:24684/api/v1');
 });

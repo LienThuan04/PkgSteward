@@ -75,6 +75,76 @@ if (!Object.hasOwn(MODES, mode)) {
 }
 
 const spec = MODES[mode];
+const MIN_PORT = 1024;
+const MAX_PORT = 65535;
+const VALID_APP_MODES = new Set(['development', 'production']);
+
+function parsePortOption(raw) {
+  const normalized = String(raw).trim();
+  const port = Number(normalized);
+  if (!/^\d+$/.test(normalized) || !Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    throw new Error(`--port must be an integer from ${MIN_PORT} to ${MAX_PORT} (got ${JSON.stringify(raw)}).`);
+  }
+  return port;
+}
+
+function extractApiCliOverrides(args) {
+  const forwarded = [];
+  const envOverrides = {};
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--') continue;
+    if (arg === '--port' || arg === '-p') {
+      const next = args[i + 1];
+      if (next === undefined || next.startsWith('-')) {
+        throw new Error(`${arg} requires an integer from ${MIN_PORT} to ${MAX_PORT}.`);
+      }
+      envOverrides.PORT = String(parsePortOption(next));
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--port=') || arg.startsWith('-p=')) {
+      envOverrides.PORT = String(parsePortOption(arg.slice(arg.indexOf('=') + 1)));
+      continue;
+    }
+    if (arg === '--mode') {
+      const next = args[i + 1];
+      const normalized = next?.trim().toLowerCase();
+      if (!normalized || !VALID_APP_MODES.has(normalized)) {
+        throw new Error(`--mode must be either "development" or "production" (got ${JSON.stringify(next)}).`);
+      }
+      envOverrides.MODE = normalized;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--mode=')) {
+      const rawVal = arg.slice('--mode='.length);
+      const normalized = rawVal.trim().toLowerCase();
+      if (!VALID_APP_MODES.has(normalized)) {
+        throw new Error(`--mode must be either "development" or "production" (got ${JSON.stringify(rawVal)}).`);
+      }
+      envOverrides.MODE = normalized;
+      continue;
+    }
+    forwarded.push(arg);
+  }
+  return { forwarded, envOverrides };
+}
+
+let forwardedArgs = extraArgs;
+let cliEnvOverrides = {};
+if (spec.kind === 'service' || spec.kind === 'prod') {
+  try {
+    const parsed = extractApiCliOverrides(extraArgs);
+    forwardedArgs = parsed.forwarded;
+    cliEnvOverrides = parsed.envOverrides;
+  } catch (error) {
+    console.error(`[run-api] ${error.message}`);
+    process.exit(1);
+  }
+}
+
+const childEnv = { ...process.env, ...cliEnvOverrides };
 const require = createRequire(import.meta.url);
 
 let targetArgs;
@@ -84,13 +154,13 @@ if (spec.kind === 'prod') {
     console.error('[run-api] Missing apps/api/dist/main.js. Run "pnpm build" inside apps/api first.');
     process.exit(1);
   }
-  targetArgs = [distMain, ...extraArgs];
+  targetArgs = [distMain, ...forwardedArgs];
 } else if (spec.kind === 'build') {
-  targetArgs = [resolveNestCli(), 'build', ...extraArgs];
+  targetArgs = [resolveNestCli(), 'build', ...forwardedArgs];
 } else if (spec.kind === 'service') {
   const filteredExtra = spec.nestArgs.includes('--preserveWatchOutput')
-    ? extraArgs.filter((arg) => arg !== '--preserveWatchOutput')
-    : extraArgs;
+    ? forwardedArgs.filter((arg) => arg !== '--preserveWatchOutput')
+    : forwardedArgs;
   targetArgs = [resolveNestCli(), ...spec.nestArgs, ...filteredExtra];
 }
 
@@ -121,6 +191,7 @@ if (spec.kind === 'build') {
   if (!useBranded) {
     const child = spawn(process.execPath, targetArgs, {
       cwd: apiDirectory,
+      env: childEnv,
       stdio: 'inherit',
       shell: false,
     });
@@ -188,14 +259,17 @@ function detectPackageManagerLabel() {
 function readPackageVersion() {
   if (ui) {
     const rootVer = ui.readRootVersion(repoRoot);
-    if (rootVer) return rootVer;
+    if (rootVer && rootVer !== '0.0.0-dev') return rootVer;
   }
-  try {
-    const pkg = JSON.parse(readFileSync(join(apiDirectory, 'package.json'), 'utf8'));
-    return typeof pkg?.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '1.0.0';
-  } catch {
-    return '1.0.0';
+  for (const candidate of [join(repoRoot, 'package.json'), join(apiDirectory, 'package.json')]) {
+    try {
+      const pkg = JSON.parse(readFileSync(candidate, 'utf8'));
+      if (typeof pkg?.version === 'string' && pkg.version.trim()) return pkg.version.trim();
+    } catch {
+      // Fallback to next candidate or neutral dev placeholder.
+    }
   }
+  return '0.0.0-dev';
 }
 
 function commandFor(scriptName) {
@@ -319,7 +393,7 @@ function runServiceBranded() {
     console.log(ui.renderRailStep('info', 'Starting NestJS runtime (apps/api)...', '', caps));
   }
 
-  const env = { ...process.env };
+  const env = { ...childEnv };
   if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) {
     env.FORCE_COLOR = '1';
   }

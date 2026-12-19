@@ -1,6 +1,6 @@
 {
   "name": "@pkgsteward/plugins",
-  "version": "1.0.0",
+  "version": "0.5.0-alpha",
   "private": true,
   "type": "module",
   "description": "Decoupled zero-dependency plugin harness, JSON schema, bundled catalog, and CLI for PkgSteward.",

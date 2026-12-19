@@ -1,10 +1,10 @@
 {
   "name": "@pkgsteward/api",
-  "version": "1.0.0",
+  "version": "0.5.0-alpha",
   "description": "Backend for PkgSteward - local manager for Node.js projects and their npm / pnpm / Yarn packages",
   "author": {
     "name": "LianHarman (LienThuan04)",
-    "email": "lienthuan2004@gmail.com",
+    "email": "lianharmandev@gmail.com",
     "url": "https://github.com/LienThuan04"
   },
   "private": true,

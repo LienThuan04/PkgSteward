@@ -11,6 +11,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import net from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -46,7 +47,11 @@ test("non-loopback HOST override is ignored and Next still binds to 127.0.0.1", 
     ].join("\n")
   )
   const outFile = join(root, "next-host.json")
-  const result = runFixture("dev", { HOST: "0.0.0.0", TEST_NEXT_OUT: outFile })
+  const result = runFixture("dev", {
+    HOST: "0.0.0.0",
+    PKGSTEWARD_ROOT_MANAGED: "1",
+    TEST_NEXT_OUT: outFile,
+  })
   assert.equal(result.error, undefined)
   assert.equal(result.status, 0, result.stderr)
   const payload = JSON.parse(readFileSync(outFile, "utf8"))
@@ -81,7 +86,11 @@ for (const mode of ["dev", "start"]) {
       ].join("\n")
     )
     const outFile = join(root, `next-host-${mode}.json`)
-    const result = runFixture(mode, { HOST: "0.0.0.0", TEST_NEXT_OUT: outFile }, ["--no-experimental-strip-types"])
+    const result = runFixture(
+      mode,
+      { HOST: "0.0.0.0", PKGSTEWARD_ROOT_MANAGED: "1", TEST_NEXT_OUT: outFile },
+      ["--no-experimental-strip-types"]
+    )
     assert.equal(result.error, undefined)
     assert.equal(result.status, 0, result.stderr)
     assert.doesNotMatch(result.stderr, /Unknown file extension|ERR_UNKNOWN_FILE_EXTENSION/)
@@ -116,14 +125,15 @@ function createRunNextFixture(t, nextCliSource, { includeFakeNext = true } = {})
     writeFileSync(join(nextPkgDir, "dist", "bin", "next.js"), nextCliSource)
   }
 
-  const runFixture = (mode, overrides = {}, nodeArgs = []) => {
+  const runFixture = (mode, overrides = {}, nodeArgs = [], extraArgs = []) => {
     const env = { ...process.env }
     delete env.PORT
     delete env.HOST
+    delete env.PKGSTEWARD_ROOT_MANAGED
     Object.assign(env, overrides)
     return spawnSync(
       process.execPath,
-      [...nodeArgs, join(root, "scripts", "run-next.mjs"), mode],
+      [...nodeArgs, join(root, "scripts", "run-next.mjs"), mode, ...extraArgs],
       {
         cwd: join(root, "scripts"),
         env,
@@ -151,7 +161,7 @@ test("dev and start forward resolved address, precedence, and frontend cwd to Ne
   // 1. Optional .env and .env.local absent -> defaults (24680 / 127.0.0.1)
   for (const mode of ["dev", "start"]) {
     rmSync(outFile, { force: true })
-    const res = runFixture(mode, { TEST_NEXT_OUT: outFile })
+    const res = runFixture(mode, { PKGSTEWARD_ROOT_MANAGED: "1", TEST_NEXT_OUT: outFile })
     assert.equal(res.error, undefined, mode)
     assert.equal(res.status, 0, `${mode}: ${res.stderr}`)
     const payload = JSON.parse(readFileSync(outFile, "utf8"))
@@ -429,4 +439,59 @@ test("standalone run-next renders branded DEV/PROD UI, strips clear-screen, comp
   assert.equal(nonLoopbackRes.status, 0, nonLoopbackRes.stderr)
   assert.ok(nonLoopbackRes.stdout.includes("Web Studio Live"))
   assert.doesNotMatch(nonLoopbackRes.stdout, /\x1b\]8;;/)
+})
+
+test("run-next supports --port precedence, syncs child env.PORT, and rejects invalid/busy explicit ports", async (t) => {
+  const { root, runFixture } = createRunNextFixture(
+    t,
+    [
+      'const { writeFileSync } = require("node:fs");',
+      'writeFileSync(process.env.TEST_NEXT_OUT, JSON.stringify({ argv: process.argv.slice(2), PORT: process.env.PORT, HOST: process.env.HOST }));',
+      'process.exit(0);',
+    ].join("\n")
+  )
+  const outFile = join(root, "next-cli.json")
+
+  for (const badArgs of [["--port", "80"], ["--port", "70000"], ["--port", "abc"], ["--port"]]) {
+    const bad = runFixture("dev", { TEST_NEXT_OUT: outFile }, [], badArgs)
+    assert.equal(bad.status, 1, JSON.stringify(badArgs))
+    assert.match(bad.stderr, /--port.*1024.*65535/, JSON.stringify(badArgs))
+  }
+
+  writeFileSync(join(root, ".env.local"), "PORT=4200\n")
+  const freeServer = net.createServer()
+  await new Promise((resolve, reject) => {
+    freeServer.once("error", reject)
+    freeServer.listen({ host: "127.0.0.1", port: 0, exclusive: true }, resolve)
+  })
+  const freePort = freeServer.address().port
+  await new Promise((resolve) => freeServer.close(() => resolve()))
+
+  const cliRes = runFixture(
+    "dev",
+    { PORT: "4300", TEST_NEXT_OUT: outFile },
+    [],
+    ["--", "--port", String(freePort)]
+  )
+  assert.equal(cliRes.status, 0, cliRes.stderr)
+  const payload = JSON.parse(readFileSync(outFile, "utf8"))
+  assert.deepEqual(payload.argv, ["dev", "-p", String(freePort), "-H", "127.0.0.1"])
+  assert.equal(payload.PORT, String(freePort))
+  assert.equal(payload.HOST, "127.0.0.1")
+
+  const blocker = net.createServer()
+  await new Promise((resolve, reject) => {
+    blocker.once("error", reject)
+    blocker.listen({ host: "127.0.0.1", port: 0, exclusive: true }, resolve)
+  })
+  t.after(() => new Promise((resolve) => blocker.close(() => resolve())))
+  const busyPort = blocker.address().port
+
+  const busyCli = runFixture("dev", {}, [], ["--port", String(busyPort)])
+  assert.equal(busyCli.status, 1)
+  assert.match(busyCli.stderr, new RegExp(`Port ${busyPort}.*--port.*already in use`))
+
+  const busyEnv = runFixture("dev", { PORT: String(busyPort) })
+  assert.equal(busyEnv.status, 1)
+  assert.match(busyEnv.stderr, new RegExp(`Port ${busyPort}.*PORT.*already in use`))
 })

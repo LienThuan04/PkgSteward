@@ -79,12 +79,38 @@ describe('validateEnv', () => {
       ).toBe('development');
     });
 
-    it('derives default LIST_ORIGIN_CORS from FRONTEND_PORT when unset', () => {
+    it('always auto-derives LIST_ORIGIN_CORS from FRONTEND_PORT and ignores external override', () => {
       expect(
         validateEnv({ FRONTEND_PORT: '24780' }, 'win32').LIST_ORIGIN_CORS,
       ).toBe(
         'http://localhost:24780,http://127.0.0.1:24780,http://[::1]:24780',
       );
+      expect(
+        validateEnv(
+          {
+            FRONTEND_PORT: '24780',
+            LIST_ORIGIN_CORS: 'https://evil.example',
+          },
+          'win32',
+        ).LIST_ORIGIN_CORS,
+      ).toBe(
+        'http://localhost:24780,http://127.0.0.1:24780,http://[::1]:24780',
+      );
+    });
+
+    it('validates PORT and FRONTEND_PORT strictly within 1024..65535', () => {
+      expect(validateEnv({}, 'win32').PORT).toBe(24681);
+      expect(validateEnv({ PORT: '' }, 'win32').PORT).toBe(24681);
+      expect(validateEnv({ PORT: '1024' }, 'win32').PORT).toBe(1024);
+      expect(validateEnv({ PORT: '65535' }, 'win32').PORT).toBe(65535);
+      for (const bad of ['80', '1023', '65536', '70000', 'abc', '3000.5']) {
+        expect(() => validateEnv({ PORT: bad }, 'win32')).toThrow(
+          /PORT must be an integer from 1024 to 65535/,
+        );
+        expect(() => validateEnv({ FRONTEND_PORT: bad }, 'win32')).toThrow(
+          /FRONTEND_PORT must be an integer from 1024 to 65535/,
+        );
+      }
     });
 
     it('excludes all 7 removed server keys from SETTINGS_FILE_KEYS', () => {

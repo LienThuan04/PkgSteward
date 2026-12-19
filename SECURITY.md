@@ -17,7 +17,7 @@ Report privately through one of these channels:
 
 1. **GitHub private vulnerability reporting** (preferred): open the repository's
    [Security tab](https://github.com/LienThuan04/PkgSteward/security) and click **Report a vulnerability**.
-2. **Email:** [lienthuan2004@gmail.com](mailto:lienthuan2004@gmail.com) with the subject `[PkgSteward security]`.
+2. **Email:** [lianharmandev@gmail.com](mailto:lianharmandev@gmail.com) with the subject `[PkgSteward security]`.
 
 Please include:
 

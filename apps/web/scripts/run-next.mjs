@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
+import net from "node:net"
 import { join } from "node:path"
 import { performance } from "node:perf_hooks"
 import { createInterface } from "node:readline"
@@ -11,12 +12,67 @@ import { nodeRuntimeNotice } from "./node-runtime.mjs"
 // JS thuần để Node cũ vẫn in cảnh báo và chạy được bước khởi động.
 const notice = nodeRuntimeNotice(process.versions.node)
 if (notice) console.warn(`[PkgSteward] ${notice}`)
+let parseFrontendCliPort
 let resolveServerAddress
 try {
-  ;({ resolveServerAddress } = await import("../lib/config/server-address.mjs"))
+  ;({ parseFrontendCliPort, resolveServerAddress } = await import("../lib/config/server-address.mjs"))
 } catch (error) {
   console.error(error.message)
   process.exit(1)
+}
+
+const MAX_PORT_PROBE_ATTEMPTS = 20
+const MAX_PORT = 65535
+
+function probePortAvailable(port, host) {
+  return new Promise((resolve) => {
+    const server = net.createServer()
+    let settled = false
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      resolve(result)
+    }
+    server.unref()
+    server.once("error", (error) => {
+      finish({ available: false, code: error?.code, message: error?.message ?? String(error) })
+    })
+    server.listen({ host, port, exclusive: true }, () => {
+      server.close((closeErr) => {
+        if (closeErr) {
+          finish({ available: false, code: closeErr?.code, message: closeErr?.message ?? String(closeErr) })
+          return
+        }
+        finish({ available: true })
+      })
+    })
+  })
+}
+
+async function resolveBindPort({ port, host, explicit, source }) {
+  if (explicit) {
+    const result = await probePortAvailable(port, host)
+    if (result.available) return { port, requestedPort: port, shifted: false }
+    if (result.code === "EADDRINUSE") {
+      throw new Error(`Port ${port} (from ${source}) is already in use on ${host}. Stop the process using it or choose a different port.`)
+    }
+    throw new Error(`Could not bind port ${port} (from ${source}) on ${host}: ${result.message}`)
+  }
+
+  let candidate = port
+  let attempts = 0
+  while (attempts < MAX_PORT_PROBE_ATTEMPTS && candidate <= MAX_PORT) {
+    attempts += 1
+    const result = await probePortAvailable(candidate, host)
+    if (result.available) {
+      return { port: candidate, requestedPort: port, shifted: candidate !== port }
+    }
+    if (result.code !== "EADDRINUSE") {
+      throw new Error(`Could not bind default port ${candidate} on ${host}: ${result.message}`)
+    }
+    candidate += 1
+  }
+  throw new Error(`Could not find an available port on ${host} starting from ${port} after ${attempts} attempts.`)
 }
 
 const frontendDirectory = fileURLToPath(new URL("../", import.meta.url))
@@ -70,14 +126,17 @@ function detectPackageManagerDisplay(ui) {
 function readVersion(ui) {
   if (ui) {
     const ver = ui.readRootVersion(repoRoot)
-    if (ver) return ver
+    if (ver && ver !== "0.0.0-dev") return ver
   }
-  try {
-    const pkg = JSON.parse(readFileSync(join(frontendDirectory, "package.json"), "utf8"))
-    return typeof pkg?.version === "string" && pkg.version.trim() ? pkg.version.trim() : "1.0.0"
-  } catch {
-    return "1.0.0"
+  for (const candidate of [join(repoRoot, "package.json"), join(frontendDirectory, "package.json")]) {
+    try {
+      const pkg = JSON.parse(readFileSync(candidate, "utf8"))
+      if (typeof pkg?.version === "string" && pkg.version.trim()) return pkg.version.trim()
+    } catch {
+      // Fallback to next candidate or neutral dev placeholder.
+    }
   }
+  return "0.0.0-dev"
 }
 
 async function runNext() {
@@ -86,15 +145,35 @@ async function runNext() {
     throw new Error(`Mode must be dev or start (got ${JSON.stringify(mode)})`)
   }
 
+  const cliPort = parseFrontendCliPort(process.argv.slice(3))
+  if (!cliPort.ok) throw new Error(cliPort.message)
+
   const local = readEnvironment(".env.local")
   const base = readEnvironment(".env")
-  const address = resolveServerAddress([process.env, local, base])
-  if (!address.ok) throw new Error(address.message)
+  const cliOverrides = cliPort.value !== undefined ? [{ PORT: String(cliPort.value) }] : []
+  const resolved = resolveServerAddress([...cliOverrides, process.env, local, base])
+  if (!resolved.ok) throw new Error(resolved.message)
+
+  const isRootManaged = process.env.PKGSTEWARD_ROOT_MANAGED === "1"
+  let actualPort = resolved.port
+  let shiftedFrom = null
+  if (!isRootManaged) {
+    const source = cliPort.value !== undefined ? "--port" : "PORT"
+    const bound = await resolveBindPort({
+      port: resolved.port,
+      host: resolved.host,
+      explicit: resolved.explicit,
+      source,
+    })
+    actualPort = bound.port
+    if (bound.shifted) shiftedFrom = bound.requestedPort
+  }
+  const address = { port: actualPort, host: resolved.host }
+  const childEnv = { ...process.env, PORT: String(actualPort), HOST: address.host }
 
   const require = createRequire(import.meta.url)
   const nextBin = require.resolve("next/dist/bin/next")
 
-  const isRootManaged = process.env.PKGSTEWARD_ROOT_MANAGED === "1"
   const ui = isRootManaged ? null : await loadOptional("../../../scripts/console-ui.mjs")
   const pmModule = isRootManaged ? null : await loadOptional("../../../scripts/package-manager.mjs")
   const caps = ui ? ui.detectTerminalCapabilities() : null
@@ -102,10 +181,13 @@ async function runNext() {
   const useBranded = Boolean(!isRootManaged && ui && caps?.mode === "branded")
 
   if (!useBranded) {
+    if (shiftedFrom !== null) {
+      console.log(`[run-next] Port ${shiftedFrom} is in use on ${address.host}; using http://${address.host}:${actualPort} instead.`)
+    }
     const child = spawn(
       process.execPath,
       [nextBin, mode, "-p", String(address.port), "-H", address.host],
-      { cwd: frontendDirectory, stdio: "inherit", shell: false }
+      { cwd: frontendDirectory, env: childEnv, stdio: "inherit", shell: false }
     )
     child.once("error", (error) => {
       console.error(error.message)
@@ -117,10 +199,10 @@ async function runNext() {
     return
   }
 
-  await runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, caps, errCaps })
+  await runBrandedNext({ mode, address, shiftedFrom, childEnv, local, base, nextBin, ui, pmModule, caps, errCaps })
 }
 
-function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, caps, errCaps }) {
+function runBrandedNext({ mode, address, shiftedFrom, childEnv, local, base, nextBin, ui, pmModule, caps, errCaps }) {
   return new Promise((resolveRun) => {
     const bootStart = performance.now()
     const displayHost = address.host === "::1" ? "[::1]" : address.host
@@ -149,13 +231,16 @@ function runBrandedNext({ mode, address, local, base, nextBin, ui, pmModule, cap
     console.log(ui.renderDivider(caps))
     console.log("")
     console.log(ui.renderRailStart(`Booting Web Studio (${mode})`, caps))
+    if (shiftedFrom !== null) {
+      console.log(ui.renderRailStep("warn", `Default port ${shiftedFrom} in use — using ${resolvedUrl}`, "", caps))
+    }
     if (spinner) {
       spinner.start("Starting Next.js runtime (apps/web)...")
     } else {
       console.log(ui.renderRailStep("info", "Starting Next.js runtime (apps/web)...", "", caps))
     }
 
-    const env = { ...process.env }
+    const env = { ...childEnv }
     if (process.stdout.isTTY && env.FORCE_COLOR === undefined && env.NO_COLOR === undefined) {
       env.FORCE_COLOR = "1"
     }
