@@ -14,12 +14,11 @@ import {
 } from '@/config/config-loader';
 import {
   createDefaultEndpointsSettings,
-  EXTERNAL_ENDPOINTS,
   EXTERNAL_ENDPOINTS_ENV_KEYS,
   resolveExternalEndpoints,
   type IEndpointsSettings,
 } from '@/config/external-endpoints';
-import { AppMode, validateEnv } from '@/config/environment/env.validation';
+import { validateEnv } from '@/config/environment/env.validation';
 import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
 import {
   buildRecoveryConfig,
@@ -34,7 +33,6 @@ import {
   parseStructuredSettingsOverrides,
   SETTINGS_SCHEMA_VERSION,
   type IRuntimeSettings,
-  type IServerSettings,
   type ISettingsDocument,
   type ISettingsOverrides,
 } from '@/config/settings-schema';
@@ -55,16 +53,6 @@ const RUNTIME_ENV_KEYS: Record<keyof IRuntimeSettings, string> = {
   maxScanDepth: 'MAX_SCAN_DEPTH',
   scanTimeoutMs: 'SCAN_TIMEOUT_MS',
   npmCommandTimeoutMs: 'NPM_COMMAND_TIMEOUT_MS',
-};
-
-const SERVER_ENV_KEYS: Record<keyof IServerSettings, string> = {
-  mode: 'MODE',
-  host: 'HOST',
-  port: 'PORT',
-  globalPrefix: 'GLOBAL_PREFIX',
-  version: 'VERSION',
-  listOriginCors: 'LIST_ORIGIN_CORS',
-  exportSwaggerApiJson: 'EXPORT_SWAGGER_API_JSON',
 };
 
 const hasNonBlankEnv = (
@@ -190,7 +178,6 @@ export class SettingsStore {
     const envBase = this.readEnvBaseline();
     const base = createDefaultSettingsDocument();
     base.runtime = envBase.runtime;
-    base.server = envBase.server;
     base.endpoints = envBase.endpoints;
     base.recovery = envBase.recovery;
     if (envBase.pluginsHarnessDir !== undefined) {
@@ -200,19 +187,6 @@ export class SettingsStore {
     // Keep read snapshots aligned with RuntimeConfigService if a manual file edit or lowered env conflicts.
     merged.recovery = { ...buildRecoveryConfig(merged.recovery) };
     return merged;
-  }
-
-  computeRestartRequiredFields(
-    effectiveServer: IServerSettings,
-  ): (keyof IServerSettings)[] {
-    const startup = this.runtimeConfig.getStartupServerConfig();
-    const changed: (keyof IServerSettings)[] = [];
-    for (const field of Object.keys(startup) as (keyof IServerSettings)[]) {
-      if (effectiveServer[field] !== startup[field]) {
-        changed.push(field);
-      }
-    }
-    return changed;
   }
 
   async writeOverridesAtomic(overrides: ISettingsOverrides): Promise<void> {
@@ -257,7 +231,6 @@ export class SettingsStore {
 
   private readEnvBaseline(): {
     runtime: IRuntimeSettings;
-    server: IServerSettings;
     endpoints: IEndpointsSettings;
     recovery: IRecoveryConfig;
     pluginsHarnessDir?: string;
@@ -272,11 +245,6 @@ export class SettingsStore {
     try {
       const envOnly: Record<string, string | undefined> = {};
       for (const envKey of Object.values(RUNTIME_ENV_KEYS)) {
-        if (hasNonBlankEnv(sourceEnv, envKey)) {
-          envOnly[envKey] = sourceEnv[envKey];
-        }
-      }
-      for (const envKey of Object.values(SERVER_ENV_KEYS)) {
         if (hasNonBlankEnv(sourceEnv, envKey)) {
           envOnly[envKey] = sourceEnv[envKey];
         }
@@ -297,7 +265,6 @@ export class SettingsStore {
       if (Object.keys(envOnly).length === 0) {
         return {
           runtime: { ...defaults.runtime },
-          server: { ...defaults.server },
           endpoints: endpointDefaults,
           recovery: recoveryDefaults,
         };
@@ -315,24 +282,6 @@ export class SettingsStore {
           scanTimeoutMs: validated.SCAN_TIMEOUT_MS ?? null,
           npmCommandTimeoutMs: validated.NPM_COMMAND_TIMEOUT_MS ?? null,
         },
-        server: {
-          mode:
-            validated.MODE === AppMode.Production
-              ? 'production'
-              : 'development',
-          host:
-            validated.HOST === 'localhost' ||
-            validated.HOST === '::1' ||
-            validated.HOST === '127.0.0.1'
-              ? validated.HOST
-              : '127.0.0.1',
-          port: validated.PORT ?? 24681,
-          globalPrefix: validated.GLOBAL_PREFIX ?? 'api',
-          version: validated.VERSION ?? '1',
-          listOriginCors:
-            validated.LIST_ORIGIN_CORS ?? EXTERNAL_ENDPOINTS.defaultCorsOrigin,
-          exportSwaggerApiJson: validated.EXPORT_SWAGGER_API_JSON ?? true,
-        },
         endpoints: {
           npmRegistryOrigin: resolvedEndpoints.npmRegistryOrigin,
           yarnRegistryOrigin: resolvedEndpoints.yarnRegistryOrigin,
@@ -349,7 +298,6 @@ export class SettingsStore {
           ? { pluginsHarnessDir: envHarnessDir }
           : {}),
         runtime: this.runtimeConfig.getRuntimeSnapshot(),
-        server: { ...this.runtimeConfig.getStartupServerConfig() },
         endpoints: endpointDefaults,
         recovery: recoveryDefaults,
       };
@@ -379,7 +327,6 @@ export class SettingsStore {
 
     return {
       runtime: resolveGroup(RUNTIME_ENV_KEYS, overrides.runtime),
-      server: resolveGroup(SERVER_ENV_KEYS, overrides.server),
       endpoints: resolveGroup(EXTERNAL_ENDPOINTS_ENV_KEYS, overrides.endpoints),
       recovery: resolveGroup(RECOVERY_CONFIG_ENV_KEYS, overrides.recovery),
     };

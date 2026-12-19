@@ -15,7 +15,6 @@ export const RESET_SCOPES: readonly SettingsResetScope[] = [
   'behavior',
   'shortcuts',
   'runtime',
-  'server',
   'plugins',
   'endpoints',
   'recovery',
@@ -48,10 +47,6 @@ export class PreviewSettingsDto {
   @IsObject()
   @IsOptional()
   runtime?: Record<string, unknown>;
-
-  @IsObject()
-  @IsOptional()
-  server?: Record<string, unknown>;
 
   @IsObject()
   @IsOptional()

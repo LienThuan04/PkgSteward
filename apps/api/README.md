@@ -63,11 +63,11 @@ Full list in `.env.example`.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `MODE` | `development` | `development` enables Swagger |
-| `HOST`, `PORT` | `127.0.0.1`, `24681` | Listen address; `HOST` must be a loopback address (`127.0.0.1`, `localhost` or `::1`) |
-| `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | URL prefix, e.g. `/api/v1` |
-| `LIST_ORIGIN_CORS` | `http://localhost:24680` | Frontend origin allowed by CORS |
-| `EXPORT_SWAGGER_API_JSON` | `true` | `true` / `false`: export `docs_API/swagger.json` inside the backend folder in development (this folder is not committed) |
+| `MODE` | `development` (or `NODE_ENV`) | Internal env: `development` enables Swagger |
+| `PORT` | `24681` | Backend listen port; bind host is always hardcoded to `127.0.0.1` |
+| `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Internal env URL prefix, e.g. `/api/v1` |
+| `LIST_ORIGIN_CORS` | `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680` | Internal env derived from `FRONTEND_PORT` (default `24680`) |
+| `EXPORT_SWAGGER_API_JSON` | `true` | Internal env `true` / `false`: export `docs_API/swagger.json` inside the backend folder in development (this folder is not committed) |
 | `SCAN_ROOT_PATHS` | `*` | Comma-separated absolute root folders to scan (e.g. `D:\Projects`), or `*` (also when empty) for every local fixed drive; `*` must be used alone. Also the path allowlist (system folders are always excluded) |
 | `MAX_SCAN_DEPTH` | `0` | Maximum folder depth below each scan root (below each drive root for `*`); `0` means no limit |
 | `SCAN_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop a scan after that long |
@@ -84,20 +84,20 @@ default to `src/config/recovery-defaults.config.json`. Both groups can be edited
 
 See [Settings API](#settings-api) for the persisted format and how settings override environment variables.
 
-The frontend has its own `PORT` (default `24680`, integer `1`–`65535`) and `HOST` (default `127.0.0.1`,
-only `127.0.0.1`, `localhost` or `::1`), set in `apps/web/.env.local` or `apps/web/.env`.
-For each frontend variable, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
-When changing the frontend address, update this backend's `LIST_ORIGIN_CORS` to match the origin used in the
-browser (for example, `http://localhost:24680`). Update the frontend's `API_BASE_URL` (default
-`http://127.0.0.1:24681/api/v1`) when changing this backend's `HOST`, `PORT`, `GLOBAL_PREFIX` or `VERSION`.
+The frontend has its own `PORT` (default `24680`, integer `1`–`65535`; listen host is hardcoded to `127.0.0.1`),
+set in `apps/web/.env.local` or `apps/web/.env`.
+For frontend `PORT`, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
+When changing the frontend port, set `FRONTEND_PORT` (or internal `LIST_ORIGIN_CORS`) on the backend to match.
+Update the frontend's `API_BASE_URL` (default `http://127.0.0.1:24681/api/v1`) when changing this backend's
+`PORT`, `GLOBAL_PREFIX` or `VERSION`.
 
 ## Settings API
 
-`settings.json` lives in the runtime data folder. Settings saved by the app use `schemaVersion: 1`, with sections `runtime`, `server`, `endpoints`, `recovery`, `appearance`, `behavior`, `shortcuts`, `plugins`, and `desktop`. Legacy flat files using environment variable names are still accepted. Settings override environment variables, which override defaults. Set `PKGSTEWARD_DATA_DIR` through the environment: the app resolves the data folder before reading settings.
+`settings.json` lives in the runtime data folder. Settings saved by the app use `schemaVersion: 1`, with sections `runtime`, `endpoints`, `recovery`, `appearance`, `behavior`, `shortcuts`, `plugins`, and `desktop`. Server listen host (`127.0.0.1`), port, mode, and internal API parameters are excluded from `settings.json`; legacy `server` sections or legacy flat server env keys in older files are silently ignored. Legacy flat files using supported environment variable names are still accepted. Settings override environment variables, which override defaults. Set `PKGSTEWARD_DATA_DIR` through the environment: the app resolves the data folder before reading settings.
 
-- `GET /settings` returns effective values, configuration sources, restart flags, and undo/redo history summary.
-- `PATCH /settings/preferences` saves `appearance`, `behavior`, `shortcuts`, `desktop`, and allowed `plugins` toggles without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to `runtime`, `server`, `endpoints`, `recovery`, or privileged plugin fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
-- Runtime, external endpoint, and recovery limit settings apply without restarting (hot-reload). Changes to the listen address, port, and other server fields take effect after restarting the API.
+- `GET /settings` returns effective values, configuration sources, read-only `runningServer` info (`host`, `port`, `address`, `mode`, `version`), and undo/redo history summary.
+- `PATCH /settings/preferences` saves `appearance`, `behavior`, `shortcuts`, `desktop`, and allowed `plugins` toggles without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to `runtime`, `endpoints`, `recovery`, or privileged plugin fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
+- Runtime, external endpoint, and recovery limit settings apply without restarting (hot-reload).
 - `POST /settings/undo` and `POST /settings/redo` step through bounded settings history using `{ expectedCurrentHash }` optimistic locking (`409 INPUT_CHANGED` on mismatch).
 - `GET /audit-log` returns sanitized recent entries from `logs/dangerous-operations.jsonl` with `Cache-Control: no-store`, enforcing the live `recovery.auditLogMaxLimit` (`400` if `limit` exceeds it).
 - `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset (including the `recovery` reset scope) have separate preview and confirmation steps.

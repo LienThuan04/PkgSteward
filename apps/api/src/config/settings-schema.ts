@@ -2,14 +2,13 @@ import { isFullyQualifiedPath, toPathPlatform } from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
 import {
   createDefaultEndpointsSettings,
-  EXTERNAL_ENDPOINTS,
   MAX_EXTERNAL_HOST_ENTRIES,
   normalizeHostList,
   normalizeHttpsOriginString,
 } from '@/config/external-endpoints';
 import type { IEndpointsSettings } from '@/config/external-endpoints';
 import {
-  LOOPBACK_HOSTS,
+  IGNORED_LEGACY_SERVER_ENV_KEYS,
   SETTINGS_FILE_KEYS,
 } from '@/config/environment/env.validation';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
@@ -41,7 +40,6 @@ export const MAX_SCAN_DEPTH_LIMIT = 20;
 export const MAX_TIMEOUT_MS = 86_400_000;
 
 export const PLUGIN_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-export const SERVER_PREFIX_OR_VERSION_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
 
 export const THEME_MODES = ['light', 'dark', 'system'] as const;
 export type SettingsThemeMode = (typeof THEME_MODES)[number];
@@ -166,16 +164,6 @@ export interface IRuntimeSettings {
   npmCommandTimeoutMs: number | null;
 }
 
-export interface IServerSettings {
-  mode: 'development' | 'production';
-  host: '127.0.0.1' | 'localhost' | '::1';
-  port: number;
-  globalPrefix: string;
-  version: string;
-  listOriginCors: string;
-  exportSwaggerApiJson: boolean;
-}
-
 export interface IAppearanceSettings {
   themeMode: SettingsThemeMode;
   themePreset: SettingsThemePreset;
@@ -241,7 +229,6 @@ export interface IPluginsSettings {
 export interface ISettingsDocument {
   schemaVersion: typeof SETTINGS_SCHEMA_VERSION;
   runtime: IRuntimeSettings;
-  server: IServerSettings;
   endpoints: IEndpointsSettings;
   recovery: IRecoveryConfig;
   appearance: IAppearanceSettings;
@@ -254,7 +241,6 @@ export interface ISettingsDocument {
 export interface ISettingsOverrides {
   schemaVersion: typeof SETTINGS_SCHEMA_VERSION;
   runtime?: Partial<IRuntimeSettings>;
-  server?: Partial<IServerSettings>;
   endpoints?: Partial<IEndpointsSettings>;
   recovery?: Partial<IRecoveryConfig>;
   appearance?: Partial<IAppearanceSettings>;
@@ -282,18 +268,6 @@ export const DEFAULT_RUNTIME_SETTINGS: Readonly<IRuntimeSettings> =
     scanTimeoutMs: null,
     npmCommandTimeoutMs: null,
   });
-
-export const DEFAULT_SERVER_SETTINGS: Readonly<IServerSettings> = Object.freeze(
-  {
-    mode: 'development',
-    host: '127.0.0.1',
-    port: 24681,
-    globalPrefix: 'api',
-    version: '1',
-    listOriginCors: EXTERNAL_ENDPOINTS.defaultCorsOrigin,
-    exportSwaggerApiJson: true,
-  },
-);
 
 export const DEFAULT_APPEARANCE_SETTINGS: Readonly<IAppearanceSettings> =
   Object.freeze({
@@ -356,7 +330,6 @@ export function createDefaultSettingsDocument(): ISettingsDocument {
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     runtime: { ...DEFAULT_RUNTIME_SETTINGS },
-    server: { ...DEFAULT_SERVER_SETTINGS },
     endpoints: createDefaultEndpointsSettings(),
     recovery: createDefaultRecoveryConfig(),
     appearance: { ...DEFAULT_APPEARANCE_SETTINGS },
@@ -376,7 +349,6 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const TOP_LEVEL_SECTIONS = new Set([
   'schemaVersion',
   'runtime',
-  'server',
   'endpoints',
   'recovery',
   'appearance',
@@ -384,6 +356,12 @@ const TOP_LEVEL_SECTIONS = new Set([
   'shortcuts',
   'plugins',
   'desktop',
+]);
+// Legacy top-level sections removed from settings.json (ignored silently if present).
+const IGNORED_LEGACY_TOP_LEVEL_SECTIONS = new Set(['server']);
+const ALLOWED_TOP_LEVEL_SECTIONS = new Set([
+  ...TOP_LEVEL_SECTIONS,
+  ...IGNORED_LEGACY_TOP_LEVEL_SECTIONS,
 ]);
 const ENDPOINTS_KEYS = new Set([
   'npmRegistryOrigin',
@@ -409,15 +387,6 @@ const RUNTIME_KEYS = new Set([
   'maxScanDepth',
   'scanTimeoutMs',
   'npmCommandTimeoutMs',
-]);
-const SERVER_KEYS = new Set([
-  'mode',
-  'host',
-  'port',
-  'globalPrefix',
-  'version',
-  'listOriginCors',
-  'exportSwaggerApiJson',
 ]);
 const APPEARANCE_KEYS = new Set([
   'themeMode',
@@ -589,58 +558,6 @@ const assertTimeout = (
     );
   }
   return value;
-};
-
-const normalizeOriginToken = (
-  raw: string,
-  field: string,
-  filePath?: string,
-) => {
-  const trimmed = raw.trim();
-  if (trimmed === '' || trimmed === '*' || trimmed.toLowerCase() === 'null') {
-    throw new Error(
-      `${formatContext(filePath)}"${field}" contains invalid origin "${raw}"`,
-    );
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new Error(
-      `${formatContext(filePath)}"${field}" contains invalid origin URL "${raw}"`,
-    );
-  }
-  if (
-    (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
-    parsed.username !== '' ||
-    parsed.password !== '' ||
-    parsed.search !== '' ||
-    parsed.hash !== '' ||
-    (parsed.pathname !== '/' && parsed.pathname !== '')
-  ) {
-    throw new Error(
-      `${formatContext(filePath)}"${field}" origin must be scheme://host[:port] without path or credentials ("${raw}")`,
-    );
-  }
-  return parsed.origin;
-};
-
-export const validateCorsOriginList = (
-  value: unknown,
-  field = 'server.listOriginCors',
-  filePath?: string,
-): string => {
-  if (typeof value !== 'string') {
-    throw new Error(`${formatContext(filePath)}"${field}" must be a string`);
-  }
-  const tokens = value
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
-  const normalized = tokens.map((token) =>
-    normalizeOriginToken(token, field, filePath),
-  );
-  return [...new Set(normalized)].join(', ');
 };
 
 const parsePrimitiveRecord = (
@@ -820,86 +737,6 @@ const parseRecoverySection = (
       },
       filePath,
     );
-  }
-  return out;
-};
-
-const parseServerSection = (
-  raw: unknown,
-  filePath?: string,
-): Partial<IServerSettings> => {
-  if (!isPlainRecord(raw)) {
-    throw new Error(`${formatContext(filePath)}"server" must be an object`);
-  }
-  const keys = assertSafeObjectKeys(raw, SERVER_KEYS, 'server', filePath);
-  const out: Partial<IServerSettings> = {};
-  for (const key of keys) {
-    const value = raw[key];
-    if (key === 'mode') {
-      out.mode = assertEnum(
-        value,
-        ['development', 'production'] as const,
-        'server.mode',
-        filePath,
-      );
-    } else if (key === 'host') {
-      if (typeof value !== 'string') {
-        throw new Error(
-          `${formatContext(filePath)}"server.host" must be one of: ${LOOPBACK_HOSTS.join(', ')}`,
-        );
-      }
-      const normalized = value.trim().toLowerCase();
-      out.host = assertEnum(
-        normalized,
-        ['127.0.0.1', 'localhost', '::1'] as const,
-        'server.host',
-        filePath,
-      );
-    } else if (key === 'port') {
-      if (
-        typeof value !== 'number' ||
-        !Number.isSafeInteger(value) ||
-        value < 1 ||
-        value > 65535
-      ) {
-        throw new Error(
-          `${formatContext(filePath)}"server.port" must be an integer between 1 and 65535`,
-        );
-      }
-      out.port = value;
-    } else if (key === 'globalPrefix') {
-      if (
-        typeof value !== 'string' ||
-        !SERVER_PREFIX_OR_VERSION_REGEX.test(value.trim())
-      ) {
-        throw new Error(
-          `${formatContext(filePath)}"server.globalPrefix" must match ${SERVER_PREFIX_OR_VERSION_REGEX.source}`,
-        );
-      }
-      out.globalPrefix = value.trim();
-    } else if (key === 'version') {
-      if (
-        typeof value !== 'string' ||
-        !SERVER_PREFIX_OR_VERSION_REGEX.test(value.trim())
-      ) {
-        throw new Error(
-          `${formatContext(filePath)}"server.version" must match ${SERVER_PREFIX_OR_VERSION_REGEX.source}`,
-        );
-      }
-      out.version = value.trim();
-    } else if (key === 'listOriginCors') {
-      out.listOriginCors = validateCorsOriginList(
-        value,
-        'server.listOriginCors',
-        filePath,
-      );
-    } else if (key === 'exportSwaggerApiJson') {
-      out.exportSwaggerApiJson = assertBoolean(
-        value,
-        'server.exportSwaggerApiJson',
-        filePath,
-      );
-    }
   }
   return out;
 };
@@ -1550,7 +1387,7 @@ export function parseStructuredSettingsOverrides(
   }
   const topKeys = assertSafeObjectKeys(
     raw,
-    TOP_LEVEL_SECTIONS,
+    ALLOWED_TOP_LEVEL_SECTIONS,
     'settings',
     filePath,
   );
@@ -1562,10 +1399,11 @@ export function parseStructuredSettingsOverrides(
 
   const out: ISettingsOverrides = { schemaVersion: SETTINGS_SCHEMA_VERSION };
   for (const key of topKeys) {
+    if (IGNORED_LEGACY_TOP_LEVEL_SECTIONS.has(key)) {
+      continue;
+    }
     if (key === 'runtime' && raw.runtime !== undefined) {
       out.runtime = parseRuntimeSection(raw.runtime, platform, filePath);
-    } else if (key === 'server' && raw.server !== undefined) {
-      out.server = parseServerSection(raw.server, filePath);
     } else if (key === 'endpoints' && raw.endpoints !== undefined) {
       out.endpoints = parseEndpointsSection(raw.endpoints, filePath);
     } else if (key === 'recovery' && raw.recovery !== undefined) {
@@ -1597,7 +1435,6 @@ export function applyOverridesToDocument(
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     runtime: { ...base.runtime, ...overrides.runtime },
-    server: { ...base.server, ...overrides.server },
     endpoints: {
       npmRegistryOrigin:
         overrides.endpoints?.npmRegistryOrigin ??
@@ -1693,20 +1530,6 @@ export function projectStructuredSettingsToEnvMap(
         r.npmCommandTimeoutMs === null ? '' : r.npmCommandTimeoutMs;
     }
   }
-  if (overrides.server) {
-    const s = overrides.server;
-    if (s.mode !== undefined) envMap.MODE = s.mode;
-    if (s.host !== undefined) envMap.HOST = s.host;
-    if (s.port !== undefined) envMap.PORT = s.port;
-    if (s.globalPrefix !== undefined) envMap.GLOBAL_PREFIX = s.globalPrefix;
-    if (s.version !== undefined) envMap.VERSION = s.version;
-    if (s.listOriginCors !== undefined) {
-      envMap.LIST_ORIGIN_CORS = s.listOriginCors;
-    }
-    if (s.exportSwaggerApiJson !== undefined) {
-      envMap.EXPORT_SWAGGER_API_JSON = s.exportSwaggerApiJson;
-    }
-  }
   if (overrides.endpoints) {
     const e = overrides.endpoints;
     if (e.npmRegistryOrigin !== undefined) {
@@ -1751,11 +1574,15 @@ export function validateLegacyFlatRecord(
     );
   }
   const ctx = formatContext(filePath);
+  const sanitized: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (key === 'PKGSTEWARD_DATA_DIR') {
       throw new Error(
         `${ctx}PKGSTEWARD_DATA_DIR cannot be set in settings.json (use the environment variable)`,
       );
+    }
+    if (IGNORED_LEGACY_SERVER_ENV_KEYS.has(key)) {
+      continue;
     }
     if (!SETTINGS_FILE_KEYS.includes(key)) {
       throw new Error(
@@ -1765,8 +1592,9 @@ export function validateLegacyFlatRecord(
     if (!['string', 'number', 'boolean'].includes(typeof value)) {
       throw new Error(`${ctx}"${key}" must be a string, number or boolean`);
     }
+    sanitized[key] = value;
   }
-  return { ...raw };
+  return sanitized;
 }
 
 const parseLegacyIntOrNull = (
@@ -1782,27 +1610,12 @@ const parseLegacyIntOrNull = (
   return parsed;
 };
 
-const parseLegacyBoolean = (
-  value: unknown,
-  field: string,
-  filePath?: string,
-): boolean => {
-  if (typeof value === 'boolean') return value;
-  if (typeof value === 'string') {
-    const normalized = value.trim().toLowerCase();
-    if (normalized === 'true') return true;
-    if (normalized === 'false') return false;
-  }
-  throw new Error(`${formatContext(filePath)}"${field}" must be a boolean`);
-};
-
 export function migrateLegacyFlatSettings(
   raw: Record<string, unknown>,
   options: IParseSettingsOptions = {},
 ): ISettingsOverrides {
   const flat = validateLegacyFlatRecord(raw, options.filePath);
   const runtimeRaw: Record<string, unknown> = {};
-  const serverRaw: Record<string, unknown> = {};
   const endpointsRaw: Record<string, unknown> = {};
   const recoveryRaw: Record<string, unknown> = {};
 
@@ -1826,24 +1639,6 @@ export function migrateLegacyFlatSettings(
     runtimeRaw.npmCommandTimeoutMs = parseLegacyIntOrNull(
       flat.NPM_COMMAND_TIMEOUT_MS,
       'NPM_COMMAND_TIMEOUT_MS',
-      options.filePath,
-    );
-  }
-
-  if ('MODE' in flat) serverRaw.mode = flat.MODE;
-  if ('HOST' in flat) serverRaw.host = flat.HOST;
-  if ('PORT' in flat) {
-    serverRaw.port = parseLegacyIntOrNull(flat.PORT, 'PORT', options.filePath);
-  }
-  if ('GLOBAL_PREFIX' in flat) serverRaw.globalPrefix = flat.GLOBAL_PREFIX;
-  if ('VERSION' in flat) serverRaw.version = flat.VERSION;
-  if ('LIST_ORIGIN_CORS' in flat) {
-    serverRaw.listOriginCors = flat.LIST_ORIGIN_CORS;
-  }
-  if ('EXPORT_SWAGGER_API_JSON' in flat) {
-    serverRaw.exportSwaggerApiJson = parseLegacyBoolean(
-      flat.EXPORT_SWAGGER_API_JSON,
-      'EXPORT_SWAGGER_API_JSON',
       options.filePath,
     );
   }
@@ -1904,7 +1699,6 @@ export function migrateLegacyFlatSettings(
     {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       ...(Object.keys(runtimeRaw).length > 0 ? { runtime: runtimeRaw } : {}),
-      ...(Object.keys(serverRaw).length > 0 ? { server: serverRaw } : {}),
       ...(Object.keys(endpointsRaw).length > 0
         ? { endpoints: endpointsRaw }
         : {}),

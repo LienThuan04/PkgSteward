@@ -39,14 +39,18 @@ describe('RuntimeConfigService', () => {
       kind: 'paths',
       paths: ['D:\\Projects'],
     });
-    expect(service.getStartupServerConfig()).toEqual({
-      mode: 'production',
-      host: 'localhost',
+    expect(service.getRunningServerInfo()).toEqual({
+      host: '127.0.0.1',
       port: 24999,
-      globalPrefix: 'api',
-      version: '2',
-      listOriginCors: 'http://localhost:24680',
-      exportSwaggerApiJson: false,
+      address: '127.0.0.1:24999',
+      mode: 'production',
+    });
+    service.setActualBoundPort(25123);
+    expect(service.getRunningServerInfo()).toEqual({
+      host: '127.0.0.1',
+      port: 25123,
+      address: '127.0.0.1:25123',
+      mode: 'production',
     });
 
     service.applyRuntimeUpdate({

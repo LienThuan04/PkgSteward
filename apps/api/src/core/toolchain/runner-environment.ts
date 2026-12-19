@@ -3,7 +3,10 @@ import type {
   RunAction,
   RunnerManager,
 } from '@/core/toolchain/toolchain.types';
-import { SETTINGS_FILE_KEYS } from '@/config/environment/env.validation';
+import {
+  IGNORED_LEGACY_SERVER_ENV_KEYS,
+  SETTINGS_FILE_KEYS,
+} from '@/config/environment/env.validation';
 import { isFullyQualifiedPath } from '@/common/utils/path.util';
 import * as semver from 'semver';
 
@@ -12,6 +15,8 @@ export function buildInteractiveShellEnv(
 ): NodeJS.ProcessEnv {
   const denied = new Set<string>([
     ...SETTINGS_FILE_KEYS,
+    ...IGNORED_LEGACY_SERVER_ENV_KEYS,
+    'FRONTEND_PORT',
     'NODE_ENV',
     'NODE_OPTIONS',
     'CI',
@@ -66,6 +71,8 @@ export function buildRunnerEnvironment(
 ): NodeJS.ProcessEnv {
   const denied = new Set([
     ...SETTINGS_FILE_KEYS,
+    ...IGNORED_LEGACY_SERVER_ENV_KEYS,
+    'FRONTEND_PORT',
     'PKGSTEWARD_DATA_DIR',
     'NODE_ENV',
     'NODE_OPTIONS',

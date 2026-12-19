@@ -68,9 +68,6 @@ export function mergeOverrides(
     ...(current.runtime || patch.runtime
       ? { runtime: { ...current.runtime, ...patch.runtime } }
       : {}),
-    ...(current.server || patch.server
-      ? { server: { ...current.server, ...patch.server } }
-      : {}),
     ...(current.endpoints || patch.endpoints
       ? { endpoints: { ...current.endpoints, ...patch.endpoints } }
       : {}),
@@ -212,9 +209,6 @@ export function buildResetOverrides(
   if (scope === 'runtime' || scope === 'all') {
     delete nextOverrides.runtime;
   }
-  if (scope === 'server' || scope === 'all') {
-    delete nextOverrides.server;
-  }
   if (scope === 'endpoints' || scope === 'all') {
     delete nextOverrides.endpoints;
   }
@@ -257,12 +251,6 @@ export function diffDocuments(
     beforeDoc.runtime as unknown as Record<string, unknown>,
     afterDoc.runtime as unknown as Record<string, unknown>,
     'hot-reload',
-  );
-  compareFlat(
-    'server',
-    beforeDoc.server as unknown as Record<string, unknown>,
-    afterDoc.server as unknown as Record<string, unknown>,
-    'restart-required',
   );
   compareFlat(
     'endpoints',
@@ -345,15 +333,6 @@ export function assessSettingsRisk(
     });
   }
 
-  if (changes.some((c) => c.effect === 'restart-required')) {
-    push({
-      code: 'SERVER_RESTART_REQUIRED',
-      level: 'medium',
-      message:
-        'Server listener/CORS/API settings require restarting the backend process to take effect.',
-    });
-  }
-
   const enablingLocalPlugins =
     afterDoc.plugins.allowLocalPlugins && !beforeDoc.plugins.allowLocalPlugins;
   const changingPluginDir =
@@ -386,7 +365,6 @@ export function assessSettingsRisk(
       level:
         resetScope === 'all' ||
         resetScope === 'runtime' ||
-        resetScope === 'server' ||
         resetScope === 'endpoints' ||
         resetScope === 'recovery'
           ? 'medium'

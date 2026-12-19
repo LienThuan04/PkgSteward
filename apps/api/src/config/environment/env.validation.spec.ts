@@ -1,5 +1,10 @@
 import 'reflect-metadata';
-import { validateEnv } from '@/config/environment/env.validation';
+import {
+  FIXED_LOOPBACK_HOST,
+  IGNORED_LEGACY_SERVER_ENV_KEYS,
+  SETTINGS_FILE_KEYS,
+  validateEnv,
+} from '@/config/environment/env.validation';
 
 describe('validateEnv', () => {
   describe('EXPORT_SWAGGER_API_JSON', () => {
@@ -43,22 +48,50 @@ describe('validateEnv', () => {
   });
 
   describe('HOST', () => {
-    it('defaults to 127.0.0.1 (C5)', () =>
-      expect(validateEnv({}, 'win32').HOST).toBe('127.0.0.1'));
-    it.each(['localhost', '127.0.0.1', '::1'])('accepts %s', (host) =>
-      expect(validateEnv({ HOST: host }, 'win32').HOST).toBe(host),
-    );
-    it('normalises case and spaces', () =>
-      expect(validateEnv({ HOST: ' LocalHost ' }, 'win32').HOST).toBe(
+    it('defaults to 127.0.0.1 and ignores any override', () => {
+      expect(validateEnv({}, 'win32').HOST).toBe(FIXED_LOOPBACK_HOST);
+      for (const host of [
         'localhost',
-      ));
-    it.each(['0.0.0.0', '192.168.1.10', 'example.com', ''])(
-      'rejects %p',
-      (host) =>
-        expect(() => validateEnv({ HOST: host }, 'win32')).toThrow(
-          /HOST must be one of: localhost, 127\.0\.0\.1, ::1/,
-        ),
-    );
+        '::1',
+        '0.0.0.0',
+        '192.168.1.10',
+        'example.com',
+        '',
+      ]) {
+        expect(validateEnv({ HOST: host }, 'win32').HOST).toBe(
+          FIXED_LOOPBACK_HOST,
+        );
+      }
+    });
+  });
+
+  describe('MODE and SETTINGS_FILE_KEYS', () => {
+    it('derives MODE from NODE_ENV when MODE is omitted', () => {
+      expect(validateEnv({ NODE_ENV: 'production' }, 'win32').MODE).toBe(
+        'production',
+      );
+      expect(validateEnv({ NODE_ENV: 'development' }, 'win32').MODE).toBe(
+        'development',
+      );
+      expect(
+        validateEnv({ NODE_ENV: 'production', MODE: 'development' }, 'win32')
+          .MODE,
+      ).toBe('development');
+    });
+
+    it('derives default LIST_ORIGIN_CORS from FRONTEND_PORT when unset', () => {
+      expect(
+        validateEnv({ FRONTEND_PORT: '24780' }, 'win32').LIST_ORIGIN_CORS,
+      ).toBe(
+        'http://localhost:24780,http://127.0.0.1:24780,http://[::1]:24780',
+      );
+    });
+
+    it('excludes all 7 removed server keys from SETTINGS_FILE_KEYS', () => {
+      for (const key of IGNORED_LEGACY_SERVER_ENV_KEYS) {
+        expect(SETTINGS_FILE_KEYS).not.toContain(key);
+      }
+    });
   });
 
   describe('SCAN_TIMEOUT_MS', () => {
