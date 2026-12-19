@@ -16,13 +16,15 @@ First stable release of **PkgSteward**, a local single-user Windows workspace to
   - Upfront Yarn Classic 1.x scope clarity in the command runner and package-manager pin panel so users know npm/pnpm 10–12 vs Yarn Classic 1.x coverage before acting.
   - Relative timestamps clamp slight future clock skew to `"bây giờ"` / `"now"` by default (`allowFuture` opt-in).
 - **Shortcuts & Settings Search:**
-  - Global customizable keyboard shortcuts system (`shortcuts` section in `settings.json` v1) with a **Shortcuts** manager tab, conflict/reserved checks, and hover tooltips showing active bindings.
+  - Global customizable keyboard shortcuts system (`shortcuts` section in `settings.json` v1) with a **Shortcuts** manager tab, conflict/reserved checks, inactive-tab handler protection across `forceMount` tabs, and `Alt+R` / hover shortcut tooltip parity across `/files` and `/projects` tabs.
   - Diacritic-insensitive bilingual **Settings Search** (`Ctrl+K`) covering all 30 settings cards and shortcut entries with category filters.
+  - Empty `/` project list states include a secondary **Configure scan roots** action opening Settings → **Runtime**.
 - **Recovery, Undo/Redo & Configurable Limits (`I8`):**
-  - Four-tier scoped Undo/Redo (`settings.undo` / `settings.redo` with hash guard), bounded Plugin Trash rollback, package-manager pin `package.json` rollback, read-only **Activity History** (`GET /api/v1/audit-log`), and Windows **File Explorer** / **Recycle Bin** quick actions.
+  - Four-tier scoped Undo/Redo (`settings.undo` / `settings.redo` with hash guard), bounded Plugin Trash rollback, package-manager pin `package.json` rollback, read-only **Activity History** (`GET /api/v1/audit-log`) mapping all 22 backend audit operations with category filters, Tier 4 non-undoable badges, and shared `dateFormat` timestamps (matching Plugin Trash), plus Windows **File Explorer** / **Recycle Bin** quick actions.
   - Exposed all 9 recovery/audit/trash/rollback/Explorer limits (`settings.json` → `.env` → `recovery-defaults.config.json`) with live hot-reload, cross-field validation (`auditLogDefaultLimit <= auditLogMaxLimit`), `'recovery'` reset scope, and Advanced Settings UI (`backup.recoveryLimits`).
 - **Security & Docs Hygiene:**
-  - Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root/app READMEs, `.env.example`, and Package Manager Support Matrix (`0` production audit findings across `apps/api` and `apps/web`).
+  - Resolved all 6 open development-dependency Dependabot security advisories (`glob` & `minimatch` across `apps/api` and `apps/web`) and bumped `semver` `6.3.1` → `6.3.2` in `apps/api`, reaching `0` vulnerabilities under both `pnpm audit` and `pnpm audit --prod` in both apps.
+  - Aligned `apps/plugins/package.json` version to `1.0.0`, refreshed `THIRD_PARTY_NOTICES.md`, and synchronized root/app READMEs, `.env.example`, and Package Manager Support Matrix.
 
 ### Core Capabilities in v1.0.0
 

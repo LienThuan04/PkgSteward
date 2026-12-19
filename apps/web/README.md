@@ -92,10 +92,12 @@ invalid, deleted or no-longer-scanned projects show a localized guide/error with
 Opening a clean project detail page reads local detail and automatically starts one online package analysis when idle (refreshing manually stays available). The list retains its selection, size and file-operation controls without per-row data requests.
 
 The initial view shows manifest dependencies, declared specs/groups, locked versions, detected manager and pin,
-read time, scripts as inert text, and an existing cached `node_modules` size. Installed tool versions remain
-unknown. This section offers no Install, Update or Fix controls; commands live in the separate panel described
-in [Run project commands](#run-project-commands). Unknown values are distinct from known empty
-results. A missing cached size links to `/disk-usage?path=...&view=packages`, without starting measurement.
+read time, scripts (with quick-run handoff and CLI command copy), and an existing cached `node_modules` size. Installed
+tool versions remain unknown. Dependency rows offer **Update**, **Latest**, **Remove**, and batch **Update selected**
+handoffs, and advisory rows offer quick-fix handoffs into the Command Runner panel described in
+[Run project commands](#run-project-commands) (keeping the runner as the single execution surface). Unknown values are
+distinct from known empty results. A missing cached size links to `/disk-usage?path=...&view=packages`, without starting
+measurement.
 
 **Check packages** explicitly sends dependency names and versions to the public npm registry. Project-level
 registry/authentication configuration disables this button with an explanation; local detail remains available.
@@ -181,12 +183,13 @@ allow-scripts or strict-npmrc overrides. Strict npm configuration failures fail 
   `NPM_COMMAND_TIMEOUT_MS` means no time limit for initial command execution; closing the Windows console
   manually or clicking **Stop** closes the open interactive session. Actual exit code, stop reason, failure code
   and cleanup state remain visible; a stopped/failed command may have changed the project.
-- **Refresh:** **Refresh context and status** reads current runner data. After a spawned command, an interactive
-  shell session or a cleared recovery hold, the backend refreshes scan data/caches conservatively and marks earlier
-  package analysis stale. The panel re-reads the runner context itself; scan manually to discover new project
-  folders, measure again for new sizes, and select **Check packages** for a new analysis. None of those actions is
-  started automatically. A successful install does not establish that vulnerability checks are complete or have no
-  findings.
+- **Refresh:** **Refresh context and status** reads current runner data (and tab-aware `Alt+R` refreshes whichever
+  project tab is currently active across **Overview**, **Files**, and **Disk Usage**, with matching hover shortcut
+  tooltips). Opening a clean `/projects?path=...` page automatically starts one online package analysis when idle;
+  after a spawned command, an interactive shell session, or a cleared recovery hold, the backend refreshes scan
+  data/caches conservatively, marks earlier package analysis stale, and triggers a follow-up recheck while the panel
+  re-reads the runner context. Scan manually to discover new project folders and measure again for new disk sizes. A
+  successful install does not establish that vulnerability checks are complete or have no findings.
 - **Output:** interactive input and live terminal output stay directly inside the opened Windows console window;
   there is no embedded web terminal stream or log tail for project commands. The audit log retains intent and result
   records in the backend data folder.
@@ -378,7 +381,7 @@ fetched only when you ask. See [Package manager pin API](../api/README.md#packag
 
 ## Settings
 
-Open **Settings** from the navigation bar. Themes, light/dark/system mode, typography, glass surfaces, layout, language, **Shortcuts** (customizable global keyboard shortcuts with conflict checks and hover tooltips showing active bindings), and list preferences apply as you change them. Press `Ctrl+K` inside Settings for diacritic-insensitive bilingual **Settings Search** covering all 30 cards and shortcut entries. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server, third-party endpoint overrides, **Recovery & Audit Limits** (all 9 hot-reload limits for Undo/Redo history depth, plugin trash, PM pin rollback cache, audit-log read limits, and File Explorer launch timeout, with `settings.json → .env → default` precedence and a `recovery` reset scope), **Recent Activity & Recovery** (`GET /api/audit-log`), and backup controls. Changes to runtime, server, endpoint, and recovery settings require preview, confirmation, and audit logging; server changes that need a restart are marked.
+Open **Settings** from the navigation bar (or click **Configure scan roots** in the empty `/` project list state to jump straight to **Runtime**). Themes, light/dark/system mode, typography, glass surfaces, layout, language, **Shortcuts** (customizable global keyboard shortcuts with conflict checks, inactive-tab protection across `forceMount` tabs, and hover tooltips showing active bindings), and list preferences apply as you change them. Press `Ctrl+K` inside Settings for diacritic-insensitive bilingual **Settings Search** covering all 30 cards and shortcut entries. Runtime options include scan drives, depth, and timeouts. Turn on **Advanced** to show server, third-party endpoint overrides, **Recovery & Audit Limits** (all 9 hot-reload limits for Undo/Redo history depth, plugin trash, PM pin rollback cache, audit-log read limits, and File Explorer launch timeout, with `settings.json → .env → default` precedence and a `recovery` reset scope), **Recent Activity & Recovery** (`GET /api/audit-log`, mapping all 22 backend audit operations with client-side category filters, Tier 4 non-undoable badges, and shared `dateFormat` timestamps matching Plugin Trash), and backup controls. Changes to runtime, server, endpoint, and recovery settings require preview, confirmation, and audit logging; server changes that need a restart are marked.
 
 The **Plugins** section manages plugins from the bundled harness catalog (`apps/plugins/`) as well as compatible local folders, archives, or remote sources — including Wallpaper Engine, theme presets, and capability kits. Wallpaper sources include images, video, and supported HTML wallpapers, which run in a sandboxed frame. Install only plugins from sources you trust. Use the backup controls to export, import, or reset the settings document; a settings backup does not include plugin files.
 
