@@ -195,14 +195,13 @@ describe('SettingsService', () => {
     // Expanding back to "*" carries BROAD_SCAN_ROOTS high risk
     const preview = await f.service.previewUpdate({
       runtime: { scanRootPaths: '*', npmCommandTimeoutMs: 15000 },
-      server: { port: 24999 },
     });
     expect(preview.clearsScanCache).toBe(true);
     expect(preview.risk.level).toBe('high');
     expect(preview.risk.reasons.map((r) => r.code)).toContain(
       'BROAD_SCAN_ROOTS',
     );
-    expect(preview.restartRequiredFields).toContain('server.port');
+    expect(preview).not.toHaveProperty('restartRequiredFields');
 
     // Missing confirm or missing risk ack fails cleanly
     await expect(
@@ -227,7 +226,15 @@ describe('SettingsService', () => {
 
     expect(applied.document.runtime.scanRootPaths).toBe('*');
     expect(applied.sources.runtime.scanRootPaths).toBe('settings');
-    expect(applied.restartRequiredFields).toEqual(['port']);
+    expect(applied.runningServer).toMatchObject({
+      host: '127.0.0.1',
+      port: 24681,
+      address: '127.0.0.1:24681',
+      mode: 'development',
+    });
+    expect(applied.runningServer.version).toBeTruthy();
+    expect(applied.document).not.toHaveProperty('server');
+    expect(applied).not.toHaveProperty('restartRequiredFields');
     expect(f.runtimeConfig.getNpmCommandTimeoutMs()).toBe(15000);
     expect(f.pathGuard.reloadScanRoots).toHaveBeenCalledWith('*');
     expect(f.scanner.invalidateForConfigChange).toHaveBeenCalledTimes(1);
@@ -292,11 +299,13 @@ describe('SettingsService', () => {
       'plugins.directory cannot point inside a protected system or application directory',
     );
 
-    // Legacy flat import preview + execute
+    // Legacy flat import preview + execute silently drops server keys
     const importPreview = await f.service.previewImport({
       SCAN_ROOT_PATHS: join(root, 'LegacyRoot'),
       MAX_SCAN_DEPTH: 3,
+      HOST: '0.0.0.0',
       PORT: 24700,
+      MODE: 'production',
     });
     expect(importPreview.action).toBe('import');
     expect(importPreview.clearsScanCache).toBe(true);
@@ -307,15 +316,40 @@ describe('SettingsService', () => {
     expect(imported.document.runtime.scanRootPaths).toBe(
       join(root, 'LegacyRoot'),
     );
-    expect(imported.restartRequiredFields).toContain('port');
+    expect(imported.document).not.toHaveProperty('server');
+    const savedAfterImport = JSON.parse(
+      readFileSync(f.appPaths.settingsFilePath, 'utf8'),
+    ) as Record<string, unknown>;
+    expect(savedAfterImport).not.toHaveProperty('server');
+    expect(savedAfterImport).not.toHaveProperty('HOST');
+    expect(savedAfterImport).not.toHaveProperty('PORT');
+    expect(savedAfterImport).not.toHaveProperty('MODE');
 
-    // Reset appearance + runtime (widens the legacy scan root back to '*' -> high risk)
+    // Structured backup import with legacy server section silently drops server
+    const structuredImportPreview = await f.service.previewImport({
+      schemaVersion: 1,
+      server: { host: '0.0.0.0', port: 24999, mode: 'production' },
+      runtime: { scanRootPaths: join(root, 'LegacyRoot') },
+      appearance: { themePreset: 'ocean' },
+    });
+    const structuredImported = await f.service.executePreviewedAction(
+      'import',
+      {
+        previewId: structuredImportPreview.previewId,
+        confirm: true,
+      },
+    );
+    expect(structuredImported.document.appearance.themePreset).toBe('ocean');
+    expect(structuredImported.document).not.toHaveProperty('server');
+    const savedAfterStructuredImport = JSON.parse(
+      readFileSync(f.appPaths.settingsFilePath, 'utf8'),
+    ) as Record<string, unknown>;
+    expect(savedAfterStructuredImport).not.toHaveProperty('server');
+
+    // Reset appearance + runtime
     await f.service.updatePreferences({ appearance: { themePreset: 'slate' } });
     const resetPreview = await f.service.previewReset('all');
     expect(resetPreview.action).toBe('reset');
-    expect(resetPreview.risk.reasons.map((r) => r.code)).toContain(
-      'BROAD_SCAN_ROOTS',
-    );
     const afterReset = await f.service.executePreviewedAction('reset', {
       previewId: resetPreview.previewId,
       confirm: true,
@@ -666,7 +700,7 @@ describe('SettingsService', () => {
       'endpoints.advisoryAllowedHosts',
       'endpoints.npmRegistryOrigin',
     ]);
-    expect(preview.restartRequiredFields).toEqual([]);
+    expect(preview).not.toHaveProperty('restartRequiredFields');
     expect(preview.risk.level).toBe('high');
     expect(preview.risk.reasons).toEqual(
       expect.arrayContaining([
@@ -999,26 +1033,28 @@ describe('SettingsService', () => {
       details: { reason: 'NOTHING_TO_REDO' },
     });
 
-    // Preserves restartRequiredFields on server.* undo/redo
-    const serverPreview = await f.service.previewUpdate({
-      server: { port: 24999 },
-    });
-    const afterServer = await f.service.executePreviewedAction('update', {
-      previewId: serverPreview.previewId,
-      confirm: true,
-      acknowledgedRisks: serverPreview.risk.reasons
-        .filter((r) => r.level === 'high')
-        .map((r) => r.code),
-    });
-    expect(afterServer.restartRequiredFields).toContain('port');
-    const afterUndoServer = await f.service.undo(
-      afterServer.history.currentHash,
+    // Saving UI preferences after loading an old settings.json strips legacy server keys on disk
+    writeFileSync(
+      f.appPaths.settingsFilePath,
+      JSON.stringify({
+        schemaVersion: 1,
+        server: { host: '0.0.0.0', port: 24999, mode: 'production' },
+        appearance: { themePreset: 'default' },
+      }),
     );
-    expect(afterUndoServer.restartRequiredFields).not.toContain('port');
-    const afterRedoServer = await f.service.redo(
-      afterUndoServer.history.currentHash,
-    );
-    expect(afterRedoServer.restartRequiredFields).toContain('port');
+    await f.service.updatePreferences({
+      appearance: { themePreset: 'emerald' },
+    });
+    const cleanedOnDisk = JSON.parse(
+      readFileSync(f.appPaths.settingsFilePath, 'utf8'),
+    ) as Record<string, unknown>;
+    expect(cleanedOnDisk).not.toHaveProperty('server');
+    expect(cleanedOnDisk).not.toHaveProperty('host');
+    expect(cleanedOnDisk).not.toHaveProperty('port');
+    expect(cleanedOnDisk).not.toHaveProperty('mode');
+    expect(
+      (cleanedOnDisk.appearance as { themePreset?: string }).themePreset,
+    ).toBe('emerald');
 
     // Disk plugin mutation clears history so settings cannot desync from plugin folders
     await f.service.updatePluginsOverrides((cur) => ({

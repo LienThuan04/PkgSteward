@@ -38,7 +38,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
   {
     id: "server",
     advancedOnly: true,
-    keywords: ["port", "host", "cors", "swagger", "máy chủ"],
+    keywords: ["server", "address", "port", "mode", "version", "paths", "máy chủ", "địa chỉ", "cổng", "phiên bản", "đường dẫn"],
   },
   {
     id: "endpoints",

@@ -51,22 +51,34 @@ describe('readSettingsFile', () => {
     };
     expect(readSettingsFile(file, missing)).toEqual({});
   });
-  it('reads a flat JSON object', () =>
+  it('reads a flat JSON object while silently ignoring legacy server keys', () =>
     expect(
-      readSettingsFile(file, from('{"MAX_SCAN_DEPTH": 3, "HOST": "::1"}')),
+      readSettingsFile(
+        file,
+        from(
+          '{"MAX_SCAN_DEPTH": 3, "HOST": "0.0.0.0", "PORT": 80, "MODE": "production", "GLOBAL_PREFIX": "bad", "VERSION": "9", "LIST_ORIGIN_CORS": "*", "EXPORT_SWAGGER_API_JSON": "not-bool"}',
+        ),
+      ),
     ).toEqual({
       MAX_SCAN_DEPTH: 3,
-      HOST: '::1',
     }));
-  it('accepts a UTF-8 BOM (Notepad)', () =>
-    expect(readSettingsFile(file, from('\uFEFF{"PORT": 25000}'))).toEqual({
-      PORT: 25000,
+  it('accepts a UTF-8 BOM (Notepad) and drops legacy PORT', () =>
+    expect(
+      readSettingsFile(
+        file,
+        from('\uFEFF{"PORT": 25000, "MAX_SCAN_DEPTH": 2}'),
+      ),
+    ).toEqual({
+      MAX_SCAN_DEPTH: 2,
     }));
   it.each([
     ['{oops', /Invalid JSON in settings file C:\\data\\settings\.json/],
     ['[1]', /must contain a flat JSON object/],
     ['null', /must contain a flat JSON object/],
-    ['{"PORT": {"x": 1}}', /"PORT" must be a string, number or boolean/],
+    [
+      '{"MAX_SCAN_DEPTH": {"x": 1}}',
+      /"MAX_SCAN_DEPTH" must be a string, number or boolean/,
+    ],
     ['{"SCAN_ROOT_PATH": "D:\\\\x"}', /unknown key "SCAN_ROOT_PATH"/],
     [
       '{"PKGSTEWARD_DATA_DIR": "D:\\\\x"}',
@@ -136,13 +148,36 @@ describe('loadAppConfig', () => {
     const config = loadAppConfig({ env: { PKGSTEWARD_DATA_DIR: dataDir } });
     expect(config.NPM_COMMAND_TIMEOUT_MS).toBe(1000);
   });
-  it('lets settings.json override env', () => {
-    writeSettings({ MAX_SCAN_DEPTH: 3, PORT: 25000 });
+  it('lets settings.json override env for runtime while ignoring legacy server keys and binding 127.0.0.1', () => {
+    writeSettings({
+      MAX_SCAN_DEPTH: 3,
+      HOST: '0.0.0.0',
+      PORT: 25000,
+      MODE: 'production',
+    });
     const config = loadAppConfig({
       env: { PKGSTEWARD_DATA_DIR: dataDir, MAX_SCAN_DEPTH: '7' },
-    });
+    }) as unknown as Record<string, unknown>;
     expect(config.MAX_SCAN_DEPTH).toBe(3);
-    expect(config.PORT).toBe(25000);
+    expect(config.HOST).toBe('127.0.0.1');
+    expect(config.PORT).toBe(24681);
+    expect(config.MODE).toBe('development');
+    expect(config[STARTUP_CORRUPT_SETTINGS_BACKUP_KEY]).toBeNull();
+  });
+  it('silently ignores legacy structured server section with host 0.0.0.0, port, and mode', () => {
+    writeSettings({
+      schemaVersion: 1,
+      server: { host: '0.0.0.0', port: 9999, mode: 'production' },
+      runtime: { maxScanDepth: 3 },
+    });
+    const config = loadAppConfig({
+      env: { PKGSTEWARD_DATA_DIR: dataDir, MAX_SCAN_DEPTH: '7' },
+    }) as unknown as Record<string, unknown>;
+    expect(config.MAX_SCAN_DEPTH).toBe(3);
+    expect(config.HOST).toBe('127.0.0.1');
+    expect(config.PORT).toBe(24681);
+    expect(config.MODE).toBe('development');
+    expect(config[STARTUP_CORRUPT_SETTINGS_BACKUP_KEY]).toBeNull();
   });
   it('lets CLI override settings.json', () => {
     writeSettings({ MAX_SCAN_DEPTH: 3 });
@@ -461,7 +496,6 @@ describe('loadAppConfig', () => {
       ).toEqual({
         schemaVersion: 1,
         runtime: { maxScanDepth: 3 },
-        server: { port: 24690 },
       });
     });
 

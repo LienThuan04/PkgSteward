@@ -117,7 +117,8 @@ test("layout navigation enforces full-width vertical links, WCAG AA BrandWordmar
   assert.equal(settingsWorkspaceSrc.includes("bg-primary/10 font-semibold text-primary"), false)
 
   const serverTabSrc = readWebSource("components/features/settings/server-tab.tsx")
-  assert.match(serverTabSrc, /\blg:grid-cols-2\b/)
+  assert.match(serverTabSrc, /data-settings-section="server\.running"/)
+  assert.match(serverTabSrc, /\bdivide-y\b/)
   assert.doesNotMatch(serverTabSrc, /\bsm:grid-cols-2\b/)
   assert.equal(serverTabSrc.includes('<div className="flex items-center justify-between">'), false)
 

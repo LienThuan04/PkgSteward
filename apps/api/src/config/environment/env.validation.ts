@@ -3,7 +3,6 @@ import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
-  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -22,12 +21,11 @@ import {
   SCAN_ALL_FIXED_DRIVES,
 } from '@/config/environment/scan-roots';
 
-// D6: API không có auth → chỉ lắng nghe trên loopback.
-export const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1'];
+// D6: API has no auth → always bind to IPv4 loopback (127.0.0.1).
+export const FIXED_LOOPBACK_HOST = '127.0.0.1' as const;
 
-// D4: khoá được phép trong settings.json = tên biến env, trừ PKGSTEWARD_DATA_DIR
-// (settings.json nằm ngay trong thư mục đó).
-export const SETTINGS_FILE_KEYS: readonly string[] = [
+// Legacy server env keys removed from settings.json (ignored silently if present in old files).
+export const IGNORED_LEGACY_SERVER_ENV_KEYS: ReadonlySet<string> = new Set([
   'MODE',
   'HOST',
   'PORT',
@@ -35,6 +33,10 @@ export const SETTINGS_FILE_KEYS: readonly string[] = [
   'VERSION',
   'LIST_ORIGIN_CORS',
   'EXPORT_SWAGGER_API_JSON',
+]);
+
+// D4: allowed keys in settings.json = env var names except PKGSTEWARD_DATA_DIR and internal server keys.
+export const SETTINGS_FILE_KEYS: readonly string[] = [
   'SCAN_ROOT_PATHS',
   'MAX_SCAN_DEPTH',
   'SCAN_TIMEOUT_MS',
@@ -47,6 +49,27 @@ export const SETTINGS_FILE_KEYS: readonly string[] = [
   'ADVISORY_ALLOWED_HOSTS',
   ...Object.values(RECOVERY_CONFIG_ENV_KEYS),
 ];
+
+const DEFAULT_FRONTEND_PORT = 24680;
+
+const defaultAllowedCorsOrigins = (frontendPort?: unknown): string => {
+  const rawPort =
+    typeof frontendPort === 'number'
+      ? String(frontendPort)
+      : typeof frontendPort === 'string'
+        ? frontendPort.trim()
+        : '';
+  const parsed = /^\d+$/.test(rawPort) ? Number(rawPort) : NaN;
+  const port =
+    Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535
+      ? parsed
+      : DEFAULT_FRONTEND_PORT;
+  return [
+    `http://localhost:${port}`,
+    `http://127.0.0.1:${port}`,
+    `http://[::1]:${port}`,
+  ].join(',');
+};
 
 const blankToUndefined = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
@@ -86,20 +109,33 @@ export enum AppMode {
 }
 
 export class EnvironmentVariables {
+  @Transform(
+    ({ obj, value }: { obj: Record<string, unknown>; value: unknown }) => {
+      if (typeof value === 'string' && value.trim() !== '') {
+        return value.trim().toLowerCase();
+      }
+      if (value !== undefined && value !== null && value !== '') {
+        return value;
+      }
+      const nodeEnv =
+        typeof obj.NODE_ENV === 'string'
+          ? obj.NODE_ENV.trim().toLowerCase()
+          : '';
+      return nodeEnv === 'production'
+        ? AppMode.Production
+        : AppMode.Development;
+    },
+  )
   @IsEnum(AppMode, {
     message: 'MODE must be either "development" or "production"',
   })
   @IsOptional()
   MODE?: AppMode = AppMode.Development;
 
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toLowerCase() : value,
-  )
-  @IsIn(LOOPBACK_HOSTS, {
-    message: 'HOST must be one of: localhost, 127.0.0.1, ::1 (loopback only)',
-  })
+  // Hardcoded loopback bind host; ignores any external HOST value.
+  @Transform(() => FIXED_LOOPBACK_HOST)
   @IsOptional()
-  HOST?: string = '127.0.0.1'; // C5: mặc định IPv4 loopback (vẫn nhận localhost / ::1)
+  HOST?: string = FIXED_LOOPBACK_HOST;
 
   @Type(() => Number)
   @IsInt({ message: 'PORT must be an integer' })
@@ -114,6 +150,14 @@ export class EnvironmentVariables {
   @IsOptional()
   VERSION?: string = '1';
 
+  @Transform(
+    ({ obj, value }: { obj: Record<string, unknown>; value: unknown }) => {
+      if (typeof value === 'string' && value.trim() !== '') {
+        return value.trim();
+      }
+      return defaultAllowedCorsOrigins(obj.FRONTEND_PORT);
+    },
+  )
   @IsString()
   @IsOptional()
   LIST_ORIGIN_CORS?: string = EXTERNAL_ENDPOINTS.defaultCorsOrigin;
@@ -314,9 +358,38 @@ export const validateEnv = (
   config: Record<string, unknown>,
   platform: PathPlatform = toPathPlatform(),
 ) => {
-  const validatedConfig = plainToInstance(EnvironmentVariables, config, {
-    enableImplicitConversion: true,
-  });
+  const normalizedConfig: Record<string, unknown> = { ...config };
+  // class-transformer applies class defaults before @Transform when keys are absent.
+  if (
+    normalizedConfig.MODE === undefined ||
+    normalizedConfig.MODE === null ||
+    (typeof normalizedConfig.MODE === 'string' &&
+      normalizedConfig.MODE.trim() === '')
+  ) {
+    const nodeEnv =
+      typeof normalizedConfig.NODE_ENV === 'string'
+        ? normalizedConfig.NODE_ENV.trim().toLowerCase()
+        : '';
+    normalizedConfig.MODE =
+      nodeEnv === 'production' ? AppMode.Production : AppMode.Development;
+  }
+  if (
+    normalizedConfig.LIST_ORIGIN_CORS === undefined ||
+    normalizedConfig.LIST_ORIGIN_CORS === null ||
+    (typeof normalizedConfig.LIST_ORIGIN_CORS === 'string' &&
+      normalizedConfig.LIST_ORIGIN_CORS.trim() === '')
+  ) {
+    normalizedConfig.LIST_ORIGIN_CORS = defaultAllowedCorsOrigins(
+      normalizedConfig.FRONTEND_PORT,
+    );
+  }
+  const validatedConfig = plainToInstance(
+    EnvironmentVariables,
+    normalizedConfig,
+    {
+      enableImplicitConversion: true,
+    },
+  );
 
   const errors = validateSync(validatedConfig, {
     skipMissingProperties: false,

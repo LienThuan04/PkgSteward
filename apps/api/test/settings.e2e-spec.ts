@@ -191,9 +191,6 @@ describe('SettingsModule (e2e)', () => {
           maxScanDepth: 4,
           npmCommandTimeoutMs: 25000,
         },
-        server: {
-          port: 24999,
-        },
       })
       .expect(200);
     const previewBody =
@@ -202,7 +199,7 @@ describe('SettingsModule (e2e)', () => {
 
     const previewId = previewData.previewId;
     expect(previewData.clearsScanCache).toBe(true);
-    expect(previewData.restartRequiredFields).toContain('server.port');
+    expect(previewData).not.toHaveProperty('restartRequiredFields');
 
     // Missing confirm returns 400
     await request(app.getHttpServer())
@@ -217,7 +214,14 @@ describe('SettingsModule (e2e)', () => {
     const execBody = execRes.body as IApiResponse<ISettingsSnapshot>;
 
     expect(execBody.data?.document.runtime.scanRootPaths).toBe(nextAllowedDir);
-    expect(execBody.data?.restartRequiredFields).toEqual(['port']);
+    expect(execBody.data?.document).not.toHaveProperty('server');
+    expect(execBody.data).not.toHaveProperty('restartRequiredFields');
+    expect(execBody.data?.runningServer).toMatchObject({
+      host: '127.0.0.1',
+      mode: 'development',
+    });
+    expect(execBody.data?.runningServer.address).toMatch(/^127\.0\.0\.1:\d+$/);
+    expect(execBody.data?.runningServer.version).toBeTruthy();
     // Live PathGuard now allows nextAllowedDir and blocks old allowedProjectDir
     expect((await guard.check(nextAllowedDir)).allowed).toBe(true);
     expect((await guard.check(allowedProjectDir)).allowed).toBe(false);
@@ -264,11 +268,19 @@ describe('SettingsModule (e2e)', () => {
     expect(exported.headers['cache-control']).toBe('no-store');
     const doc = exportedBody.data!.document;
 
+    // Rejects server updates on POST /settings/preview
+    await request(app.getHttpServer())
+      .post('/api/v1/settings/preview')
+      .send({ server: { port: 24999 } })
+      .expect(400);
+
+    // Accepts old backup JSON containing a legacy server section and omits it from persistence
     const importPreview = await request(app.getHttpServer())
       .post('/api/v1/settings/import/preview')
       .send({
         document: {
           ...doc,
+          server: { host: '0.0.0.0', port: 24999, mode: 'production' },
           appearance: {
             ...doc.appearance,
             themePreset: 'violet',
@@ -540,7 +552,7 @@ describe('SettingsModule (e2e)', () => {
       'endpoints.githubCodeloadOrigin',
       'endpoints.npmRegistryOrigin',
     ]);
-    expect(previewBody.data?.restartRequiredFields).toEqual([]);
+    expect(previewBody.data).not.toHaveProperty('restartRequiredFields');
 
     await request(app.getHttpServer())
       .patch('/api/v1/settings')

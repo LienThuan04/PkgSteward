@@ -131,9 +131,9 @@ export function useSettingsSearchSections(): ResolvedSettingsSection[] {
         title: t("search.items.pluginsTrashTitle"),
         description: t("plugins.trashDescription"),
       },
-      "server.config": {
-        title: t("server.configTitle"),
-        description: t("server.configDescription"),
+      "server.running": {
+        title: t("server.runningTitle"),
+        description: t("server.runningDescription"),
       },
       "server.systemPaths": {
         title: t("server.systemPathsTitle"),

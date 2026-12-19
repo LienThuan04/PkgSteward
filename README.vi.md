@@ -36,7 +36,7 @@ từng dự án) một cách an toàn.
 
 ## Cài đặt ứng dụng
 
-Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ, **Shortcuts** (phím tắt tùy chỉnh) và tùy chọn hiển thị. Nhấn `Ctrl+K` trong Cài đặt để dùng **Tìm kiếm cài đặt** song ngữ Việt/Anh. Các thiết lập vận hành, nguồn ngoài và giới hạn khôi phục được hỗ trợ áp dụng ngay (hot-reload); thiết lập máy chủ cần khởi động lại sẽ được đánh dấu. Bật chế độ **Nâng cao** để chỉnh thiết lập máy chủ, ghi đè URL endpoint/registry bên thứ ba, **Giới hạn khôi phục & Nhật ký** (độ sâu lịch sử Hoàn tác/Làm lại, thùng rác plugin, bộ nhớ đệm rollback pin PM, giới hạn nhật ký kiểm toán, thời gian chờ mở File Explorer), hoặc xuất, nhập, đặt lại và xem **Lịch sử thao tác & Khôi phục** trong mục Sao lưu. Thay đổi thiết lập vận hành, máy chủ, endpoint và giới hạn khôi phục đều đi qua bước xem trước, xác nhận và ghi nhật ký kiểm toán.
+Mở **Cài đặt** từ thanh điều hướng để đổi chủ đề, bố cục, hình nền, thư mục quét, thời gian chờ, **Shortcuts** (phím tắt tùy chỉnh) và tùy chọn hiển thị. Nhấn `Ctrl+K` trong Cài đặt để dùng **Tìm kiếm cài đặt** song ngữ Việt/Anh. Các thiết lập vận hành, nguồn ngoài và giới hạn khôi phục được hỗ trợ áp dụng ngay (hot-reload). Bật chế độ **Nâng cao** để xem thẻ chỉ đọc **Máy chủ đang chạy** (`127.0.0.1:<port>`, chế độ, phiên bản, nút sao chép địa chỉ) và đường dẫn hệ thống, chỉnh ghi đè URL endpoint/registry bên thứ ba, **Giới hạn khôi phục & Nhật ký** (độ sâu lịch sử Hoàn tác/Làm lại, thùng rác plugin, bộ nhớ đệm rollback pin PM, giới hạn nhật ký kiểm toán, thời gian chờ mở File Explorer), hoặc xuất, nhập, đặt lại và xem **Lịch sử thao tác & Khôi phục** trong mục Sao lưu. Địa chỉ lắng nghe (`127.0.0.1`), cổng và chế độ máy chủ không còn lưu trong `settings.json` (khóa cũ còn sót sẽ bị bỏ qua im lặng); đổi cổng qua biến môi trường `PORT` (hoặc `--port` trên CLI khi đóng gói). Thay đổi thiết lập vận hành, endpoint và giới hạn khôi phục đều đi qua bước xem trước, xác nhận và ghi nhật ký kiểm toán.
 
 Xem [hướng dẫn Cài đặt](apps/web/README.md#settings) để biết thêm về giao diện và plugin (tiếng Anh), hoặc [`apps/plugins/README.md`](apps/plugins/README.md) cho Plugin Harness độc lập (`pnpm plugins:setup`, `pnpm plugin`).
 
@@ -135,30 +135,29 @@ Sao chép `apps/api/.env.example` thành `apps/api/.env` rồi điền `SCAN_ROO
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `MODE` | `development` | `development` bật Swagger |
-| `HOST`, `PORT` | `127.0.0.1`, `24681` | Địa chỉ lắng nghe; `HOST` chỉ nhận địa chỉ loopback (`127.0.0.1`, `localhost` hoặc `::1`) |
-| `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Tiền tố URL, ví dụ `/api/v1` |
-| `LIST_ORIGIN_CORS` | `http://localhost:24680` | Origin của frontend được CORS cho phép |
+| `MODE` | `development` (hoặc `NODE_ENV`) | Biến nội bộ: `development` bật Swagger |
+| `PORT` | `24681` | Cổng lắng nghe của backend; host luôn khóa cố định ở `127.0.0.1` |
+| `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Biến nội bộ tiền tố URL, ví dụ `/api/v1` |
+| `LIST_ORIGIN_CORS` | `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680` | Biến nội bộ tự suy ra từ cổng frontend (`FRONTEND_PORT`, mặc định `24680`) |
 | `SCAN_ROOT_PATHS` | `*` | Các thư mục gốc (đường dẫn tuyệt đối, VD `D:\Projects`) để quét, phân cách bằng dấu phẩy, hoặc `*` (hay để trống) để quét mọi ổ đĩa cố định; `*` phải đứng một mình. Đồng thời là danh sách path cho phép (thư mục hệ thống luôn bị loại) |
 | `MAX_SCAN_DEPTH` | `0` | Độ sâu tối đa khi quét, tính từ mỗi thư mục gốc (từ gốc mỗi ổ đĩa khi dùng `*`); `0` là không giới hạn |
 | `SCAN_TIMEOUT_MS` | (trống) | Không giới hạn thời gian; đặt số mili giây (tối thiểu `1000`) để dừng lần quét sau khoảng đó |
 | `PKGSTEWARD_DATA_DIR` | (trống) | Thư mục dữ liệu runtime (log, cache, `settings.json`): đường dẫn tuyệt đối (hoặc tương đối trong dev checkout/portable) nếu đặt rõ; nếu để trống thì dùng `PkgStewardLog` khi chạy từ checkout `.git` hoặc chế độ portable (`PORTABLE_EXECUTABLE_DIR` / `portable.flag`), ngược lại dùng thư mục dữ liệu người dùng của OS (`%LOCALAPPDATA%\PkgSteward` trên Windows, `~/Library/Application Support/PkgSteward` trên macOS, `$XDG_DATA_HOME/PkgSteward` hoặc `~/.local/share/PkgSteward` trên Linux). Báo lỗi rõ ràng nếu thư mục không ghi được |
 | `NPM_COMMAND_TIMEOUT_MS` | (trống) | Không giới hạn thời gian; đặt số mili giây (tối thiểu `1000`) để dừng lệnh npm hoặc pnpm sau khoảng đó |
 
-Giá trị trong `settings.json` ở thư mục dữ liệu ghi đè biến môi trường. Các giới hạn khôi phục, thùng rác plugin, hoàn tác pin PM, nhật ký kiểm toán và thời gian chờ mở File Explorer cũng áp dụng thứ tự ưu tiên `settings.json → .env → src/config/recovery-defaults.config.json`; xem [`apps/api/.env.example`](apps/api/.env.example) để biết cả 9 biến môi trường `PKGSTEWARD_*` tùy chọn.
+Giá trị trong `settings.json` ở thư mục dữ liệu ghi đè biến môi trường cho nhóm vận hành, nguồn ngoài và giới hạn khôi phục (host, port, mode và các tham số máy chủ nội bộ không đọc từ `settings.json`; khóa cũ còn sót trong tệp cũ sẽ bị bỏ qua im lặng). Các giới hạn khôi phục, thùng rác plugin, hoàn tác pin PM, nhật ký kiểm toán và thời gian chờ mở File Explorer cũng áp dụng thứ tự ưu tiên `settings.json → .env → src/config/recovery-defaults.config.json`; xem [`apps/api/.env.example`](apps/api/.env.example) để biết cả 9 biến môi trường `PKGSTEWARD_*` tùy chọn.
 
 Biến của frontend đặt trong `apps/web/.env.local` hoặc `apps/web/.env` (sao chép từ `.env.example` của frontend):
 
 | Biến | Mặc định khi trống hoặc không đặt | Ý nghĩa |
 |---|---|---|
-| `PORT` | `24680` | Cổng lắng nghe của frontend; số nguyên thập phân từ `1` đến `65535` |
-| `HOST` | `127.0.0.1` | Địa chỉ lắng nghe của frontend; chỉ `127.0.0.1`, `localhost` hoặc `::1` |
+| `PORT` | `24680` | Cổng lắng nghe của frontend; số nguyên thập phân từ `1` đến `65535` (host luôn khóa ở `127.0.0.1`) |
 | `API_BASE_URL` | `http://127.0.0.1:24681/api/v1` | URL backend, chỉ đọc phía server, gồm cả tiền tố và phiên bản API |
 
-Với `PORT`/`HOST` của frontend, giá trị không rỗng đầu tiên được dùng: biến môi trường thật → `.env.local` → `.env` → mặc định.
-Giá trị chỉ có khoảng trắng tính là rỗng; giá trị sai sẽ dừng khởi động. Đổi `PORT` hoặc `HOST` của frontend thì sửa
-`LIST_ORIGIN_CORS` của backend cho khớp origin mở trên trình duyệt (ví dụ `http://localhost:24680`). Cập nhật
-`API_BASE_URL` của frontend khi đổi `HOST`, `PORT`, `GLOBAL_PREFIX` hoặc `VERSION` của backend. Ví dụ, với
+Với `PORT` của frontend, giá trị không rỗng đầu tiên được dùng: biến môi trường thật → `.env.local` → `.env` → mặc định.
+Giá trị chỉ có khoảng trắng tính là rỗng; giá trị sai sẽ dừng khởi động. Khi đổi `PORT` của frontend, đặt
+`FRONTEND_PORT` (hoặc biến nội bộ `LIST_ORIGIN_CORS`) trên backend cho khớp origin mở trên trình duyệt. Cập nhật
+`API_BASE_URL` của frontend khi đổi `PORT`, `GLOBAL_PREFIX` hoặc `VERSION` của backend. Ví dụ, với
 `GLOBAL_PREFIX=steward` và `VERSION=2` trên địa chỉ mặc định, đặt `API_BASE_URL=http://127.0.0.1:24681/steward/v2`
 trong `apps/web/.env.local`.
 
@@ -171,7 +170,6 @@ cổng khác nhau và giữ tiền tố, phiên bản API mặc định.
 Trong `apps/api/.env`, đặt:
 
 ```dotenv
-HOST=127.0.0.1
 PORT=24781
 LIST_ORIGIN_CORS=http://127.0.0.1:24780
 ```
@@ -179,23 +177,21 @@ LIST_ORIGIN_CORS=http://127.0.0.1:24780
 Trong `apps/web/.env.local`, đặt:
 
 ```dotenv
-HOST=127.0.0.1
 PORT=24780
 API_BASE_URL=http://127.0.0.1:24781/api/v1
 ```
 
-Nếu đã đặt `HOST` hoặc `PORT` trong phiên PowerShell hiện tại, hãy xóa các biến đó trước khi chạy
+Nếu đã đặt `PORT` trong phiên PowerShell hiện tại, hãy xóa biến đó trước khi chạy
 lệnh ở thư mục gốc để mỗi ứng dụng dùng cấu hình riêng:
 
 ```powershell
-Remove-Item Env:HOST, Env:PORT -ErrorAction SilentlyContinue
+Remove-Item Env:PORT -ErrorAction SilentlyContinue
 ```
 
-Mở `http://127.0.0.1:24780` để khớp với `LIST_ORIGIN_CORS`. Nếu backend đã lưu cấu hình máy chủ
-trong `settings.json`, hãy bảo đảm các giá trị đó cũng khớp với ví dụ.
+Mở `http://127.0.0.1:24780` để khớp với `LIST_ORIGIN_CORS`.
 
 > [!IMPORTANT]
-> API không có xác thực theo thiết kế. Giữ `HOST` là địa chỉ loopback (mặc định `127.0.0.1`), không mở API ra mạng.
+> API không có xác thực theo thiết kế. Cả hai máy chủ luôn khóa cố định tại `127.0.0.1` và bỏ qua mọi giá trị ghi đè `HOST`.
 
 ### 3. Chạy
 

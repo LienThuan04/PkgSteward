@@ -48,9 +48,9 @@ function makeSampleSections() {
       description: "Khôi phục tùy chọn về trạng thái ban đầu",
       categoryLabel: "Sao lưu & Khôi phục",
     },
-    "server.config": {
-      title: "Cấu hình máy chủ API",
-      description: "Cổng port, tiền tố API và CORS",
+    "server.running": {
+      title: "Máy chủ đang chạy",
+      description: "Địa chỉ 127.0.0.1, cổng, chế độ và phiên bản",
       categoryLabel: "Máy chủ & Đường dẫn",
     },
     "shortcuts.table": {
@@ -97,7 +97,7 @@ test("searchSettings handles empty query, Vietnamese diacritic-insensitive match
   assert.equal(multiTokenMiss.totalMatches, 0)
 
   const multiTokenHit = searchSettings({ query: "may chu port", sections })
-  assert.equal(multiTokenHit.items[0]?.sectionId, "server.config")
+  assert.equal(multiTokenHit.items[0]?.sectionId, "server.running")
 })
 
 test("searchSettings ranks title prefix ahead of description match and preserves category counts under categoryFilter", () => {

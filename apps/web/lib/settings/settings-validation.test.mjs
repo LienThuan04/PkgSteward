@@ -26,8 +26,6 @@ import {
   validatePluginInstallUrlInput,
   validateRecoveryDraftFields,
   validateScanRootInput,
-  validateServerDraft,
-  validateServerDraftFields,
   validateTimeoutInput,
   validateTrustedRegistriesInput,
   validateSurfaceGlassDraft,
@@ -59,35 +57,6 @@ test("validateTimeoutInput and validateMaxDepthInput enforce integer and upper b
   assert.equal(validateMaxDepthInput("0"), null)
   assert.equal(validateMaxDepthInput(""), "DEPTH_RANGE")
   assert.equal(validateMaxDepthInput("21"), "DEPTH_RANGE")
-})
-
-test("validateServerDraft and validateServerDraftFields enforce loopback host, port range, and safe CORS origins", () => {
-  const okInput = {
-    host: "127.0.0.1",
-    port: "24681",
-    globalPrefix: "api",
-    version: "1",
-    listOriginCors: "http://localhost:24680, http://127.0.0.1:24680",
-  }
-  assert.equal(validateServerDraft(okInput), null)
-  assert.deepEqual(validateServerDraftFields(okInput), {})
-
-  assert.deepEqual(
-    validateServerDraftFields({
-      host: "0.0.0.0",
-      port: "70000",
-      globalPrefix: "bad/prefix",
-      version: "",
-      listOriginCors: "*",
-    }),
-    {
-      host: "SERVER_HOST",
-      port: "SERVER_PORT",
-      globalPrefix: "SERVER_PREFIX",
-      version: "SERVER_VERSION",
-      listOriginCors: "SERVER_CORS",
-    }
-  )
 })
 
 test("validateWallpaperTuningDraft checks HTTPS mediaUrl and all 4 numeric bounds", () => {

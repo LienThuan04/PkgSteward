@@ -36,13 +36,21 @@ test("invalid PORT exits unsuccessfully with a PORT error before starting Next",
   assert.match(result.stderr, /PORT/)
 })
 
-test("non-loopback HOST exits unsuccessfully with a HOST error before starting Next", () => {
-  const result = run("dev", { HOST: "0.0.0.0" })
+test("non-loopback HOST override is ignored and Next still binds to 127.0.0.1", (t) => {
+  const { root, runFixture } = createRunNextFixture(
+    t,
+    [
+      'const { writeFileSync } = require("node:fs");',
+      'writeFileSync(process.env.TEST_NEXT_OUT, JSON.stringify({ argv: process.argv.slice(2) }));',
+      'process.exit(0);',
+    ].join("\n")
+  )
+  const outFile = join(root, "next-host.json")
+  const result = runFixture("dev", { HOST: "0.0.0.0", TEST_NEXT_OUT: outFile })
   assert.equal(result.error, undefined)
-  assert.equal(result.signal, null)
-  assert.ok(Number.isInteger(result.status))
-  assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /HOST/)
+  assert.equal(result.status, 0, result.stderr)
+  const payload = JSON.parse(readFileSync(outFile, "utf8"))
+  assert.deepEqual(payload.argv, ["dev", "-p", "24680", "-H", "127.0.0.1"])
 })
 
 test("unsupported build mode exits unsuccessfully with a mode error", () => {
@@ -63,12 +71,22 @@ for (const mode of ["dev", "start"]) {
     assert.doesNotMatch(result.stderr, /Unknown file extension|ERR_UNKNOWN_FILE_EXTENSION/)
   })
 
-  test(`${mode} validates loopback HOST without native TypeScript loading`, () => {
-    const result = run(mode, { HOST: "0.0.0.0" }, ["--no-experimental-strip-types"])
+  test(`${mode} ignores HOST override and locks to 127.0.0.1 without native TypeScript loading`, (t) => {
+    const { root, runFixture } = createRunNextFixture(
+      t,
+      [
+        'const { writeFileSync } = require("node:fs");',
+        'writeFileSync(process.env.TEST_NEXT_OUT, JSON.stringify({ argv: process.argv.slice(2) }));',
+        'process.exit(0);',
+      ].join("\n")
+    )
+    const outFile = join(root, `next-host-${mode}.json`)
+    const result = runFixture(mode, { HOST: "0.0.0.0", TEST_NEXT_OUT: outFile }, ["--no-experimental-strip-types"])
     assert.equal(result.error, undefined)
-    assert.equal(result.status, 1)
-    assert.match(result.stderr, /HOST must be 127\.0\.0\.1, localhost or ::1/)
+    assert.equal(result.status, 0, result.stderr)
     assert.doesNotMatch(result.stderr, /Unknown file extension|ERR_UNKNOWN_FILE_EXTENSION/)
+    const payload = JSON.parse(readFileSync(outFile, "utf8"))
+    assert.deepEqual(payload.argv, [mode, "-p", "24680", "-H", "127.0.0.1"])
   })
 }
 
@@ -144,24 +162,24 @@ test("dev and start forward resolved address, precedence, and frontend cwd to Ne
     )
   }
 
-  // 2. .env applies when .env.local and process.env are unset
+  // 2. .env applies when .env.local and process.env are unset (HOST is always locked to 127.0.0.1)
   writeFileSync(join(root, ".env"), "PORT=4100\nHOST=localhost\n")
   {
     const res = runFixture("dev", { TEST_NEXT_OUT: outFile })
     assert.equal(res.error, undefined)
     assert.equal(res.status, 0, res.stderr)
     const payload = JSON.parse(readFileSync(outFile, "utf8"))
-    assert.deepEqual(payload.argv, ["dev", "-p", "4100", "-H", "localhost"])
+    assert.deepEqual(payload.argv, ["dev", "-p", "4100", "-H", "127.0.0.1"])
   }
 
-  // 3. .env.local overrides .env
+  // 3. .env.local overrides .env (HOST remains locked to 127.0.0.1)
   writeFileSync(join(root, ".env.local"), "PORT=4200\nHOST=::1\n")
   {
     const res = runFixture("start", { TEST_NEXT_OUT: outFile })
     assert.equal(res.error, undefined)
     assert.equal(res.status, 0, res.stderr)
     const payload = JSON.parse(readFileSync(outFile, "utf8"))
-    assert.deepEqual(payload.argv, ["start", "-p", "4200", "-H", "::1"])
+    assert.deepEqual(payload.argv, ["start", "-p", "4200", "-H", "127.0.0.1"])
   }
 
   // 4. process.env overrides both .env.local and .env

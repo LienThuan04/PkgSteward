@@ -34,14 +34,12 @@ export interface RuntimeSettings {
   npmCommandTimeoutMs: number | null
 }
 
-export interface ServerSettings {
-  mode: "development" | "production"
-  host: "127.0.0.1" | "localhost" | "::1"
+export interface RunningServerInfo {
+  host: "127.0.0.1"
   port: number
-  globalPrefix: string
+  address: string
+  mode: "development" | "production"
   version: string
-  listOriginCors: string
-  exportSwaggerApiJson: boolean
 }
 
 export interface ExternalEndpointsSettings {
@@ -130,7 +128,6 @@ export interface PluginsSettings {
 export interface SettingsDocument {
   schemaVersion: 1
   runtime: RuntimeSettings
-  server: ServerSettings
   endpoints: ExternalEndpointsSettings
   recovery: RecoverySettings
   appearance: AppearanceSettings
@@ -376,11 +373,10 @@ export interface SettingsSnapshot {
   document: SettingsDocument
   sources: {
     runtime: Record<keyof RuntimeSettings, SettingValueSource>
-    server: Record<keyof ServerSettings, SettingValueSource>
     endpoints: Record<keyof ExternalEndpointsSettings, SettingValueSource>
     recovery: Record<keyof RecoverySettings, SettingValueSource>
   }
-  restartRequiredFields: (keyof ServerSettings)[]
+  runningServer: RunningServerInfo
   availableDrives: string[]
   systemPaths: SystemPathsSummary
   plugins: PluginsCatalog
@@ -425,7 +421,7 @@ export interface SettingDiffItem {
   path: string
   before: unknown
   after: unknown
-  effect: "instant" | "hot-reload" | "restart-required"
+  effect: "instant" | "hot-reload"
 }
 
 export interface SettingsRiskReason {
@@ -445,7 +441,6 @@ export interface SettingsPreviewResponse {
   expiresAt: string
   changes: SettingDiffItem[]
   hotReloadFields: string[]
-  restartRequiredFields: string[]
   clearsScanCache: boolean
   risk: SettingsRisk
   targetDocument: SettingsDocument
@@ -461,7 +456,6 @@ export type SettingsResetScope =
   | "behavior"
   | "shortcuts"
   | "runtime"
-  | "server"
   | "plugins"
   | "endpoints"
   | "recovery"
@@ -483,7 +477,6 @@ export interface PreferencesPatch {
 
 export interface PrivilegedSettingsPatch {
   runtime?: Partial<RuntimeSettings>
-  server?: Partial<ServerSettings>
   endpoints?: Partial<ExternalEndpointsSettings>
   recovery?: Partial<RecoverySettings>
   appearance?: Partial<AppearanceSettings>

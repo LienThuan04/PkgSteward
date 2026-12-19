@@ -8,7 +8,6 @@ import type {
 export type SettingsRiskCode =
   | 'BROAD_SCAN_ROOTS'
   | 'SCAN_SCOPE_CHANGED'
-  | 'SERVER_RESTART_REQUIRED'
   | 'PLUGINS_LOCAL_ENABLED'
   | 'EXTERNAL_ENDPOINTS_CHANGED'
   | 'SETTINGS_RESET';
@@ -31,7 +30,6 @@ export type SettingsResetScope =
   | 'behavior'
   | 'shortcuts'
   | 'runtime'
-  | 'server'
   | 'plugins'
   | 'endpoints'
   | 'recovery'
@@ -41,7 +39,15 @@ export interface ISettingDiffItem {
   path: string;
   before: unknown;
   after: unknown;
-  effect: 'instant' | 'hot-reload' | 'restart-required';
+  effect: 'instant' | 'hot-reload';
+}
+
+export interface IRunningServerInfo {
+  host: '127.0.0.1';
+  port: number;
+  address: string;
+  mode: 'development' | 'production';
+  version: string;
 }
 
 export interface ISystemPathsSummary {
@@ -69,11 +75,10 @@ export interface ISettingsSnapshot {
   document: ISettingsDocument;
   sources: {
     runtime: Record<keyof ISettingsDocument['runtime'], SettingValueSource>;
-    server: Record<keyof ISettingsDocument['server'], SettingValueSource>;
     endpoints: Record<keyof ISettingsDocument['endpoints'], SettingValueSource>;
     recovery: Record<keyof ISettingsDocument['recovery'], SettingValueSource>;
   };
-  restartRequiredFields: (keyof ISettingsDocument['server'])[];
+  runningServer: IRunningServerInfo;
   availableDrives: string[];
   systemPaths: ISystemPathsSummary;
   plugins: IPluginsCatalog;
@@ -87,7 +92,6 @@ export interface ISettingsPreviewResponse {
   expiresAt: string;
   changes: ISettingDiffItem[];
   hotReloadFields: string[];
-  restartRequiredFields: string[];
   clearsScanCache: boolean;
   risk: ISettingsRisk;
   targetDocument: ISettingsDocument;

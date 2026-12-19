@@ -4,7 +4,6 @@ import type { PathPlatform } from '@/common/utils/path.util';
 import { toPathPlatform } from '@/common/utils/path.util';
 import {
   buildExternalEndpoints,
-  EXTERNAL_ENDPOINTS,
   resolveExternalEndpoints,
 } from '@/config/external-endpoints';
 import {
@@ -21,10 +20,15 @@ import type {
 import { STARTUP_ENV_ONLY_KEY } from '@/config/config-loader';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import type { ScanRoots } from '@/config/environment/scan-roots';
-import type {
-  IRuntimeSettings,
-  IServerSettings,
-} from '@/config/settings-schema';
+import { FIXED_LOOPBACK_HOST } from '@/config/environment/env.validation';
+import type { IRuntimeSettings } from '@/config/settings-schema';
+
+export interface IRunningServerRuntimeInfo {
+  host: typeof FIXED_LOOPBACK_HOST;
+  port: number;
+  address: string;
+  mode: 'development' | 'production';
+}
 
 const normalizeScanRootPaths = (raw: string | undefined): string => {
   if (typeof raw !== 'string') return '*';
@@ -44,7 +48,8 @@ export class RuntimeConfigService {
   private endpoints: IExternalEndpoints;
   private recovery: IRecoveryConfig;
   private recoveryUpdatedAtRuntime = false;
-  private readonly startupServer: Readonly<IServerSettings>;
+  private runningPort: number;
+  private readonly runningMode: 'development' | 'production';
   private readonly startupEnvOnly:
     Readonly<Record<string, string | undefined>> | undefined;
   private readonly startupPluginsHarnessDir: string | undefined;
@@ -70,27 +75,10 @@ export class RuntimeConfigService {
     };
 
     const mode = configService.get<string>('MODE');
-    const host = configService.get<string>('HOST');
     const port = Number(configService.get<number>('PORT') ?? 24681);
-    const prefix = configService.get<string>('GLOBAL_PREFIX') || 'api';
-    const version = configService.get<string>('VERSION') || '1';
-    const cors =
-      configService.get<string>('LIST_ORIGIN_CORS') ??
-      EXTERNAL_ENDPOINTS.defaultCorsOrigin;
-    const swagger = configService.get<boolean>('EXPORT_SWAGGER_API_JSON');
 
-    this.startupServer = Object.freeze({
-      mode: mode === 'production' ? 'production' : 'development',
-      host:
-        host === 'localhost' || host === '::1' || host === '127.0.0.1'
-          ? host
-          : '127.0.0.1',
-      port: Number.isSafeInteger(port) ? port : 24681,
-      globalPrefix: prefix,
-      version,
-      listOriginCors: cors,
-      exportSwaggerApiJson: swagger !== false,
-    });
+    this.runningPort = Number.isSafeInteger(port) && port > 0 ? port : 24681;
+    this.runningMode = mode === 'production' ? 'production' : 'development';
 
     this.endpoints = resolveExternalEndpoints({
       NPM_REGISTRY_URL: configService.get<string>('NPM_REGISTRY_URL'),
@@ -147,8 +135,19 @@ export class RuntimeConfigService {
     return this.runtime.npmCommandTimeoutMs ?? undefined;
   }
 
-  getStartupServerConfig(): Readonly<IServerSettings> {
-    return this.startupServer;
+  setActualBoundPort(port: number): void {
+    if (Number.isSafeInteger(port) && port >= 1 && port <= 65535) {
+      this.runningPort = port;
+    }
+  }
+
+  getRunningServerInfo(): IRunningServerRuntimeInfo {
+    return {
+      host: FIXED_LOOPBACK_HOST,
+      port: this.runningPort,
+      address: `${FIXED_LOOPBACK_HOST}:${this.runningPort}`,
+      mode: this.runningMode,
+    };
   }
 
   getStartupEnvOnly():

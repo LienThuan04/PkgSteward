@@ -35,7 +35,7 @@ manager version) safely.
 
 ## Settings
 
-Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, keyboard **Shortcuts**, and display preferences. Press `Ctrl+K` inside Settings for bilingual **Settings Search**. Supported runtime, endpoint, and recovery changes take effect without restarting (hot-reload); server settings that need a restart are marked. Turn on **Advanced** to edit server settings, third-party registry/endpoint overrides, **Recovery & Audit Limits** (settings history depth, plugin trash, PM pin rollback cache, audit log read limits, File Explorer launch timeout), or export, import, reset, and review **Recent Activity & Recovery** under **Backup & Reset**. Changes to runtime, server, endpoint, and recovery settings use preview, confirmation, and audit logging.
+Open **Settings** from the navigation bar to change themes, layout, wallpapers, scan roots, timeouts, keyboard **Shortcuts**, and display preferences. Press `Ctrl+K` inside Settings for bilingual **Settings Search**. Supported runtime, endpoint, and recovery changes take effect without restarting (hot-reload). Turn on **Advanced** to view the read-only **Running server** card (`127.0.0.1:<port>`, mode, version, copy address) and system paths, edit third-party registry/endpoint overrides and **Recovery & Audit Limits** (settings history depth, plugin trash, PM pin rollback cache, audit log read limits, File Explorer launch timeout), or export, import, reset, and review **Recent Activity & Recovery** under **Backup & Reset**. Server bind host (`127.0.0.1`), port, and mode are no longer stored in `settings.json` (any legacy server keys in older files are silently ignored); change ports via `PORT` (and CLI `--port` once packaged). Changes to runtime, endpoint, and recovery settings use preview, confirmation, and audit logging.
 
 See the [Settings guide](apps/web/README.md#settings) for appearance and plugins, or [`apps/plugins/README.md`](apps/plugins/README.md) for the standalone Plugin Harness (`pnpm plugins:setup`, `pnpm plugin`).
 
@@ -135,31 +135,29 @@ Copy `apps/api/.env.example` to `apps/api/.env` and set `SCAN_ROOT_PATHS`. Main 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `MODE` | `development` | `development` enables Swagger |
-| `HOST`, `PORT` | `127.0.0.1`, `24681` | Listen address; `HOST` must be a loopback address (`127.0.0.1`, `localhost` or `::1`) |
-| `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | URL prefix, e.g. `/api/v1` |
-| `LIST_ORIGIN_CORS` | `http://localhost:24680` | Frontend origin allowed by CORS |
+| `MODE` | `development` (or `NODE_ENV`) | Internal env: `development` enables Swagger |
+| `PORT` | `24681` | Backend listen port; bind host is always hardcoded to `127.0.0.1` |
+| `GLOBAL_PREFIX`, `VERSION` | `api`, `1` | Internal env URL prefix, e.g. `/api/v1` |
+| `LIST_ORIGIN_CORS` | `http://localhost:24680,http://127.0.0.1:24680,http://[::1]:24680` | Internal env derived from the frontend port (`FRONTEND_PORT`, default `24680`) |
 | `SCAN_ROOT_PATHS` | `*` | Comma-separated absolute root folders to scan (e.g. `D:\Projects`), or `*` (also when empty) for every local fixed drive; `*` must be used alone. Also the path allowlist (system folders are always excluded) |
 | `MAX_SCAN_DEPTH` | `0` | Maximum folder depth below each scan root (below each drive root for `*`); `0` means no limit |
 | `SCAN_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop a scan after that long |
 | `PKGSTEWARD_DATA_DIR` | (empty) | Folder for runtime data (logs, cache, `settings.json`): explicit absolute path (or relative in dev checkout/portable mode), else `PkgStewardLog` in a `.git` checkout or portable mode (`PORTABLE_EXECUTABLE_DIR` / `portable.flag`), else the OS user data folder (`%LOCALAPPDATA%\PkgSteward` on Windows, `~/Library/Application Support/PkgSteward` on macOS, `$XDG_DATA_HOME/PkgSteward` or `~/.local/share/PkgSteward` on Linux). Reports a clear error if the resolved folder is not writable |
 | `NPM_COMMAND_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop an npm or pnpm command after that long |
 
-Values in `settings.json` inside the data folder override environment variables. Recovery, trash, rollback, audit-log, and File Explorer timeout limits also support `settings.json → .env → src/config/recovery-defaults.config.json` precedence; see [`apps/api/.env.example`](apps/api/.env.example) for all 9 optional `PKGSTEWARD_*` recovery variables.
+Values in `settings.json` inside the data folder override runtime, endpoint, and recovery environment variables (server host, port, mode, and internal API flags are never read from `settings.json`; legacy server keys in older files are silently ignored). Recovery, trash, rollback, audit-log, and File Explorer timeout limits also support `settings.json → .env → src/config/recovery-defaults.config.json` precedence; see [`apps/api/.env.example`](apps/api/.env.example) for all 9 optional `PKGSTEWARD_*` recovery variables.
 
 Frontend variables go in `apps/web/.env.local` or `apps/web/.env` (copy the frontend's `.env.example`):
 
 | Variable | Default when empty or unset | Purpose |
 |---|---|---|
-| `PORT` | `24680` | Frontend listen port; decimal integer from `1` to `65535` |
-| `HOST` | `127.0.0.1` | Frontend listen host; only `127.0.0.1`, `localhost` or `::1` |
+| `PORT` | `24680` | Frontend listen port; decimal integer from `1` to `65535` (listen host is always `127.0.0.1`) |
 | `API_BASE_URL` | `http://127.0.0.1:24681/api/v1` | Server-only backend URL, including its API prefix and version |
 
-For frontend `PORT`/`HOST`, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
-Whitespace-only values count as empty; invalid values stop startup. When changing the frontend `PORT` or `HOST`,
-update the backend's `LIST_ORIGIN_CORS` to match the origin used in the browser (for example,
-`http://localhost:24680`). Update the frontend's `API_BASE_URL` when changing the backend `HOST`, `PORT`,
-`GLOBAL_PREFIX` or `VERSION`. For example, with `GLOBAL_PREFIX=steward` and `VERSION=2` on the default address,
+For frontend `PORT`, the first nonempty value wins: real environment → `.env.local` → `.env` → default.
+Whitespace-only values count as empty; invalid values stop startup. When changing the frontend `PORT`,
+set `FRONTEND_PORT` (or internal `LIST_ORIGIN_CORS`) on the backend to match the origin used in the browser.
+Update the frontend's `API_BASE_URL` when changing the backend `PORT`, `GLOBAL_PREFIX` or `VERSION`. For example, with `GLOBAL_PREFIX=steward` and `VERSION=2` on the default address,
 set `API_BASE_URL=http://127.0.0.1:24681/steward/v2` in `apps/web/.env.local`.
 
 #### Custom ports when starting both apps
@@ -171,7 +169,6 @@ and version.
 In `apps/api/.env`, set:
 
 ```dotenv
-HOST=127.0.0.1
 PORT=24781
 LIST_ORIGIN_CORS=http://127.0.0.1:24780
 ```
@@ -179,23 +176,21 @@ LIST_ORIGIN_CORS=http://127.0.0.1:24780
 In `apps/web/.env.local`, set:
 
 ```dotenv
-HOST=127.0.0.1
 PORT=24780
 API_BASE_URL=http://127.0.0.1:24781/api/v1
 ```
 
-If you set `HOST` or `PORT` in the current PowerShell session, clear them before running the root
+If you set `PORT` in the current PowerShell session, clear it before running the root
 command so the apps can use their own settings:
 
 ```powershell
-Remove-Item Env:HOST, Env:PORT -ErrorAction SilentlyContinue
+Remove-Item Env:PORT -ErrorAction SilentlyContinue
 ```
 
-Open `http://127.0.0.1:24780` to match `LIST_ORIGIN_CORS`. If the backend has saved server settings
-in `settings.json`, make sure those values also match the example.
+Open `http://127.0.0.1:24780` to match `LIST_ORIGIN_CORS`.
 
 > [!IMPORTANT]
-> The API has no authentication by design. Keep `HOST` on a loopback address (default `127.0.0.1`) and do not expose it to a network.
+> The API has no authentication by design. Both servers always bind strictly to `127.0.0.1` and ignore any external `HOST` override.
 
 ### 3. Run
 

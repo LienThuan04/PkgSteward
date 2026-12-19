@@ -46,3 +46,6 @@ desktop.ini
 
 # list ignore files
 imgError/*
+
+# Package tarballs
+*.tgz

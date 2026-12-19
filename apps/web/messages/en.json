@@ -351,8 +351,7 @@
     "designSystem": "Design system",
     "settings": "Settings",
     "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar",
-    "restartBadge": "Server settings require a restart"
+    "expandSidebar": "Expand sidebar"
   },
   "theme": {
     "label": "Appearance",
@@ -1904,7 +1903,6 @@
     "shortcutToggleHint": "Quick toggle:",
     "shortcutDisabledHint": "Shortcuts are disabled",
     "shortcutUnboundHint": "Quick toggle: Unbound",
-    "restartRequiredGlobalBanner": "Some persisted server settings ({fields}) differ from the running backend configuration. Restart the backend process to apply them.",
     "apiUnavailableHint": "Backend API is currently unavailable to load or save this section. Start the backend and click Reload.",
     "tabs": {
       "appearance": "Appearance & Layout",
@@ -1980,11 +1978,6 @@
       "TIMEOUT_MIN_1000": "Timeout must be an integer >= 1000 ms (1 second).",
       "TIMEOUT_MAX_24H": "Timeout cannot exceed 86400000 ms (24 hours).",
       "DEPTH_RANGE": "Scan depth must be an integer between 0 (unlimited) and 20 levels.",
-      "SERVER_HOST": "HOST must be a loopback address: 127.0.0.1, localhost, or ::1.",
-      "SERVER_PORT": "PORT must be an integer between 1 and 65535.",
-      "SERVER_PREFIX": "GLOBAL_PREFIX must match 1–32 alphanumeric/underscore/dash characters.",
-      "SERVER_VERSION": "VERSION must match 1–32 alphanumeric/underscore/dash characters.",
-      "SERVER_CORS": "Each CORS origin must be a valid http:// or https:// scheme://host[:port] URL without wildcard * or path.",
       "WALLPAPER_URL_REQUIRED": "Enter an external HTTPS image or video URL first.",
       "WALLPAPER_URL_HTTPS": "Media URL must use a valid https:// address without embedded credentials.",
       "WALLPAPER_URL_TOO_LONG": "Media URL exceeds 2048 characters.",
@@ -2036,7 +2029,6 @@
       "resetTitle": "Review & confirm settings reset",
       "description": "Inspect the field diff, runtime scope, and risk notices before writing to settings.json.",
       "clearsScanCache": "Changing scan roots or depth clears cached scan and disk-usage results when idle. Run a fresh scan afterward.",
-      "restartRequired": "Fields requiring a backend restart to take effect: {fields}.",
       "acknowledgeHighRisk": "I understand this risk and confirm applying these settings.",
       "expiresAt": "Preview expires at: {time}",
       "previewExpired": "This preview has expired. Close this dialog and create a fresh preview.",
@@ -2056,7 +2048,6 @@
         "PLUGINS_LOCAL_ENABLED": "Allowing local plugin discovery reads plugin manifests from disk (no unverified backend code is executed).",
         "EXTERNAL_ENDPOINTS_CHANGED": "Changing external registry, GitHub, or advisory URLs redirects package metadata lookups, plugin downloads, and outgoing security advisory links.",
         "SCAN_SCOPE_CHANGED": "Changing scan root paths or depth clears existing scan and disk-usage caches.",
-        "SERVER_RESTART_REQUIRED": "Server listener, CORS, or API settings require restarting the backend process to take effect.",
         "SETTINGS_RESET": "Resets selected settings sections to defaults or startup environment values.",
         "PLUGIN_INSTALL_REMOTE": "Downloads and verifies a plugin package from a remote URL or registry without executing backend code.",
         "PLUGIN_INSTALL_LOCAL_DIR": "Copies plugin files from the selected local directory into your runtime plugins folder.",
@@ -2068,8 +2059,7 @@
       },
       "effect": {
         "instant": "Instant",
-        "hot-reload": "Hot reload",
-        "restart-required": "Restart required"
+        "hot-reload": "Hot reload"
       }
     },
     "pluginDialog": {
@@ -2362,19 +2352,13 @@
       "wildcardConfirmCta": "Switch to \"*\""
     },
     "server": {
-      "restartPendingBanner": "Saved server settings ({fields}) differ from the running process. Restart the backend to apply.",
-      "restartInfoBanner": "Edit server startup options directly in settings.json instead of maintaining .env manually. Restart the backend after saving for changes here to take effect.",
-      "configTitle": "Server Listener & API Configuration",
-      "configDescription": "PkgSteward restricts network listeners to local loopback addresses only.",
-      "modeLabel": "Runtime mode (MODE)",
-      "hostLabel": "Bind host (HOST)",
-      "portLabel": "API port (PORT)",
-      "portUnit": "TCP",
-      "prefixLabel": "Route prefix (GLOBAL_PREFIX)",
-      "versionLabel": "API route segment (VERSION)",
-      "corsLabel": "Allowed CORS origins (LIST_ORIGIN_CORS)",
-      "swaggerLabel": "Export OpenAPI JSON during development (EXPORT_SWAGGER_API_JSON)",
-      "previewSaveCta": "Preview & save server config",
+      "runningTitle": "Running server",
+      "runningDescription": "Read-only status of the active local server. The bind address is locked to 127.0.0.1; configure ports via CLI flags or the PORT environment variable.",
+      "runningAddressLabel": "Address",
+      "runningModeLabel": "Mode",
+      "runningVersionLabel": "Version",
+      "copyAddress": "Copy server address",
+      "addressCopied": "Copied server address.",
       "systemPathsTitle": "System Paths & Diagnostics (Read-Only)",
       "systemPathsDescription": "Exact resolved locations for settings.json, audit logs, cache, and runtime directories.",
       "copied": "Copied to clipboard.",
@@ -2490,7 +2474,7 @@
     },
     "backup": {
       "exportTitle": "Export Portable settings.json",
-      "exportDescription": "Download or copy a full settings.json snapshot (appearance, behavior, runtime, server, plugins) to back up or migrate to another machine / Electron desktop.",
+      "exportDescription": "Download or copy a full settings.json snapshot (appearance, behavior, runtime, plugins, external endpoints, recovery limits) to back up or migrate to another machine.",
       "downloadJsonCta": "Download settings.json",
       "copyJsonCta": "Copy full JSON",
       "exportSuccess": "Downloaded settings.json backup.",
@@ -2503,14 +2487,13 @@
       "fileReadFailed": "Could not read selected file.",
       "previewImportCta": "Validate & preview import",
       "resetTitle": "Scoped Reset to Defaults",
-      "resetDescription": "Reset a chosen section (resetting Scan or Server removes overrides from settings.json so .env or system defaults take over).",
+      "resetDescription": "Reset a chosen section (resetting Scan removes overrides from settings.json so .env or system defaults take over).",
       "resetScopeLabel": "Reset scope",
       "resetScopes": {
         "appearance": "Appearance & Layout",
         "behavior": "Behavior",
         "shortcuts": "Shortcuts",
         "runtime": "Scan & Runner",
-        "server": "Server",
         "plugins": "Plugins",
         "endpoints": "External Endpoints",
         "recovery": "Recovery Limits",

@@ -49,7 +49,6 @@ import type {
   AppearanceSettings,
   BehaviorSettings,
   PreferencesPatch,
-  ServerSettings,
   SettingsNavigationLayout,
   SettingsReducedMotion,
   SettingsSnapshot,
@@ -76,7 +75,6 @@ export interface SettingsModalValue {
   settingsOpen: boolean
   requestedTab: SettingsCategoryId | null
   clearRequestedTab: () => void
-  hasRestartPending: boolean
   setSettingsOpen: (open: boolean) => void
   openSettings: (options?: { tab?: SettingsCategoryId }) => void
   closeSettings: () => void
@@ -99,7 +97,6 @@ interface SettingsContextValue extends SettingsActionsValue {
   behavior: BehaviorSettings
   shortcuts: ShortcutsSettings
   snapshot: SettingsSnapshot | null
-  restartRequiredFields: (keyof ServerSettings)[]
   loading: boolean
   settingsOpen: boolean
   requestedTab: SettingsCategoryId | null
@@ -120,14 +117,6 @@ function behaviorEquals(a: BehaviorSettings, b: BehaviorSettings): boolean {
     a.showDesignSystemInNav === b.showDesignSystemInNav &&
     a.advancedMode === b.advancedMode
   )
-}
-
-function stringArraysEqual(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false
-  }
-  return true
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null)
@@ -177,7 +166,6 @@ export function SettingsProvider({
     reducedMotion: initialState.appearance.reducedMotion,
   }))
   const [snapshot, setSnapshot] = useState<SettingsSnapshot | null>(null)
-  const [restartRequiredFields, setRestartRequiredFields] = useState<(keyof ServerSettings)[]>([])
   const [loading, setLoading] = useState(true)
   const [settingsOpen, setSettingsOpenState] = useState(false)
   const [requestedTab, setRequestedTab] = useState<SettingsCategoryId | null>(null)
@@ -277,9 +265,6 @@ export function SettingsProvider({
                 }
           )
           setSnapshot(next.snapshot)
-          setRestartRequiredFields((prev) =>
-            stringArraysEqual(prev, next.restartRequiredFields) ? prev : next.restartRequiredFields
-          )
 
           if (typeof document !== "undefined") {
             applyAppearanceToDocument(document, next.appearance)
@@ -447,13 +432,11 @@ export function SettingsProvider({
     ]
   )
 
-  const hasRestartPending = restartRequiredFields.length > 0
   const modalValue = useMemo<SettingsModalValue>(
     () => ({
       settingsOpen,
       requestedTab,
       clearRequestedTab,
-      hasRestartPending,
       setSettingsOpen,
       openSettings,
       closeSettings,
@@ -462,7 +445,6 @@ export function SettingsProvider({
     [
       clearRequestedTab,
       closeSettings,
-      hasRestartPending,
       isModalDismissBlocked,
       openSettings,
       requestedTab,
@@ -477,7 +459,6 @@ export function SettingsProvider({
       behavior,
       shortcuts,
       snapshot,
-      restartRequiredFields,
       loading,
       settingsOpen,
       requestedTab,
@@ -491,7 +472,6 @@ export function SettingsProvider({
       clearRequestedTab,
       loading,
       requestedTab,
-      restartRequiredFields,
       settingsOpen,
       shortcuts,
       snapshot,

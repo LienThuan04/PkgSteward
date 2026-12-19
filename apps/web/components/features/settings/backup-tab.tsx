@@ -36,7 +36,6 @@ const RESET_SCOPES: readonly SettingsResetScope[] = [
   "behavior",
   "shortcuts",
   "runtime",
-  "server",
   "plugins",
   "endpoints",
   "recovery",

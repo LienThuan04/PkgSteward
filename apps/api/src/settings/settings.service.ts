@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AppException,
@@ -99,6 +100,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
   private readonly historyStore: SettingsHistoryStore;
   private cachedDrives: { drives: string[]; fetchedAtMs: number } | null = null;
   private drivesInFlight: Promise<string[]> | null = null;
+  private cachedAppVersion: string | null = null;
 
   constructor(
     private readonly appPaths: AppPathsService,
@@ -612,9 +614,10 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     return {
       document,
       sources,
-      restartRequiredFields: this.store.computeRestartRequiredFields(
-        document.server,
-      ),
+      runningServer: {
+        ...this.runtimeConfig.getRunningServerInfo(),
+        version: this.resolveAppVersion(),
+      },
       availableDrives,
       systemPaths: {
         settingsFilePath: this.appPaths.settingsFilePath,
@@ -632,6 +635,31 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       corruptBackupPath: this.store.getCorruptBackupPath(),
       history,
     };
+  }
+
+  private resolveAppVersion(): string {
+    if (this.cachedAppVersion !== null) return this.cachedAppVersion;
+    const candidates = [
+      ...(this.appPaths.sourceCheckoutDir
+        ? [join(this.appPaths.sourceCheckoutDir, 'package.json')]
+        : []),
+      join(this.appPaths.appInstallDir, 'package.json'),
+    ];
+    for (const candidate of candidates) {
+      try {
+        const parsed = JSON.parse(readFileSync(candidate, 'utf8')) as {
+          version?: unknown;
+        };
+        if (typeof parsed?.version === 'string' && parsed.version.trim()) {
+          this.cachedAppVersion = parsed.version.trim();
+          return this.cachedAppVersion;
+        }
+      } catch {
+        // Fallback to next candidate or dev version placeholder.
+      }
+    }
+    this.cachedAppVersion = '0.0.0-dev';
+    return this.cachedAppVersion;
   }
 
   private async resolveAvailableDrives(options?: {
@@ -688,9 +716,6 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     const hotReloadFields = changes
       .filter((c) => c.effect === 'hot-reload')
       .map((c) => c.path);
-    const restartRequiredFields = changes
-      .filter((c) => c.effect === 'restart-required')
-      .map((c) => c.path);
     const clearsScanCache =
       currentDoc.runtime.scanRootPaths !==
         targetDocument.runtime.scanRootPaths ||
@@ -726,7 +751,6 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       expiresAt: new Date(expiresAtMs).toISOString(),
       changes,
       hotReloadFields,
-      restartRequiredFields,
       clearsScanCache,
       risk,
       targetDocument,

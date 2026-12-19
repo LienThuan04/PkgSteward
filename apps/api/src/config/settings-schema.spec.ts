@@ -8,7 +8,6 @@ import {
   parseStructuredSettingsDocument,
   parseStructuredSettingsOverrides,
   projectStructuredSettingsToEnvMap,
-  validateCorsOriginList,
 } from '@/config/settings-schema';
 
 describe('settings.schema', () => {
@@ -76,7 +75,7 @@ describe('settings.schema', () => {
     });
   });
 
-  it('projects runtime and server structured settings into flat env keys', () => {
+  it('projects runtime structured settings into flat env keys and silently drops legacy server section', () => {
     const overrides = parseStructuredSettingsOverrides(
       {
         schemaVersion: 1,
@@ -88,28 +87,22 @@ describe('settings.schema', () => {
         },
         server: {
           mode: 'production',
-          host: '::1',
-          port: 24699,
-          globalPrefix: 'api',
+          host: '0.0.0.0',
+          port: 80,
+          globalPrefix: 'bad/prefix',
           version: '2',
-          listOriginCors: 'http://localhost:24680, http://127.0.0.1:24680/',
-          exportSwaggerApiJson: false,
+          listOriginCors: '*',
+          exportSwaggerApiJson: 'invalid',
         },
       },
       { platform: 'win32' },
     );
+    expect(overrides).not.toHaveProperty('server');
     expect(projectStructuredSettingsToEnvMap(overrides)).toEqual({
       SCAN_ROOT_PATHS: 'D:\\Work',
       MAX_SCAN_DEPTH: 4,
       SCAN_TIMEOUT_MS: 5000,
       NPM_COMMAND_TIMEOUT_MS: '',
-      MODE: 'production',
-      HOST: '::1',
-      PORT: 24699,
-      GLOBAL_PREFIX: 'api',
-      VERSION: '2',
-      LIST_ORIGIN_CORS: 'http://localhost:24680, http://127.0.0.1:24680',
-      EXPORT_SWAGGER_API_JSON: false,
     });
   });
 
@@ -149,17 +142,19 @@ describe('settings.schema', () => {
     ).toThrow(/unsupported schemaVersion/);
   });
 
-  it('rejects unsafe CORS origins, non-loopback hosts, and relative plugin paths', () => {
-    expect(() => validateCorsOriginList('*')).toThrow(/invalid origin/);
-    expect(() => validateCorsOriginList('http://localhost:24680/path')).toThrow(
-      /without path/,
-    );
+  it('rejects relative plugin paths and untrusted registries while silently ignoring legacy server section', () => {
+    expect(
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        server: { host: '0.0.0.0', port: 9999, mode: 'invalid' },
+      }),
+    ).toEqual({ schemaVersion: 1 });
     expect(() =>
       parseStructuredSettingsOverrides({
         schemaVersion: 1,
-        server: { host: '0.0.0.0' },
+        unknownSection: { foo: 1 },
       }),
-    ).toThrow(/server\.host/);
+    ).toThrow(/unknown key "unknownSection"/);
     expect(() =>
       parseStructuredSettingsOverrides(
         {
@@ -219,13 +214,15 @@ describe('settings.schema', () => {
     ).toThrow(/invalid plugin id/);
   });
 
-  it('migrates legacy flat settings.json records into structured overrides', () => {
+  it('migrates legacy flat settings.json records while silently omitting legacy server keys', () => {
     const migrated = migrateLegacyFlatSettings(
       {
         SCAN_ROOT_PATHS: 'D:\\Projects',
         MAX_SCAN_DEPTH: 3,
         SCAN_TIMEOUT_MS: '',
+        HOST: '0.0.0.0',
         PORT: 24688,
+        MODE: 'production',
         EXPORT_SWAGGER_API_JSON: 'false',
       },
       { platform: 'win32' },
@@ -237,16 +234,12 @@ describe('settings.schema', () => {
         maxScanDepth: 3,
         scanTimeoutMs: null,
       },
-      server: {
-        port: 24688,
-        exportSwaggerApiJson: false,
-      },
     });
     const full = applyOverridesToDocument(
       createDefaultSettingsDocument(),
       migrated,
     );
-    expect(full.server.exportSwaggerApiJson).toBe(false);
+    expect(full).not.toHaveProperty('server');
     expect(full.runtime.scanRootPaths).toBe('D:\\Projects');
   });
 

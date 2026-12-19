@@ -62,12 +62,6 @@ export type EndpointValidationCode =
   | "ENDPOINT_HOSTS_REQUIRED"
   | "ENDPOINT_HOSTS_INVALID"
   | "ENDPOINT_HOSTS_MAX"
-export type ServerValidationCode =
-  | "SERVER_HOST"
-  | "SERVER_PORT"
-  | "SERVER_PREFIX"
-  | "SERVER_VERSION"
-  | "SERVER_CORS"
 
 export type WallpaperValidationCode =
   | "WALLPAPER_URL_REQUIRED"
@@ -123,7 +117,6 @@ export type AnySettingsValidationCode =
   | DepthValidationCode
   | EndpointValidationCode
   | RecoveryValidationCode
-  | ServerValidationCode
   | WallpaperValidationCode
   | SurfaceGlassValidationCode
   | TextReadabilityValidationCode
@@ -132,8 +125,6 @@ export type AnySettingsValidationCode =
   | UploadValidationCode
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"])
-const SERVER_BIND_HOSTS = new Set(["127.0.0.1", "localhost", "::1"])
-const PREFIX_REGEX = /^[a-zA-Z0-9_-]{1,32}$/
 const NPM_SPEC_REGEX = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@[a-zA-Z0-9._-]+)?$/
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"])
 
@@ -174,78 +165,6 @@ export function validateMaxDepthInput(rawDepth: string): DepthValidationCode | n
   const num = Number(trimmed)
   if (!Number.isSafeInteger(num) || num < 0 || num > 20) return "DEPTH_RANGE"
   return null
-}
-
-export function validateServerDraftFields(input: {
-  host: string
-  port: string
-  globalPrefix: string
-  version: string
-  listOriginCors: string
-}): Partial<Record<"host" | "port" | "globalPrefix" | "version" | "listOriginCors", ServerValidationCode>> {
-  const errors: Partial<
-    Record<"host" | "port" | "globalPrefix" | "version" | "listOriginCors", ServerValidationCode>
-  > = {}
-
-  if (!SERVER_BIND_HOSTS.has(input.host.trim().toLowerCase())) {
-    errors.host = "SERVER_HOST"
-  }
-
-  const portTrimmed = input.port.trim()
-  const port = Number(portTrimmed)
-  if (portTrimmed === "" || !Number.isSafeInteger(port) || port < 1 || port > 65535) {
-    errors.port = "SERVER_PORT"
-  }
-
-  if (!PREFIX_REGEX.test(input.globalPrefix.trim())) {
-    errors.globalPrefix = "SERVER_PREFIX"
-  }
-
-  if (!PREFIX_REGEX.test(input.version.trim())) {
-    errors.version = "SERVER_VERSION"
-  }
-
-  const tokens = input.listOriginCors
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-  for (const token of tokens) {
-    if (token === "*" || token.toLowerCase() === "null") {
-      errors.listOriginCors = "SERVER_CORS"
-      break
-    }
-    try {
-      const url = new URL(token)
-      if (
-        (url.protocol !== "http:" && url.protocol !== "https:") ||
-        url.username !== "" ||
-        url.password !== "" ||
-        url.search !== "" ||
-        url.hash !== "" ||
-        (url.pathname !== "/" && url.pathname !== "")
-      ) {
-        errors.listOriginCors = "SERVER_CORS"
-        break
-      }
-    } catch {
-      errors.listOriginCors = "SERVER_CORS"
-      break
-    }
-  }
-
-  return errors
-}
-
-export function validateServerDraft(input: {
-  host: string
-  port: string
-  globalPrefix: string
-  version: string
-  listOriginCors: string
-}): ServerValidationCode | null {
-  const errors = validateServerDraftFields(input)
-  const first = Object.values(errors)[0]
-  return first ?? null
 }
 
 function parseWallpaperMediaUrl(rawUrl: string): URL | WallpaperValidationCode {
