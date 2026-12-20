@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import net from "node:net"
-import { join } from "node:path"
+import { join, resolve as resolvePath } from "node:path"
 import { performance } from "node:perf_hooks"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
@@ -21,6 +21,7 @@ try {
   process.exit(1)
 }
 
+const MIN_PORT = 1024
 const MAX_PORT_PROBE_ATTEMPTS = 20
 const MAX_PORT = 65535
 
@@ -49,9 +50,24 @@ function probePortAvailable(port, host) {
   })
 }
 
-async function resolveBindPort({ port, host, explicit, source }) {
+/**
+ * Allows sequential default-port retries on EADDRINUSE and non-privileged win32 EACCES blocks.
+ */
+export function isRetryableDefaultPortError(code, candidatePort, platform = process.platform) {
+  if (code === "EADDRINUSE") return true
+  return platform === "win32" && code === "EACCES" && candidatePort >= MIN_PORT
+}
+
+export async function resolveBindPort({
+  port,
+  host,
+  explicit,
+  source,
+  probe = probePortAvailable,
+  platform = process.platform,
+}) {
   if (explicit) {
-    const result = await probePortAvailable(port, host)
+    const result = await probe(port, host)
     if (result.available) return { port, requestedPort: port, shifted: false }
     if (result.code === "EADDRINUSE") {
       throw new Error(`Port ${port} (from ${source}) is already in use on ${host}. Stop the process using it or choose a different port.`)
@@ -63,11 +79,11 @@ async function resolveBindPort({ port, host, explicit, source }) {
   let attempts = 0
   while (attempts < MAX_PORT_PROBE_ATTEMPTS && candidate <= MAX_PORT) {
     attempts += 1
-    const result = await probePortAvailable(candidate, host)
+    const result = await probe(candidate, host)
     if (result.available) {
       return { port: candidate, requestedPort: port, shifted: candidate !== port }
     }
-    if (result.code !== "EADDRINUSE") {
+    if (!isRetryableDefaultPortError(result.code, candidate, platform)) {
       throw new Error(`Could not bind default port ${candidate} on ${host}: ${result.message}`)
     }
     candidate += 1
@@ -441,9 +457,20 @@ function runBrandedNext({ mode, address, shiftedFrom, childEnv, local, base, nex
   })
 }
 
-try {
-  await runNext()
-} catch (error) {
-  console.error(error.message)
-  process.exitCode = 1
+const entryPath = process.argv[1] ? resolvePath(process.argv[1]) : null
+const scriptFilePath = resolvePath(fileURLToPath(import.meta.url))
+const isMainModule = Boolean(
+  entryPath &&
+  (process.platform === "win32"
+    ? entryPath.toLowerCase() === scriptFilePath.toLowerCase()
+    : entryPath === scriptFilePath)
+)
+
+if (isMainModule) {
+  try {
+    await runNext()
+  } catch (error) {
+    console.error(error.message)
+    process.exitCode = 1
+  }
 }

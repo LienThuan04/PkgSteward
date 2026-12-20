@@ -16,6 +16,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { stripFormatting } from "../../../scripts/console-ui.mjs"
+import { resolveBindPort } from "./run-next.mjs"
 
 const frontendDirectory = fileURLToPath(new URL("../", import.meta.url))
 const scriptPath = fileURLToPath(new URL("./run-next.mjs", import.meta.url))
@@ -56,6 +57,93 @@ test("non-loopback HOST override is ignored and Next still binds to 127.0.0.1", 
   assert.equal(result.status, 0, result.stderr)
   const payload = JSON.parse(readFileSync(outFile, "utf8"))
   assert.deepEqual(payload.argv, ["dev", "-p", "24680", "-H", "127.0.0.1"])
+})
+
+test("resolveBindPort skips win32 EACCES on default auto-probe but fails fast on explicit port or POSIX", async () => {
+  const winDefaultTried = []
+  const winDefault = await resolveBindPort({
+    port: 24680,
+    host: "127.0.0.1",
+    explicit: false,
+    source: "PORT",
+    platform: "win32",
+    probe: async (p) => {
+      winDefaultTried.push(p)
+      if (p === 24680) return { available: false, code: "EACCES", message: "permission denied" }
+      if (p === 24681) return { available: false, code: "EADDRINUSE", message: "in use" }
+      return { available: true }
+    },
+  })
+  assert.deepEqual(winDefaultTried, [24680, 24681, 24682])
+  assert.deepEqual(winDefault, { port: 24682, requestedPort: 24680, shifted: true })
+
+  const winExplicitTried = []
+  await assert.rejects(
+    resolveBindPort({
+      port: 24680,
+      host: "127.0.0.1",
+      explicit: true,
+      source: "--port",
+      platform: "win32",
+      probe: async (p) => {
+        winExplicitTried.push(p)
+        return { available: false, code: "EACCES", message: "permission denied" }
+      },
+    }),
+    /Could not bind port 24680 \(from --port\) on 127\.0\.0\.1: permission denied/
+  )
+  assert.deepEqual(winExplicitTried, [24680])
+
+  const posixDefaultTried = []
+  await assert.rejects(
+    resolveBindPort({
+      port: 24680,
+      host: "127.0.0.1",
+      explicit: false,
+      source: "PORT",
+      platform: "linux",
+      probe: async (p) => {
+        posixDefaultTried.push(p)
+        return { available: false, code: "EACCES", message: "permission denied" }
+      },
+    }),
+    /Could not bind default port 24680 on 127\.0\.0\.1: permission denied/
+  )
+  assert.deepEqual(posixDefaultTried, [24680])
+
+  const privTried = []
+  await assert.rejects(
+    resolveBindPort({
+      port: 80,
+      host: "127.0.0.1",
+      explicit: false,
+      source: "PORT",
+      platform: "win32",
+      probe: async (p) => {
+        privTried.push(p)
+        return { available: false, code: "EACCES", message: "permission denied" }
+      },
+    }),
+    /Could not bind default port 80 on 127\.0\.0\.1: permission denied/
+  )
+  assert.deepEqual(privTried, [80])
+
+  const exhaustedTried = []
+  await assert.rejects(
+    resolveBindPort({
+      port: 24680,
+      host: "127.0.0.1",
+      explicit: false,
+      source: "PORT",
+      platform: "win32",
+      probe: async (p) => {
+        exhaustedTried.push(p)
+        return { available: false, code: "EACCES", message: "permission denied" }
+      },
+    }),
+    /after 20 attempts/
+  )
+  assert.equal(exhaustedTried.length, 20)
 })
 
 test("unsupported build mode exits unsuccessfully with a mode error", () => {
