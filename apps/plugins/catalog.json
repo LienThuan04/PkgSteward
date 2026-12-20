@@ -12,12 +12,6 @@
       "packageDir": "packages/nordic-frost-theme",
       "defaultPreinstalled": false,
       "featured": true
-    },
-    {
-      "id": "python-ecosystem-kit",
-      "packageDir": "packages/python-ecosystem-kit",
-      "defaultPreinstalled": false,
-      "featured": true
     }
   ]
 }

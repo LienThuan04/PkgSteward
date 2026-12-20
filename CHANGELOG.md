@@ -4,11 +4,16 @@ All notable changes to **PkgSteward** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0]
+## [Unreleased]
 
-First stable release of **PkgSteward**, a local single-user Windows workspace to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js 22.18 or newer; development uses Node.js 24.
+Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows workspace to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js 22.18 or newer; development uses Node.js 24.
 
 ### Highlights since `v0.5.0-alpha`
+
+- **Loopback Lock, CLI `--port` & Version SSOT:**
+  - Removed server bind settings from Settings UI and `settings.json`, locked the bind host to `127.0.0.1`, added a read-only **Running server** card, introduced launcher-coordinated `--port` (1024–65535) with default-port auto-probing and strict URL-parsed `Origin` checks, and consolidated workspace versions under root `package.json` (`scripts/sync-version.mjs --check`).
+- **Repository Hygiene, Pre-Release Policy & Settings Clarity:**
+  - Added an allowlist tracked-file guard (`pnpm check:tracked` and CI `repo-hygiene` job), rewrote internal technical settings labels into plain user-facing VI/EN copy backed by `apps/web/scripts/check-messages.mjs`, removed the bundled demo `python-ecosystem-kit` package while preserving the multi-ecosystem harness, and aligned `SECURITY.md` with the `0.x` pre-release line.
 
 - **Global Packages & Project Detail UX:**
   - Automatic first-load inventory on `/global-packages` and automatic project analysis on `/projects?path=...` when opening clean pages, avoiding unnecessary manual clicks.
@@ -24,9 +29,9 @@ First stable release of **PkgSteward**, a local single-user Windows workspace to
   - Exposed all 9 recovery/audit/trash/rollback/Explorer limits (`settings.json` → `.env` → `recovery-defaults.config.json`) with live hot-reload, cross-field validation (`auditLogDefaultLimit <= auditLogMaxLimit`), `'recovery'` reset scope, and Advanced Settings UI (`backup.recoveryLimits`).
 - **Security & Docs Hygiene:**
   - Resolved all 6 open development-dependency Dependabot security advisories (`glob` & `minimatch` across `apps/api` and `apps/web`) and bumped `semver` `6.3.1` → `6.3.2` in `apps/api`, reaching `0` vulnerabilities under both `pnpm audit` and `pnpm audit --prod` in both apps.
-  - Aligned `apps/plugins/package.json` version to `1.0.0`, refreshed `THIRD_PARTY_NOTICES.md`, and synchronized root/app READMEs, `.env.example`, and Package Manager Support Matrix.
+  - Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root/app READMEs, `.env.example`, and Package Manager Support Matrix.
 
-### Core Capabilities in v1.0.0
+### Core Capabilities
 
 - **Scanner (`ScannerModule`):** Whole-machine or root-scoped discovery under `SCAN_ROOT_PATHS` with realpath/junction guards, system denylist protection, cancellation, and cached snapshots.
 - **Projects & Dependencies (`ProjectsModule`):** Read-only manifest and lockfile analysis (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` Classic, including ancestor workspace-root lockfile fallback), outdated package lookups, and bulk vulnerability advisory checks.
@@ -80,7 +85,7 @@ First stable release of **PkgSteward**, a local single-user Windows workspace to
 
 - Initial alpha release with Host/Origin safety foundation, `ScannerModule`, `DiskUsageModule`, and `FileOpsModule` (`node_modules` and build-cache cleanup).
 
-[1.0.0]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...v1.0.0
+[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...HEAD
 [0.5.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.4.0-alpha...v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.3.0-alpha...v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.5-alpha...v0.3.0-alpha

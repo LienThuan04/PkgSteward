@@ -521,7 +521,7 @@ export function PluginsTab({
         </CardContent>
       </Card>
 
-      {/* Tier B security settings (Advanced only) */}
+      {/* Local plugin discovery security settings (Advanced only) */}
       {behavior.advancedMode && (
         <form noValidate onSubmit={handleSaveSecurityPolicy}>
           <Card data-settings-section="plugins.security">

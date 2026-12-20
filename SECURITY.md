@@ -2,12 +2,12 @@
 
 ## Supported versions
 
-Security fixes are released on the latest `1.x` release line (`main`).
+Security fixes are released on the latest `0.x` pre-release line (`main`).
 
 | Version | Supported |
 |---|---|
-| `1.x` (latest on `main`) | ✅ |
-| `< 1.0` / older releases | ❌ |
+| `0.x` (latest pre-release on `main`) | ✅ |
+| Older `0.x` pre-release tags | ❌ |
 
 ## Reporting a vulnerability
 

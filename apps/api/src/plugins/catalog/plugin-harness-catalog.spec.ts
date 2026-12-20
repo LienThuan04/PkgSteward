@@ -47,13 +47,12 @@ describe('plugin-harness-catalog', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('loads the real workspace apps/plugins harness with all 3 first-party plugins and zero errors', async () => {
+  it('loads the real workspace apps/plugins harness with all 2 first-party plugins and zero errors', async () => {
     const loaded = await loadBundledHarnessCatalog(workspaceHarnessDir);
     expect(loaded.errors).toEqual([]);
     expect(loaded.packages.map((pkg) => pkg.id)).toEqual([
       'wallpaper-engine',
       'nordic-frost-theme',
-      'python-ecosystem-kit',
     ]);
 
     const wallpaper = loaded.packages.find((p) => p.id === 'wallpaper-engine')!;
@@ -63,24 +62,14 @@ describe('plugin-harness-catalog', () => {
       file: 'index.html',
     });
 
-    const pythonKit = loaded.packages.find(
-      (p) => p.id === 'python-ecosystem-kit',
-    )!;
-    expect(pythonKit.defaultPreinstalled).toBe(false);
-    expect(pythonKit.manifest.category).toBe('ecosystem');
-    expect(pythonKit.manifest.ecosystems).toEqual(['python']);
-    expect(pythonKit.manifest.contributes?.projectDetectors?.[0]).toMatchObject(
-      {
-        ecosystem: 'python',
-      },
-    );
-    expect(
-      pythonKit.manifest.contributes?.cleanupTargets?.length,
-    ).toBeGreaterThanOrEqual(2);
-    expect(pythonKit.manifest.contributes?.registries?.[0]).toMatchObject({
-      id: 'pypi',
-      defaultUrl: 'https://pypi.org',
+    const frost = loaded.packages.find((p) => p.id === 'nordic-frost-theme')!;
+    expect(frost.defaultPreinstalled).toBe(false);
+    expect(frost.manifest.category).toBe('appearance');
+    expect(frost.manifest.entry).toEqual({
+      kind: 'css-theme',
+      file: 'theme.css',
     });
+    expect(frost.manifest.capabilities).toContain('theme-preset');
   });
 
   it('handles null or missing harness directories gracefully and reports invalid/symlink catalogs', async () => {
@@ -235,7 +224,7 @@ describe('plugin-harness-catalog', () => {
   it('syncPreinstalledCatalogPlugins provisions defaults, upgrades preserving assets, and respects removedPreinstalled and manual plugins', async () => {
     const harnessDir = join(root, 'harness');
     const wpDir = join(harnessDir, 'packages', 'wallpaper-engine');
-    const optDir = join(harnessDir, 'packages', 'python-ecosystem-kit');
+    const optDir = join(harnessDir, 'packages', 'sample-ecosystem-kit');
     mkdirSync(wpDir, { recursive: true });
     mkdirSync(optDir, { recursive: true });
     writeFileSync(join(wpDir, 'index.html'), '<html>v1.1.0</html>', 'utf8');
@@ -255,8 +244,8 @@ describe('plugin-harness-catalog', () => {
     writeFileSync(
       join(optDir, 'manifest.json'),
       JSON.stringify({
-        id: 'python-ecosystem-kit',
-        name: 'Python Kit',
+        id: 'sample-ecosystem-kit',
+        name: 'Sample Ecosystem Kit',
         version: '0.1.0',
         apiVersion: 1,
         author: 'PkgSteward',
@@ -275,8 +264,8 @@ describe('plugin-harness-catalog', () => {
             defaultPreinstalled: true,
           },
           {
-            id: 'python-ecosystem-kit',
-            packageDir: 'packages/python-ecosystem-kit',
+            id: 'sample-ecosystem-kit',
+            packageDir: 'packages/sample-ecosystem-kit',
             defaultPreinstalled: false,
           },
         ],
@@ -299,7 +288,7 @@ describe('plugin-harness-catalog', () => {
     expect(
       existsSync(join(pluginsDir1, 'wallpaper-engine', 'index.html')),
     ).toBe(true);
-    expect(existsSync(join(pluginsDir1, 'python-ecosystem-kit'))).toBe(false);
+    expect(existsSync(join(pluginsDir1, 'sample-ecosystem-kit'))).toBe(false);
 
     // 2. Upgrades v1.0.0 preinstalled PkgSteward wallpaper while preserving assets/custom-wallpaper.png
     const pluginsDir2 = join(root, 'runtime-plugins-2');

@@ -41,12 +41,12 @@ test("resolvePluginEntryDisabledReasonKey prioritizes master switch before local
 test("filterBundledCatalog filters by category, ecosystem, and free-text query", () => {
   const catalog = [
     {
-      id: "python-ecosystem-kit",
-      name: "Python Ecosystem & Virtualenv Kit",
-      description: "Detects pyproject and .venv folders",
+      id: "sample-ecosystem-kit",
+      name: "Sample Ecosystem Kit",
+      description: "Detects workspace manifests and env folders",
       category: "ecosystem",
-      ecosystems: ["python"],
-      tags: ["pip", "uv", "poetry"],
+      ecosystems: ["custom"],
+      tags: ["workspace", "manifests", "env"],
       capabilities: ["project-analyzer", "cleanup-rule"],
     },
     {
@@ -62,19 +62,19 @@ test("filterBundledCatalog filters by category, ecosystem, and free-text query",
 
   assert.deepEqual(
     filterBundledCatalog(catalog, { category: "ecosystem" }).map((i) => i.id),
-    ["python-ecosystem-kit"]
+    ["sample-ecosystem-kit"]
   )
   assert.deepEqual(
-    filterBundledCatalog(catalog, { ecosystem: "python" }).map((i) => i.id),
-    ["python-ecosystem-kit"]
+    filterBundledCatalog(catalog, { ecosystem: "custom" }).map((i) => i.id),
+    ["sample-ecosystem-kit"]
   )
   assert.deepEqual(
     filterBundledCatalog(catalog, { query: "arctic" }).map((i) => i.id),
     ["nordic-frost-theme"]
   )
   assert.deepEqual(
-    filterBundledCatalog(catalog, { query: "uv" }).map((i) => i.id),
-    ["python-ecosystem-kit"]
+    filterBundledCatalog(catalog, { query: "manifests" }).map((i) => i.id),
+    ["sample-ecosystem-kit"]
   )
   assert.equal(filterBundledCatalog(catalog, { category: "runner" }).length, 0)
 })
@@ -97,10 +97,10 @@ test("buildPluginCliSnippets builds expected root workspace CLI commands", () =>
     list: "pnpm plugin list",
     install: "pnpm plugin install <plugin-id>",
   })
-  assert.deepEqual(buildPluginCliSnippets("  python-ecosystem-kit "), {
+  assert.deepEqual(buildPluginCliSnippets("  nordic-frost-theme "), {
     setup: "pnpm plugins:setup",
     doctor: "pnpm plugin doctor",
     list: "pnpm plugin list",
-    install: "pnpm plugin install python-ecosystem-kit",
+    install: "pnpm plugin install nordic-frost-theme",
   })
 })

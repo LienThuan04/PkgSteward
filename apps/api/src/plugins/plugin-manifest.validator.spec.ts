@@ -155,8 +155,8 @@ describe('validatePluginManifest', () => {
 
   it('validates multi-ecosystem category, ecosystems, permissions, contributes, and typed settingsSchema constraints', () => {
     const normalized = normalizeStandardPluginManifest('manifest.json', {
-      id: 'python-ecosystem-kit',
-      name: 'Python Ecosystem Kit',
+      id: 'sample-ecosystem-kit',
+      name: 'Sample Ecosystem Kit',
       version: '0.1.0',
       apiVersion: 1,
       category: 'ecosystem',
