@@ -131,8 +131,19 @@ export function probePortAvailable(port, host = FIXED_LOOPBACK_HOST) {
 }
 
 /**
+ * Returns true when an error code on a default candidate port permits advancing
+ * to the next sequential port (`EADDRINUSE` everywhere, plus Windows `EACCES` on
+ * non-privileged ports caused by Hyper-V / WinNAT excluded port ranges).
+ */
+export function isRetryableDefaultPortError(code, candidatePort, platform = process.platform) {
+  if (code === 'EADDRINUSE') return true;
+  return platform === 'win32' && code === 'EACCES' && candidatePort >= MIN_PORT;
+}
+
+/**
  * Resolves a bindable port. Explicit ports fail fast without auto-switching;
- * default ports probe sequentially up to `maxAttempts` times on EADDRINUSE.
+ * default ports probe sequentially up to `maxAttempts` times on EADDRINUSE
+ * (plus non-privileged Windows EACCES reserved ranges).
  */
 export async function resolveAvailablePort({
   port,
@@ -142,6 +153,7 @@ export async function resolveAvailablePort({
   maxAttempts = MAX_PORT_PROBE_ATTEMPTS,
   exclude = new Set(),
   probe = probePortAvailable,
+  platform = process.platform,
 }) {
   if (explicit) {
     const result = await probe(port, host);
@@ -164,6 +176,7 @@ export async function resolveAvailablePort({
 
   let candidate = port;
   let attempts = 0;
+  let lastCode = 'EADDRINUSE';
 
   while (attempts < maxAttempts && candidate <= MAX_PORT) {
     if (exclude.has(candidate)) {
@@ -175,19 +188,20 @@ export async function resolveAvailablePort({
     if (result.available) {
       return { ok: true, port: candidate, requestedPort: port, shifted: candidate !== port, attempts };
     }
-    if (result.code !== 'EADDRINUSE') {
+    if (!isRetryableDefaultPortError(result.code, candidate, platform)) {
       return {
         ok: false,
         code: result.code,
         message: `Could not bind default port ${candidate} on ${host}: ${result.message}`,
       };
     }
+    lastCode = result.code ?? 'EADDRINUSE';
     candidate += 1;
   }
 
   return {
     ok: false,
-    code: 'EADDRINUSE',
+    code: lastCode,
     message: `Could not find an available port on ${host} starting from ${port} after ${attempts} attempts.`,
   };
 }
@@ -212,6 +226,7 @@ export async function resolveLauncherPorts({
   defaultApiPort = DEFAULT_API_PORT,
   maxAttempts = MAX_PORT_PROBE_ATTEMPTS,
   probe = probePortAvailable,
+  platform = process.platform,
 } = {}) {
   let webRequestedPort = defaultWebPort;
   let webExplicit = false;
@@ -262,6 +277,7 @@ export async function resolveLauncherPorts({
     source: webSource,
     maxAttempts,
     probe,
+    platform,
   });
   if (!webResolved.ok) return webResolved;
 
@@ -280,6 +296,7 @@ export async function resolveLauncherPorts({
     maxAttempts,
     exclude,
     probe,
+    platform,
   });
   if (!apiResolved.ok) return apiResolved;
 
