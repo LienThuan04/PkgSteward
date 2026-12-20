@@ -14,6 +14,36 @@ const MESSAGES_DIR = join(import.meta.dirname, "..", "messages")
 const defaultFile = `${defaultLocale}.json`
 let hasError = false
 
+const FORBIDDEN_COPY_RULES = [
+  { id: "internal-tier", pattern: /\(\s*Tier\s+[ABC]\s*\)|\bTier\s+[ABC]\b/i },
+  {
+    id: "internal-module",
+    pattern: /\b(?:PathGuard|NpmRunner|ScannerModule|FileOpsModule|PluginsModule|MutationGate|AuditLog)\b/,
+  },
+  { id: "internal-runner-slug", pattern: /\bnpm-runner\b/i },
+  { id: "hot-reload-jargon", pattern: /\bhot[- ]?reload\b/i },
+  { id: "hot-reload-vi", pattern: /đổi nóng|nạp động/i },
+  { id: "electron-reference", pattern: /\bElectron\b/i },
+  { id: "payload-jargon", pattern: /\bpayload\b/i },
+  {
+    id: "raw-env-var",
+    pattern: /\b(?:SCAN_ROOT_PATHS|MAX_SCAN_DEPTH|SCAN_TIMEOUT_MS|NPM_COMMAND_TIMEOUT_MS|PKGSTEWARD_[A-Z0-9_]+)\b/,
+  },
+  {
+    id: "hardcoded-dev-path",
+    pattern: /\b[A-Za-z]:[/\\]Coding(?:[/\\]|$)|C:[/\\]Users[/\\]lient(?:\b|[/\\]|$)/i,
+  },
+]
+
+function validateUserFacingCopy(file, path, value) {
+  for (const rule of FORBIDDEN_COPY_RULES) {
+    if (rule.pattern.test(value)) {
+      console.error(`Disallowed internal copy (${rule.id}) in messages/${file} at "${path}"`)
+      hasError = true
+    }
+  }
+}
+
 function isMessageObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
@@ -23,6 +53,7 @@ function catalogEntries(tree, file, prefix = "") {
     const path = prefix ? `${prefix}.${key}` : key
     if (key.includes(".")) throw new Error(`${file} has an invalid key at "${path}". Message keys cannot contain dots.`)
     if (typeof value === "string") {
+      validateUserFacingCopy(file, path, value)
       try {
         parse(value)
       } catch (error) {

@@ -133,3 +133,45 @@ test("warns about missing keys and fails for extra keys", (t) => {
   assert.equal(extra.status, 1)
   assert.match(extra.stdout, /\bextra\b/)
 })
+
+test("rejects internal engineering jargon and hardcoded developer paths in message values", (t) => {
+  const forbiddenCases = [
+    ["internal-tier", "Local Plugin Policy (Tier B)"],
+    ["internal-module", "Validated by PathGuard and ScannerModule before NpmRunner runs."],
+    ["internal-runner-slug", "Runner actions (npm-runner) cannot be undone automatically."],
+    ["hot-reload-jargon", "Applies immediately (hot-reload) without restart."],
+    ["hot-reload-vi", "Các cấu hình được nạp động và đổi nóng ngay lập tức."],
+    ["electron-reference", "Optimized for future Electron window."],
+    ["payload-jargon", "The submitted settings payload is invalid."],
+    ["raw-env-var", "Custom scan roots (SCAN_ROOT_PATHS) and PKGSTEWARD_DATA_DIR override."],
+    ["hardcoded-dev-path", "D:\\Coding\\MyPlugins\\my-plugin"],
+    ["hardcoded-dev-path", "D:/Coding/Projects"],
+    ["hardcoded-dev-path", "C:\\Users\\lient (sample)"],
+  ]
+
+  for (const [ruleId, badText] of forbiddenCases) {
+    const check = createFixture(t, { section: { title: "Tiêu đề hợp lệ", item: badText } })
+    const result = check({ section: { title: "Valid title", item: "Plain message" } })
+    assert.equal(result.status, 1, `Expected failure for rule ${ruleId}: ${badText}`)
+    assert.match(result.stderr, new RegExp(ruleId))
+    assert.match(result.stderr, /messages\/vi\.json at "section\.item"/)
+  }
+
+  // Also checks non-default catalog (en.json) AND allows normal key names with clean values
+  const checkEn = createFixture(t, {
+    errorCodes: { PAYLOAD_TOO_LARGE: "Dữ liệu vượt quá giới hạn dung lượng." },
+    effect: { "hot-reload": "Áp dụng ngay" },
+  })
+  const cleanResult = checkEn({
+    errorCodes: { PAYLOAD_TOO_LARGE: "The uploaded file exceeds the size limit." },
+    effect: { "hot-reload": "Applies immediately" },
+  })
+  assert.equal(cleanResult.status, 0, cleanResult.stderr)
+
+  const dirtyEn = checkEn({
+    errorCodes: { PAYLOAD_TOO_LARGE: "The uploaded payload exceeds the limit." },
+    effect: { "hot-reload": "Applies immediately" },
+  })
+  assert.equal(dirtyEn.status, 1)
+  assert.match(dirtyEn.stderr, /payload-jargon.*messages\/en\.json at "errorCodes\.PAYLOAD_TOO_LARGE"/)
+})

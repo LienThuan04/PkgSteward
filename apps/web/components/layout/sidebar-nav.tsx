@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
-/** Thanh điều hướng dọc kiểu ứng dụng Desktop/Electron (có thu gọn). */
+/** Thanh điều hướng dọc kiểu ứng dụng desktop (có thu gọn). */
 export function SidebarNav() {
   const t = useTranslations("nav")
   const { sidebarCollapsed: collapsed } = useSettingsLayout()

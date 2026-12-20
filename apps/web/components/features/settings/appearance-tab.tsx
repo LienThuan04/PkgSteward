@@ -2070,7 +2070,7 @@ export function AppearanceTab() {
                 <div className="flex flex-col gap-1">
                   <h4 className="text-heading-md">{t("previewProjectTitle")}</h4>
                   <code className="font-mono text-caption text-muted-foreground">
-                    D:\Coding\PkgSteward\apps\web
+                    projects/my-app
                   </code>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
