@@ -476,12 +476,43 @@ function resolveNpmPackRunner() {
 }
 
 /**
+ * Extracts a `.tgz` archive using relative paths from the tarball directory so GNU tar on Windows Git Bash
+ * does not interpret drive-letter colons as remote hosts, while staying compatible with bsdtar.
+ */
+export function extractTarball({ tgzPath, extractDir, tarCommand = 'tar', spawn = spawnSync }) {
+  const resolvedTgz = resolve(tgzPath);
+  const resolvedExtract = resolve(extractDir);
+  const tgzDir = dirname(resolvedTgz);
+  const tgzFile = basename(resolvedTgz);
+  const relExtract = relative(tgzDir, resolvedExtract).replaceAll('\\', '/') || '.';
+
+  if (tgzFile.includes(':') || relExtract.includes(':')) {
+    throw new Error(
+      `extractDir (${resolvedExtract}) must share the same drive/root as tarball (${resolvedTgz}) for portable tar extraction.`,
+    );
+  }
+
+  mkdirSync(resolvedExtract, { recursive: true });
+
+  const untar = spawn(tarCommand, ['-xzf', tgzFile, '-C', relExtract], {
+    cwd: tgzDir,
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (untar.error || untar.status !== 0) {
+    const detail = (untar.stderr || untar.stdout || untar.error?.message || '').trim();
+    throw new Error(`tar extract failed (${untar.status ?? 'spawn'}): ${detail}`);
+  }
+}
+
+/**
  * Packs `outDir` into a `.tgz`, unpacks it completely, and runs `scanDirectoryForLeaks` across every extracted file.
  */
 export function packAndVerifyTarball({
   outDir,
   packDir,
   keepArtifacts = false,
+  tarCommand = 'tar',
   repoRoot = defaultRootDir,
   homeDir = homedir(),
   username = userInfo().username,
@@ -499,8 +530,9 @@ export function packAndVerifyTarball({
       [...runner.prefixArgs, 'pack', '--json', '--pack-destination', resolvedPack],
       { cwd: resolvedOut, encoding: 'utf8', shell: false },
     );
-    if (packResult.status !== 0) {
-      throw new Error(`npm pack failed (${packResult.status}): ${(packResult.stderr || packResult.stdout || '').trim()}`);
+    if (packResult.error || packResult.status !== 0) {
+      const detail = (packResult.stderr || packResult.stdout || packResult.error?.message || '').trim();
+      throw new Error(`npm pack failed (${packResult.status ?? 'spawn'}): ${detail}`);
     }
 
     let tgzName;
@@ -519,13 +551,7 @@ export function packAndVerifyTarball({
       throw new Error(`Packed tarball missing at ${tgzPath}`);
     }
 
-    const untar = spawnSync('tar', ['-xzf', tgzPath, '-C', extractDir], {
-      encoding: 'utf8',
-      shell: false,
-    });
-    if (untar.status !== 0) {
-      throw new Error(`tar extract failed (${untar.status}): ${(untar.stderr || untar.stdout || '').trim()}`);
-    }
+    extractTarball({ tgzPath, extractDir, tarCommand });
 
     const unpackedPkgDir = join(extractDir, 'package');
     const violations = scanDirectoryForLeaks(unpackedPkgDir, { repoRoot, homeDir, username, host });

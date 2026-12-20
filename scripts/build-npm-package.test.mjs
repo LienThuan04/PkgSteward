@@ -9,6 +9,7 @@ import {
   TARGET_OS,
   assembleNpmPackage,
   buildPublishedPackageManifest,
+  extractTarball,
   mergeRuntimeDependencies,
   packAndVerifyTarball,
   rewriteReadmeForNpm,
@@ -169,6 +170,53 @@ test('scanDirectoryForLeaks catches leaked machine paths, env files, tokens, int
   assert.match(reasons, /leak5\.js:disallowed owner handle in runtime asset/);
 });
 
+test('extractTarball uses cwd and drive-letter-free relative paths for GNU tar and bsdtar portability', (t) => {
+  const dir = makeTempDir(t, 'pkgsteward-extract-spy-');
+  const tgzPath = join(dir, 'pkgsteward-0.5.0-alpha.tgz');
+  const extractDir = join(dir, 'extracted');
+
+  const calls = [];
+  extractTarball({
+    tgzPath,
+    extractDir,
+    spawn: (command, args, options) => {
+      calls.push({ command, args, options });
+      return { status: 0, stdout: '', stderr: '' };
+    },
+  });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].command, 'tar');
+  assert.deepEqual(calls[0].args, ['-xzf', 'pkgsteward-0.5.0-alpha.tgz', '-C', 'extracted']);
+  for (const arg of calls[0].args) {
+    assert.equal(arg.includes(':'), false);
+    assert.equal(arg.includes('\\'), false);
+  }
+  assert.equal(calls[0].options.cwd, dir);
+  assert.equal(calls[0].options.shell, false);
+  assert.equal(existsSync(extractDir), true);
+
+  assert.throws(
+    () =>
+      extractTarball({
+        tgzPath,
+        extractDir,
+        spawn: () => ({ error: new Error('ENOENT'), status: null, stdout: '', stderr: '' }),
+      }),
+    /tar extract failed \(spawn\): ENOENT/,
+  );
+
+  assert.throws(
+    () =>
+      extractTarball({
+        tgzPath,
+        extractDir,
+        spawn: () => ({ status: 2, stdout: '', stderr: 'bad archive' }),
+      }),
+    /tar extract failed \(2\): bad archive/,
+  );
+});
+
 test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarball from synthetic monorepo', (t) => {
   const repo = makeTempDir(t, 'pkgsteward-synth-repo-');
   const outDir = join(repo, 'dist', 'npm-package');
@@ -239,4 +287,28 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
     host: 'DEV-BOX-99',
   });
   assert.equal(verified.ok, true, JSON.stringify(verified.violations));
+
+  const gitBashGnuTar = 'C:\\Program Files\\Git\\usr\\bin\\tar.exe';
+  if (process.platform === 'win32' && existsSync(gitBashGnuTar)) {
+    const prevPath = process.env.PATH;
+    process.env.PATH = `${dirname(gitBashGnuTar)};${prevPath ?? ''}`;
+    try {
+      const verifiedGnu = packAndVerifyTarball({
+        outDir,
+        keepArtifacts: false,
+        tarCommand: gitBashGnuTar,
+        repoRoot: realRepoRoot,
+        homeDir: 'C:\\Users\\FakePerson',
+        username: 'FakePerson',
+        host: 'DEV-BOX-99',
+      });
+      assert.equal(verifiedGnu.ok, true, JSON.stringify(verifiedGnu.violations));
+    } finally {
+      if (prevPath === undefined) {
+        delete process.env.PATH;
+      } else {
+        process.env.PATH = prevPath;
+      }
+    }
+  }
 });
