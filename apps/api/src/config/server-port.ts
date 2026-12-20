@@ -88,6 +88,7 @@ export interface IListenWithPortPolicyOptions {
   explicit: boolean;
   host?: string;
   maxAttempts?: number;
+  platform?: NodeJS.Platform;
 }
 
 export interface IListenWithPortPolicyResult {
@@ -102,12 +103,29 @@ const getErrorCode = (error: unknown): string | undefined =>
     ? String((error as { code?: unknown }).code)
     : undefined;
 
+/**
+ * Allows sequential default-port retries on EADDRINUSE and non-privileged win32 EACCES ranges.
+ */
+export const isRetryableDefaultPortError = (
+  code: string | undefined,
+  candidatePort: number,
+  platform: NodeJS.Platform = process.platform,
+): boolean => {
+  if (code === 'EADDRINUSE') return true;
+  return (
+    platform === 'win32' &&
+    code === 'EACCES' &&
+    candidatePort >= MIN_SERVER_PORT
+  );
+};
+
 export const listenWithPortPolicy = async ({
   listen,
   port,
   explicit,
   host = FIXED_LOOPBACK_HOST,
   maxAttempts = MAX_PORT_PROBE_ATTEMPTS,
+  platform = process.platform,
 }: IListenWithPortPolicyOptions): Promise<IListenWithPortPolicyResult> => {
   if (explicit) {
     try {
@@ -138,7 +156,9 @@ export const listenWithPortPolicy = async ({
         attempts,
       };
     } catch (error) {
-      if (getErrorCode(error) !== 'EADDRINUSE') {
+      if (
+        !isRetryableDefaultPortError(getErrorCode(error), candidate, platform)
+      ) {
         throw error;
       }
       candidate += 1;
