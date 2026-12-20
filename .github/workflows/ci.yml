@@ -262,6 +262,7 @@ jobs:
           npm run test:plugins
           npm install
           npm run build
+          npm run pack:verify
 
   yarn-classic-windows:
     name: Yarn Classic on Windows, Node 24

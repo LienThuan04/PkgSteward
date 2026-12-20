@@ -88,19 +88,23 @@ test('parsePortValue accepts 1024..65535 and rejects invalid/privileged values',
   }
 });
 
-test('parseLauncherCliArgs parses --port/-p/--mode with bare -- separator and rejects invalid flags', () => {
-  assert.deepEqual(parseLauncherCliArgs(['--port', '3000']), { ok: true, port: 3000, mode: undefined });
-  assert.deepEqual(parseLauncherCliArgs(['--port=3100']), { ok: true, port: 3100, mode: undefined });
-  assert.deepEqual(parseLauncherCliArgs(['-p', '3200']), { ok: true, port: 3200, mode: undefined });
-  assert.deepEqual(parseLauncherCliArgs(['-p=3300']), { ok: true, port: 3300, mode: undefined });
-  assert.deepEqual(parseLauncherCliArgs(['--', '--port', '3400', '--mode', 'production']), {
+test('parseLauncherCliArgs parses --port/-p/--api-port/--mode with bare -- separator and rejects invalid flags', () => {
+  assert.deepEqual(parseLauncherCliArgs(['--port', '3000']), { ok: true, port: 3000, apiPort: undefined, mode: undefined });
+  assert.deepEqual(parseLauncherCliArgs(['--port=3100']), { ok: true, port: 3100, apiPort: undefined, mode: undefined });
+  assert.deepEqual(parseLauncherCliArgs(['-p', '3200']), { ok: true, port: 3200, apiPort: undefined, mode: undefined });
+  assert.deepEqual(parseLauncherCliArgs(['-p=3300']), { ok: true, port: 3300, apiPort: undefined, mode: undefined });
+  assert.deepEqual(parseLauncherCliArgs(['--api-port', '3500']), { ok: true, port: undefined, apiPort: 3500, mode: undefined });
+  assert.deepEqual(parseLauncherCliArgs(['--api-port=3600']), { ok: true, port: undefined, apiPort: 3600, mode: undefined });
+  assert.deepEqual(parseLauncherCliArgs(['--', '--port', '3400', '--api-port', '3401', '--mode', 'production']), {
     ok: true,
     port: 3400,
+    apiPort: 3401,
     mode: 'production',
   });
   assert.deepEqual(parseLauncherCliArgs(['--mode=development']), {
     ok: true,
     port: undefined,
+    apiPort: undefined,
     mode: 'development',
   });
 
@@ -110,6 +114,11 @@ test('parseLauncherCliArgs parses --port/-p/--mode with bare -- separator and re
     ['--port', 'abc'],
     ['--port'],
     ['--port', '--mode'],
+    ['--api-port', '80'],
+    ['--api-port', '70000'],
+    ['--api-port', 'abc'],
+    ['--api-port'],
+    ['--api-port='],
     ['--mode', 'staging'],
     ['--mode'],
     ['--unknown'],
@@ -120,7 +129,7 @@ test('parseLauncherCliArgs parses --port/-p/--mode with bare -- separator and re
   }
 });
 
-test('resolveLauncherPorts follows CLI --port > PORT env > default precedence', async () => {
+test('resolveLauncherPorts follows CLI --port > PORT env > default precedence and CLI --api-port > API_PORT > default', async () => {
   const alwaysFree = async () => ({ available: true });
 
   const fromCli = await resolveLauncherPorts({
@@ -133,6 +142,36 @@ test('resolveLauncherPorts follows CLI --port > PORT env > default precedence', 
   assert.equal(fromCli.webExplicit, true);
   assert.equal(fromCli.apiPort, 31001);
   assert.equal(fromCli.allowedOrigins, buildLoopbackOrigins(31000));
+
+  const fromCliApi = await resolveLauncherPorts({
+    cliPort: 31000,
+    cliApiPort: 31555,
+    env: { API_PORT: '32555' },
+    probe: alwaysFree,
+  });
+  assert.equal(fromCliApi.ok, true);
+  assert.equal(fromCliApi.webPort, 31000);
+  assert.equal(fromCliApi.apiPort, 31555);
+  assert.equal(fromCliApi.apiExplicit, true);
+
+  const samePortConflict = await resolveLauncherPorts({
+    cliPort: 31000,
+    cliApiPort: 31000,
+    env: {},
+    probe: alwaysFree,
+  });
+  assert.equal(samePortConflict.ok, false);
+  assert.match(samePortConflict.message, /--api-port.*--port.*31000/);
+
+  const explicitApiSkipsDefaultWeb = await resolveLauncherPorts({
+    cliApiPort: DEFAULT_WEB_PORT,
+    env: {},
+    probe: alwaysFree,
+  });
+  assert.equal(explicitApiSkipsDefaultWeb.ok, true, explicitApiSkipsDefaultWeb.message);
+  assert.equal(explicitApiSkipsDefaultWeb.apiPort, DEFAULT_WEB_PORT);
+  assert.equal(explicitApiSkipsDefaultWeb.webPort, DEFAULT_WEB_PORT + 1);
+  assert.equal(explicitApiSkipsDefaultWeb.webShifted, true);
 
   const fromEnv = await resolveLauncherPorts({
     env: { PORT: '32000' },
@@ -178,6 +217,13 @@ test('resolveLauncherPorts fails fast on occupied explicit port and auto-probes 
   });
   assert.equal(explicitEnvBusy.ok, false);
   assert.match(explicitEnvBusy.message, new RegExp(`Port ${occupied.port}.*PORT.*already in use`));
+
+  const explicitApiBusy = await resolveLauncherPorts({
+    cliApiPort: occupied.port,
+    env: {},
+  });
+  assert.equal(explicitApiBusy.ok, false);
+  assert.match(explicitApiBusy.message, new RegExp(`Port ${occupied.port}.*--api-port.*already in use`));
 
   const defaultBusy = await resolveLauncherPorts({
     env: {},

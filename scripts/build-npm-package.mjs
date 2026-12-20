@@ -1,0 +1,586 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir, hostname, tmpdir, userInfo } from 'node:os';
+import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readRootPackageVersion } from './sync-version.mjs';
+
+const scriptsDir = dirname(fileURLToPath(import.meta.url));
+const defaultRootDir = join(scriptsDir, '..');
+
+export const PACKAGE_NAME = 'pkgsteward';
+export const DEFAULT_PACK_OUT_REL = join('dist', 'npm-package');
+export const TARGET_OS = ['win32'];
+export const TARGET_ENGINES = { node: '>=22.18' };
+export const REPO_GITHUB_WEB = 'https://github.com/LienThuan04/PkgSteward';
+export const REPO_GITHUB_RAW = 'https://raw.githubusercontent.com/LienThuan04/PkgSteward/main';
+
+const RUNTIME_SCRIPTS = [
+  'console-ui.mjs',
+  'port-resolver.mjs',
+  'package-manager.mjs',
+  'setup-wizard.mjs',
+];
+
+const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;
+const WEB_SKIP_TOP_DIRS = new Set(['dev', 'cache', 'types', 'diagnostics', 'build']);
+const WEB_SKIP_FILE_NAMES = new Set(['trace', 'trace-build', '.previewinfo', '.rscinfo']);
+const WEB_SKIP_FILES_RE = /(?:\.map|\.nft\.json|\.tsbuildinfo)$/i;
+const BINARY_EXT_RE = /\.(?:png|jpg|jpeg|webp|gif|ico|woff|woff2|ttf|eot|otf|webm|mp4|zip|tgz|gz)$/i;
+const IMAGE_EXT_RE = /\.(?:svg|png|jpg|jpeg|webp|gif|ico)(?:[?#].*)?$/i;
+
+const LEGAL_OR_DOC_ROOT_FILES = new Set([
+  'package.json',
+  'LICENSE',
+  'README.md',
+  'CHANGELOG.md',
+  'THIRD_PARTY_NOTICES.md',
+]);
+
+const FORBIDDEN_PATH_RE =
+  /(?:^|\/)(?:\.git|\.env(?:\.[^/]+)?|node_modules|__tests__|CLAUDE\.md|AGENTS\.md|PROGRESS\.md|PROJECT_BRIEF\.md|design\.md|docs\/ai-team|docs\/plans|\.claude|\.codex|trace|trace-build|\.previewinfo|\.rscinfo)$|(?:\.map|\.d\.ts|\.tsbuildinfo|\.nft\.json|\.test\.[^/]+|\.spec\.[^/]+)$/i;
+
+const SOURCE_MAP_COMMENT_RE = /(?:\r?\n)?\/\/# sourceMappingURL=[^\r\n]*\s*$/;
+
+function readJson(filePath) {
+  return JSON.parse(readFileSync(filePath, 'utf8'));
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Merges runtime dependencies from API and Web manifests, rejecting version conflicts or native PTY additions.
+ */
+export function mergeRuntimeDependencies(apiManifest, webManifest) {
+  const merged = new Map();
+  for (const [label, source] of [
+    ['apps/api', apiManifest?.dependencies ?? {}],
+    ['apps/web', webManifest?.dependencies ?? {}],
+  ]) {
+    for (const [pkg, version] of Object.entries(source)) {
+      if (pkg === 'node-pty') {
+        throw new Error(`${label} declares "node-pty" in hard dependencies; move it to optionalDependencies.`);
+      }
+      if (merged.has(pkg) && merged.get(pkg) !== version) {
+        throw new Error(
+          `Conflicting runtime dependency version for "${pkg}": ${merged.get(pkg)} vs ${version}`,
+        );
+      }
+      merged.set(pkg, version);
+    }
+  }
+  return Object.fromEntries([...merged.entries()].sort(([a], [b]) => a.localeCompare(b, 'en')));
+}
+
+/**
+ * Rewrites repository-relative markdown and HTML links to absolute GitHub URLs for npmjs.com rendering.
+ */
+export function rewriteReadmeForNpm(
+  markdown,
+  {
+    webBase = `${REPO_GITHUB_WEB}/blob/main`,
+    rawBase = REPO_GITHUB_RAW,
+  } = {},
+) {
+  const resolveTarget = (rawTarget) => {
+    const trimmed = String(rawTarget).trim();
+    if (
+      !trimmed ||
+      trimmed.startsWith('#') ||
+      /^(?:https?:|mailto:|data:)/i.test(trimmed)
+    ) {
+      return trimmed;
+    }
+    const clean = trimmed.replace(/^\.\//, '');
+    if (IMAGE_EXT_RE.test(clean)) {
+      return `${rawBase}/${clean}`;
+    }
+    return `${webBase}/${clean}`;
+  };
+
+  return String(markdown)
+    .replace(/(\]\()([^)\s]+)(\))/g, (_m, open, target, close) => `${open}${resolveTarget(target)}${close}`)
+    .replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi, (_m, open, target, close) => `${open}${resolveTarget(target)}${close}`);
+}
+
+/**
+ * Builds the publishable dist/npm-package/package.json manifest with strict files allowlist and Node/OS policy.
+ */
+export function buildPublishedPackageManifest({
+  rootManifest,
+  apiManifest,
+  webManifest,
+  hasWebPublic = false,
+}) {
+  const version = typeof rootManifest?.version === 'string' ? rootManifest.version.trim() : '';
+  if (!version) {
+    throw new Error('Root package.json must declare a valid version.');
+  }
+
+  const files = [
+    'bin/',
+    'scripts/',
+    'api/dist/',
+    'web/.next/',
+    ...(hasWebPublic ? ['web/public/'] : []),
+    'web/messages/',
+    'web/i18n/',
+    'web/next.config.ts',
+    'plugins/',
+    'LICENSE',
+    'README.md',
+    'CHANGELOG.md',
+    'THIRD_PARTY_NOTICES.md',
+  ];
+
+  const manifest = {
+    name: PACKAGE_NAME,
+    version,
+    description:
+      'Local CLI and web workspace to scan, inspect, measure disk usage, clean, and manage Node.js projects and npm / pnpm / Yarn packages.',
+    license: rootManifest.license || 'MIT',
+    ...(apiManifest?.author ? { author: apiManifest.author } : {}),
+    repository: {
+      type: 'git',
+      url: `git+${REPO_GITHUB_WEB}.git`,
+    },
+    bugs: {
+      url: `${REPO_GITHUB_WEB}/issues`,
+    },
+    homepage: `${REPO_GITHUB_WEB}#readme`,
+    keywords: [
+      'pkgsteward',
+      'npm',
+      'pnpm',
+      'yarn',
+      'monorepo',
+      'node_modules',
+      'package-manager',
+      'disk-usage',
+      'cli',
+    ],
+    bin: {
+      [PACKAGE_NAME]: 'bin/pkgsteward.mjs',
+    },
+    os: [...TARGET_OS],
+    engines: { ...TARGET_ENGINES },
+    files,
+    dependencies: mergeRuntimeDependencies(apiManifest, webManifest),
+  };
+
+  return manifest;
+}
+
+/**
+ * Strips build-machine absolute paths from Next.js required-server-files manifests.
+ */
+export function sanitizeNextServerFilesManifest(rawManifest) {
+  const clone = structuredClone(rawManifest);
+  clone.appDir = '.';
+  clone.relativeAppDir = '.';
+  if (clone.config && typeof clone.config === 'object') {
+    if ('outputFileTracingRoot' in clone.config) clone.config.outputFileTracingRoot = '.';
+    if ('repoRoot' in clone.config) clone.config.repoRoot = '.';
+    if (clone.config.turbopack && typeof clone.config.turbopack === 'object') {
+      if ('root' in clone.config.turbopack) clone.config.turbopack.root = '.';
+    }
+  }
+  if (Array.isArray(clone.files)) {
+    clone.files = clone.files.map((item) => String(item).replaceAll('\\', '/'));
+  }
+  return clone;
+}
+
+function copyFilteredTree(srcDir, dstDir, { skipEntry }) {
+  mkdirSync(dstDir, { recursive: true });
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    const srcPath = join(srcDir, entry.name);
+    const dstPath = join(dstDir, entry.name);
+    if (skipEntry(entry, srcPath)) continue;
+    if (entry.isDirectory()) {
+      copyFilteredTree(srcPath, dstPath, { skipEntry });
+    } else if (entry.isFile()) {
+      if (entry.name.endsWith('.js')) {
+        const cleaned = readFileSync(srcPath, 'utf8').replace(SOURCE_MAP_COMMENT_RE, '\n');
+        writeFileSync(dstPath, cleaned, 'utf8');
+      } else {
+        cpSync(srcPath, dstPath);
+      }
+    }
+  }
+}
+
+/**
+ * Assembles the self-contained publishable package under `outDir`.
+ */
+export function assembleNpmPackage({
+  rootDir = defaultRootDir,
+  outDir = join(defaultRootDir, DEFAULT_PACK_OUT_REL),
+  requireBuild = true,
+} = {}) {
+  const resolvedRoot = resolve(rootDir);
+  const resolvedOut = resolve(outDir);
+  const version = readRootPackageVersion(resolvedRoot);
+
+  const rootManifest = readJson(join(resolvedRoot, 'package.json'));
+  const apiManifest = readJson(join(resolvedRoot, 'apps', 'api', 'package.json'));
+  const webManifest = readJson(join(resolvedRoot, 'apps', 'web', 'package.json'));
+
+  const apiDistSrc = join(resolvedRoot, 'apps', 'api', 'dist');
+  const webNextSrc = join(resolvedRoot, 'apps', 'web', '.next');
+  if (requireBuild) {
+    if (!existsSync(join(apiDistSrc, 'main.js'))) {
+      throw new Error(`Missing API production build at ${join(apiDistSrc, 'main.js')}. Run "pnpm build" first.`);
+    }
+    if (!existsSync(join(webNextSrc, 'BUILD_ID'))) {
+      throw new Error(`Missing Web production build at ${join(webNextSrc, 'BUILD_ID')}. Run "pnpm build" first.`);
+    }
+  }
+
+  rmSync(resolvedOut, { recursive: true, force: true });
+  mkdirSync(resolvedOut, { recursive: true });
+
+  // 1. CLI entrypoint (LF-normalized + executable mode)
+  mkdirSync(join(resolvedOut, 'bin'), { recursive: true });
+  const binSrc = readFileSync(join(resolvedRoot, 'bin', 'pkgsteward.mjs'), 'utf8').replace(/\r\n/g, '\n');
+  const binDst = join(resolvedOut, 'bin', 'pkgsteward.mjs');
+  writeFileSync(binDst, binSrc, 'utf8');
+  try {
+    chmodSync(binDst, 0o755);
+  } catch {
+    // POSIX permission bits may be a no-op on Windows.
+  }
+
+  // 2. Shared runtime helper scripts
+  mkdirSync(join(resolvedOut, 'scripts'), { recursive: true });
+  for (const scriptName of RUNTIME_SCRIPTS) {
+    const src = join(resolvedRoot, 'scripts', scriptName);
+    if (existsSync(src)) {
+      cpSync(src, join(resolvedOut, 'scripts', scriptName));
+    }
+  }
+
+  // 3. Backend compiled output (excluding maps, types, tests, tsbuildinfo)
+  if (existsSync(apiDistSrc)) {
+    copyFilteredTree(apiDistSrc, join(resolvedOut, 'api', 'dist'), {
+      skipEntry: (entry, full) => {
+        if (entry.isDirectory()) return entry.name === '__fixtures__';
+        return API_SKIP_FILES_RE.test(full);
+      },
+    });
+  }
+
+  // 4. Web compiled Next.js output (excluding dev/cache/types/diagnostics/build/maps/trace)
+  const webDst = join(resolvedOut, 'web');
+  mkdirSync(webDst, { recursive: true });
+  if (existsSync(webNextSrc)) {
+    copyFilteredTree(webNextSrc, join(webDst, '.next'), {
+      skipEntry: (entry, full) => {
+        const rel = relative(webNextSrc, full).replaceAll('\\', '/');
+        const topSeg = rel.split('/')[0];
+        if (entry.isDirectory()) {
+          return WEB_SKIP_TOP_DIRS.has(topSeg) || entry.name === 'cache';
+        }
+        return WEB_SKIP_FILE_NAMES.has(entry.name) || WEB_SKIP_FILES_RE.test(entry.name);
+      },
+    });
+
+    const reqServerJsonPath = join(webDst, '.next', 'required-server-files.json');
+    if (existsSync(reqServerJsonPath)) {
+      const scrubbed = sanitizeNextServerFilesManifest(readJson(reqServerJsonPath));
+      writeFileSync(reqServerJsonPath, `${JSON.stringify(scrubbed, null, 2)}\n`, 'utf8');
+      writeFileSync(
+        join(webDst, '.next', 'required-server-files.js'),
+        `self.__SERVER_FILES_MANIFEST=${JSON.stringify(scrubbed, null, 2)}\n`,
+        'utf8',
+      );
+    }
+  }
+
+  // 5. Web runtime config, i18n, messages, and optional public assets
+  for (const rel of ['messages', 'i18n', 'next.config.ts']) {
+    const src = join(resolvedRoot, 'apps', 'web', rel);
+    if (existsSync(src)) {
+      cpSync(src, join(webDst, rel), { recursive: true });
+    }
+  }
+  const webPublicSrc = join(resolvedRoot, 'apps', 'web', 'public');
+  const hasWebPublic = existsSync(webPublicSrc) && readdirSync(webPublicSrc).length > 0;
+  if (hasWebPublic) {
+    cpSync(webPublicSrc, join(webDst, 'public'), { recursive: true });
+  }
+
+  // 6. Bundled plugins harness (runtime CLI, schema, lib, bundled packages)
+  const pluginsSrc = join(resolvedRoot, 'apps', 'plugins');
+  const pluginsDst = join(resolvedOut, 'plugins');
+  mkdirSync(pluginsDst, { recursive: true });
+  for (const item of ['catalog.json', 'cli', 'lib', 'packages', 'schema']) {
+    const src = join(pluginsSrc, item);
+    if (!existsSync(src)) continue;
+    if (statSync(src).isFile()) {
+      cpSync(src, join(pluginsDst, item));
+    } else {
+      copyFilteredTree(src, join(pluginsDst, item), {
+        skipEntry: (entry) => entry.name === '__tests__' || entry.name === 'node_modules',
+      });
+    }
+  }
+
+  // 7. Legal docs & npmjs-ready README
+  for (const doc of ['LICENSE', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md']) {
+    const src = join(resolvedRoot, doc);
+    if (existsSync(src)) {
+      cpSync(src, join(resolvedOut, doc));
+    }
+  }
+  const rawReadme = readFileSync(join(resolvedRoot, 'README.md'), 'utf8');
+  writeFileSync(join(resolvedOut, 'README.md'), rewriteReadmeForNpm(rawReadme), 'utf8');
+
+  // 8. Final publishable manifest
+  const manifest = buildPublishedPackageManifest({
+    rootManifest: { ...rootManifest, version },
+    apiManifest,
+    webManifest,
+    hasWebPublic,
+  });
+  writeFileSync(join(resolvedOut, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+
+  return {
+    outDir: resolvedOut,
+    version,
+    manifest,
+  };
+}
+
+/**
+ * Scans every file path and UTF-8 content inside an unpacked package directory for leaks or dev artifacts.
+ */
+export function scanDirectoryForLeaks(
+  targetDir,
+  {
+    repoRoot = defaultRootDir,
+    homeDir = homedir(),
+    username = userInfo().username,
+    host = hostname(),
+  } = {},
+) {
+  const root = resolve(targetDir);
+  const violations = [];
+
+  const pathPatterns = [];
+  for (const raw of [repoRoot, homeDir]) {
+    if (!raw || typeof raw !== 'string') continue;
+    const norm = resolve(raw);
+    const variants = new Set([
+      norm,
+      norm.replaceAll('\\', '/'),
+      norm.replaceAll('\\', '\\\\'),
+    ]);
+    for (const v of variants) {
+      if (v.length >= 6) {
+        pathPatterns.push({ label: 'local path', re: new RegExp(escapeRegExp(v), 'i') });
+      }
+    }
+  }
+
+  const fixedRules = [
+    { label: 'Windows personal path', re: /[A-Za-z]:(?:\\|\\\\|\/)(?:Users|Coding|Documents and Settings)(?:\\|\\\\|\/)/i },
+    { label: 'macOS home path', re: /\/Users\/(?!user(?:\/|$)|example(?:\/|$)|<)[^/\s"'<>`]+\// },
+    { label: 'Linux home path', re: /\/home\/(?!user(?:\/|$)|example(?:\/|$)|<)[^/\s"'<>`]+\// },
+    { label: 'personal email', re: /lienthuan2004/i },
+    { label: 'GitHub PAT token', re: /\b(?:ghp|gho|ghu|ghs)_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
+    { label: 'npm token', re: /\bnpm_[A-Za-z0-9]{20,}\b/ },
+    { label: 'AWS access key', re: /\bAKIA[0-9A-Z]{16}\b/ },
+    { label: 'OpenAI/sk token', re: /\bsk-[A-Za-z0-9]{20,}\b/ },
+    { label: 'private key header', re: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+    { label: 'internal workflow marker', re: /(?:docs\/ai-team|graphify-out|CLAUDE\.md|AGENTS\.md|supermemory)/ },
+  ];
+
+  if (username && username.length >= 4 && !['root', 'node', 'user', 'test', 'runner', 'admin'].includes(username.toLowerCase())) {
+    fixedRules.push({
+      label: 'machine username',
+      re: new RegExp(`(?<![a-z0-9_])${escapeRegExp(username)}(?![a-z0-9_])`, 'i'),
+    });
+  }
+  if (host && host.length >= 4 && !['localhost', 'windows', 'runner'].includes(host.toLowerCase())) {
+    fixedRules.push({
+      label: 'machine hostname',
+      re: new RegExp(`(?<![a-z0-9_])${escapeRegExp(host)}(?![a-z0-9_])`, 'i'),
+    });
+  }
+
+  const codeOnlyHandleRe = /(?:lienthuan04|lianharmandev|lianharman)/i;
+
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name);
+      const rel = relative(root, abs).replaceAll('\\', '/');
+      if (FORBIDDEN_PATH_RE.test(rel)) {
+        violations.push({ path: rel, reason: 'forbidden packaged path' });
+        if (entry.isDirectory()) continue;
+      }
+      if (entry.isDirectory()) {
+        walk(abs);
+        continue;
+      }
+      if (!entry.isFile() || BINARY_EXT_RE.test(entry.name)) continue;
+
+      const text = readFileSync(abs, 'utf8');
+      for (const rule of [...pathPatterns, ...fixedRules]) {
+        if (rule.re.test(text)) {
+          violations.push({ path: rel, reason: `disallowed content (${rule.label})` });
+        }
+      }
+      if (!LEGAL_OR_DOC_ROOT_FILES.has(rel) && codeOnlyHandleRe.test(text)) {
+        violations.push({ path: rel, reason: 'disallowed owner handle in runtime asset' });
+      }
+    }
+  };
+
+  walk(root);
+  return violations;
+}
+
+function resolveNpmPackRunner() {
+  const envExec = process.env.npm_execpath;
+  if (envExec && /npm-cli\.js$/i.test(envExec) && existsSync(envExec)) {
+    return { command: process.execPath, prefixArgs: [envExec] };
+  }
+  const execDir = dirname(process.execPath);
+  for (const candidate of [
+    join(execDir, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    resolve(execDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ]) {
+    if (existsSync(candidate)) {
+      return { command: process.execPath, prefixArgs: [candidate] };
+    }
+  }
+  return {
+    command: process.platform === 'win32' ? 'npm.cmd' : 'npm',
+    prefixArgs: [],
+  };
+}
+
+/**
+ * Packs `outDir` into a `.tgz`, unpacks it completely, and runs `scanDirectoryForLeaks` across every extracted file.
+ */
+export function packAndVerifyTarball({
+  outDir,
+  packDir,
+  keepArtifacts = false,
+  repoRoot = defaultRootDir,
+  homeDir = homedir(),
+  username = userInfo().username,
+  host = hostname(),
+}) {
+  const resolvedOut = resolve(outDir);
+  const resolvedPack = packDir ? resolve(packDir) : mkdtempSync(join(tmpdir(), 'pkgsteward-pack-verify-'));
+  const extractDir = join(resolvedPack, 'extracted');
+  mkdirSync(extractDir, { recursive: true });
+
+  try {
+    const runner = resolveNpmPackRunner();
+    const packResult = spawnSync(
+      runner.command,
+      [...runner.prefixArgs, 'pack', '--json', '--pack-destination', resolvedPack],
+      { cwd: resolvedOut, encoding: 'utf8', shell: false },
+    );
+    if (packResult.status !== 0) {
+      throw new Error(`npm pack failed (${packResult.status}): ${(packResult.stderr || packResult.stdout || '').trim()}`);
+    }
+
+    let tgzName;
+    try {
+      const parsed = JSON.parse(packResult.stdout);
+      tgzName = Array.isArray(parsed) ? parsed[0]?.filename : parsed?.filename;
+    } catch {
+      const fallback = readdirSync(resolvedPack).find((f) => f.endsWith('.tgz'));
+      tgzName = fallback;
+    }
+    if (!tgzName) {
+      throw new Error('npm pack did not report an output tarball filename.');
+    }
+    const tgzPath = join(resolvedPack, basename(tgzName));
+    if (!existsSync(tgzPath)) {
+      throw new Error(`Packed tarball missing at ${tgzPath}`);
+    }
+
+    const untar = spawnSync('tar', ['-xzf', tgzPath, '-C', extractDir], {
+      encoding: 'utf8',
+      shell: false,
+    });
+    if (untar.status !== 0) {
+      throw new Error(`tar extract failed (${untar.status}): ${(untar.stderr || untar.stdout || '').trim()}`);
+    }
+
+    const unpackedPkgDir = join(extractDir, 'package');
+    const violations = scanDirectoryForLeaks(unpackedPkgDir, { repoRoot, homeDir, username, host });
+    return {
+      ok: violations.length === 0,
+      tgzPath,
+      unpackedPkgDir,
+      violations,
+      keepArtifacts,
+    };
+  } finally {
+    if (!keepArtifacts && !packDir) {
+      rmSync(resolvedPack, { recursive: true, force: true });
+    }
+  }
+}
+
+function runCli(argv = process.argv.slice(2)) {
+  const pack = argv.includes('--pack');
+  const verify = argv.includes('--verify');
+  let outDir = join(defaultRootDir, DEFAULT_PACK_OUT_REL);
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--out' && argv[i + 1]) {
+      outDir = resolve(argv[i + 1]);
+      i += 1;
+    } else if (argv[i].startsWith('--out=')) {
+      outDir = resolve(argv[i].slice('--out='.length));
+    }
+  }
+
+  const built = assembleNpmPackage({ rootDir: defaultRootDir, outDir, requireBuild: true });
+  console.log(`[build-npm-package] Assembled ${built.manifest.name}@${built.version} -> ${built.outDir}`);
+
+  if (pack || verify) {
+    const check = packAndVerifyTarball({ outDir: built.outDir, keepArtifacts: false, repoRoot: defaultRootDir });
+    if (!check.ok) {
+      console.error(`[build-npm-package] Leak scan FAILED (${check.violations.length} violation(s)):`);
+      for (const v of check.violations) {
+        console.error(`  - ${v.path}: ${v.reason}`);
+      }
+      process.exit(1);
+    }
+    console.log('[build-npm-package] Packed tarball content scan OK (0 leaks).');
+  }
+}
+
+const isMainModule =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  try {
+    runCli();
+  } catch (error) {
+    console.error(`[build-npm-package] ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
+}

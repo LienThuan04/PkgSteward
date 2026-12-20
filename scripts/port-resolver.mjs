@@ -34,6 +34,7 @@ export function parsePortValue(raw, label = 'PORT') {
  */
 export function parseLauncherCliArgs(argv = []) {
   let port;
+  let apiPort;
   let mode;
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -57,6 +58,26 @@ export function parseLauncherCliArgs(argv = []) {
       const parsed = parsePortValue(rawVal, '--port');
       if (!parsed.ok) return parsed;
       port = parsed.value;
+      continue;
+    }
+
+    if (arg === '--api-port') {
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith('-')) {
+        return { ok: false, message: `--api-port requires an integer from ${MIN_PORT} to ${MAX_PORT}.` };
+      }
+      const parsed = parsePortValue(next, '--api-port');
+      if (!parsed.ok) return parsed;
+      apiPort = parsed.value;
+      i += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--api-port=')) {
+      const rawVal = arg.slice('--api-port='.length);
+      const parsed = parsePortValue(rawVal, '--api-port');
+      if (!parsed.ok) return parsed;
+      apiPort = parsed.value;
       continue;
     }
 
@@ -87,7 +108,7 @@ export function parseLauncherCliArgs(argv = []) {
     return { ok: false, message: `Unknown option or argument: ${JSON.stringify(arg)}.` };
   }
 
-  return { ok: true, port, mode };
+  return { ok: true, port, apiPort, mode };
 }
 
 /**
@@ -221,6 +242,7 @@ function readOptionalEnvPort(env, key) {
  */
 export async function resolveLauncherPorts({
   cliPort,
+  cliApiPort,
   env = process.env,
   defaultWebPort = DEFAULT_WEB_PORT,
   defaultApiPort = DEFAULT_API_PORT,
@@ -256,18 +278,26 @@ export async function resolveLauncherPorts({
   let apiExplicit = false;
   let apiSource = 'default';
 
-  const envApiPort = readOptionalEnvPort(env, 'API_PORT');
-  if (envApiPort.present) {
-    if (!envApiPort.ok) return { ok: false, message: envApiPort.message };
-    apiRequestedPort = envApiPort.value;
+  if (cliApiPort !== undefined) {
+    const parsed = parsePortValue(cliApiPort, '--api-port');
+    if (!parsed.ok) return parsed;
+    apiRequestedPort = parsed.value;
     apiExplicit = true;
-    apiSource = 'API_PORT';
+    apiSource = '--api-port';
+  } else {
+    const envApiPort = readOptionalEnvPort(env, 'API_PORT');
+    if (envApiPort.present) {
+      if (!envApiPort.ok) return { ok: false, message: envApiPort.message };
+      apiRequestedPort = envApiPort.value;
+      apiExplicit = true;
+      apiSource = 'API_PORT';
+    }
   }
 
   if (webExplicit && apiExplicit && webRequestedPort === apiRequestedPort) {
     return {
       ok: false,
-      message: `API_PORT and ${webSource} cannot use the same port (${webRequestedPort}).`,
+      message: `${apiSource} and ${webSource} cannot use the same port (${webRequestedPort}).`,
     };
   }
 
@@ -276,6 +306,7 @@ export async function resolveLauncherPorts({
     explicit: webExplicit,
     source: webSource,
     maxAttempts,
+    exclude: !webExplicit && apiExplicit ? new Set([apiRequestedPort]) : new Set(),
     probe,
     platform,
   });
@@ -285,7 +316,7 @@ export async function resolveLauncherPorts({
   if (apiExplicit && exclude.has(apiRequestedPort)) {
     return {
       ok: false,
-      message: `API_PORT (${apiRequestedPort}) conflicts with the resolved frontend port (${webResolved.port}).`,
+      message: `${apiSource} (${apiRequestedPort}) conflicts with the resolved frontend port (${webResolved.port}).`,
     };
   }
 

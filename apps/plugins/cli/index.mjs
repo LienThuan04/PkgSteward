@@ -18,11 +18,14 @@ const cliDir = dirname(fileURLToPath(import.meta.url));
 const defaultHarnessDir = findHarnessDir(cliDir);
 
 async function loadConsoleUi() {
-  try {
-    return await import('../../../scripts/console-ui.mjs');
-  } catch {
-    return null;
+  for (const relPath of ['../../../scripts/console-ui.mjs', '../../scripts/console-ui.mjs']) {
+    try {
+      return await import(relPath);
+    } catch {
+      // Try next layout candidate.
+    }
   }
+  return null;
 }
 
 function parseCliArgs(argv) {

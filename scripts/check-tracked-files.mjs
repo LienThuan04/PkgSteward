@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..');
 
-export const ALLOWED_ROOT_DIRS = new Set(['.github', 'apps', 'scripts']);
+export const ALLOWED_ROOT_DIRS = new Set(['.github', 'apps', 'bin', 'scripts']);
 
 export const ALLOWED_ROOT_FILES = new Set([
   '.editorconfig',
