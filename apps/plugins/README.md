@@ -13,17 +13,17 @@ Decoupled, zero-dependency plugin store & developer harness for PkgSteward, sibl
 # 1. Zero-friction one-command setup for default plugins
 pnpm plugins:setup
 
-# 2. Browse bundled catalog packages (e.g. wallpaper-engine, nordic-frost-theme, python-ecosystem-kit)
+# 2. Browse bundled catalog packages (e.g. wallpaper-engine, nordic-frost-theme)
 pnpm plugin catalog
 
 # 3. Install any bundled, local, archive, or remote plugin
-pnpm plugin install python-ecosystem-kit
+pnpm plugin install nordic-frost-theme
 pnpm plugin install ./path/to/my-plugin
 pnpm plugin install ./my-plugin.tgz --dry-run
 
 # 4. Scaffold & pack your own ecosystem plugin
-pnpm plugin init ./my-python-plugin --template ecosystem
-pnpm plugin pack ./my-python-plugin
+pnpm plugin init ./my-ecosystem-plugin --template ecosystem
+pnpm plugin pack ./my-ecosystem-plugin
 pnpm plugin doctor
 ```
 

@@ -637,43 +637,38 @@ describe('SettingsModule (e2e)', () => {
         (item) => item.id,
       ) ?? [];
     expect(catalogIds).toEqual(
-      expect.arrayContaining([
-        'wallpaper-engine',
-        'nordic-frost-theme',
-        'python-ecosystem-kit',
-      ]),
+      expect.arrayContaining(['wallpaper-engine', 'nordic-frost-theme']),
     );
+    expect(catalogIds).not.toContain('python-ecosystem-kit');
 
-    const pyPreviewRes = await request(app.getHttpServer())
+    const themePreviewRes = await request(app.getHttpServer())
       .post('/api/v1/settings/plugins/install/preview')
-      .send({ catalogId: 'python-ecosystem-kit' })
+      .send({ catalogId: 'nordic-frost-theme' })
       .expect(200);
-    const pyPreview = (
-      pyPreviewRes.body as IApiResponse<IPluginInstallPreviewResponse>
+    const themePreview = (
+      themePreviewRes.body as IApiResponse<IPluginInstallPreviewResponse>
     ).data!;
-    expect(pyPreview.sourceKind).toBe('catalog');
-    expect(pyPreview.pluginId).toBe('python-ecosystem-kit');
+    expect(themePreview.sourceKind).toBe('catalog');
+    expect(themePreview.pluginId).toBe('nordic-frost-theme');
 
-    const pyInstallRes = await request(app.getHttpServer())
+    const themeInstallRes = await request(app.getHttpServer())
       .post('/api/v1/settings/plugins/install')
       .send({
-        previewId: pyPreview.previewId,
+        previewId: themePreview.previewId,
         confirm: true,
-        acknowledgedRisks: pyPreview.risk.reasons.map((r) => r.code),
+        acknowledgedRisks: themePreview.risk.reasons.map((r) => r.code),
       })
       .expect(200);
-    const pyDiscovered = (
-      pyInstallRes.body as IApiResponse<ISettingsSnapshot>
-    ).data?.plugins.discovered.find((p) => p.id === 'python-ecosystem-kit');
-    expect(pyDiscovered).toBeDefined();
-    expect(pyDiscovered?.ecosystems).toEqual(['python']);
-    expect(
-      pyDiscovered?.contributes?.projectDetectors?.length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(
-      pyDiscovered?.contributes?.cleanupTargets?.length,
-    ).toBeGreaterThanOrEqual(1);
-    expect(pyDiscovered?.contributes?.registries?.[0]?.id).toBe('pypi');
+    const themeDiscovered = (
+      themeInstallRes.body as IApiResponse<ISettingsSnapshot>
+    ).data?.plugins.discovered.find((p) => p.id === 'nordic-frost-theme');
+    expect(themeDiscovered).toBeDefined();
+    expect(themeDiscovered?.category).toBe('appearance');
+    expect(themeDiscovered?.entry).toEqual({
+      kind: 'css-theme',
+      file: 'theme.css',
+    });
+    expect(themeDiscovered?.capabilities).toContain('theme-preset');
 
     const configuredRoots = initialSnap.document.runtime.scanRootPaths
       .split(';')

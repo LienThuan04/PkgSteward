@@ -1402,22 +1402,22 @@ describe('PluginInstallerService', () => {
     }
   });
 
-  it('previews and installs python-ecosystem-kit and nordic-frost-theme from bundled catalog and throws NotFoundException for unknown catalogId', async () => {
+  it('previews and installs sample-ecosystem-kit and nordic-frost-theme from bundled catalog and throws NotFoundException for unknown catalogId', async () => {
     const harnessDir = join(root, 'harness');
-    const pyDir = join(harnessDir, 'packages', 'python-ecosystem-kit');
+    const ecoDir = join(harnessDir, 'packages', 'sample-ecosystem-kit');
     const themeDir = join(harnessDir, 'packages', 'nordic-frost-theme');
-    mkdirSync(pyDir, { recursive: true });
+    mkdirSync(ecoDir, { recursive: true });
     mkdirSync(themeDir, { recursive: true });
     writeFileSync(
-      join(pyDir, 'ecosystem.json'),
+      join(ecoDir, 'ecosystem.json'),
       '{"ecosystem":"python"}',
       'utf8',
     );
     writeFileSync(
-      join(pyDir, 'manifest.json'),
+      join(ecoDir, 'manifest.json'),
       JSON.stringify({
-        id: 'python-ecosystem-kit',
-        name: 'Python Ecosystem Kit',
+        id: 'sample-ecosystem-kit',
+        name: 'Sample Ecosystem Kit',
         version: '0.1.0',
         apiVersion: 1,
         category: 'ecosystem',
@@ -1452,8 +1452,8 @@ describe('PluginInstallerService', () => {
         schemaVersion: 1,
         packages: [
           {
-            id: 'python-ecosystem-kit',
-            packageDir: 'packages/python-ecosystem-kit',
+            id: 'sample-ecosystem-kit',
+            packageDir: 'packages/sample-ecosystem-kit',
             defaultPreinstalled: false,
             featured: true,
           },
@@ -1477,30 +1477,30 @@ describe('PluginInstallerService', () => {
       installer.previewInstallFromCatalog(pluginSettings, 'does-not-exist'),
     ).rejects.toThrow(NotFoundException);
 
-    const pyPreview = await installer.previewInstallFromCatalog(
+    const ecoPreview = await installer.previewInstallFromCatalog(
       pluginSettings,
-      'python-ecosystem-kit',
+      'sample-ecosystem-kit',
     );
-    expect(pyPreview.sourceKind).toBe('catalog');
-    expect(pyPreview.risk.level).toBe('low');
-    expect(pyPreview).toMatchObject({
-      pluginId: 'python-ecosystem-kit',
+    expect(ecoPreview.sourceKind).toBe('catalog');
+    expect(ecoPreview.risk.level).toBe('low');
+    expect(ecoPreview).toMatchObject({
+      pluginId: 'sample-ecosystem-kit',
       entryKind: 'declarative',
       version: '0.1.0',
     });
 
-    const pyResult = await installer.executeInstall(
+    const ecoResult = await installer.executeInstall(
       pluginSettings,
-      { previewId: pyPreview.previewId, confirm: true },
+      { previewId: ecoPreview.previewId, confirm: true },
       () => Promise.resolve(),
     );
-    expect(pyResult.pluginId).toBe('python-ecosystem-kit');
+    expect(ecoResult.pluginId).toBe('sample-ecosystem-kit');
     expect(
-      existsSync(join(pluginsDir, 'python-ecosystem-kit', 'ecosystem.json')),
+      existsSync(join(pluginsDir, 'sample-ecosystem-kit', 'ecosystem.json')),
     ).toBe(true);
-    const pyCatalog = await registry.discover(pluginSettings);
+    const ecoCatalog = await registry.discover(pluginSettings);
     expect(
-      pyCatalog.discovered.find((p) => p.id === 'python-ecosystem-kit')
+      ecoCatalog.discovered.find((p) => p.id === 'sample-ecosystem-kit')
         ?.ecosystems,
     ).toEqual(['python']);
 

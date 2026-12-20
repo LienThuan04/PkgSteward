@@ -148,24 +148,24 @@ describe('PluginsController binary upload guard', () => {
   });
 
   it('delegates getBundledCatalog and routes catalogId and localPath install previews while rejecting conflicting modes', async () => {
-    const sampleCatalog = [{ id: 'python-ecosystem-kit' }];
+    const sampleCatalog = [{ id: 'nordic-frost-theme' }];
     pluginsService.getBundledCatalog.mockResolvedValueOnce(sampleCatalog);
     const catalogRes = await controller.getBundledCatalog();
     expect(catalogRes.data).toEqual(sampleCatalog);
 
     await controller.previewPluginInstall(
-      createMockRequest({ catalogId: ' python-ecosystem-kit ' }),
+      createMockRequest({ catalogId: ' nordic-frost-theme ' }),
     );
     expect(pluginsService.previewPluginInstallFromCatalog).toHaveBeenCalledWith(
-      'python-ecosystem-kit',
+      'nordic-frost-theme',
     );
 
     await controller.previewPluginInstall(
-      createMockRequest({ localPath: 'D:\\Plugins\\my-py' }),
+      createMockRequest({ localPath: 'C:\\Plugins\\my-plugin' }),
     );
     expect(
       pluginsService.previewPluginInstallFromLocalDir,
-    ).toHaveBeenCalledWith('D:\\Plugins\\my-py');
+    ).toHaveBeenCalledWith('C:\\Plugins\\my-plugin');
 
     await expect(
       controller.previewPluginInstall(

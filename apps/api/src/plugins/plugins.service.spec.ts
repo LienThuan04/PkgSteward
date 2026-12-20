@@ -299,12 +299,12 @@ describe('PluginsService & PluginsModule', () => {
     expect(resolveAssetSpy).toHaveBeenCalled();
   });
 
-  it('discovers bundled catalog entries, installs python-ecosystem-kit from catalogId, and restores catalog defaults', async () => {
+  it('discovers bundled catalog entries, installs sample-ecosystem-kit from catalogId, and restores catalog defaults', async () => {
     const harnessDir = join(root, 'custom-harness');
     const wpDir = join(harnessDir, 'packages', 'wallpaper-engine');
-    const pyDir = join(harnessDir, 'packages', 'python-ecosystem-kit');
+    const ecoDir = join(harnessDir, 'packages', 'sample-ecosystem-kit');
     mkdirSync(wpDir, { recursive: true });
-    mkdirSync(pyDir, { recursive: true });
+    mkdirSync(ecoDir, { recursive: true });
     writeFileSync(join(wpDir, 'index.html'), '<html>wallpaper</html>', 'utf8');
     writeFileSync(
       join(wpDir, 'manifest.json'),
@@ -320,15 +320,15 @@ describe('PluginsService & PluginsModule', () => {
       'utf8',
     );
     writeFileSync(
-      join(pyDir, 'ecosystem.json'),
+      join(ecoDir, 'ecosystem.json'),
       '{"ecosystem":"python"}',
       'utf8',
     );
     writeFileSync(
-      join(pyDir, 'manifest.json'),
+      join(ecoDir, 'manifest.json'),
       JSON.stringify({
-        id: 'python-ecosystem-kit',
-        name: 'Python Ecosystem Kit',
+        id: 'sample-ecosystem-kit',
+        name: 'Sample Ecosystem Kit',
         version: '0.1.0',
         apiVersion: 1,
         category: 'ecosystem',
@@ -359,8 +359,8 @@ describe('PluginsService & PluginsModule', () => {
             featured: true,
           },
           {
-            id: 'python-ecosystem-kit',
-            packageDir: 'packages/python-ecosystem-kit',
+            id: 'sample-ecosystem-kit',
+            packageDir: 'packages/sample-ecosystem-kit',
             defaultPreinstalled: false,
             featured: true,
           },
@@ -381,26 +381,26 @@ describe('PluginsService & PluginsModule', () => {
       const bundled = await f.pluginsService.getBundledCatalog();
       expect(bundled.map((b) => b.id)).toEqual([
         'wallpaper-engine',
-        'python-ecosystem-kit',
+        'sample-ecosystem-kit',
       ]);
       expect(bundled[1]?.installed).toBe(false);
 
-      const pyPreview = await f.pluginsService.previewPluginInstallFromCatalog(
-        'python-ecosystem-kit',
+      const ecoPreview = await f.pluginsService.previewPluginInstallFromCatalog(
+        'sample-ecosystem-kit',
       );
-      expect(pyPreview.sourceKind).toBe('catalog');
-      expect(pyPreview).toMatchObject({
-        pluginId: 'python-ecosystem-kit',
+      expect(ecoPreview.sourceKind).toBe('catalog');
+      expect(ecoPreview).toMatchObject({
+        pluginId: 'sample-ecosystem-kit',
         entryKind: 'declarative',
         version: '0.1.0',
       });
 
       const afterInstall = await f.pluginsService.executePluginInstall({
-        previewId: pyPreview.previewId,
+        previewId: ecoPreview.previewId,
         confirm: true,
       });
       expect(
-        afterInstall.document.plugins.entries['python-ecosystem-kit'],
+        afterInstall.document.plugins.entries['sample-ecosystem-kit'],
       ).toMatchObject({
         enabled: true,
         version: '0.1.0',
@@ -408,7 +408,7 @@ describe('PluginsService & PluginsModule', () => {
       });
       expect(
         afterInstall.plugins.discovered.find(
-          (p) => p.id === 'python-ecosystem-kit',
+          (p) => p.id === 'sample-ecosystem-kit',
         )?.ecosystems,
       ).toEqual(['python']);
 

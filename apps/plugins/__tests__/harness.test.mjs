@@ -45,7 +45,7 @@ function makeTempDir(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
-test('bundled catalog, JSON schema, and all 3 first-party packages pass strict validation', () => {
+test('bundled catalog, JSON schema, and all 2 first-party packages pass strict validation', () => {
   const schema = JSON.parse(
     readFileSync(join(harnessDir, 'schema', 'plugin-manifest.v1.schema.json'), 'utf8'),
   );
@@ -54,7 +54,7 @@ test('bundled catalog, JSON schema, and all 3 first-party packages pass strict v
   assert.ok(schema.properties.permissions.items.enum.includes('filesystem-read'));
 
   const catalog = loadHarnessCatalog(harnessDir);
-  assert.equal(catalog.packages.length, 3);
+  assert.equal(catalog.packages.length, 2);
 
   const byId = new Map(catalog.packages.map((p) => [p.id, p]));
   const wallpaper = byId.get('wallpaper-engine');
@@ -67,17 +67,9 @@ test('bundled catalog, JSON schema, and all 3 first-party packages pass strict v
   const frost = byId.get('nordic-frost-theme');
   assert.ok(frost);
   assert.equal(frost.defaultPreinstalled, false);
+  assert.equal(frost.manifest.category, 'appearance');
   assert.equal(frost.manifest.entry.kind, 'css-theme');
   assert.equal(frost.manifest.entry.file, 'theme.css');
-
-  const pythonKit = byId.get('python-ecosystem-kit');
-  assert.ok(pythonKit);
-  assert.equal(pythonKit.defaultPreinstalled, false);
-  assert.equal(pythonKit.manifest.category, 'ecosystem');
-  assert.deepEqual(pythonKit.manifest.ecosystems, ['python']);
-  assert.ok(pythonKit.manifest.capabilities.includes('package-ecosystem'));
-  assert.equal(pythonKit.manifest.contributes?.projectDetectors?.[0]?.ecosystem, 'python');
-  assert.equal(pythonKit.manifest.contributes?.registries?.[0]?.defaultUrl, 'https://pypi.org');
 
   const doctor = doctorPlugins({ harnessDir, dataDir: null });
   assert.equal(doctor.ok, true);
@@ -245,36 +237,36 @@ test('setup, catalog install, local-dir install, tgz install, toggle, uninstall,
     assert.deepEqual(setupUpgrade.upgraded, ['wallpaper-engine']);
     assert.equal(readFileSync(join(assetsDir, 'custom-wallpaper.png'), 'utf8'), 'png-stub');
 
-    // 2. Install python-ecosystem-kit from catalog
-    const pyInstall = await installPlugin({
-      target: 'python-ecosystem-kit',
+    // 2. Install nordic-frost-theme from catalog
+    const themeInstall = await installPlugin({
+      target: 'nordic-frost-theme',
       harnessDir,
       dataDir,
     });
-    assert.equal(pyInstall.pluginId, 'python-ecosystem-kit');
-    assert.equal(pyInstall.sourceKind, 'catalog');
+    assert.equal(themeInstall.pluginId, 'nordic-frost-theme');
+    assert.equal(themeInstall.sourceKind, 'catalog');
 
     // Disable & enable
-    await setPluginEnabled({ pluginId: 'python-ecosystem-kit', enabled: false, harnessDir, dataDir });
+    await setPluginEnabled({ pluginId: 'nordic-frost-theme', enabled: false, harnessDir, dataDir });
     let listed = await listPlugins({ harnessDir, dataDir });
-    assert.equal(listed.discovered.find((p) => p.id === 'python-ecosystem-kit')?.enabled, false);
+    assert.equal(listed.discovered.find((p) => p.id === 'nordic-frost-theme')?.enabled, false);
 
-    await setPluginEnabled({ pluginId: 'python-ecosystem-kit', enabled: true, harnessDir, dataDir });
+    await setPluginEnabled({ pluginId: 'nordic-frost-theme', enabled: true, harnessDir, dataDir });
     listed = await listPlugins({ harnessDir, dataDir });
-    assert.equal(listed.discovered.find((p) => p.id === 'python-ecosystem-kit')?.enabled, true);
+    assert.equal(listed.discovered.find((p) => p.id === 'nordic-frost-theme')?.enabled, true);
 
     // 3. Local-dir plugin with high-risk permission requires ackHighRisk
-    const customDir = join(root, 'custom-py-worker');
+    const customDir = join(root, 'custom-eco-worker');
     mkdirSync(customDir, { recursive: true });
     writeFileSync(
       join(customDir, 'manifest.json'),
       JSON.stringify({
-        id: 'py-pip-runner',
-        name: 'Python Pip Runner',
+        id: 'sample-eco-runner',
+        name: 'Sample Ecosystem Runner',
         version: '0.1.0',
         apiVersion: 1,
         category: 'ecosystem',
-        ecosystems: ['python'],
+        ecosystems: ['custom'],
         capabilities: ['package-ecosystem', 'command-runner'],
         permissions: ['process-spawn', 'network-registry'],
         entry: { kind: 'isolated-worker', file: 'worker.mjs' },
@@ -302,11 +294,11 @@ test('setup, catalog install, local-dir install, tgz install, toggle, uninstall,
       dataDir,
       ackHighRisk: ['PLUGIN_HOST_CAPABILITY'],
     });
-    assert.equal(localInstall.pluginId, 'py-pip-runner');
+    assert.equal(localInstall.pluginId, 'sample-eco-runner');
 
     // 4. Uninstall all plugins leaves zero plugins installed without affecting settings validity; setup respects removedPreinstalled
-    await uninstallPlugin({ pluginId: 'py-pip-runner', dataDir });
-    await uninstallPlugin({ pluginId: 'python-ecosystem-kit', dataDir });
+    await uninstallPlugin({ pluginId: 'sample-eco-runner', dataDir });
+    await uninstallPlugin({ pluginId: 'nordic-frost-theme', dataDir });
     await uninstallPlugin({ pluginId: 'wallpaper-engine', dataDir });
 
     listed = await listPlugins({ harnessDir, dataDir });
@@ -359,10 +351,10 @@ test('installPlugin and uninstallPlugin delegate to loopback API when --api-url 
               document: {
                 plugins: {
                   entries: {
-                    'python-ecosystem-kit': {
+                    'nordic-frost-theme': {
                       enabled: true,
-                      source: 'local',
-                      config: { preferredManager: 'uv', includeVenvInCleanup: true },
+                      source: 'catalog',
+                      config: { accentPreset: 'arctic', contrastBoost: true },
                     },
                   },
                 },
@@ -370,9 +362,9 @@ test('installPlugin and uninstallPlugin delegate to loopback API when --api-url 
               plugins: {
                 discovered: [
                   {
-                    id: 'python-ecosystem-kit',
+                    id: 'nordic-frost-theme',
                     preinstalled: false,
-                    config: { preferredManager: 'auto', includeVenvInCleanup: false },
+                    config: { accentPreset: 'default', contrastBoost: false },
                   },
                 ],
               },
@@ -382,7 +374,7 @@ test('installPlugin and uninstallPlugin delegate to loopback API when --api-url 
         return;
       }
       if (req.url === '/api/v1/settings/plugins/install/preview') {
-        res.end(JSON.stringify({ statusCode: 200, message: 'ok', data: { previewId: '11111111-1111-4111-8111-111111111111', pluginId: 'python-ecosystem-kit', risk: { level: 'low', reasons: [] } } }));
+        res.end(JSON.stringify({ statusCode: 200, message: 'ok', data: { previewId: '11111111-1111-4111-8111-111111111111', pluginId: 'nordic-frost-theme', risk: { level: 'low', reasons: [] } } }));
         return;
       }
       res.end(JSON.stringify({ statusCode: 200, message: 'ok', data: { ok: true } }));
@@ -400,19 +392,19 @@ test('installPlugin and uninstallPlugin delegate to loopback API when --api-url 
     );
 
     const installed = await installPlugin({
-      target: 'python-ecosystem-kit',
+      target: 'nordic-frost-theme',
       harnessDir,
       dataDir: root,
       apiUrl,
     });
     assert.equal(installed.mode, 'api');
-    assert.equal(installed.pluginId, 'python-ecosystem-kit');
+    assert.equal(installed.pluginId, 'nordic-frost-theme');
     assert.equal(calls.length, 2);
-    assert.deepEqual(calls[0].body, { catalogId: 'python-ecosystem-kit' });
+    assert.deepEqual(calls[0].body, { catalogId: 'nordic-frost-theme' });
     assert.equal(calls[1].body.confirm, true);
 
     await setPluginEnabled({
-      pluginId: 'python-ecosystem-kit',
+      pluginId: 'nordic-frost-theme',
       enabled: false,
       harnessDir,
       dataDir: root,
@@ -422,10 +414,10 @@ test('installPlugin and uninstallPlugin delegate to loopback API when --api-url 
     assert.deepEqual(calls[3].body, {
       plugins: {
         entries: {
-          'python-ecosystem-kit': {
+          'nordic-frost-theme': {
             enabled: false,
-            source: 'local',
-            config: { preferredManager: 'uv', includeVenvInCleanup: true },
+            source: 'catalog',
+            config: { accentPreset: 'arctic', contrastBoost: true },
           },
         },
       },
@@ -451,7 +443,7 @@ test('plugin CLI renders branded Style C output when PKGSTEWARD_CONSOLE_UI=brand
 
     for (const [cmd, expectedText] of [
       [['help'], 'Plugin Harness CLI'],
-      [['catalog'], 'python-ecosystem-kit'],
+      [['catalog'], 'nordic-frost-theme'],
       [['list', '--data-dir', dataDir], 'wallpaper-engine'],
       [['doctor', '--data-dir', dataDir], 'Plugin Doctor'],
       [['setup', '--data-dir', dataDir], 'Plugins Setup'],
