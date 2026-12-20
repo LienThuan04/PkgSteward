@@ -38,6 +38,7 @@ test('findDisallowedTrackedFiles accepts valid public layout paths', () => {
     'apps/api/.vscode/launch.json',
     'apps/web/src/index.ts',
     'apps/plugins/packages/wallpaper-engine/README.md',
+    'bin/pkgsteward.mjs',
     'scripts/check-tracked-files.mjs',
   ];
 

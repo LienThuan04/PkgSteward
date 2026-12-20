@@ -85,9 +85,14 @@ export function resolvePluginsHarnessDir({
     (item): item is string => typeof item === 'string' && item.trim() !== '',
   );
   for (const base of rootBases) {
-    const candidate = api.join(api.resolve(base), ...relSegments);
+    const resolvedBase = api.resolve(base);
+    const candidate = api.join(resolvedBase, ...relSegments);
     if (exists(api.join(candidate, catalogName))) {
       return candidate;
+    }
+    const packagedCandidate = api.join(resolvedBase, 'plugins');
+    if (exists(api.join(packagedCandidate, catalogName))) {
+      return packagedCandidate;
     }
   }
 

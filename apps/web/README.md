@@ -9,13 +9,15 @@
 Frontend of **PkgSteward**. Next.js 16 (App Router) + React 19 + TypeScript, Tailwind CSS v4, shadcn/ui (Radix),
 next-themes and next-intl.
 
+> End users installing via `npx pkgsteward@beta` should start with the root [`README.md`](../../README.md). This document covers `@pkgsteward/web` features, routes, theme tokens, i18n, and contributor structure.
+
 > [!NOTE]
 > Next.js 16 has breaking changes compared to older versions. The bundled docs live in
 > `node_modules/next/dist/docs/`.
 
 ## Requirements
 
-Node 22.18 or newer (tested on Node 22 and 24), pnpm 10 or 11 for installation (development uses pnpm 11). Target platform: Windows 11.
+Node 22.18 or newer (tested on Node 22 and 24; parent workspace toolchain uses `execa@10`), pnpm 10 or 11 for installation (development uses pnpm 11). Primary target platform: Windows 11.
 
 ## Install
 

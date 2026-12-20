@@ -37,14 +37,13 @@ This is a side project maintained by one person, so timelines are best effort:
 
 ## Scope and threat model
 
-PkgSteward is a **local, single-user tool**. The API has **no authentication by design** and is meant to listen
-only on `localhost`. With that in mind, these are especially relevant:
+PkgSteward is a **local, single-user tool**. The API has **no authentication by design** and binds exclusively to `127.0.0.1` (`403` on non-loopback `Host` headers or invalid/spoofed `Origin` headers validated by strict URL parsing). With that in mind, these are especially relevant:
 
 - Reading, deleting or modifying files **outside `SCAN_ROOT_PATHS`** (path traversal, symlink or junction escapes)
 - **Command injection** through package names, script names, versions or paths passed to npm / pnpm / Yarn
 - Bypassing the **preview → confirm** step of a destructive or machine-wide operation
-- A web page in the user's browser being able to trigger actions on the local API (CORS / CSRF against `localhost`)
-- Leaking secrets from scanned projects (for example `.env` contents) through API responses or logs
+- A web page in the user's browser being able to trigger actions on the local API (DNS rebinding, CORS, or CSRF against `127.0.0.1` / `localhost`)
+- Leaking secrets from scanned projects (for example `.env` contents) through API responses/logs, or leaking build-machine paths/secrets in published npm package tarballs (`pnpm pack:verify`)
 
 Usually out of scope:
 

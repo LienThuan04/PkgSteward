@@ -124,7 +124,7 @@ const depChecks = inspectAppDependencies(task.apps);
 let portPlan;
 let apiBaseUrl;
 if (!task.sequential) {
-  portPlan = await resolveLauncherPorts({ cliPort: cliOptions.port, env: process.env });
+  portPlan = await resolveLauncherPorts({ cliPort: cliOptions.port, cliApiPort: cliOptions.apiPort, env: process.env });
   if (!portPlan.ok) {
     console.error(`[run-apps] ${portPlan.message}`);
     process.exit(1);
