@@ -11,6 +11,7 @@
     "start": "node scripts/run-apps.mjs start",
     "version:sync": "node scripts/sync-version.mjs",
     "version:check": "node scripts/sync-version.mjs --check",
+    "check:tracked": "node scripts/check-tracked-files.mjs",
     "plugin": "node apps/plugins/cli/index.mjs",
     "plugins:setup": "node apps/plugins/cli/index.mjs setup",
     "test:plugins": "node --test \"apps/plugins/__tests__/*.test.mjs\"",
