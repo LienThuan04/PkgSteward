@@ -6,18 +6,19 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Backend of **PkgSteward**: a local tool to scan, analyze and manage the Node.js / npm projects on a Windows
-machine. NestJS 12 + TypeScript.
+Backend of **PkgSteward**: a local REST service to scan, analyze and manage Node.js / npm projects on your machine. NestJS 12 + TypeScript.
+
+> End users installing via `npx pkgsteward@beta` should start with the root [`README.md`](../../README.md). This document covers `@pkgsteward/api` internals, routes, configuration, and contributor workflows.
 
 - Local and single-user: **no authentication / authorization and no database** (removed when the original
   base-auth scaffold was cleaned up). Data is the state of the filesystem at the time of each request.
-- API: `http://localhost:24681/api/v1`. Swagger (when `MODE=development`): [interactive UI](http://localhost:24681/swagger), [OpenAPI JSON](http://localhost:24681/swagger-json), and [OpenAPI YAML](http://localhost:24681/swagger-yaml).
+- API: `http://127.0.0.1:24681/api/v1`. Swagger (when `MODE=development`): [interactive UI](http://localhost:24681/swagger), [OpenAPI JSON](http://localhost:24681/swagger-json), and [OpenAPI YAML](http://localhost:24681/swagger-yaml).
 - Safety rules: dangerous operations (deleting files, changing global versions) use a
   `preview` → `execute` pair; every path coming from the client must be inside `SCAN_ROOT_PATHS`.
 
 ## Requirements
 
-Node 22.18 or newer (tested on Node 22 and 24), pnpm 10 or 11 for installation (development uses pnpm 11). Target platform: Windows 11.
+Node 22.18 or newer (`execa@10` requires Node.js `>=22`; tested on Node 22.18 and 24), pnpm 10 or 11 for installation (development uses pnpm 11). Primary target platform: Windows 11.
 
 Use a current Node.js 24 release for the backend Jest unit and end-to-end tests. CI starts the built
 backend on Node 22 and runs the Jest suites on Node 24, which can load the ESM-only NestJS packages.
@@ -102,7 +103,7 @@ Update the frontend's `API_BASE_URL` (default `http://127.0.0.1:24681/api/v1`) w
 - `POST /settings/undo` and `POST /settings/redo` step through bounded settings history using `{ expectedCurrentHash }` optimistic locking (`409 INPUT_CHANGED` on mismatch).
 - `GET /audit-log` returns sanitized recent entries from `logs/dangerous-operations.jsonl` with `Cache-Control: no-store`, enforcing the live `recovery.auditLogMaxLimit` (`400` if `limit` exceeds it).
 - `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset (including the `recovery` reset scope) have separate preview and confirmation steps.
-- `GET /settings/plugins/catalog` lists packages from the configured bundled plugin harness directory (`apps/plugins/`); `GET /settings/plugins/trash` lists bounded local trash archives for plugin/wallpaper rollback. Plugin installation (catalog, local folder, archive, or remote) and removal require preview and confirmation, and the API never runs plugin lifecycle scripts or loads plugin code into the backend process.
+- `GET /settings/plugins/catalog` lists packages from the configured bundled plugin harness directory (`apps/plugins/` in monorepo checkouts, falling back to `<pkgRoot>/plugins/` in packaged CLI distributions); `GET /settings/plugins/trash` lists bounded local trash archives for plugin/wallpaper rollback. Plugin installation (catalog, local folder, archive, or remote) and removal require preview and confirmation, and the API never runs plugin lifecycle scripts or loads plugin code into the backend process.
 
 Paths above are relative to the API prefix (default `/api/v1`).
 

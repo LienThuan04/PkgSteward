@@ -62,5 +62,19 @@ describe('plugins-harness config', () => {
         siblingFallbackDir: null,
       }),
     ).toBeNull();
+
+    const packagedPlugins = join(tmpRoot, 'pkg-root', 'plugins');
+    mkdirSync(packagedPlugins, { recursive: true });
+    writeFileSync(join(packagedPlugins, 'catalog.json'), '{}');
+
+    expect(
+      resolvePluginsHarnessDir({
+        settingsHarnessDir: null,
+        envHarnessDir: undefined,
+        appRootDir: join(tmpRoot, 'pkg-root'),
+        sourceCheckoutDir: null,
+        siblingFallbackDir: null,
+      }),
+    ).toBe(packagedPlugins);
   });
 });
