@@ -1,20 +1,37 @@
 # Contributing to PkgSteward
 
-Thanks for your interest in PkgSteward! This guide explains how to set up the project, the rules every change must
-follow, and how to send a pull request.
+Thanks for your interest in PkgSteward! This guide covers local monorepo setup, package documentation, architecture rules, packaging checks, and pull request workflow.
 
 By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
-For security issues, **do not open a public issue**: follow [SECURITY.md](SECURITY.md).
+For security issues, **do not open a public issue**: follow [`SECURITY.md`](SECURITY.md).
+
+> End users looking to run the published CLI should start with the root [`README.md`](README.md) (`npx pkgsteward@beta`).
 
 ## Before you start
 
 - For anything larger than a small fix, **open an issue first** so we can agree on the approach.
-- Good first contributions: documentation, tests, accessibility and translation fixes, bug reports with clear
-  reproduction steps.
+- Good first contributions: documentation, tests, accessibility and translation fixes, bug reports with clear reproduction steps.
+
+## Monorepo structure & package docs
+
+PkgSteward is organized as an independent monorepo with one CLI entrypoint, shared launcher/packaging scripts, and three workspace packages:
+
+```text
+bin/pkgsteward.mjs   Published CLI entrypoint (`npx pkgsteward`)
+apps/api/            Backend REST API (NestJS 12, TypeScript) -> apps/api/README.md
+apps/web/            Browser Workspace UI (Next.js 16 App Router, React 19, Tailwind v4, shadcn/ui, next-intl) -> apps/web/README.md
+apps/plugins/        Decoupled zero-dependency Plugin Harness, catalog, & CLI -> apps/plugins/README.md
+scripts/             Monorepo install/run wrappers, branded console UI, version sync, & npm tarball assembler
+package.json         Root orchestrator scripts (stays `"private": true`)
+```
+
+- Backend endpoint reference, environment configuration, and module boundaries: [`apps/api/README.md`](apps/api/README.md)
+- Frontend workspace behavior, theme tokens, i18n, and folder layout: [`apps/web/README.md`](apps/web/README.md)
+- Plugin harness & manifest schema: [`apps/plugins/README.md`](apps/plugins/README.md)
 
 ## Development setup
 
-Requirements: **Node.js 24** (see [`.nvmrc`](.nvmrc)) and **pnpm 11**. Windows 11 is the primary target.
+Requirements: **Node.js `>=22.18`** (CI tests `22.18` and Node `24`, see [`.nvmrc`](.nvmrc); `execa@10` requires Node 22+) and **pnpm 11** (`npm` and Yarn Classic 1.22.22 are also supported by root installers, though contributors should use pnpm 11 so `apps/*/pnpm-lock.yaml` stay aligned with CI). Windows 11 is currently the primary target platform.
 
 ```bash
 git clone https://github.com/<your-username>/PkgSteward.git
@@ -22,124 +39,99 @@ cd PkgSteward
 
 pnpm install
 cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
 ```
 
-`pnpm install` at the repository root installs both apps. Use pnpm, not npm or Yarn, when you contribute:
-only pnpm keeps each app's `pnpm-lock.yaml` in sync with what CI installs.
+Run both services together or individually:
 
-Run `pnpm dev` at the repository root to start both apps in one terminal (API on `http://localhost:24681/api/v1`,
-UI on `http://localhost:24680`), or run `pnpm dev` in `apps/api/` and in `apps/web/`, each in its own terminal. The two
-apps are independent pnpm projects with their own lockfiles. Interactive terminals display PkgSteward's branded console
-UI for both root and standalone commands; CI, non-TTY streams, and `NO_COLOR` automatically use clean plain logs
-(`PKGSTEWARD_CONSOLE_UI=plain` and `PKGSTEWARD_VERBOSE=1` are available for debugging).
+```bash
+# Start both backend (127.0.0.1:24681) and web UI (127.0.0.1:24680) in one terminal
+pnpm dev
 
-pnpm 11 only runs dependency build scripts that are listed in each app's `pnpm-workspace.yaml` (`allowBuilds`).
-If you add a dependency that needs a build script, add it there.
+# Custom frontend port (--port 1024..65535); launcher syncs API_BASE_URL, FRONTEND_PORT, and CORS origins
+pnpm dev -- --port 24780
+
+# Production build & launch (root `start` opens one browser tab when ready; PKGSTEWARD_NO_BROWSER=1 skips)
+pnpm build
+pnpm start
+
+# Preview console UI layouts without booting services
+node scripts/console-ui.mjs --preview
+```
+
+You can also develop directly inside `apps/api/` or `apps/web/` (`cd apps/api && pnpm dev` or `cd apps/web && pnpm dev`); standalone launchers automatically detect whether they are running standalone or managed by the root launcher (`PKGSTEWARD_ROOT_MANAGED=1`).
+
+pnpm 11 only runs dependency build scripts listed in each app's `pnpm-workspace.yaml` (`allowBuilds`). If you add a dependency that requires a build script, add it there.
+
+### Root scripts quick reference
+
+| Command | Purpose |
+|---|---|
+| `pnpm dev` / `pnpm build` / `pnpm start` | Launch dev / build production bundles / start production servers (`scripts/run-apps.mjs`) |
+| `pnpm test:scripts` | Run Node.js test suites for `scripts/` (`bin/pkgsteward.mjs`, port resolver, packager, notices) & `apps/api/scripts/` |
+| `pnpm test:plugins` | Run Node.js test suites for `apps/plugins/` |
+| `pnpm plugins:setup` / `pnpm plugin` | Sync default catalog plugins / invoke plugin harness CLI |
+| `pnpm version:check` / `pnpm version:sync` | Verify or synchronize workspace versions from root `package.json` SSOT |
+| `pnpm check:tracked` | Verify all git-tracked files adhere to the clean public repository layout |
+| `pnpm pack:prepare` | Assemble clean publishable distribution into `dist/npm-package/` (requires prior `pnpm build`) |
+| `pnpm pack:verify` | Build `dist/npm-package/`, run `npm pack`, extract `.tgz`, and assert `0` leaked paths, secrets, or dev artifacts |
 
 ## Project rules
 
-These rules are not negotiable; reviews will ask for changes if they are not followed.
+These rules are non-negotiable; reviews will request changes if they are not followed.
 
-### Scope
+### Scope & security boundaries
 
-- **Local, single-user tool:** do not add authentication, accounts, a database, Redis or similar. Data comes from
-  the filesystem at request time.
-- Do not change the API response shape (`{ statusCode, message, data }` from controllers; errors are formatted by the
-  global exception filter).
+- **Local, single-user tool:** Do not add authentication, user accounts, databases, or Redis. Data comes from the filesystem on request.
+- Do not change the API response envelope (`{ statusCode, message, data }` from controllers; errors use the global exception filter).
+- **Loopback lock:** Both servers must bind strictly to `127.0.0.1` (ignoring external `HOST` overrides) and validate `Host` and `Origin` via strict URL parsing across all methods (`403` on non-loopback or spoofed origins).
 
-### Safety (any module that deletes files or changes the environment)
+### Safety (any module that deletes files or mutates machine state)
 
-- Use a **preview → execute** pair of endpoints. `execute` must require an explicit `confirm: true` and must be
-  audit-logged. The UI must show the preview and ask for confirmation before calling `execute`.
-  Every preview reports a risk level (`low` / `medium` / `high`) with reasons; the higher the risk, the stricter the
-  confirmation (acknowledge each reason, then retype a confirmation text). The server recalculates risk on `execute`.
-- Every path from the client must be resolved with `path.resolve()` **and** `realpath` (to block symlink / junction
-  escapes) and must be inside `SCAN_ROOT_PATHS` (`*` means every local fixed drive) and outside the built-in list of
-  protected system paths, which applies even when `*` is set.
-- Run external commands with `execa` using an **argument array** (never a shell string), with the
-  `NPM_COMMAND_TIMEOUT_MS` timeout. Never retry a dangerous command automatically.
-- **Tests must mock `execa` and the filesystem.** Never run real global commands (`npm -g`, `pnpm -g`, `yarn global`,
-  `nvm install/use`, `corepack enable/use`) from tests or development scripts.
+- Use a **preview → execute** endpoint pair. `execute` must require `confirm: true` and write intent/result audit entries. The UI must show risk levels (`low` / `medium` / `high`) and enforce scaled confirmations; the backend always recomputes risk on `execute`.
+- Resolve every client-supplied path with `path.resolve()` **and** `realpath` to block symlink/junction escapes, verify containment inside `SCAN_ROOT_PATHS`, and exclude protected system folders even when `*` is set.
+- Execute external tools exclusively with `execa` argument arrays (never shell strings), bounded by `NPM_COMMAND_TIMEOUT_MS`, with zero automatic retries on dangerous commands.
+- **Tests must mock `execa` and filesystem mutations.** Never execute real `npm -g`, `pnpm -g`, `yarn global`, `nvm`, or `corepack` mutations during tests.
 
 ### Backend conventions (`apps/api/`)
 
-- One folder per feature: `src/<feature>/` with an `index.ts` public entrypoint, `dto/`, `entities/`, `interfaces/`,
-  `<feature>.controller.ts`, `<feature>.service.ts`, `<feature>.module.ts`.
-- Keep cross-feature imports pointed at `@/<feature>` (`index.ts`) only; ESLint boundary rules reject cross-feature
-  deep imports and infrastructure-to-feature inversions. Use interfaces under `interfaces/` for DI ports (real I/O and
-  cross-module contracts; `import type` for interfaces) rather than ceremonial single-class controller/service interfaces.
-- DTOs use `class-validator` + `@nestjs/swagger` decorators with clear English messages.
-- Throw the existing `AppException` subclasses from `src/common/exceptions/app.exception.ts`, never a bare `Error`.
-- Reuse `src/common/pagination/` for lists that can grow.
-- Use the `@/` path alias for internal imports. Prettier: single quotes, trailing commas.
-- Names: files `kebab-case.<role>.ts`, classes `PascalCase`, interfaces prefixed with `I`.
+- One folder per feature (`src/<feature>/`) exposing an `index.ts` public entrypoint, `dto/`, `entities/`, `interfaces/`, `<feature>.controller.ts`, `<feature>.service.ts`, and `<feature>.module.ts`.
+- Cross-feature imports must target `@/<feature>` (`index.ts`) only; ESLint boundary rules forbid cross-feature deep imports and infrastructure-to-feature inversions.
+- DTOs require `class-validator` + `@nestjs/swagger` decorators with clear English messages.
+- Throw `AppException` subclasses from `src/common/exceptions/app.exception.ts`, never bare `Error`.
+- Reuse `src/common/pagination/` for unbounded lists and use the `@/` path alias inside `src/`.
 
 ### Frontend conventions (`apps/web/`)
 
-- Colors, radii, font sizes and shadows come only from theme tokens (`bg-primary`, `text-muted-foreground`, …).
-  ESLint rejects palette classes (`bg-red-500`), hex values in classes and `dark:` variants. Import `cn` from
-  `@/lib/utils`. See [`apps/web/README.md`](apps/web/README.md#theme-system).
-- Every user-facing string goes through next-intl. Add new keys to **both** `messages/vi.json` (default locale) and
-  `messages/en.json`.
-- Prefer Server Components; keep client components small. API calls go through the shared `lib/api/*` client
-  and same-origin Route Handlers, not `fetch` scattered in components.
-- Next.js 16 has breaking changes; check `node_modules/next/dist/docs/` rather than relying on older examples.
+- Colors, radii, typography, and shadows must use semantic theme tokens only (`bg-primary`, `text-muted-foreground`, etc.). ESLint blocks raw palette classes (`bg-red-500`), hex values in class names, and `dark:` variants. See [`apps/web/README.md`](apps/web/README.md#theme-system).
+- All user-facing strings must use `next-intl` and be added to both `messages/vi.json` (default locale) and `messages/en.json`.
+- Prefer Server Components; keep Client Components focused and route API calls through `lib/api/*` and same-origin Route Handlers.
+- Next.js 16 has breaking changes; consult `node_modules/next/dist/docs/`.
 
 ### Language
 
-Code, identifiers, commit messages and public documentation are in **English**. Code comments may be in English or
-Vietnamese.
+Code, identifiers, commit messages, and public documentation are written in **English**. Inline comments may be in English or Vietnamese. Root `README.md` and `README.vi.md` focus on end-user CLI usage; stack and architecture details belong in package READMEs and here.
 
 ## Before opening a pull request
 
-Run the same checks as CI in every app you changed:
+Run every applicable check locally before pushing:
 
-| App | Commands |
+| Scope | Commands |
 |---|---|
-| Backend | `pnpm lint` · `pnpm typecheck` · `pnpm build` · `pnpm test` · `pnpm test:e2e` |
-| Frontend | `pnpm lint` · `pnpm build` · `pnpm theme:check` (styles changed) · `pnpm i18n:check` (messages changed) |
+| Root / Hygiene / Packaging | `pnpm check:tracked` · `pnpm version:check` · `pnpm test:scripts` · `pnpm test:plugins` · `pnpm pack:verify` (after `pnpm build`) |
+| Backend (`apps/api/`) | `pnpm lint` (then `git diff --exit-code`) · `pnpm typecheck` · `pnpm build` · `pnpm test` · `pnpm test:e2e` |
+| Frontend (`apps/web/`) | `pnpm lint` · `pnpm theme:check` · `pnpm i18n:check` · `pnpm test` · `pnpm build` |
 
-Note: the backend `pnpm lint` runs ESLint with `--fix`. Commit the fixes it makes: CI runs it too and fails if it
-modifies any file.
+Note: Use a Node.js 24 release to run the backend Jest suites (`test` and `test:e2e`), while keeping runtime compatibility down to Node.js `22.18`.
 
-For frontend changes, also run `pnpm test` in `apps/web/` to run the unit tests.
+If you add, remove, or update a production dependency, run `pnpm install` in both apps, regenerate `THIRD_PARTY_NOTICES.md` with `node scripts/third-party-notices.mjs`, and verify with `node scripts/third-party-notices.mjs --check`.
 
-For changes to the repository or backend launcher scripts, run `npm run test:scripts`, `pnpm test:scripts`, or
-`yarn test:scripts` from the repository root (covers `scripts/*.test.mjs` and `apps/api/scripts/*.test.mjs`).
-For changes to `apps/plugins/`, also run `pnpm test:plugins`.
+## Commits, branches, and PR workflow
 
-If you add, remove or update a production dependency, run `pnpm install` in both apps, then regenerate the
-third-party list with `node scripts/third-party-notices.mjs` and commit `THIRD_PARTY_NOTICES.md`. Check its
-"Needs attention" section for licenses that are not plainly permissive. A release that bundles dependencies must
-ship their full license texts and any Apache-2.0 `NOTICE` files.
-
-On Windows, run `node scripts/third-party-notices.mjs --check` after installing both apps with pnpm
-to compare the current dependency list with `THIRD_PARTY_NOTICES.md` without changing the file.
-
-## Commits and branches
-
-- Branch names: `feat/<short-description>`, `fix/…`, `docs/…`, `chore/…`.
-- Use [Conventional Commits](https://www.conventionalcommits.org/). Scope = backend module or frontend area, e.g.
-  `feat(scanner): add ScannerService.scanRoots`, `fix(file-ops): reject paths outside SCAN_ROOT_PATHS`,
-  `feat(ui): add project list`, `feat(i18n): add Japanese messages`, `docs: …`, `chore: …`, `ci: …`, `test(be): …`.
-- Keep commits small and focused; do not mix backend and frontend changes in one commit.
-
-## Pull request process
-
-Nobody pushes to `main` directly, including the maintainer's collaborators. Every change lands through a pull request.
-
-1. Fork the repository (or, if you were invited as a collaborator, work on your own branch) and create a branch from
-   the latest `main`.
-2. Make your change with tests where it makes sense. One pull request = one module or one focused change.
-3. Run the checks above and make sure CI is green.
-4. Open a pull request against `main` and fill in the template: what changed, why, how you tested it, screenshots for
-   UI changes, and what is still missing if the work is only part of a module (mark it as a draft).
-5. The maintainer is automatically requested for review (see [`.github/CODEOWNERS`](.github/CODEOWNERS)). Review covers
-   the diff, the CI result and a local run of the checks. A pull request is merged only after the maintainer
-   approves it.
-6. Address review comments by pushing more commits to the same branch; do not open a new pull request.
+- Branch names: `feat/<short-description>`, `fix/...`, `docs/...`, `chore/...`.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) and keep commits modular (avoid mixing backend and frontend code in one commit).
+- Fork or branch from up-to-date `main`, run all checks above, and open a PR against `main` linking the corresponding issue (`Closes #<n>`). Do not push directly to `main`.
 
 ## License
 
-PkgSteward is Copyright (c) 2026 LianHarman (LienThuan04) and released under the [MIT License](LICENSE). By
-contributing, you agree that your contributions are licensed under the same license.
+PkgSteward is Copyright (c) 2026 LianHarman (LienThuan04) and released under the [MIT License](LICENSE). By contributing, you agree that your contributions are licensed under the same license.

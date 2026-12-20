@@ -6,15 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows workspace to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js 22.18 or newer; development uses Node.js 24.
+Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows workspace and `npx pkgsteward` CLI to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js `22.18` or newer; development uses Node.js `24`.
 
 ### Highlights since `v0.5.0-alpha`
 
+- **`npx pkgsteward` CLI Packaging & Library Documentation:**
+  - Added single-package CLI entrypoint `bin/pkgsteward.mjs` (`npx pkgsteward`, `--port`, `--api-port`, `--no-open`, `--mode`, `--version`, `--help`, `setup`, `plugin`) with coordinated loopback startup (`127.0.0.1`), bundled `<pkgRoot>/plugins/` fallback discovery, and `resolveLauncherPorts` `--api-port` support.
+  - Added `scripts/build-npm-package.mjs` (`pnpm pack:prepare`, `pnpm pack:verify`) producing clean publish-ready distributions in `dist/npm-package/` (`"os": ["win32"]`, `"engines": { "node": ">=22.18" }`, strict `"files"` allowlist), stripping source maps, normalizing Next.js `required-server-files.{json,js}` build paths, and validating unpacked tarballs for zero leaked local paths, secrets, or dev artifacts (enforced in CI).
+  - Rewrote root `README.md` and `README.vi.md` into concise, end-user `npx` CLI documentation, while preserving deep NestJS/Next.js/Plugin/contributor references in `apps/api/README.md`, `apps/web/README.md`, `apps/plugins/README.md`, and `CONTRIBUTING.md`.
+- **Windows Hyper-V / WinNAT Port-Probe Resilience:**
+  - Updated default port auto-probing (`scripts/port-resolver.mjs`, `apps/web/scripts/run-next.mjs`) to advance past non-privileged Windows `EACCES` port blocks (`24680`/`24681`) during default startup while failing fast on explicit `--port` / `PORT` / POSIX errors.
 - **Loopback Lock, CLI `--port` & Version SSOT:**
   - Removed server bind settings from Settings UI and `settings.json`, locked the bind host to `127.0.0.1`, added a read-only **Running server** card, introduced launcher-coordinated `--port` (1024–65535) with default-port auto-probing and strict URL-parsed `Origin` checks, and consolidated workspace versions under root `package.json` (`scripts/sync-version.mjs --check`).
 - **Repository Hygiene, Pre-Release Policy & Settings Clarity:**
   - Added an allowlist tracked-file guard (`pnpm check:tracked` and CI `repo-hygiene` job), rewrote internal technical settings labels into plain user-facing VI/EN copy backed by `apps/web/scripts/check-messages.mjs`, removed the bundled demo `python-ecosystem-kit` package while preserving the multi-ecosystem harness, and aligned `SECURITY.md` with the `0.x` pre-release line.
-
 - **Global Packages & Project Detail UX:**
   - Automatic first-load inventory on `/global-packages` and automatic project analysis on `/projects?path=...` when opening clean pages, avoiding unnecessary manual clicks.
   - Inline filterable version/tag selector for global package updates and parity between the top-right **Refresh** button and `Alt+R` (`resolveGlobalRefreshAction`).
@@ -27,9 +32,9 @@ Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows
 - **Recovery, Undo/Redo & Configurable Limits (`I8`):**
   - Four-tier scoped Undo/Redo (`settings.undo` / `settings.redo` with hash guard), bounded Plugin Trash rollback, package-manager pin `package.json` rollback, read-only **Activity History** (`GET /api/v1/audit-log`) mapping all 22 backend audit operations with category filters, Tier 4 non-undoable badges, and shared `dateFormat` timestamps (matching Plugin Trash), plus Windows **File Explorer** / **Recycle Bin** quick actions.
   - Exposed all 9 recovery/audit/trash/rollback/Explorer limits (`settings.json` → `.env` → `recovery-defaults.config.json`) with live hot-reload, cross-field validation (`auditLogDefaultLimit <= auditLogMaxLimit`), `'recovery'` reset scope, and Advanced Settings UI (`backup.recoveryLimits`).
-- **Security & Docs Hygiene:**
+- **Security & Notices Hygiene:**
   - Resolved all 6 open development-dependency Dependabot security advisories (`glob` & `minimatch` across `apps/api` and `apps/web`) and bumped `semver` `6.3.1` → `6.3.2` in `apps/api`, reaching `0` vulnerabilities under both `pnpm audit` and `pnpm audit --prod` in both apps.
-  - Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root/app READMEs, `.env.example`, and Package Manager Support Matrix.
+  - Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root/app docs and Package Manager Support Matrix.
 
 ### Core Capabilities
 
@@ -38,7 +43,7 @@ Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows
 - **Native Command Runner (`NpmRunnerModule`):** Run `install_all`, `install_one`, `update_all`, `update_one`, `upgrade_one`, `update_many`, `uninstall_one`, `ci`, `audit_fix`, or declared scripts in dedicated Windows CMD or PowerShell windows with process-tree tracking, recovery hold, and project-command trust safeguards (npm 10–12 and pnpm 10–12).
 - **Disk Usage & Safe Cleanup (`DiskUsageModule`, `FileOpsModule`):** Lazy directory size inspection, bulk `node_modules`/build-cache cleanup gated behind mandatory **preview → confirm → execute** with severity-based confirmation, bounded parallel Git checks, and Windows File Explorer / Recycle Bin launch actions.
 - **Global Packages & Package-Manager Pinning (`GlobalPackagesModule`, `PackageManagerModule`):** Preview/confirm management (including install & batch outdated checks) of global npm (`10–12`), pnpm (`10–12`), and Yarn Classic (`1.x`) packages, global `npm` version change/restore/repair, format-preserving `packageManager` manifest pinning (`npm`/`pnpm` 10–12), and 1-step hash- and identity-verified pin rollback.
-- **Plugins Harness & Settings (`PluginsModule`, `SettingsModule`):** Decoupled `apps/plugins/` catalog and CLI (`pnpm plugins:setup`, `pnpm plugin`), unified `settings.json` v1 with hot-reload runtime/endpoints/recovery limits, Shortcuts manager, Settings Search, scoped Undo/Redo, and audit-log Activity History.
+- **Plugins Harness & Settings (`PluginsModule`, `SettingsModule`):** Decoupled `apps/plugins/` catalog and CLI (`npx pkgsteward plugin`, `pnpm plugins:setup`, `pnpm plugin`), unified `settings.json` v1 with hot-reload runtime/endpoints/recovery limits, Shortcuts manager, Settings Search, scoped Undo/Redo, and audit-log Activity History.
 - **Web UI (`@pkgsteward/web`):** Next.js 16 App Router workspace with light/dark themes (WCAG AA contrast), Vietnamese/English i18n (`next-intl`), disabled-reason and shortcut tooltips, URL- and session-persisted workspace filters, and a development-only `/design-system`.
 
 ## [0.5.0-alpha] - 2026-12-13
