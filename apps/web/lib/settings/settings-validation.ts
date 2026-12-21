@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from "../config/pkgsteward-defaults.ts"
 import type {
   ExternalEndpointsSettings,
   PluginSettingFieldSchema,
@@ -6,44 +7,23 @@ import type {
 } from "./types.ts"
 import { inferMediaKindFromUrl, normalizeWallpaperMediaUrl } from "./wallpaper-presets.ts"
 
-export const MAX_TIMEOUT_MS = 86_400_000
-export const MAX_BACKUP_JSON_BYTES = 256 * 1024
-export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
-export const MAX_CONFIG_STRING_LENGTH = 2048
-export const MAX_PLUGIN_URL_LENGTH = 2048
-export const MAX_TRUSTED_REGISTRIES = 20
-export const MAX_EXTERNAL_HOST_ENTRIES = 20
+const LIMITS = PKGSTEWARD_DEFAULTS.settingsLimits
 
-export const WALLPAPER_BOUNDS = {
-  blurPx: { min: 0, max: 32 },
-  dimOpacity: { min: 0, max: 85 },
-  surfaceOpacity: { min: 45, max: 100 },
-  speed: { min: 25, max: 250 },
-} as const
+export const MAX_TIMEOUT_MS = LIMITS.maxTimeoutMs
+export const MAX_BACKUP_JSON_BYTES = LIMITS.maxImportJsonBytes
+export const MAX_UPLOAD_BYTES = LIMITS.maxUploadBytes
+export const MAX_CONFIG_STRING_LENGTH = LIMITS.maxPluginConfigStringLength
+export const MAX_PLUGIN_URL_LENGTH = LIMITS.maxPluginUrlLength
+export const MAX_TRUSTED_REGISTRIES = LIMITS.maxTrustedRegistries
+export const MAX_EXTERNAL_HOST_ENTRIES = PKGSTEWARD_DEFAULTS.endpoints.maxHostEntries
 
-export const SURFACE_GLASS_BOUNDS = {
-  surfaceOpacity: { min: 35, max: 100 },
-  surfaceBlurPx: { min: 0, max: 40 },
-  surfaceSaturation: { min: 100, max: 220 },
-} as const
+export const WALLPAPER_BOUNDS = LIMITS.wallpaperBounds
 
-export const TEXT_READABILITY_BOUNDS = {
-  textShadowBlurPx: { min: 0, max: 24 },
-  textShadowOpacity: { min: 0, max: 100 },
-  textOutlineWidthPx: { min: 0, max: 3 },
-} as const
+export const SURFACE_GLASS_BOUNDS = LIMITS.surfaceGlassBounds
 
-export const RECOVERY_LIMIT_BOUNDS = {
-  settingsHistoryMaxEntries: { min: 1, max: 100 },
-  pluginTrashMaxEntries: { min: 1, max: 50 },
-  pluginTrashMaxBytes: { min: 1_048_576, max: 1_073_741_824 },
-  pmRollbackMaxEntries: { min: 1, max: 100 },
-  pmRollbackMaxTotalBytes: { min: 1_048_576, max: 52_428_800 },
-  auditLogDefaultLimit: { min: 1, max: 500 },
-  auditLogMaxLimit: { min: 1, max: 1_000 },
-  auditLogTailReadBytes: { min: 65_536, max: 10_485_760 },
-  explorerLaunchTimeoutMs: { min: 1_000, max: 60_000 },
-} as const
+export const TEXT_READABILITY_BOUNDS = LIMITS.textReadabilityBounds
+
+export const RECOVERY_LIMIT_BOUNDS = PKGSTEWARD_DEFAULTS.recovery.bounds
 
 export type RecoveryValidationCode =
   | "RECOVERY_INT_RANGE"
@@ -124,7 +104,7 @@ export type AnySettingsValidationCode =
   | BackupValidationCode
   | UploadValidationCode
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"])
+const LOOPBACK_HOSTS = new Set([...PKGSTEWARD_DEFAULTS.server.loopbackHostnames, "::1"])
 const NPM_SPEC_REGEX = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:@[a-zA-Z0-9._-]+)?$/
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"])
 
@@ -163,7 +143,7 @@ export function validateMaxDepthInput(rawDepth: string): DepthValidationCode | n
   const trimmed = rawDepth.trim()
   if (trimmed === "") return "DEPTH_RANGE"
   const num = Number(trimmed)
-  if (!Number.isSafeInteger(num) || num < 0 || num > 20) return "DEPTH_RANGE"
+  if (!Number.isSafeInteger(num) || num < 0 || num > LIMITS.maxScanDepthLimit) return "DEPTH_RANGE"
   return null
 }
 

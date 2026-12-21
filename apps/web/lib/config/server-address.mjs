@@ -1,7 +1,11 @@
-export const DEFAULT_FRONTEND_PORT = 24680
-export const MIN_FRONTEND_PORT = 1024
-export const MAX_FRONTEND_PORT = 65535
-export const DEFAULT_FRONTEND_HOST = "127.0.0.1"
+import pkgstewardDefaults from "../../../api/src/config/pkgsteward.defaults.json" with { type: "json" }
+
+export const DEFAULT_FRONTEND_PORT = pkgstewardDefaults.server.webPort
+export const MIN_FRONTEND_PORT = pkgstewardDefaults.server.minPort
+export const MAX_FRONTEND_PORT = pkgstewardDefaults.server.maxPort
+export const DEFAULT_FRONTEND_HOST = pkgstewardDefaults.server.loopbackHost
+export const ALLOWED_LOOPBACK_HOSTNAMES = pkgstewardDefaults.server.loopbackHostnames
+export const MAX_PORT_PROBE_ATTEMPTS = pkgstewardDefaults.server.maxPortProbeAttempts
 
 /** @template T @typedef {{ ok: true, value: T } | { ok: false, message: string }} Result */
 /** @typedef {"127.0.0.1"} FrontendHost */

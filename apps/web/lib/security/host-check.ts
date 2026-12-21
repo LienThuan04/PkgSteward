@@ -1,5 +1,7 @@
+import { PKGSTEWARD_DEFAULTS } from "../config/pkgsteward-defaults.ts"
+
 // Cổng FE không cố định: proxy truyền vào cổng đang chạy (PORT đã cấu hình).
-const LOOPBACK_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"]
+const LOOPBACK_HOSTNAMES: readonly string[] = PKGSTEWARD_DEFAULTS.server.loopbackHostnames
 
 const trimAsciiOws = (value: string): string => {
   let start = 0

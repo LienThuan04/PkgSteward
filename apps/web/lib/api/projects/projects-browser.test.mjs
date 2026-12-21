@@ -70,6 +70,7 @@ const asModule = source => `data:text/javascript;base64,${Buffer.from(stripTypeS
 async function loadRoute(relative) {
   let client = await readFile(new URL("../client.ts", import.meta.url), "utf8")
   client = client.replace('import "server-only"', "")
+    .replace('"../config/pkgsteward-defaults.ts"', JSON.stringify(new URL("../../config/pkgsteward-defaults.ts", import.meta.url).href))
     .replace('"./request.ts"', JSON.stringify(new URL("../request.ts", import.meta.url).href))
     .replace('"./response.ts"', JSON.stringify(new URL("../response.ts", import.meta.url).href))
   let projects = await readFile(new URL("./projects.ts", import.meta.url), "utf8")

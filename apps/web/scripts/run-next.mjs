@@ -14,16 +14,23 @@ const notice = nodeRuntimeNotice(process.versions.node)
 if (notice) console.warn(`[PkgSteward] ${notice}`)
 let parseFrontendCliPort
 let resolveServerAddress
+let ALLOWED_LOOPBACK_HOSTNAMES
+let MIN_PORT
+let MAX_PORT
+let MAX_PORT_PROBE_ATTEMPTS
 try {
-  ;({ parseFrontendCliPort, resolveServerAddress } = await import("../lib/config/server-address.mjs"))
+  ;({
+    parseFrontendCliPort,
+    resolveServerAddress,
+    ALLOWED_LOOPBACK_HOSTNAMES,
+    MIN_FRONTEND_PORT: MIN_PORT,
+    MAX_FRONTEND_PORT: MAX_PORT,
+    MAX_PORT_PROBE_ATTEMPTS,
+  } = await import("../lib/config/server-address.mjs"))
 } catch (error) {
   console.error(error.message)
   process.exit(1)
 }
-
-const MIN_PORT = 1024
-const MAX_PORT_PROBE_ATTEMPTS = 20
-const MAX_PORT = 65535
 
 function probePortAvailable(port, host) {
   return new Promise((resolve) => {
@@ -123,7 +130,7 @@ function isLoopbackHttpUrl(rawUrl) {
     parsed.protocol !== "http:" ||
     parsed.username ||
     parsed.password ||
-    !["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname)
+    !ALLOWED_LOOPBACK_HOSTNAMES.includes(parsed.hostname)
   ) {
     return undefined
   }

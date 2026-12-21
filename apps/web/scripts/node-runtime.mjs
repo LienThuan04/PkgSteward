@@ -1,5 +1,17 @@
 // JS thuần, không import .ts: phải chạy được cả trên Node quá cũ để còn in cảnh báo.
-export const SUPPORTED_NODE_MINIMUM = "22.18.0"
+import { lstatSync, readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
+const defaultsPath = fileURLToPath(
+  new URL("../../api/src/config/pkgsteward.defaults.json", import.meta.url)
+)
+const defaultsStat = lstatSync(defaultsPath)
+if (defaultsStat.isSymbolicLink() || !defaultsStat.isFile()) {
+  throw new Error(`Refusing symlinked or non-regular config file at "${defaultsPath}"`)
+}
+const defaults = JSON.parse(readFileSync(defaultsPath, "utf8").replace(/^\uFEFF/, ""))
+
+export const SUPPORTED_NODE_MINIMUM = String(defaults.runtime.supportedNodeMinimum)
 const FLOOR = SUPPORTED_NODE_MINIMUM.split(".").map(Number)
 
 /** English warning for an unsupported Node.js version, or null when it is supported (never blocks). */

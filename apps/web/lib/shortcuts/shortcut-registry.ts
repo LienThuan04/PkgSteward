@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from "../config/pkgsteward-defaults.ts"
 import {
   formatComboTokens,
   keyboardEventToCombo,
@@ -51,88 +52,90 @@ export const SHORTCUT_CATEGORIES: readonly ShortcutCategory[] = [
   "pageActions",
 ]
 
+const DEFAULT_COMBOS = PKGSTEWARD_DEFAULTS.shortcuts.defaults
+
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "app.openSettings",
     category: "settingsView",
-    defaultCombo: "ctrl+,",
+    defaultCombo: DEFAULT_COMBOS["app.openSettings"],
     allowInInput: true,
     keywords: ["settings", "preferences", "cài đặt", "tuỳ chỉnh", "modal"],
   },
   {
     id: "app.openShortcutsSettings",
     category: "settingsView",
-    defaultCombo: "alt+,",
+    defaultCombo: DEFAULT_COMBOS["app.openShortcutsSettings"],
     allowInInput: true,
     keywords: ["shortcuts", "keybindings", "phím tắt", "cài đặt phím tắt"],
   },
   {
     id: "app.showShortcutsHelp",
     category: "settingsView",
-    defaultCombo: "shift+?",
+    defaultCombo: DEFAULT_COMBOS["app.showShortcutsHelp"],
     allowInInput: false,
     keywords: ["help", "cheatsheet", "bảng phím tắt", "trợ giúp", "tra cứu"],
   },
   {
     id: "view.toggleSidebar",
     category: "settingsView",
-    defaultCombo: "ctrl+b",
+    defaultCombo: DEFAULT_COMBOS["view.toggleSidebar"],
     allowInInput: true,
     keywords: ["sidebar", "navigation", "thanh bên", "thu gọn", "bố cục"],
   },
   {
     id: "view.toggleTheme",
     category: "settingsView",
-    defaultCombo: "alt+t",
+    defaultCombo: DEFAULT_COMBOS["view.toggleTheme"],
     allowInInput: false,
     keywords: ["theme", "dark", "light", "giao diện", "sáng", "tối"],
   },
   {
     id: "view.toggleLocale",
     category: "settingsView",
-    defaultCombo: "alt+l",
+    defaultCombo: DEFAULT_COMBOS["view.toggleLocale"],
     allowInInput: false,
     keywords: ["language", "locale", "ngôn ngữ", "tiếng việt", "english"],
   },
   {
     id: "nav.projects",
     category: "navigation",
-    defaultCombo: "alt+1",
+    defaultCombo: DEFAULT_COMBOS["nav.projects"],
     allowInInput: false,
     keywords: ["projects", "home", "dự án", "trang chủ"],
   },
   {
     id: "nav.diskUsage",
     category: "navigation",
-    defaultCombo: "alt+2",
+    defaultCombo: DEFAULT_COMBOS["nav.diskUsage"],
     allowInInput: false,
     keywords: ["disk", "usage", "size", "dung lượng", "ổ đĩa"],
   },
   {
     id: "nav.cleanup",
     category: "navigation",
-    defaultCombo: "alt+3",
+    defaultCombo: DEFAULT_COMBOS["nav.cleanup"],
     allowInInput: false,
     keywords: ["cleanup", "delete", "node_modules", "dọn dẹp"],
   },
   {
     id: "nav.globalPackages",
     category: "navigation",
-    defaultCombo: "alt+4",
+    defaultCombo: DEFAULT_COMBOS["nav.globalPackages"],
     allowInInput: false,
     keywords: ["global", "packages", "npm", "pnpm", "yarn", "gói global"],
   },
   {
     id: "nav.nodeRuntime",
     category: "navigation",
-    defaultCombo: "alt+5",
+    defaultCombo: DEFAULT_COMBOS["nav.nodeRuntime"],
     allowInInput: false,
     keywords: ["node", "runtime", "nvm", "fnm", "volta", "môi trường node"],
   },
   {
     id: "nav.designSystem",
     category: "navigation",
-    defaultCombo: "alt+6",
+    defaultCombo: DEFAULT_COMBOS["nav.designSystem"],
     allowInInput: false,
     devOnly: true,
     keywords: ["design system", "tokens", "ui", "style guide"],
@@ -140,14 +143,14 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   {
     id: "page.focusSearch",
     category: "pageActions",
-    defaultCombo: "ctrl+k",
+    defaultCombo: DEFAULT_COMBOS["page.focusSearch"],
     allowInInput: true,
     keywords: ["search", "find", "filter", "tìm kiếm", "lọc"],
   },
   {
     id: "page.refresh",
     category: "pageActions",
-    defaultCombo: "alt+r",
+    defaultCombo: DEFAULT_COMBOS["page.refresh"],
     allowInInput: true,
     keywords: ["refresh", "reload", "scan", "làm mới", "tải lại"],
   },
@@ -158,7 +161,7 @@ const DEFINITION_BY_ID = new Map<ShortcutId, ShortcutDefinition>(
 )
 
 export const DEFAULT_SHORTCUTS_SETTINGS: Readonly<ShortcutsSettings> = {
-  enabled: true,
+  enabled: PKGSTEWARD_DEFAULTS.shortcuts.enabled,
   bindings: {},
 }
 
@@ -167,11 +170,12 @@ export function isKnownShortcutId(id: string): id is ShortcutId {
 }
 
 export function sanitizeShortcutsSettings(raw: unknown): ShortcutsSettings {
+  const defaultEnabled = PKGSTEWARD_DEFAULTS.shortcuts.enabled
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { enabled: true, bindings: {} }
+    return { enabled: defaultEnabled, bindings: {} }
   }
   const record = raw as Record<string, unknown>
-  const enabled = typeof record.enabled === "boolean" ? record.enabled : true
+  const enabled = typeof record.enabled === "boolean" ? record.enabled : defaultEnabled
   const bindings: Record<string, string | null> = {}
   const seenCombos = new Set<string>()
 
