@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findHarnessDir, resolveRuntimeDataDir } from '../lib/data-dir.mjs';
+import { DEFAULT_API_BASE_URL, findHarnessDir, resolveRuntimeDataDir } from '../lib/data-dir.mjs';
 import {
   doctorPlugins,
   initPluginTemplate,
@@ -98,7 +98,7 @@ Options:
   --restore-all               Reinstall default catalog plugins even if previously removed
   --data-dir <dir>            Override PkgSteward runtime data directory
   --harness-dir <dir>         Override apps/plugins harness directory
-  --api-url <url>             Delegate to running loopback PkgSteward API (e.g. http://127.0.0.1:24681/api/v1)
+  --api-url <url>             Delegate to running loopback PkgSteward API (e.g. ${DEFAULT_API_BASE_URL})
   --json                      Output machine-readable JSON
 `);
 }

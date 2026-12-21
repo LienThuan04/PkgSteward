@@ -8,10 +8,15 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import {
+  DEFAULT_API_PORT,
+  DEFAULT_WEB_PORT,
   FIXED_LOOPBACK_HOST,
+  MAX_PORT,
+  MIN_PORT,
   parseLauncherCliArgs,
   resolveLauncherPorts,
 } from '../scripts/port-resolver.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../scripts/defaults-loader.mjs';
 import {
   createLogRingBuffer,
   createSpinner,
@@ -36,7 +41,7 @@ import {
 import { stopProcessTree } from '../scripts/package-manager.mjs';
 import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/update-check.mjs';
 
-const SUPPORTED_NODE_MINIMUM = '22.18.0';
+const SUPPORTED_NODE_MINIMUM = PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum;
 const FLOOR_PARTS = SUPPORTED_NODE_MINIMUM.split('.').map(Number);
 
 /**
@@ -153,8 +158,8 @@ Usage:
   pkgsteward plugin <command> [options]
 
 Options:
-  -p, --port <n>       Web UI loopback port (1024-65535, default: 24680)
-  --api-port <n>       Backend loopback port (1024-65535, default: webPort + 1 or 24681)
+  -p, --port <n>       Web UI loopback port (${MIN_PORT}-${MAX_PORT}, default: ${DEFAULT_WEB_PORT})
+  --api-port <n>       Backend loopback port (${MIN_PORT}-${MAX_PORT}, default: webPort + 1 or ${DEFAULT_API_PORT})
   --no-open            Start services without opening a browser tab
   --mode <mode>        Server mode: "production" (default) or "development"
   -v, --version        Print installed PkgSteward version and exit
@@ -165,7 +170,7 @@ Subcommands:
   plugin <command>     Run the offline/loopback plugin manager CLI (catalog, list, install, doctor)
 
 Environment variables:
-  PORT                         Web UI port override (1024-65535)
+  PORT                         Web UI port override (${MIN_PORT}-${MAX_PORT})
   SCAN_ROOT_PATHS              Comma-separated scan roots or "*" (default)
   PKGSTEWARD_DATA_DIR          Runtime data folder for settings, cache, logs, and plugins
   PKGSTEWARD_NO_BROWSER=1      Skip automatic browser launch
@@ -391,7 +396,7 @@ function isLoopbackHttpUrl(rawUrl) {
     url.protocol !== 'http:' ||
     url.username ||
     url.password ||
-    !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+    !PKGSTEWARD_DEFAULTS.server.loopbackHostnames.includes(url.hostname)
   ) {
     return undefined;
   }
@@ -462,7 +467,7 @@ async function runServices(layout, options, caps, errCaps) {
   }
 
   const mode = options.mode ?? 'production';
-  const apiBaseUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.apiPort}/api/v1`;
+  const apiBaseUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.apiPort}/${PKGSTEWARD_DEFAULTS.server.apiPrefix}/v${PKGSTEWARD_DEFAULTS.server.apiVersion}`;
   const resolvedWebUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.webPort}`;
   const openBrowser = !options.noOpen && process.env.PKGSTEWARD_NO_BROWSER !== '1';
   const version = readRootVersion(layout.pkgRoot);
@@ -531,8 +536,8 @@ async function runServices(layout, options, caps, errCaps) {
         PORT: String(portPlan.apiPort),
         FRONTEND_PORT: String(portPlan.webPort),
         LIST_ORIGIN_CORS: portPlan.allowedOrigins,
-        GLOBAL_PREFIX: 'api',
-        VERSION: '1',
+        GLOBAL_PREFIX: PKGSTEWARD_DEFAULTS.server.apiPrefix,
+        VERSION: PKGSTEWARD_DEFAULTS.server.apiVersion,
         MODE: mode,
         NODE_ENV: mode,
       },

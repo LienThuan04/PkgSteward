@@ -1,6 +1,0 @@
-{
-  "cacheTtlMs": 86400000,
-  "timeoutMs": 2500,
-  "maxResponseBytes": 262144,
-  "preferPrereleaseChannelForPrereleaseVersion": true
-}

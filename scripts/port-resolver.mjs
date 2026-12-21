@@ -1,11 +1,12 @@
 import net from 'node:net';
+import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 
-export const FIXED_LOOPBACK_HOST = '127.0.0.1';
-export const MIN_PORT = 1024;
-export const MAX_PORT = 65535;
-export const DEFAULT_WEB_PORT = 24680;
-export const DEFAULT_API_PORT = 24681;
-export const MAX_PORT_PROBE_ATTEMPTS = 20;
+export const FIXED_LOOPBACK_HOST = PKGSTEWARD_DEFAULTS.server.loopbackHost;
+export const MIN_PORT = PKGSTEWARD_DEFAULTS.server.minPort;
+export const MAX_PORT = PKGSTEWARD_DEFAULTS.server.maxPort;
+export const DEFAULT_WEB_PORT = PKGSTEWARD_DEFAULTS.server.webPort;
+export const DEFAULT_API_PORT = PKGSTEWARD_DEFAULTS.server.apiPort;
+export const MAX_PORT_PROBE_ATTEMPTS = PKGSTEWARD_DEFAULTS.server.maxPortProbeAttempts;
 
 const VALID_MODES = new Set(['development', 'production']);
 
@@ -115,11 +116,9 @@ export function parseLauncherCliArgs(argv = []) {
  * Returns the exact loopback origins corresponding to a frontend port.
  */
 export function buildLoopbackOrigins(port) {
-  return [
-    `http://localhost:${port}`,
-    `http://127.0.0.1:${port}`,
-    `http://[::1]:${port}`,
-  ].join(',');
+  return PKGSTEWARD_DEFAULTS.server.loopbackHostnames
+    .map((host) => `http://${host}:${port}`)
+    .join(',');
 }
 
 /**

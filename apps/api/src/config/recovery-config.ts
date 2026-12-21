@@ -1,16 +1,6 @@
-import defaultRecoveryJson from '@/config/recovery-defaults.config.json';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
-export const RECOVERY_CONFIG_ENV_KEYS = Object.freeze({
-  settingsHistoryMaxEntries: 'PKGSTEWARD_SETTINGS_HISTORY_MAX',
-  pluginTrashMaxEntries: 'PKGSTEWARD_PLUGIN_TRASH_MAX_ENTRIES',
-  pluginTrashMaxBytes: 'PKGSTEWARD_PLUGIN_TRASH_MAX_BYTES',
-  pmRollbackMaxEntries: 'PKGSTEWARD_PM_ROLLBACK_MAX_ENTRIES',
-  pmRollbackMaxTotalBytes: 'PKGSTEWARD_PM_ROLLBACK_MAX_BYTES',
-  auditLogDefaultLimit: 'PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT',
-  auditLogMaxLimit: 'PKGSTEWARD_AUDIT_LOG_MAX_LIMIT',
-  auditLogTailReadBytes: 'PKGSTEWARD_AUDIT_LOG_TAIL_BYTES',
-  explorerLaunchTimeoutMs: 'PKGSTEWARD_EXPLORER_TIMEOUT_MS',
-} as const);
+export const RECOVERY_CONFIG_ENV_KEYS = PKGSTEWARD_DEFAULTS.recovery.envKeys;
 
 export interface IRecoveryConfig {
   readonly settingsHistoryMaxEntries: number;
@@ -29,41 +19,35 @@ export interface IRecoveryConfigBound {
   readonly max: number;
 }
 
+const recoveryDefaultsJson = PKGSTEWARD_DEFAULTS.recovery.defaults;
+const recoveryBoundsJson = PKGSTEWARD_DEFAULTS.recovery.bounds;
+
 export const RECOVERY_CONFIG_BOUNDS: Readonly<
   Record<keyof IRecoveryConfig, IRecoveryConfigBound>
 > = Object.freeze({
-  settingsHistoryMaxEntries: Object.freeze({ min: 1, max: 100 }),
-  pluginTrashMaxEntries: Object.freeze({ min: 1, max: 50 }),
-  pluginTrashMaxBytes: Object.freeze({
-    min: 1_048_576,
-    max: 1_073_741_824,
-  }),
-  pmRollbackMaxEntries: Object.freeze({ min: 1, max: 100 }),
-  pmRollbackMaxTotalBytes: Object.freeze({
-    min: 1_048_576,
-    max: 52_428_800,
-  }),
-  auditLogDefaultLimit: Object.freeze({ min: 1, max: 500 }),
-  auditLogMaxLimit: Object.freeze({ min: 1, max: 1_000 }),
-  auditLogTailReadBytes: Object.freeze({
-    min: 65_536,
-    max: 10_485_760,
-  }),
-  explorerLaunchTimeoutMs: Object.freeze({ min: 1_000, max: 60_000 }),
+  settingsHistoryMaxEntries: recoveryBoundsJson.settingsHistoryMaxEntries,
+  pluginTrashMaxEntries: recoveryBoundsJson.pluginTrashMaxEntries,
+  pluginTrashMaxBytes: recoveryBoundsJson.pluginTrashMaxBytes,
+  pmRollbackMaxEntries: recoveryBoundsJson.pmRollbackMaxEntries,
+  pmRollbackMaxTotalBytes: recoveryBoundsJson.pmRollbackMaxTotalBytes,
+  auditLogDefaultLimit: recoveryBoundsJson.auditLogDefaultLimit,
+  auditLogMaxLimit: recoveryBoundsJson.auditLogMaxLimit,
+  auditLogTailReadBytes: recoveryBoundsJson.auditLogTailReadBytes,
+  explorerLaunchTimeoutMs: recoveryBoundsJson.explorerLaunchTimeoutMs,
 });
 
 export const DEFAULT_RECOVERY_CONFIG: IRecoveryConfig = Object.freeze({
   settingsHistoryMaxEntries: Number(
-    defaultRecoveryJson.settingsHistoryMaxEntries,
+    recoveryDefaultsJson.settingsHistoryMaxEntries,
   ),
-  pluginTrashMaxEntries: Number(defaultRecoveryJson.pluginTrashMaxEntries),
-  pluginTrashMaxBytes: Number(defaultRecoveryJson.pluginTrashMaxBytes),
-  pmRollbackMaxEntries: Number(defaultRecoveryJson.pmRollbackMaxEntries),
-  pmRollbackMaxTotalBytes: Number(defaultRecoveryJson.pmRollbackMaxTotalBytes),
-  auditLogDefaultLimit: Number(defaultRecoveryJson.auditLogDefaultLimit),
-  auditLogMaxLimit: Number(defaultRecoveryJson.auditLogMaxLimit),
-  auditLogTailReadBytes: Number(defaultRecoveryJson.auditLogTailReadBytes),
-  explorerLaunchTimeoutMs: Number(defaultRecoveryJson.explorerLaunchTimeoutMs),
+  pluginTrashMaxEntries: Number(recoveryDefaultsJson.pluginTrashMaxEntries),
+  pluginTrashMaxBytes: Number(recoveryDefaultsJson.pluginTrashMaxBytes),
+  pmRollbackMaxEntries: Number(recoveryDefaultsJson.pmRollbackMaxEntries),
+  pmRollbackMaxTotalBytes: Number(recoveryDefaultsJson.pmRollbackMaxTotalBytes),
+  auditLogDefaultLimit: Number(recoveryDefaultsJson.auditLogDefaultLimit),
+  auditLogMaxLimit: Number(recoveryDefaultsJson.auditLogMaxLimit),
+  auditLogTailReadBytes: Number(recoveryDefaultsJson.auditLogTailReadBytes),
+  explorerLaunchTimeoutMs: Number(recoveryDefaultsJson.explorerLaunchTimeoutMs),
 });
 
 export function createDefaultRecoveryConfig(): IRecoveryConfig {

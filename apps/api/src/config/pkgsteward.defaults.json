@@ -1,0 +1,280 @@
+{
+  "runtime": {
+    "packageName": "pkgsteward",
+    "supportedNodeMinimum": "22.18.0",
+    "supportedNodeRange": ">=22.18",
+    "targetOs": ["win32"]
+  },
+  "server": {
+    "loopbackHost": "127.0.0.1",
+    "loopbackHostnames": ["localhost", "127.0.0.1", "[::1]"],
+    "webPort": 24680,
+    "apiPort": 24681,
+    "minPort": 1024,
+    "maxPort": 65535,
+    "maxPortProbeAttempts": 20,
+    "apiPrefix": "api",
+    "apiVersion": "1"
+  },
+  "paths": {
+    "appDataDirName": "PkgSteward",
+    "coLocatedDataDirName": "PkgStewardLog",
+    "portableFlagFileName": "portable.flag",
+    "settingsFileName": "settings.json",
+    "auditLogFileName": "dangerous-operations.jsonl",
+    "updateCacheFileName": "update-check.json",
+    "pluginsDirName": "plugins"
+  },
+  "endpoints": {
+    "npmRegistryOrigin": "https://registry.npmjs.org",
+    "yarnRegistryOrigin": "https://registry.yarnpkg.com",
+    "npmWebHosts": ["npmjs.com", "www.npmjs.com"],
+    "githubOrigin": "https://github.com",
+    "githubApiOrigin": "https://api.github.com",
+    "githubRawOrigin": "https://raw.githubusercontent.com",
+    "githubCodeloadOrigin": "https://codeload.github.com",
+    "advisoryAllowedHosts": ["github.com", "www.npmjs.com"],
+    "maxHostEntries": 20,
+    "envKeys": {
+      "npmRegistryOrigin": "NPM_REGISTRY_URL",
+      "yarnRegistryOrigin": "YARN_REGISTRY_URL",
+      "npmWebHosts": "NPM_WEB_HOSTS",
+      "githubOrigin": "GITHUB_WEB_URL",
+      "githubCodeloadOrigin": "GITHUB_CODELOAD_URL",
+      "advisoryAllowedHosts": "ADVISORY_ALLOWED_HOSTS"
+    }
+  },
+  "updateCheck": {
+    "cacheTtlMs": 86400000,
+    "timeoutMs": 2500,
+    "maxResponseBytes": 262144,
+    "preferPrereleaseChannelForPrereleaseVersion": true,
+    "bounds": {
+      "cacheTtlMs": { "min": 60000, "max": 604800000 },
+      "timeoutMs": { "min": 500, "max": 15000 },
+      "maxResponseBytes": { "min": 4096, "max": 1048576 }
+    },
+    "envKeys": {
+      "disabled": "PKGSTEWARD_NO_UPDATE_CHECK",
+      "githubOrigin": "PKGSTEWARD_UPDATE_CHECK_GITHUB_WEB_URL",
+      "githubApiOrigin": "PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL",
+      "npmRegistryOrigin": "PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL",
+      "allowedHosts": "PKGSTEWARD_UPDATE_CHECK_ALLOWED_HOSTS",
+      "githubRepoSlug": "PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO",
+      "packageName": "PKGSTEWARD_UPDATE_CHECK_PACKAGE_NAME",
+      "cacheTtlMs": "PKGSTEWARD_UPDATE_CHECK_CACHE_TTL_MS",
+      "timeoutMs": "PKGSTEWARD_UPDATE_CHECK_TIMEOUT_MS"
+    }
+  },
+  "recovery": {
+    "defaults": {
+      "settingsHistoryMaxEntries": 20,
+      "pluginTrashMaxEntries": 5,
+      "pluginTrashMaxBytes": 157286400,
+      "pmRollbackMaxEntries": 20,
+      "pmRollbackMaxTotalBytes": 5242880,
+      "auditLogDefaultLimit": 50,
+      "auditLogMaxLimit": 200,
+      "auditLogTailReadBytes": 524288,
+      "explorerLaunchTimeoutMs": 5000
+    },
+    "bounds": {
+      "settingsHistoryMaxEntries": { "min": 1, "max": 100 },
+      "pluginTrashMaxEntries": { "min": 1, "max": 50 },
+      "pluginTrashMaxBytes": { "min": 1048576, "max": 1073741824 },
+      "pmRollbackMaxEntries": { "min": 1, "max": 100 },
+      "pmRollbackMaxTotalBytes": { "min": 1048576, "max": 52428800 },
+      "auditLogDefaultLimit": { "min": 1, "max": 500 },
+      "auditLogMaxLimit": { "min": 1, "max": 1000 },
+      "auditLogTailReadBytes": { "min": 65536, "max": 10485760 },
+      "explorerLaunchTimeoutMs": { "min": 1000, "max": 60000 }
+    },
+    "envKeys": {
+      "settingsHistoryMaxEntries": "PKGSTEWARD_SETTINGS_HISTORY_MAX",
+      "pluginTrashMaxEntries": "PKGSTEWARD_PLUGIN_TRASH_MAX_ENTRIES",
+      "pluginTrashMaxBytes": "PKGSTEWARD_PLUGIN_TRASH_MAX_BYTES",
+      "pmRollbackMaxEntries": "PKGSTEWARD_PM_ROLLBACK_MAX_ENTRIES",
+      "pmRollbackMaxTotalBytes": "PKGSTEWARD_PM_ROLLBACK_MAX_BYTES",
+      "auditLogDefaultLimit": "PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT",
+      "auditLogMaxLimit": "PKGSTEWARD_AUDIT_LOG_MAX_LIMIT",
+      "auditLogTailReadBytes": "PKGSTEWARD_AUDIT_LOG_TAIL_BYTES",
+      "explorerLaunchTimeoutMs": "PKGSTEWARD_EXPLORER_TIMEOUT_MS"
+    }
+  },
+  "settingsLimits": {
+    "schemaVersion": 1,
+    "maxScanDepthLimit": 20,
+    "maxTimeoutMs": 86400000,
+    "maxImportJsonBytes": 262144,
+    "maxUploadBytes": 26214400,
+    "maxPluginEntries": 100,
+    "maxPluginConfigKeys": 50,
+    "maxTrustedRegistries": 20,
+    "maxDesktopKeys": 50,
+    "maxPluginConfigStringLength": 2048,
+    "maxPluginUrlLength": 2048,
+    "surfaceGlassBounds": {
+      "surfaceOpacity": { "min": 35, "max": 100 },
+      "surfaceBlurPx": { "min": 0, "max": 40 },
+      "surfaceSaturation": { "min": 100, "max": 220 }
+    },
+    "textReadabilityBounds": {
+      "textShadowBlurPx": { "min": 0, "max": 24 },
+      "textShadowOpacity": { "min": 0, "max": 100 },
+      "textOutlineWidthPx": { "min": 0, "max": 3 }
+    },
+    "wallpaperBounds": {
+      "blurPx": { "min": 0, "max": 32 },
+      "dimOpacity": { "min": 0, "max": 85 },
+      "surfaceOpacity": { "min": 45, "max": 100 },
+      "speed": { "min": 25, "max": 250 }
+    }
+  },
+  "pluginsHarness": {
+    "envKey": "PKGSTEWARD_PLUGINS_HARNESS_DIR",
+    "defaultHarnessRelativeDir": "apps/plugins",
+    "catalogFileName": "catalog.json",
+    "schemaRelativePath": "schema/plugin-manifest.v1.schema.json",
+    "maxLocalDirectoryFiles": 250
+  },
+  "shortcuts": {
+    "enabled": true,
+    "maxBindings": 100,
+    "maxComboLength": 48,
+    "defaults": {
+      "app.openSettings": "ctrl+,",
+      "app.openShortcutsSettings": "alt+,",
+      "app.showShortcutsHelp": "shift+?",
+      "view.toggleSidebar": "ctrl+b",
+      "view.toggleTheme": "alt+t",
+      "view.toggleLocale": "alt+l",
+      "nav.projects": "alt+1",
+      "nav.diskUsage": "alt+2",
+      "nav.cleanup": "alt+3",
+      "nav.globalPackages": "alt+4",
+      "nav.nodeRuntime": "alt+5",
+      "nav.designSystem": "alt+6",
+      "page.focusSearch": "ctrl+k",
+      "page.refresh": "alt+r"
+    },
+    "reservedCombos": {
+      "ctrl+w": "browser-window",
+      "ctrl+t": "browser-window",
+      "ctrl+n": "browser-window",
+      "ctrl+shift+n": "browser-window",
+      "ctrl+shift+t": "browser-window",
+      "ctrl+tab": "browser-window",
+      "ctrl+shift+tab": "browser-window",
+      "alt+f4": "browser-window",
+      "ctrl+f4": "browser-window",
+      "f11": "browser-window",
+      "ctrl+l": "browser-navigation",
+      "alt+d": "browser-navigation",
+      "ctrl+r": "browser-navigation",
+      "ctrl+shift+r": "browser-navigation",
+      "f5": "browser-navigation",
+      "alt+arrowleft": "browser-navigation",
+      "alt+arrowright": "browser-navigation",
+      "ctrl+1": "browser-navigation",
+      "ctrl+2": "browser-navigation",
+      "ctrl+3": "browser-navigation",
+      "ctrl+4": "browser-navigation",
+      "ctrl+5": "browser-navigation",
+      "ctrl+6": "browser-navigation",
+      "ctrl+7": "browser-navigation",
+      "ctrl+8": "browser-navigation",
+      "ctrl+9": "browser-navigation",
+      "ctrl+h": "browser-navigation",
+      "ctrl+j": "browser-navigation",
+      "f12": "browser-devtools",
+      "ctrl+shift+i": "browser-devtools",
+      "ctrl+shift+j": "browser-devtools",
+      "ctrl+shift+c": "browser-devtools",
+      "ctrl+c": "os-editing",
+      "ctrl+v": "os-editing",
+      "ctrl+x": "os-editing",
+      "ctrl+a": "os-editing",
+      "ctrl+z": "os-editing",
+      "ctrl+y": "os-editing",
+      "ctrl+shift+z": "os-editing",
+      "ctrl+f": "os-editing",
+      "ctrl+p": "os-editing",
+      "ctrl+s": "os-editing",
+      "ctrl+o": "os-editing",
+      "ctrl+d": "os-editing"
+    }
+  },
+  "protectedPaths": {
+    "win32DriveLevelSubtrees": [
+      "windows",
+      "program files",
+      "program files (x86)",
+      "programdata",
+      "$recycle.bin",
+      "system volume information",
+      "recovery",
+      "boot",
+      "efi",
+      "windows.old",
+      "perflogs",
+      "msocache",
+      "config.msi",
+      "pagefile.sys",
+      "hiberfil.sys",
+      "swapfile.sys"
+    ],
+    "win32DriveLevelSelfNames": ["users"],
+    "win32SensitiveProfileDirs": [".ssh", ".gnupg", ".aws", ".kube", ".azure"],
+    "win32SystemProfileDirs": ["Default", "Public"],
+    "win32UserSelfDirs": [
+      "Desktop",
+      "Documents",
+      "Downloads",
+      "Pictures",
+      "Videos",
+      "Music"
+    ],
+    "win32SystemEnvKeys": [
+      "SystemRoot",
+      "windir",
+      "ProgramFiles",
+      "ProgramFiles(x86)",
+      "ProgramW6432",
+      "ProgramData"
+    ],
+    "posixProtectedSubtrees": [
+      "/etc",
+      "/usr",
+      "/bin",
+      "/sbin",
+      "/lib",
+      "/lib64",
+      "/boot",
+      "/dev",
+      "/proc",
+      "/sys",
+      "/System",
+      "/Library",
+      "/private/etc",
+      "/private/var/db",
+      "/private/var/lib",
+      "/private/var/log",
+      "/private/var/run",
+      "/var/lib",
+      "/var/log",
+      "/var/run"
+    ],
+    "posixExactProtectedRoots": ["/var", "/private", "/private/var"]
+  },
+  "legacySettings": {
+    "ignoredServerEnvKeys": [
+      "MODE",
+      "HOST",
+      "PORT",
+      "GLOBAL_PREFIX",
+      "VERSION",
+      "LIST_ORIGIN_CORS",
+      "EXPORT_SWAGGER_API_JSON"
+    ]
+  }
+}

@@ -162,6 +162,8 @@ test('resolveSetupDefaultDataDir and scan-root/data-dir validators work across w
     ['*,D:\\Work', 'win32', 'C:\\Users\\Alice'],
     ['D:\\Projects\\*', 'win32', 'C:\\Users\\Alice'],
     ['C:\\Users\\Alice\\AppData', 'win32', 'C:\\Users\\Alice'],
+    ['D:\\Users', 'win32', 'C:\\Users\\Alice'],
+    ['C:\\Users\\Alice\\Desktop', 'win32', 'C:\\Users\\Alice'],
     ['../escape', 'win32', 'C:\\Users\\Alice'],
     ['/etc', 'linux', '/home/dev'],
     ['/var', 'linux', '/home/dev'],
@@ -172,6 +174,27 @@ test('resolveSetupDefaultDataDir and scan-root/data-dir validators work across w
     const res = validateScanRootsForSetup(raw, { platform, homeDir, pkgRoot, env: {} });
     assert.equal(res.ok, false, `Expected rejection for ${raw} on ${platform}`);
   }
+
+  assert.equal(
+    validateScanRootsForSetup('C:\\Users\\Alice\\Desktop\\my-project', {
+      platform: 'win32',
+      homeDir: 'C:\\Users\\Alice',
+      env: {},
+    }).ok,
+    true,
+  );
+  assert.equal(
+    validateCustomDataDirForSetup('D:\\Users', { platform: 'win32', homeDir: 'C:\\Users\\Alice', env: {} }).ok,
+    false,
+  );
+  assert.equal(
+    validateCustomDataDirForSetup('C:\\Users\\Alice\\Desktop', {
+      platform: 'win32',
+      homeDir: 'C:\\Users\\Alice',
+      env: {},
+    }).ok,
+    false,
+  );
 
   assert.equal(
     validateScanRootsForSetup(join(pkgRoot, 'apps'), { platform: process.platform, pkgRoot, env: {} }).ok,

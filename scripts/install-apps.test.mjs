@@ -9,11 +9,16 @@ import { stripFormatting } from './console-ui.mjs';
 function createInstallerFixture(t, cliSource) {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-install-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ['scripts', 'apps/api', 'apps/web']) {
+  for (const folder of ['scripts', 'apps/api/src/config', 'apps/web']) {
     mkdirSync(join(root, folder), { recursive: true });
   }
   const installer = join(root, 'scripts', 'install-apps.mjs');
   const cli = join(root, 'cli.cjs');
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(
+    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
+  );
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
   copyFileSync(new URL('./install-apps.mjs', import.meta.url), installer);
@@ -89,6 +94,12 @@ test('the root installer rejects missing or unsupported package manager context 
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-install-ctx-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'scripts'), { recursive: true });
+  mkdirSync(join(root, 'apps', 'api', 'src', 'config'), { recursive: true });
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(
+    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
+  );
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
   const installer = join(root, 'scripts', 'install-apps.mjs');

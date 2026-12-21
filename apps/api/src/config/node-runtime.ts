@@ -1,7 +1,9 @@
 import * as semver from 'semver';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
 /** Oldest Node.js release PkgSteward is tested on. Older versions are warned about, never blocked. */
-export const SUPPORTED_NODE_MINIMUM = '22.18.0';
+export const SUPPORTED_NODE_MINIMUM =
+  PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum;
 export const SUPPORTED_NODE_RANGE = `>=${SUPPORTED_NODE_MINIMUM}`;
 
 /** English warning for an unsupported Node.js version, or null when it is supported. */

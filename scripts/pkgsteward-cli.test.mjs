@@ -200,13 +200,12 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
   mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
-  for (const file of ['console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs']) {
+  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs']) {
     cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
   }
   mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
   mkdirSync(join(fixture, 'plugins', 'lib'), { recursive: true });
-  cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), join(fixture, 'api', 'dist', 'config', 'external-endpoints.config.json'));
-  cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'update-check.config.json'), join(fixture, 'api', 'dist', 'config', 'update-check.config.json'));
+  cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
   cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));
   cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'manifest-validator.mjs'), join(fixture, 'plugins', 'lib', 'manifest-validator.mjs'));
 

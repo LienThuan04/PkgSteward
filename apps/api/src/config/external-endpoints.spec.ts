@@ -14,7 +14,7 @@ import {
 } from '@/config/external-endpoints';
 
 describe('external-endpoints', () => {
-  it('loads valid frozen defaults from external-endpoints.json', () => {
+  it('loads valid frozen defaults from pkgsteward.defaults.json', () => {
     const defaults = loadDefaultExternalEndpoints();
     expect(defaults.npmRegistryOrigin).toBe('https://registry.npmjs.org');
     expect(defaults.yarnRegistryOrigin).toBe('https://registry.yarnpkg.com');

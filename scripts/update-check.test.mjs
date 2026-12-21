@@ -37,12 +37,8 @@ function makeFakePkgRoot(t, version = '0.5.0-alpha') {
     }),
   );
   writeFileSync(
-    join(root, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
-    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), 'utf8'),
-  );
-  writeFileSync(
-    join(root, 'apps', 'api', 'src', 'config', 'update-check.config.json'),
-    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'update-check.config.json'), 'utf8'),
+    join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
   );
   return root;
 }
@@ -209,7 +205,7 @@ test('checkForUpdates enforces HTTPS allowlist, timeout, body size cap, and syml
   const dataDir = makeTempDir(t, 'pkgsteward-upd-sec-');
   writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({ schemaVersion: 1, behavior: { checkForUpdates: true } }));
 
-  // Changing external-endpoints.config.json alone switches all derived origins/hosts/links.
+  // Changing pkgsteward.defaults.json alone switches all derived origins/hosts/links.
   const customRoot = makeFakePkgRoot(t, '0.5.0-alpha');
   writeFileSync(
     join(customRoot, 'package.json'),
@@ -219,19 +215,23 @@ test('checkForUpdates enforces HTTPS allowlist, timeout, body size cap, and syml
       repository: { type: 'git', url: 'https://git.corp.example/Corp/Pkg.git' },
     }),
   );
+  const customDefaults = JSON.parse(
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
+  );
+  customDefaults.endpoints = {
+    ...customDefaults.endpoints,
+    npmRegistryOrigin: 'https://npm.corp.example',
+    yarnRegistryOrigin: 'https://yarn.corp.example',
+    npmWebHosts: ['web.npm.corp.example'],
+    githubOrigin: 'https://git.corp.example',
+    githubApiOrigin: 'https://api.git.corp.example',
+    githubRawOrigin: 'https://raw.git.corp.example',
+    githubCodeloadOrigin: 'https://codeload.git.corp.example',
+    advisoryAllowedHosts: ['git.corp.example', 'web.npm.corp.example'],
+  };
   writeFileSync(
-    join(customRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
-    JSON.stringify({
-      npmRegistryOrigin: 'https://npm.corp.example',
-      yarnRegistryOrigin: 'https://yarn.corp.example',
-      npmWebHosts: ['web.npm.corp.example'],
-      githubOrigin: 'https://git.corp.example',
-      githubApiOrigin: 'https://api.git.corp.example',
-      githubRawOrigin: 'https://raw.git.corp.example',
-      githubCodeloadOrigin: 'https://codeload.git.corp.example',
-      advisoryAllowedHosts: ['git.corp.example', 'web.npm.corp.example'],
-      defaultCorsOrigin: 'http://localhost:24680',
-    }),
+    join(customRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
+    JSON.stringify(customDefaults),
   );
   const customResolved = resolveUpdateCheckConfig({ pkgRoot: customRoot, env: {} });
   assert.equal(customResolved.githubOrigin, 'https://git.corp.example');

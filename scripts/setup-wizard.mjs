@@ -26,79 +26,36 @@ import {
   renderRailStart,
   renderRailStep,
 } from './console-ui.mjs';
+import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultRootDir = path.join(scriptsDir, '..');
 
-const APP_DATA_DIR_NAME = 'PkgSteward';
-const CO_LOCATED_DATA_DIR_NAME = 'PkgStewardLog';
-const PORTABLE_FLAG_FILE_NAME = 'portable.flag';
-const SETTINGS_FILE_NAME = 'settings.json';
+const APP_DATA_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.appDataDirName;
+const CO_LOCATED_DATA_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.coLocatedDataDirName;
+const PORTABLE_FLAG_FILE_NAME = PKGSTEWARD_DEFAULTS.paths.portableFlagFileName;
+const SETTINGS_FILE_NAME = PKGSTEWARD_DEFAULTS.paths.settingsFileName;
+const SETTINGS_SCHEMA_VERSION = PKGSTEWARD_DEFAULTS.settingsLimits.schemaVersion;
+const CATALOG_FILE_NAME = PKGSTEWARD_DEFAULTS.pluginsHarness.catalogFileName;
+const PLUGINS_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.pluginsDirName;
+const DEFAULT_HARNESS_SEGMENTS = PKGSTEWARD_DEFAULTS.pluginsHarness.defaultHarnessRelativeDir.split('/');
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-const WIN32_PROTECTED_SUBTREES = new Set([
-  'windows',
-  'program files',
-  'program files (x86)',
-  'programdata',
-  '$recycle.bin',
-  'system volume information',
-  'recovery',
-  'boot',
-  'efi',
-  'windows.old',
-  'perflogs',
-  'msocache',
-  'config.msi',
-  'pagefile.sys',
-  'hiberfil.sys',
-  'swapfile.sys',
-]);
-
-const WIN32_SENSITIVE_HOME_DIRS = ['.ssh', '.gnupg', '.aws', '.kube', '.azure'];
-const POSIX_PROTECTED_SUBTREES = [
-  '/etc',
-  '/usr',
-  '/bin',
-  '/sbin',
-  '/lib',
-  '/lib64',
-  '/boot',
-  '/dev',
-  '/proc',
-  '/sys',
-  '/System',
-  '/Library',
-  '/private/etc',
-  '/private/var/db',
-  '/private/var/lib',
-  '/private/var/log',
-  '/private/var/run',
-  '/var/lib',
-  '/var/log',
-  '/var/run',
-];
-const POSIX_EXACT_PROTECTED_ROOTS = ['/var', '/private', '/private/var'];
-const IGNORED_LEGACY_SERVER_ENV_KEYS = new Set([
-  'HOST',
-  'PORT',
-  'MODE',
-  'GLOBAL_PREFIX',
-  'VERSION',
-  'LIST_ORIGIN_CORS',
-  'EXPORT_SWAGGER_API_JSON',
-]);
-const RECOVERY_FLAT_ENV_TO_FIELD = Object.freeze({
-  PKGSTEWARD_SETTINGS_HISTORY_MAX: 'settingsHistoryMaxEntries',
-  PKGSTEWARD_PLUGIN_TRASH_MAX_ENTRIES: 'pluginTrashMaxEntries',
-  PKGSTEWARD_PLUGIN_TRASH_MAX_BYTES: 'pluginTrashMaxBytes',
-  PKGSTEWARD_PM_ROLLBACK_MAX_ENTRIES: 'pmRollbackMaxEntries',
-  PKGSTEWARD_PM_ROLLBACK_MAX_BYTES: 'pmRollbackMaxTotalBytes',
-  PKGSTEWARD_AUDIT_LOG_DEFAULT_LIMIT: 'auditLogDefaultLimit',
-  PKGSTEWARD_AUDIT_LOG_MAX_LIMIT: 'auditLogMaxLimit',
-  PKGSTEWARD_AUDIT_LOG_TAIL_BYTES: 'auditLogTailReadBytes',
-  PKGSTEWARD_EXPLORER_TIMEOUT_MS: 'explorerLaunchTimeoutMs',
-});
+const WIN32_PROTECTED_SUBTREES = new Set(PKGSTEWARD_DEFAULTS.protectedPaths.win32DriveLevelSubtrees);
+const WIN32_DRIVE_LEVEL_SELF_NAMES = new Set(PKGSTEWARD_DEFAULTS.protectedPaths.win32DriveLevelSelfNames);
+const WIN32_SENSITIVE_HOME_DIRS = PKGSTEWARD_DEFAULTS.protectedPaths.win32SensitiveProfileDirs;
+const WIN32_SYSTEM_PROFILE_DIRS = PKGSTEWARD_DEFAULTS.protectedPaths.win32SystemProfileDirs;
+const WIN32_USER_SELF_DIRS = PKGSTEWARD_DEFAULTS.protectedPaths.win32UserSelfDirs;
+const WIN32_SYSTEM_ENV_KEYS = PKGSTEWARD_DEFAULTS.protectedPaths.win32SystemEnvKeys;
+const POSIX_PROTECTED_SUBTREES = PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees;
+const POSIX_EXACT_PROTECTED_ROOTS = PKGSTEWARD_DEFAULTS.protectedPaths.posixExactProtectedRoots;
+const IGNORED_LEGACY_SERVER_ENV_KEYS = new Set(PKGSTEWARD_DEFAULTS.legacySettings.ignoredServerEnvKeys);
+const ENDPOINTS_ENV_KEYS = PKGSTEWARD_DEFAULTS.endpoints.envKeys;
+const RECOVERY_FLAT_ENV_TO_FIELD = Object.freeze(
+  Object.fromEntries(
+    Object.entries(PKGSTEWARD_DEFAULTS.recovery.envKeys).map(([field, envKey]) => [envKey, field]),
+  ),
+);
 
 function tryLstat(targetPath) {
   try {
@@ -181,24 +138,24 @@ function assertNoForbiddenKeys(value, scope = 'settings.json', depth = 0) {
  */
 export function resolveSetupLayout(pkgRoot = defaultRootDir) {
   const root = path.resolve(pkgRoot);
-  const packagedPluginsDir = path.join(root, 'plugins');
-  if (existsSync(path.join(packagedPluginsDir, 'catalog.json')) || existsSync(path.join(root, 'api', 'dist', 'main.js'))) {
+  const packagedPluginsDir = path.join(root, PLUGINS_DIR_NAME);
+  if (existsSync(path.join(packagedPluginsDir, CATALOG_FILE_NAME)) || existsSync(path.join(root, 'api', 'dist', 'main.js'))) {
     return {
       kind: 'packaged',
       pkgRoot: root,
       pluginsDir: packagedPluginsDir,
       pluginsCli: path.join(packagedPluginsDir, 'cli', 'index.mjs'),
-      catalogPath: path.join(packagedPluginsDir, 'catalog.json'),
+      catalogPath: path.join(packagedPluginsDir, CATALOG_FILE_NAME),
       hasGitCheckout: false,
     };
   }
-  const monoPluginsDir = path.join(root, 'apps', 'plugins');
+  const monoPluginsDir = path.join(root, ...DEFAULT_HARNESS_SEGMENTS);
   return {
     kind: 'monorepo',
     pkgRoot: root,
     pluginsDir: monoPluginsDir,
     pluginsCli: path.join(monoPluginsDir, 'cli', 'index.mjs'),
-    catalogPath: path.join(monoPluginsDir, 'catalog.json'),
+    catalogPath: path.join(monoPluginsDir, CATALOG_FILE_NAME),
     hasGitCheckout: existsSync(path.join(root, '.git')),
   };
 }
@@ -328,14 +285,10 @@ function checkResolvedProtectedPath(resolved, { platform, homeDir, env = {}, dat
     if (WIN32_PROTECTED_SUBTREES.has(segments[0].toLowerCase())) {
       return `Protected system folder "${resolved}" is not allowed.`;
     }
-    const envRoots = [
-      env.SystemRoot,
-      env.windir,
-      env.ProgramFiles,
-      env['ProgramFiles(x86)'],
-      env.ProgramW6432,
-      env.ProgramData,
-    ];
+    if (segments.length === 1 && WIN32_DRIVE_LEVEL_SELF_NAMES.has(segments[0].toLowerCase())) {
+      return `Protected user-profile root "${resolved}" is not allowed.`;
+    }
+    const envRoots = WIN32_SYSTEM_ENV_KEYS.map((key) => env[key]);
     for (const rootVal of envRoots) {
       if (rootVal && isFullyQualified(rootVal, 'win32') && isSameOrInside(resolved, rootVal, 'win32')) {
         return `Protected system folder "${resolved}" is not allowed.`;
@@ -349,7 +302,7 @@ function checkResolvedProtectedPath(resolved, { platform, homeDir, env = {}, dat
       if (normalizeComparable(resolved, 'win32') === normalizeComparable(homeDir, 'win32')) {
         return `Choose a specific folder inside your home directory instead of "${resolved}".`;
       }
-      for (const sysProf of ['Default', 'Public']) {
+      for (const sysProf of WIN32_SYSTEM_PROFILE_DIRS) {
         if (isSameOrInside(resolved, pathMod.join(usersDir, sysProf), 'win32')) {
           return `Protected system profile "${resolved}" is not allowed.`;
         }
@@ -357,6 +310,11 @@ function checkResolvedProtectedPath(resolved, { platform, homeDir, env = {}, dat
       for (const sens of WIN32_SENSITIVE_HOME_DIRS) {
         if (isSameOrInside(resolved, pathMod.join(homeDir, sens), 'win32')) {
           return `Sensitive folder "${resolved}" is not allowed.`;
+        }
+      }
+      for (const userSelfDir of WIN32_USER_SELF_DIRS) {
+        if (normalizeComparable(resolved, 'win32') === normalizeComparable(pathMod.join(homeDir, userSelfDir), 'win32')) {
+          return `Choose a specific project subfolder inside "${resolved}" instead.`;
         }
       }
       const appDataBase = pathMod.join(homeDir, 'AppData');
@@ -650,18 +608,18 @@ function migrateLegacyFlatToStructuredV1(parsed, settingsPath) {
       runtime.scanTimeoutMs = parseLegacyIntOrNull(value, key, settingsPath);
     } else if (key === 'NPM_COMMAND_TIMEOUT_MS') {
       runtime.npmCommandTimeoutMs = parseLegacyIntOrNull(value, key, settingsPath);
-    } else if (key === 'NPM_REGISTRY_URL') {
+    } else if (key === ENDPOINTS_ENV_KEYS.npmRegistryOrigin) {
       endpoints.npmRegistryOrigin = value;
-    } else if (key === 'YARN_REGISTRY_URL') {
+    } else if (key === ENDPOINTS_ENV_KEYS.yarnRegistryOrigin) {
       endpoints.yarnRegistryOrigin = value;
-    } else if (key === 'NPM_WEB_HOSTS') {
+    } else if (key === ENDPOINTS_ENV_KEYS.npmWebHosts) {
       if (typeof value !== 'string') throw new Error(`"${key}" in "${settingsPath}" must be a string.`);
       endpoints.npmWebHosts = value.split(',').map((s) => s.trim()).filter(Boolean);
-    } else if (key === 'GITHUB_WEB_URL') {
+    } else if (key === ENDPOINTS_ENV_KEYS.githubOrigin) {
       endpoints.githubOrigin = value;
-    } else if (key === 'GITHUB_CODELOAD_URL') {
+    } else if (key === ENDPOINTS_ENV_KEYS.githubCodeloadOrigin) {
       endpoints.githubCodeloadOrigin = value;
-    } else if (key === 'ADVISORY_ALLOWED_HOSTS') {
+    } else if (key === ENDPOINTS_ENV_KEYS.advisoryAllowedHosts) {
       if (typeof value !== 'string') throw new Error(`"${key}" in "${settingsPath}" must be a string.`);
       endpoints.advisoryAllowedHosts = value.split(',').map((s) => s.trim()).filter(Boolean);
     } else if (key in RECOVERY_FLAT_ENV_TO_FIELD) {
@@ -674,7 +632,7 @@ function migrateLegacyFlatToStructuredV1(parsed, settingsPath) {
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
     ...(Object.keys(runtime).length > 0 ? { runtime } : {}),
     ...(Object.keys(endpoints).length > 0 ? { endpoints } : {}),
     ...(Object.keys(recovery).length > 0 ? { recovery } : {}),
@@ -685,7 +643,7 @@ function readExistingSettings(dataDir) {
   assertDirectoryNotSymlink(dataDir, 'data directory');
   const settingsPath = path.join(dataDir, SETTINGS_FILE_NAME);
   const st = tryLstat(settingsPath);
-  if (!st) return { settingsPath, exists: false, data: { schemaVersion: 1 } };
+  if (!st) return { settingsPath, exists: false, data: { schemaVersion: SETTINGS_SCHEMA_VERSION } };
   if (st.isSymbolicLink() || !st.isFile()) {
     throw new Error(`settings.json must be a regular non-symlink file: "${settingsPath}"`);
   }
@@ -695,10 +653,10 @@ function readExistingSettings(dataDir) {
   }
   assertNoForbiddenKeys(parsed, settingsPath);
   if ('schemaVersion' in parsed) {
-    if (parsed.schemaVersion !== 1) {
+    if (parsed.schemaVersion !== SETTINGS_SCHEMA_VERSION) {
       throw new Error(`Unsupported settings schemaVersion "${String(parsed.schemaVersion)}" at "${settingsPath}".`);
     }
-    return { settingsPath, exists: true, data: { ...parsed, schemaVersion: 1 } };
+    return { settingsPath, exists: true, data: { ...parsed, schemaVersion: SETTINGS_SCHEMA_VERSION } };
   }
   return {
     settingsPath,
@@ -719,7 +677,7 @@ function writeSettingsAtomic(settingsPath, payload) {
   assertNoForbiddenKeys(payload, settingsPath);
   const tempPath = path.join(dataDir, `.settings.tmp-${randomUUID()}.json`);
   try {
-    writeFileSync(tempPath, `${JSON.stringify({ ...payload, schemaVersion: 1 }, null, 2)}\n`, 'utf8');
+    writeFileSync(tempPath, `${JSON.stringify({ ...payload, schemaVersion: SETTINGS_SCHEMA_VERSION }, null, 2)}\n`, 'utf8');
     renameSync(tempPath, settingsPath);
   } catch (err) {
     try {
@@ -1122,7 +1080,7 @@ export async function runSetupWizard({
 
   const nextSettings = {
     ...baseData,
-    schemaVersion: 1,
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
     runtime: {
       ...(baseData.runtime && typeof baseData.runtime === 'object' ? baseData.runtime : {}),
       scanRootPaths,
@@ -1189,7 +1147,7 @@ export async function runSetupWizard({
   if (caps.mode === 'branded') {
     const startHint = customDataDirChosen && !writeApiEnv && dataDirEnvHint
       ? dataDirEnvHint
-      : formatCommandHint('npx pkgsteward', 'Start PkgSteward on 127.0.0.1', 20, caps);
+      : formatCommandHint(`npx ${PKGSTEWARD_DEFAULTS.runtime.packageName}`, `Start PkgSteward on ${PKGSTEWARD_DEFAULTS.server.loopbackHost}`, 20, caps);
     stdout.write('\n');
     stdout.write(
       `${renderCard({

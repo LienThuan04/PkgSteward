@@ -3,7 +3,7 @@
 // PkgSteward Branded Console UI when run standalone inside apps/api, while staying 100% transparent
 // when managed by the root launcher (`PKGSTEWARD_ROOT_MANAGED=1`) or in plain/CI terminals.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -74,9 +74,40 @@ if (!Object.hasOwn(MODES, mode)) {
   process.exit(1);
 }
 
+function loadServerDefaults() {
+  const candidates = [
+    join(apiDirectory, 'src', 'config', 'pkgsteward.defaults.json'),
+    join(apiDirectory, 'dist', 'config', 'pkgsteward.defaults.json'),
+  ];
+  for (const filePath of candidates) {
+    let st;
+    try {
+      st = lstatSync(filePath);
+    } catch (err) {
+      if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) continue;
+      throw err;
+    }
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw new Error(`Refusing symlinked or non-regular config file at "${filePath}"`);
+    }
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+    if (parsed?.server) {
+      return {
+        minPort: Number(parsed.server.minPort),
+        maxPort: Number(parsed.server.maxPort),
+        loopbackHostnames: parsed.server.loopbackHostnames,
+      };
+    }
+  }
+  throw new Error(`Could not locate pkgsteward.defaults.json under ${apiDirectory}`);
+}
+
 const spec = MODES[mode];
-const MIN_PORT = 1024;
-const MAX_PORT = 65535;
+const {
+  minPort: MIN_PORT,
+  maxPort: MAX_PORT,
+  loopbackHostnames: LOOPBACK_HOSTNAMES,
+} = loadServerDefaults();
 const VALID_APP_MODES = new Set(['development', 'production']);
 
 function parsePortOption(raw) {
@@ -569,7 +600,7 @@ function isLoopbackHttpUrl(rawUrl) {
     parsed.protocol !== 'http:' ||
     parsed.username ||
     parsed.password ||
-    !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname)
+    !LOOPBACK_HOSTNAMES.includes(parsed.hostname)
   ) {
     return undefined;
   }

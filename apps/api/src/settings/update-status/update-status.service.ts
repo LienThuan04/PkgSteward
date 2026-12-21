@@ -15,12 +15,14 @@ import {
   EXTERNAL_ENDPOINTS,
   type IEndpointsSettings,
 } from '@/config/external-endpoints';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   parseGitHubRepoSlug,
   resolveUpdateCheckConfig,
   type IResolvedUpdateCheckConfig,
 } from '@/config/update-check-config';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
+import { UPDATE_CACHE_FILE_NAME } from '@/core/app-paths/app-paths.util';
 import type {
   IUpdateStatusResponse,
   UpdateCheckChannel,
@@ -29,8 +31,6 @@ import type {
 
 export const UPDATE_CHECK_FETCH = Symbol('UPDATE_CHECK_FETCH');
 export const UPDATE_CHECK_ENV = Symbol('UPDATE_CHECK_ENV');
-
-const UPDATE_CACHE_FILE_NAME = 'update-check.json';
 
 interface ICachedUpdateRecord {
   schemaVersion: 1;
@@ -388,7 +388,7 @@ export class UpdateStatusService {
         : []),
       join(this.appPaths.appInstallDir, 'package.json'),
     ];
-    let packageName = 'pkgsteward';
+    let packageName: string = PKGSTEWARD_DEFAULTS.runtime.packageName;
     let repository: unknown = null;
 
     for (const filePath of candidates) {

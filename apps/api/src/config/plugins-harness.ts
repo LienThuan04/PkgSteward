@@ -2,10 +2,14 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathApi, toPathPlatform } from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
-import defaultPluginsHarnessJson from '@/config/plugins-harness.config.json';
-import { findPackageRoot } from '@/core/app-paths/app-paths.util';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
+import {
+  findPackageRoot,
+  PLUGINS_DIR_NAME,
+} from '@/core/app-paths/app-paths.util';
 
-export const PLUGINS_HARNESS_ENV_KEY = 'PKGSTEWARD_PLUGINS_HARNESS_DIR';
+export const PLUGINS_HARNESS_ENV_KEY =
+  PKGSTEWARD_DEFAULTS.pluginsHarness.envKey;
 
 export interface IPluginsHarnessConfig {
   readonly defaultHarnessRelativeDir: string;
@@ -17,11 +21,11 @@ export interface IPluginsHarnessConfig {
 export const DEFAULT_PLUGINS_HARNESS_CONFIG: IPluginsHarnessConfig =
   Object.freeze({
     defaultHarnessRelativeDir:
-      defaultPluginsHarnessJson.defaultHarnessRelativeDir,
-    catalogFileName: defaultPluginsHarnessJson.catalogFileName,
-    schemaRelativePath: defaultPluginsHarnessJson.schemaRelativePath,
+      PKGSTEWARD_DEFAULTS.pluginsHarness.defaultHarnessRelativeDir,
+    catalogFileName: PKGSTEWARD_DEFAULTS.pluginsHarness.catalogFileName,
+    schemaRelativePath: PKGSTEWARD_DEFAULTS.pluginsHarness.schemaRelativePath,
     maxLocalDirectoryFiles: Number(
-      defaultPluginsHarnessJson.maxLocalDirectoryFiles,
+      PKGSTEWARD_DEFAULTS.pluginsHarness.maxLocalDirectoryFiles,
     ),
   });
 
@@ -35,7 +39,7 @@ export function findWorkspaceSiblingPluginsDir(
   try {
     const apiRoot = findPackageRoot(fromDir, exists);
     const appsDir = dirname(apiRoot);
-    const candidate = join(appsDir, 'plugins');
+    const candidate = join(appsDir, PLUGINS_DIR_NAME);
     if (
       exists(join(candidate, DEFAULT_PLUGINS_HARNESS_CONFIG.catalogFileName))
     ) {
@@ -90,7 +94,7 @@ export function resolvePluginsHarnessDir({
     if (exists(api.join(candidate, catalogName))) {
       return candidate;
     }
-    const packagedCandidate = api.join(resolvedBase, 'plugins');
+    const packagedCandidate = api.join(resolvedBase, PLUGINS_DIR_NAME);
     if (exists(api.join(packagedCandidate, catalogName))) {
       return packagedCandidate;
     }

@@ -5,11 +5,10 @@ import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPkgStewardDefaults } from './defaults-loader.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const externalEndpoints = JSON.parse(
-  readFileSync(join(root, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), 'utf8'),
-);
+const externalEndpoints = loadPkgStewardDefaults(root).endpoints;
 const npmWebHosts = Array.isArray(externalEndpoints.npmWebHosts)
   ? externalEndpoints.npmWebHosts.map((h) => String(h).trim().toLowerCase()).filter(Boolean)
   : [];

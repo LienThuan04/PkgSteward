@@ -1,35 +1,21 @@
-import { readFileSync } from 'node:fs';
 import {
   EXTERNAL_ENDPOINTS,
   normalizeHttpsOriginString,
   type IEndpointsSettings,
 } from '@/config/external-endpoints';
-import defaultUpdateCheckJson from '@/config/update-check.config.json';
+import {
+  PKGSTEWARD_DEFAULTS,
+  readRegularJsonFileStrict,
+} from '@/config/pkgsteward-defaults';
 
-export const UPDATE_CHECK_ENV_KEYS = Object.freeze({
-  disabled: 'PKGSTEWARD_NO_UPDATE_CHECK',
-  githubOrigin: 'PKGSTEWARD_UPDATE_CHECK_GITHUB_WEB_URL',
-  githubApiOrigin: 'PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL',
-  npmRegistryOrigin: 'PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL',
-  allowedHosts: 'PKGSTEWARD_UPDATE_CHECK_ALLOWED_HOSTS',
-  githubRepoSlug: 'PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO',
-  packageName: 'PKGSTEWARD_UPDATE_CHECK_PACKAGE_NAME',
-  cacheTtlMs: 'PKGSTEWARD_UPDATE_CHECK_CACHE_TTL_MS',
-  timeoutMs: 'PKGSTEWARD_UPDATE_CHECK_TIMEOUT_MS',
-} as const);
+export const UPDATE_CHECK_ENV_KEYS = PKGSTEWARD_DEFAULTS.updateCheck.envKeys;
 
-export const UPDATE_CHECK_CACHE_TTL_BOUNDS = Object.freeze({
-  min: 60_000,
-  max: 604_800_000,
-});
-export const UPDATE_CHECK_TIMEOUT_BOUNDS = Object.freeze({
-  min: 500,
-  max: 15_000,
-});
-export const UPDATE_CHECK_MAX_BYTES_BOUNDS = Object.freeze({
-  min: 4_096,
-  max: 1_048_576,
-});
+export const UPDATE_CHECK_CACHE_TTL_BOUNDS =
+  PKGSTEWARD_DEFAULTS.updateCheck.bounds.cacheTtlMs;
+export const UPDATE_CHECK_TIMEOUT_BOUNDS =
+  PKGSTEWARD_DEFAULTS.updateCheck.bounds.timeoutMs;
+export const UPDATE_CHECK_MAX_BYTES_BOUNDS =
+  PKGSTEWARD_DEFAULTS.updateCheck.bounds.maxResponseBytes;
 
 export interface IUpdateCheckDefaults {
   readonly githubOrigin: string;
@@ -201,18 +187,22 @@ export function parseGitHubRepoSlug(
 }
 
 /**
- * Loads default update-check settings from `update-check.config.json` combined with `EXTERNAL_ENDPOINTS`.
+ * Loads default update-check settings from `pkgsteward.defaults.json` combined with `EXTERNAL_ENDPOINTS`.
  */
 export function loadDefaultUpdateCheckConfig(
   filePath?: string,
 ): IUpdateCheckDefaults {
-  const parsed: unknown =
+  const fileParsed: unknown =
     filePath === undefined
-      ? defaultUpdateCheckJson
-      : JSON.parse(readFileSync(filePath, 'utf8'));
-  if (!isRecord(parsed)) {
-    throw new Error('update-check.config.json must contain a JSON object');
+      ? PKGSTEWARD_DEFAULTS
+      : readRegularJsonFileStrict(filePath);
+  if (!isRecord(fileParsed)) {
+    throw new Error('pkgsteward.defaults.json must contain a JSON object');
   }
+  const parsed = isRecord(fileParsed.updateCheck)
+    ? fileParsed.updateCheck
+    : fileParsed;
+  const fallbackSection = PKGSTEWARD_DEFAULTS.updateCheck;
   const defaultAllowed = Object.freeze([
     ...new Set([
       EXTERNAL_ENDPOINTS.githubApiHost,
@@ -251,13 +241,17 @@ export function loadDefaultUpdateCheckConfig(
     allowedHosts,
     cacheTtlMs: clampInt(
       parsed.cacheTtlMs,
-      86_400_000,
+      fallbackSection.cacheTtlMs,
       UPDATE_CHECK_CACHE_TTL_BOUNDS,
     ),
-    timeoutMs: clampInt(parsed.timeoutMs, 2_500, UPDATE_CHECK_TIMEOUT_BOUNDS),
+    timeoutMs: clampInt(
+      parsed.timeoutMs,
+      fallbackSection.timeoutMs,
+      UPDATE_CHECK_TIMEOUT_BOUNDS,
+    ),
     maxResponseBytes: clampInt(
       parsed.maxResponseBytes,
-      262_144,
+      fallbackSection.maxResponseBytes,
       UPDATE_CHECK_MAX_BYTES_BOUNDS,
     ),
     preferPrereleaseChannelForPrereleaseVersion:
@@ -366,7 +360,7 @@ export function resolveUpdateCheckConfig(
       nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.packageName) ??
       (typeof meta.packageName === 'string' && meta.packageName.trim()
         ? meta.packageName.trim()
-        : 'pkgsteward'),
+        : PKGSTEWARD_DEFAULTS.runtime.packageName),
     cacheTtlMs: clampInt(
       nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.cacheTtlMs),
       defaults.cacheTtlMs,

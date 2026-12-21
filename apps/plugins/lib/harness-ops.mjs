@@ -16,6 +16,8 @@ import * as http from 'node:http';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
   appendOfflinePluginAuditRecord,
+  DEFAULT_API_BASE_URL,
+  LOOPBACK_HOSTNAMES,
   readSettingsOverrides,
   resolveEffectivePluginsConfig,
   writeSettingsOverridesAtomic,
@@ -56,7 +58,7 @@ function assertLoopbackApiUrl(rawApiUrl) {
     throw new Error(`Invalid API URL "${rawApiUrl}"`);
   }
   const host = parsed.hostname.toLowerCase();
-  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
+  const isLoopback = LOOPBACK_HOSTNAMES.includes(host) || host === '::1';
   if (parsed.protocol !== 'http:' || !isLoopback) {
     throw new Error('CLI --api-url only accepts local http:// loopback endpoints (127.0.0.1, localhost, ::1).');
   }
@@ -637,7 +639,7 @@ export async function installPlugin({
 
   if (isRemote) {
     throw new Error(
-      `Remote URL / npm installs ("${trimmed}") require running the PkgSteward API server (--api-url http://127.0.0.1:24681/api/v1) so SSRF and DNS pinning guards apply.`,
+      `Remote URL / npm installs ("${trimmed}") require running the PkgSteward API server (--api-url ${DEFAULT_API_BASE_URL}) so SSRF and DNS pinning guards apply.`,
     );
   }
 

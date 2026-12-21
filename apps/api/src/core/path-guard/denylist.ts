@@ -5,6 +5,7 @@ import {
   toComparable,
 } from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import type {
   DenyScope,
   IDenyEntry,
@@ -12,50 +13,24 @@ import type {
 
 // Tên thư mục hệ thống ở gốc MỌI ổ đĩa Windows (chữ thường) — cấm cả cây.
 export const WIN32_DRIVE_LEVEL_SUBTREE_NAMES = [
-  'windows',
-  'program files',
-  'program files (x86)',
-  'programdata',
-  '$recycle.bin',
-  'system volume information',
-  'recovery',
-  'boot',
-  'efi',
-  'windows.old',
-  'perflogs',
-  'msocache',
-  'config.msi',
-  'pagefile.sys',
-  'hiberfil.sys',
-  'swapfile.sys',
+  ...PKGSTEWARD_DEFAULTS.protectedPaths.win32DriveLevelSubtrees,
 ];
 export const WIN32_LOCAL_APPDATA_DENY_REASON = 'user AppData Local folder';
-const WIN32_SENSITIVE_PROFILE_DIRS = [
-  '.ssh',
-  '.gnupg',
-  '.aws',
-  '.kube',
-  '.azure',
-];
-const WIN32_SYSTEM_PROFILE_DIRS = ['Default', 'Public'];
-const WIN32_USER_SELF_DIRS = [
-  'Desktop',
-  'Documents',
-  'Downloads',
-  'Pictures',
-  'Videos',
-  'Music',
-];
+const WIN32_SENSITIVE_PROFILE_DIRS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.win32SensitiveProfileDirs;
+const WIN32_SYSTEM_PROFILE_DIRS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.win32SystemProfileDirs;
+const WIN32_USER_SELF_DIRS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.win32UserSelfDirs;
 // Ở gốc ổ chỉ cấm chính nó (con vẫn được phép): X:\Users.
-const WIN32_DRIVE_LEVEL_SELF_NAMES = ['users'];
-const WIN32_SYSTEM_ENV_KEYS = [
-  'SystemRoot',
-  'windir',
-  'ProgramFiles',
-  'ProgramFiles(x86)',
-  'ProgramW6432',
-  'ProgramData',
-];
+const WIN32_DRIVE_LEVEL_SELF_NAMES =
+  PKGSTEWARD_DEFAULTS.protectedPaths.win32DriveLevelSelfNames;
+const WIN32_SYSTEM_ENV_KEYS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.win32SystemEnvKeys;
+const POSIX_PROTECTED_SUBTREES =
+  PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees;
+const POSIX_EXACT_PROTECTED_ROOTS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.posixExactProtectedRoots;
 
 export interface IDenylistSources {
   platform: PathPlatform;
@@ -132,6 +107,23 @@ export const buildDenylist = (sources: IDenylistSources): IDenyEntry[] => {
       }
       for (const dir of WIN32_USER_SELF_DIRS) {
         add(win32.join(sources.homeDir, dir), 'self', `user ${dir} folder`);
+      }
+    }
+  } else {
+    for (const subtree of POSIX_PROTECTED_SUBTREES) {
+      add(subtree, 'subtree', `system folder ${subtree}`);
+    }
+    for (const exactRoot of POSIX_EXACT_PROTECTED_ROOTS) {
+      add(exactRoot, 'self', `system folder ${exactRoot}`);
+    }
+    if (isFullyQualifiedPath(sources.homeDir, platform)) {
+      const posix = pathApi(platform);
+      for (const dir of WIN32_SENSITIVE_PROFILE_DIRS) {
+        add(
+          posix.join(sources.homeDir, dir),
+          'subtree',
+          `sensitive user ${dir} folder`,
+        );
       }
     }
   }

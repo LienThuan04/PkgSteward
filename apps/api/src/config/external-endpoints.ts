@@ -1,7 +1,11 @@
-import { readFileSync } from 'node:fs';
-import defaultExternalEndpointsJson from '@/config/external-endpoints.config.json';
+import {
+  DEFAULT_CORS_ORIGIN,
+  PKGSTEWARD_DEFAULTS,
+  readRegularJsonFileStrict,
+} from '@/config/pkgsteward-defaults';
 
-export const MAX_EXTERNAL_HOST_ENTRIES = 20;
+export const MAX_EXTERNAL_HOST_ENTRIES =
+  PKGSTEWARD_DEFAULTS.endpoints.maxHostEntries;
 
 export interface IEndpointsSettings {
   npmRegistryOrigin: string;
@@ -14,14 +18,7 @@ export interface IEndpointsSettings {
 
 export const EXTERNAL_ENDPOINTS_ENV_KEYS: Readonly<
   Record<keyof IEndpointsSettings, string>
-> = Object.freeze({
-  npmRegistryOrigin: 'NPM_REGISTRY_URL',
-  yarnRegistryOrigin: 'YARN_REGISTRY_URL',
-  npmWebHosts: 'NPM_WEB_HOSTS',
-  githubOrigin: 'GITHUB_WEB_URL',
-  githubCodeloadOrigin: 'GITHUB_CODELOAD_URL',
-  advisoryAllowedHosts: 'ADVISORY_ALLOWED_HOSTS',
-});
+> = PKGSTEWARD_DEFAULTS.endpoints.envKeys;
 
 export interface IExternalEndpointDefaults {
   npmRegistryOrigin: string;
@@ -176,18 +173,29 @@ const parseDefaultExternalEndpoints = (
   parsed: unknown,
 ): IExternalEndpointDefaults => {
   if (!isRecord(parsed)) {
-    throw new Error('external-endpoints.json must contain a JSON object');
+    throw new Error('pkgsteward.defaults.json must contain a JSON object');
   }
+  const source = isRecord(parsed.endpoints) ? parsed.endpoints : parsed;
+  const serverWebPort =
+    isRecord(parsed.server) && typeof parsed.server.webPort === 'number'
+      ? parsed.server.webPort
+      : undefined;
+  const defaultCorsOrigin =
+    typeof source.defaultCorsOrigin === 'string'
+      ? source.defaultCorsOrigin
+      : serverWebPort !== undefined
+        ? `http://localhost:${serverWebPort}`
+        : DEFAULT_CORS_ORIGIN;
   return {
-    npmRegistryOrigin: parsed.npmRegistryOrigin as string,
-    yarnRegistryOrigin: parsed.yarnRegistryOrigin as string,
-    npmWebHosts: parsed.npmWebHosts as readonly string[],
-    githubOrigin: parsed.githubOrigin as string,
-    githubApiOrigin: parsed.githubApiOrigin as string,
-    githubRawOrigin: parsed.githubRawOrigin as string,
-    githubCodeloadOrigin: parsed.githubCodeloadOrigin as string,
-    advisoryAllowedHosts: parsed.advisoryAllowedHosts as readonly string[],
-    defaultCorsOrigin: parsed.defaultCorsOrigin as string,
+    npmRegistryOrigin: source.npmRegistryOrigin as string,
+    yarnRegistryOrigin: source.yarnRegistryOrigin as string,
+    npmWebHosts: source.npmWebHosts as readonly string[],
+    githubOrigin: source.githubOrigin as string,
+    githubApiOrigin: source.githubApiOrigin as string,
+    githubRawOrigin: source.githubRawOrigin as string,
+    githubCodeloadOrigin: source.githubCodeloadOrigin as string,
+    advisoryAllowedHosts: source.advisoryAllowedHosts as readonly string[],
+    defaultCorsOrigin,
   };
 };
 
@@ -196,8 +204,8 @@ export function loadDefaultExternalEndpoints(
 ): IExternalEndpointDefaults {
   const parsed: unknown =
     filePath === undefined
-      ? defaultExternalEndpointsJson
-      : JSON.parse(readFileSync(filePath, 'utf8'));
+      ? PKGSTEWARD_DEFAULTS
+      : readRegularJsonFileStrict(filePath);
   return parseDefaultExternalEndpoints(parsed);
 }
 
@@ -327,17 +335,24 @@ export function resolveExternalEndpoints(
 ): IExternalEndpoints {
   return assembleExternalEndpoints({
     npmRegistryOrigin:
-      nonBlankEnv(env, 'NPM_REGISTRY_URL') ?? defaults.npmRegistryOrigin,
+      nonBlankEnv(env, EXTERNAL_ENDPOINTS_ENV_KEYS.npmRegistryOrigin) ??
+      defaults.npmRegistryOrigin,
     yarnRegistryOrigin:
-      nonBlankEnv(env, 'YARN_REGISTRY_URL') ?? defaults.yarnRegistryOrigin,
-    npmWebHosts: nonBlankEnv(env, 'NPM_WEB_HOSTS') ?? defaults.npmWebHosts,
-    githubOrigin: nonBlankEnv(env, 'GITHUB_WEB_URL') ?? defaults.githubOrigin,
+      nonBlankEnv(env, EXTERNAL_ENDPOINTS_ENV_KEYS.yarnRegistryOrigin) ??
+      defaults.yarnRegistryOrigin,
+    npmWebHosts:
+      nonBlankEnv(env, EXTERNAL_ENDPOINTS_ENV_KEYS.npmWebHosts) ??
+      defaults.npmWebHosts,
+    githubOrigin:
+      nonBlankEnv(env, EXTERNAL_ENDPOINTS_ENV_KEYS.githubOrigin) ??
+      defaults.githubOrigin,
     githubApiOrigin: defaults.githubApiOrigin,
     githubRawOrigin: defaults.githubRawOrigin,
     githubCodeloadOrigin:
-      nonBlankEnv(env, 'GITHUB_CODELOAD_URL') ?? defaults.githubCodeloadOrigin,
+      nonBlankEnv(env, EXTERNAL_ENDPOINTS_ENV_KEYS.githubCodeloadOrigin) ??
+      defaults.githubCodeloadOrigin,
     advisoryAllowedHosts:
-      nonBlankEnv(env, 'ADVISORY_ALLOWED_HOSTS') ??
+      nonBlankEnv(env, EXTERNAL_ENDPOINTS_ENV_KEYS.advisoryAllowedHosts) ??
       defaults.advisoryAllowedHosts,
     defaultCorsOrigin: defaults.defaultCorsOrigin,
   });

@@ -1,7 +1,9 @@
-import defaultShortcutsJson from '@/config/shortcuts-defaults.config.json';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
-export const MAX_SETTINGS_SHORTCUT_BINDINGS = 100;
-export const MAX_SHORTCUT_COMBO_LENGTH = 48;
+export const MAX_SETTINGS_SHORTCUT_BINDINGS =
+  PKGSTEWARD_DEFAULTS.shortcuts.maxBindings;
+export const MAX_SHORTCUT_COMBO_LENGTH =
+  PKGSTEWARD_DEFAULTS.shortcuts.maxComboLength;
 export const SHORTCUT_ID_REGEX =
   /^[a-z][a-z0-9-]{0,31}\.[a-zA-Z][a-zA-Z0-9-]{0,47}$/;
 
@@ -158,56 +160,9 @@ export function isValidShortcutCombo(raw: unknown): boolean {
   return normalizeShortcutCombo(raw) !== null;
 }
 
-export const RESERVED_SHORTCUT_COMBOS: ReadonlySet<string> = new Set([
-  // browser-window
-  'ctrl+w',
-  'ctrl+t',
-  'ctrl+n',
-  'ctrl+shift+n',
-  'ctrl+shift+t',
-  'ctrl+tab',
-  'ctrl+shift+tab',
-  'alt+f4',
-  'ctrl+f4',
-  'f11',
-  // browser-navigation
-  'ctrl+l',
-  'alt+d',
-  'ctrl+r',
-  'ctrl+shift+r',
-  'f5',
-  'alt+arrowleft',
-  'alt+arrowright',
-  'ctrl+1',
-  'ctrl+2',
-  'ctrl+3',
-  'ctrl+4',
-  'ctrl+5',
-  'ctrl+6',
-  'ctrl+7',
-  'ctrl+8',
-  'ctrl+9',
-  'ctrl+h',
-  'ctrl+j',
-  // browser-devtools
-  'f12',
-  'ctrl+shift+i',
-  'ctrl+shift+j',
-  'ctrl+shift+c',
-  // os-editing
-  'ctrl+c',
-  'ctrl+v',
-  'ctrl+x',
-  'ctrl+a',
-  'ctrl+z',
-  'ctrl+y',
-  'ctrl+shift+z',
-  'ctrl+f',
-  'ctrl+p',
-  'ctrl+s',
-  'ctrl+o',
-  'ctrl+d',
-]);
+export const RESERVED_SHORTCUT_COMBOS: ReadonlySet<string> = new Set(
+  Object.keys(PKGSTEWARD_DEFAULTS.shortcuts.reservedCombos),
+);
 
 export function isReservedShortcutCombo(raw: unknown): boolean {
   const normalized = normalizeShortcutCombo(raw);
@@ -223,13 +178,17 @@ function loadDefaultsFromJson(): {
   enabled: boolean;
   defaults: Readonly<Record<string, string>>;
 } {
-  const raw = defaultShortcutsJson as unknown;
+  const raw = PKGSTEWARD_DEFAULTS.shortcuts as unknown;
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new Error('shortcuts-defaults.config.json must be a JSON object');
+    throw new Error(
+      'pkgsteward.defaults.json "shortcuts" must be a JSON object',
+    );
   }
   const obj = raw as Record<string, unknown>;
   if (typeof obj.enabled !== 'boolean') {
-    throw new Error('shortcuts-defaults.config.json "enabled" must be boolean');
+    throw new Error(
+      'pkgsteward.defaults.json "shortcuts.enabled" must be boolean',
+    );
   }
   if (
     typeof obj.defaults !== 'object' ||
@@ -237,7 +196,7 @@ function loadDefaultsFromJson(): {
     Array.isArray(obj.defaults)
   ) {
     throw new Error(
-      'shortcuts-defaults.config.json "defaults" must be an object',
+      'pkgsteward.defaults.json "shortcuts.defaults" must be an object',
     );
   }
   const defaultsRecord = obj.defaults as Record<string, unknown>;
@@ -256,12 +215,12 @@ function loadDefaultsFromJson(): {
     }
     if (RESERVED_SHORTCUT_COMBOS.has(normalized)) {
       throw new Error(
-        `Reserved default shortcut combo "${normalized}" for "${id}" in shortcuts-defaults.config.json`,
+        `Reserved default shortcut combo "${normalized}" for "${id}" in pkgsteward.defaults.json`,
       );
     }
     if (seenCombos.has(normalized)) {
       throw new Error(
-        `Duplicate default shortcut combo "${normalized}" in shortcuts-defaults.config.json`,
+        `Duplicate default shortcut combo "${normalized}" in pkgsteward.defaults.json`,
       );
     }
     seenCombos.add(normalized);

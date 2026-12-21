@@ -4,6 +4,7 @@ import type { PathPlatform } from '@/common/utils/path.util';
 import { toPathPlatform } from '@/common/utils/path.util';
 import {
   buildExternalEndpoints,
+  EXTERNAL_ENDPOINTS_ENV_KEYS,
   resolveExternalEndpoints,
 } from '@/config/external-endpoints';
 import {
@@ -20,7 +21,10 @@ import type {
 import { STARTUP_ENV_ONLY_KEY } from '@/config/config-loader';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import type { ScanRoots } from '@/config/environment/scan-roots';
-import { FIXED_LOOPBACK_HOST } from '@/config/environment/env.validation';
+import {
+  DEFAULT_API_PORT,
+  FIXED_LOOPBACK_HOST,
+} from '@/config/environment/env.validation';
 import type { IRuntimeSettings } from '@/config/settings-schema';
 
 export interface IRunningServerRuntimeInfo {
@@ -75,20 +79,35 @@ export class RuntimeConfigService {
     };
 
     const mode = configService.get<string>('MODE');
-    const port = Number(configService.get<number>('PORT') ?? 24681);
+    const port = Number(configService.get<number>('PORT') ?? DEFAULT_API_PORT);
 
-    this.runningPort = Number.isSafeInteger(port) && port > 0 ? port : 24681;
+    this.runningPort =
+      Number.isSafeInteger(port) && port > 0 ? port : DEFAULT_API_PORT;
     this.runningMode = mode === 'production' ? 'production' : 'development';
 
     this.endpoints = resolveExternalEndpoints({
-      NPM_REGISTRY_URL: configService.get<string>('NPM_REGISTRY_URL'),
-      YARN_REGISTRY_URL: configService.get<string>('YARN_REGISTRY_URL'),
-      NPM_WEB_HOSTS: configService.get<string>('NPM_WEB_HOSTS'),
-      GITHUB_WEB_URL: configService.get<string>('GITHUB_WEB_URL'),
-      GITHUB_CODELOAD_URL: configService.get<string>('GITHUB_CODELOAD_URL'),
-      ADVISORY_ALLOWED_HOSTS: configService.get<string>(
-        'ADVISORY_ALLOWED_HOSTS',
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.npmRegistryOrigin]:
+        configService.get<string>(
+          EXTERNAL_ENDPOINTS_ENV_KEYS.npmRegistryOrigin,
+        ),
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.yarnRegistryOrigin]:
+        configService.get<string>(
+          EXTERNAL_ENDPOINTS_ENV_KEYS.yarnRegistryOrigin,
+        ),
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.npmWebHosts]: configService.get<string>(
+        EXTERNAL_ENDPOINTS_ENV_KEYS.npmWebHosts,
       ),
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.githubOrigin]: configService.get<string>(
+        EXTERNAL_ENDPOINTS_ENV_KEYS.githubOrigin,
+      ),
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.githubCodeloadOrigin]:
+        configService.get<string>(
+          EXTERNAL_ENDPOINTS_ENV_KEYS.githubCodeloadOrigin,
+        ),
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.advisoryAllowedHosts]:
+        configService.get<string>(
+          EXTERNAL_ENDPOINTS_ENV_KEYS.advisoryAllowedHosts,
+        ),
     });
     const recoveryEnv: Record<string, string | undefined> = {};
     for (const envKey of Object.values(RECOVERY_CONFIG_ENV_KEYS)) {

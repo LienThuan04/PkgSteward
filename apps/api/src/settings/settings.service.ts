@@ -17,6 +17,7 @@ import {
 } from '@/common/exceptions/app.exception';
 import { TtlPreviewStore } from '@/common/stores/ttl-preview.store';
 import { toPathPlatform } from '@/common/utils/path.util';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { resolveRecoveryConfig } from '@/config/recovery-config';
 import {
   assertValidRecoveryCrossFields,
@@ -72,7 +73,8 @@ export const SETTINGS_PROCESS_ENV = Symbol('SETTINGS_PROCESS_ENV');
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const MAX_STORED_PREVIEWS = 20;
-const MAX_IMPORT_JSON_BYTES = 256 * 1024;
+const MAX_IMPORT_JSON_BYTES =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxImportJsonBytes;
 const AVAILABLE_DRIVES_CACHE_TTL_MS = 30_000;
 
 interface IStoredPreview {

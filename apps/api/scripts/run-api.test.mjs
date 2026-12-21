@@ -19,11 +19,17 @@ function createRunApiFixture(t, { nestCliSource, distMainSource, includeSharedUi
 
   const apiDir = join(root, 'apps', 'api');
   mkdirSync(join(apiDir, 'scripts'), { recursive: true });
+  mkdirSync(join(apiDir, 'src', 'config'), { recursive: true });
   copyFileSync(new URL('./run-api.mjs', import.meta.url), join(apiDir, 'scripts', 'run-api.mjs'));
+  copyFileSync(
+    new URL('../src/config/pkgsteward.defaults.json', import.meta.url),
+    join(apiDir, 'src', 'config', 'pkgsteward.defaults.json'),
+  );
   writeFileSync(join(apiDir, 'package.json'), JSON.stringify({ name: '@pkgsteward/api', version: '1.0.0' }));
 
   if (includeSharedUi) {
     mkdirSync(join(root, 'scripts'), { recursive: true });
+    copyFileSync(new URL('../../../scripts/defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
     copyFileSync(new URL('../../../scripts/console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
     copyFileSync(new URL('../../../scripts/package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
   }

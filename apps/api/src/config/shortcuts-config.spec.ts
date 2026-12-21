@@ -11,7 +11,7 @@ import {
 } from '@/config/shortcuts-config';
 
 describe('shortcuts-config', () => {
-  it('loads valid default bindings from shortcuts-defaults.config.json without duplicate combos', () => {
+  it('loads valid default bindings from pkgsteward.defaults.json without duplicate combos', () => {
     expect(DEFAULT_SHORTCUTS_ENABLED).toBe(true);
     expect(DEFAULT_SHORTCUTS_SETTINGS).toEqual({
       enabled: true,

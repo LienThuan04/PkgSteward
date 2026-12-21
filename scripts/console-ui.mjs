@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, stripVTControlCharacters } from 'node:util';
+import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OSC8_PATTERN = /\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
@@ -793,7 +794,7 @@ function pickEnvValue(sources, key) {
   return undefined;
 }
 
-function normalizeLoopbackHost(raw, fallback = '127.0.0.1') {
+function normalizeLoopbackHost(raw, fallback = PKGSTEWARD_DEFAULTS.server.loopbackHost) {
   if (!raw) return fallback;
   const trimmed = raw.trim().replace(/^\[|\]$/g, '').toLowerCase();
   if (trimmed === '127.0.0.1' || trimmed === 'localhost') return trimmed;
@@ -804,7 +805,7 @@ function normalizeLoopbackHost(raw, fallback = '127.0.0.1') {
 function normalizePort(raw, fallback) {
   if (!raw) return fallback;
   const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : fallback;
+  return Number.isInteger(n) && n >= 1 && n <= PKGSTEWARD_DEFAULTS.server.maxPort ? n : fallback;
 }
 
 function validateLoopbackBaseUrl(rawUrl) {
@@ -815,7 +816,7 @@ function validateLoopbackBaseUrl(rawUrl) {
   } catch {
     return undefined;
   }
-  if (parsed.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname)) {
+  if (parsed.protocol !== 'http:' || !PKGSTEWARD_DEFAULTS.server.loopbackHostnames.includes(parsed.hostname)) {
     return undefined;
   }
   const cleanPath = parsed.pathname.replace(/\/+$/, '');
@@ -827,22 +828,23 @@ function validateLoopbackBaseUrl(rawUrl) {
  * falling back cleanly to validated loopback defaults when unconfigured.
  */
 export function resolvePreviewUrls({ rootDir = ROOT_DIR, env = process.env } = {}) {
+  const s = PKGSTEWARD_DEFAULTS.server;
   const webLocal = readEnvFileSafe(join(rootDir, 'apps', 'web', '.env.local'));
   const webBase = readEnvFileSafe(join(rootDir, 'apps', 'web', '.env'));
   const apiBase = readEnvFileSafe(join(rootDir, 'apps', 'api', '.env'));
   const webSources = [env, webLocal, webBase];
 
-  const webHost = normalizeLoopbackHost(pickEnvValue(webSources, 'HOST'), '127.0.0.1');
-  const webPort = normalizePort(pickEnvValue(webSources, 'PORT'), 24680);
+  const webHost = normalizeLoopbackHost(pickEnvValue(webSources, 'HOST'), s.loopbackHost);
+  const webPort = normalizePort(pickEnvValue(webSources, 'PORT'), s.webPort);
   const webUrl = `http://${webHost}:${webPort}`;
 
   const overrideApiUrl = validateLoopbackBaseUrl(pickEnvValue(webSources, 'API_BASE_URL'));
   let apiUrl = overrideApiUrl;
   if (!apiUrl) {
-    const apiHost = normalizeLoopbackHost(pickEnvValue([apiBase], 'HOST'), '127.0.0.1');
-    const apiPort = normalizePort(pickEnvValue([apiBase], 'PORT'), 24681);
-    const prefix = (pickEnvValue([apiBase], 'GLOBAL_PREFIX') ?? 'api').replace(/^\/+|\/+$/g, '') || 'api';
-    const ver = (pickEnvValue([apiBase], 'VERSION') ?? '1').replace(/^v+/i, '') || '1';
+    const apiHost = normalizeLoopbackHost(pickEnvValue([apiBase], 'HOST'), s.loopbackHost);
+    const apiPort = normalizePort(pickEnvValue([apiBase], 'PORT'), s.apiPort);
+    const prefix = (pickEnvValue([apiBase], 'GLOBAL_PREFIX') ?? s.apiPrefix).replace(/^\/+|\/+$/g, '') || s.apiPrefix;
+    const ver = (pickEnvValue([apiBase], 'VERSION') ?? s.apiVersion).replace(/^v+/i, '') || s.apiVersion;
     apiUrl = `http://${apiHost}:${apiPort}/${prefix}/v${ver}`;
   }
 

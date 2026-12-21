@@ -15,20 +15,19 @@ import {
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPkgStewardDefaults, PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 import { readRootPackageVersion } from './sync-version.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const defaultRootDir = join(scriptsDir, '..');
 
-export const PACKAGE_NAME = 'pkgsteward';
+export const PACKAGE_NAME = PKGSTEWARD_DEFAULTS.runtime.packageName;
 export const DEFAULT_PACK_OUT_REL = join('dist', 'npm-package');
-export const TARGET_OS = ['win32'];
-export const TARGET_ENGINES = { node: '>=22.18' };
+export const TARGET_OS = [...PKGSTEWARD_DEFAULTS.runtime.targetOs];
+export const TARGET_ENGINES = { node: PKGSTEWARD_DEFAULTS.runtime.supportedNodeRange };
 
 function readEndpointsConfig(rootDir = defaultRootDir) {
-  const localPath = join(resolve(rootDir), 'apps', 'api', 'src', 'config', 'external-endpoints.config.json');
-  const fallbackPath = join(defaultRootDir, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json');
-  return readJson(existsSync(localPath) ? localPath : fallbackPath);
+  return loadPkgStewardDefaults(rootDir).endpoints;
 }
 
 function extractRepoSlugFromManifest(manifest, expectedGithubHost) {
@@ -69,6 +68,7 @@ export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOver
 }
 
 const RUNTIME_SCRIPTS = [
+  'defaults-loader.mjs',
   'console-ui.mjs',
   'port-resolver.mjs',
   'package-manager.mjs',

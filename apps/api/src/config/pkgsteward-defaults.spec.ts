@@ -1,0 +1,71 @@
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  DEFAULT_API_BASE_URL,
+  DEFAULT_CORS_ORIGIN,
+  PKGSTEWARD_DEFAULTS,
+  readRegularJsonFileStrict,
+} from '@/config/pkgsteward-defaults';
+
+describe('pkgsteward-defaults', () => {
+  it('loads and deeply freezes every unified SSOT configuration section', () => {
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.runtime)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.server)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.paths)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.endpoints)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.updateCheck)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.recovery)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.settingsLimits)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.pluginsHarness)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.shortcuts)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.protectedPaths)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.legacySettings)).toBe(true);
+
+    expect(PKGSTEWARD_DEFAULTS.runtime.packageName).toBe('pkgsteward');
+    expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum).toBe('22.18.0');
+    expect(PKGSTEWARD_DEFAULTS.server.loopbackHost).toBe('127.0.0.1');
+    expect(PKGSTEWARD_DEFAULTS.server.webPort).toBe(24680);
+    expect(PKGSTEWARD_DEFAULTS.server.apiPort).toBe(24681);
+    expect(DEFAULT_CORS_ORIGIN).toBe('http://localhost:24680');
+    expect(DEFAULT_API_BASE_URL).toBe('http://127.0.0.1:24681/api/v1');
+    expect(PKGSTEWARD_DEFAULTS.paths.appDataDirName).toBe('PkgSteward');
+    expect(PKGSTEWARD_DEFAULTS.paths.coLocatedDataDirName).toBe(
+      'PkgStewardLog',
+    );
+    expect(PKGSTEWARD_DEFAULTS.paths.updateCacheFileName).toBe(
+      'update-check.json',
+    );
+    expect(Object.keys(PKGSTEWARD_DEFAULTS.shortcuts.defaults)).toHaveLength(
+      14,
+    );
+    expect(
+      Object.keys(PKGSTEWARD_DEFAULTS.shortcuts.reservedCombos).length,
+    ).toBeGreaterThanOrEqual(40);
+  });
+
+  it('reads regular UTF-8/BOM JSON files strictly and rejects directories or symlinks', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'pkgsteward-strict-json-'));
+    try {
+      const bomFile = join(tempDir, 'with-bom.json');
+      writeFileSync(bomFile, '\uFEFF{"ok":true}', 'utf8');
+      expect(readRegularJsonFileStrict(bomFile)).toEqual({ ok: true });
+      expect(() => readRegularJsonFileStrict(tempDir)).toThrow(/non-regular/);
+
+      const linkPath = join(tempDir, 'sym.json');
+      let linkCreated = false;
+      try {
+        symlinkSync(bomFile, linkPath, 'file');
+        linkCreated = true;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'EPERM') throw err;
+      }
+      if (linkCreated) {
+        expect(() => readRegularJsonFileStrict(linkPath)).toThrow(/symlinked/);
+      }
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});

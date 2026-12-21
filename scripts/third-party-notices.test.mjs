@@ -14,10 +14,11 @@ function setupNotices(t, responses = {}) {
 
   const script = join(root, 'scripts', 'third-party-notices.mjs');
   const bin = join(root, 'bin');
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
   copyFileSync(new URL('./third-party-notices.mjs', import.meta.url), script);
   copyFileSync(
-    new URL('../apps/api/src/config/external-endpoints.config.json', import.meta.url),
-    join(root, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
+    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
   );
   const data = {
     'Example\nLicense': [{
