@@ -2,30 +2,55 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 
 import {
+  deriveTrustedReleaseHosts,
   isSafeExternalReleaseUrl,
   resolveUpdateBadgeVariant,
   resolveUpdateErrorKey,
   shouldShowUpgradeCommand,
 } from "./update-status.ts"
 
-test("isSafeExternalReleaseUrl permits only trusted HTTPS release origins without credentials", () => {
+test("deriveTrustedReleaseHosts & isSafeExternalReleaseUrl permit only derived HTTPS origins without credentials", () => {
+  const defaultHosts = deriveTrustedReleaseHosts({
+    githubOrigin: "https://github.com",
+    npmWebHosts: ["npmjs.com", "www.npmjs.com"],
+    advisoryAllowedHosts: ["github.com", "www.npmjs.com"],
+  })
   assert.equal(
-    isSafeExternalReleaseUrl("https://github.com/ExampleOrg/ExampleRepo/releases/tag/v0.6.0-beta.1"),
+    isSafeExternalReleaseUrl("https://github.com/ExampleOrg/ExampleRepo/releases/tag/v0.6.0-beta.1", defaultHosts),
     true,
   )
   assert.equal(
-    isSafeExternalReleaseUrl("https://www.npmjs.com/package/pkgsteward/v/0.6.0-beta.1"),
+    isSafeExternalReleaseUrl("https://www.npmjs.com/package/pkgsteward/v/0.6.0-beta.1", defaultHosts),
     true,
   )
   assert.equal(
-    isSafeExternalReleaseUrl("https://npmjs.com/package/pkgsteward"),
+    isSafeExternalReleaseUrl("https://npmjs.com/package/pkgsteward", defaultHosts),
     true,
   )
-  assert.equal(isSafeExternalReleaseUrl("http://github.com/a/b"), false)
-  assert.equal(isSafeExternalReleaseUrl("https://user:pass@github.com/a/b"), false)
-  assert.equal(isSafeExternalReleaseUrl("https://evil.example/release"), false)
-  assert.equal(isSafeExternalReleaseUrl("javascript:alert(1)"), false)
-  assert.equal(isSafeExternalReleaseUrl(null), false)
+  assert.equal(isSafeExternalReleaseUrl("http://github.com/a/b", defaultHosts), false)
+  assert.equal(isSafeExternalReleaseUrl("https://user:pass@github.com/a/b", defaultHosts), false)
+  assert.equal(isSafeExternalReleaseUrl("https://evil.example/release", defaultHosts), false)
+  assert.equal(isSafeExternalReleaseUrl("javascript:alert(1)", defaultHosts), false)
+  assert.equal(isSafeExternalReleaseUrl(null, defaultHosts), false)
+  assert.equal(isSafeExternalReleaseUrl("https://github.com/a/b", new Set()), false)
+
+  const customHosts = deriveTrustedReleaseHosts({
+    githubOrigin: "https://git.corp.example",
+    npmWebHosts: ["web.npm.corp.example"],
+    advisoryAllowedHosts: [],
+  })
+  assert.equal(
+    isSafeExternalReleaseUrl("https://git.corp.example/Org/Repo/releases/tag/v1.0.0", customHosts),
+    true,
+  )
+  assert.equal(
+    isSafeExternalReleaseUrl("https://web.npm.corp.example/package/pkgsteward", customHosts),
+    true,
+  )
+  assert.equal(
+    isSafeExternalReleaseUrl("https://github.com/Org/Repo", customHosts),
+    false,
+  )
 })
 
 test("resolveUpdateBadgeVariant and shouldShowUpgradeCommand map states consistently", () => {

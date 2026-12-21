@@ -1,13 +1,39 @@
-import type { UpdateCheckState, UpdateStatusResponse } from "./types.ts"
+import type {
+  ExternalEndpointsSettings,
+  UpdateCheckState,
+  UpdateStatusResponse,
+} from "./types.ts"
 
-const TRUSTED_RELEASE_HOSTS = new Set([
-  "github.com",
-  "www.npmjs.com",
-  "npmjs.com",
-])
+export function deriveTrustedReleaseHosts(
+  endpoints: Partial<ExternalEndpointsSettings> | null | undefined,
+): ReadonlySet<string> {
+  const hosts = new Set<string>()
+  if (typeof endpoints?.githubOrigin === "string" && endpoints.githubOrigin.trim()) {
+    try {
+      const parsed = new URL(endpoints.githubOrigin.trim())
+      if (parsed.protocol === "https:" && parsed.hostname) {
+        hosts.add(parsed.hostname.toLowerCase())
+      }
+    } catch {
+      // Ignore invalid origin strings.
+    }
+  }
+  for (const list of [endpoints?.npmWebHosts, endpoints?.advisoryAllowedHosts]) {
+    if (!Array.isArray(list)) continue
+    for (const rawHost of list) {
+      if (typeof rawHost !== "string") continue
+      const normalized = rawHost.trim().toLowerCase()
+      if (normalized) hosts.add(normalized)
+    }
+  }
+  return hosts
+}
 
-export function isSafeExternalReleaseUrl(rawUrl: string | null | undefined): boolean {
-  if (typeof rawUrl !== "string" || !rawUrl.trim()) return false
+export function isSafeExternalReleaseUrl(
+  rawUrl: string | null | undefined,
+  trustedHosts: ReadonlySet<string>,
+): boolean {
+  if (typeof rawUrl !== "string" || !rawUrl.trim() || trustedHosts.size === 0) return false
   let parsed: URL
   try {
     parsed = new URL(rawUrl.trim())
@@ -18,7 +44,7 @@ export function isSafeExternalReleaseUrl(rawUrl: string | null | undefined): boo
     parsed.protocol === "https:" &&
     parsed.username === "" &&
     parsed.password === "" &&
-    TRUSTED_RELEASE_HOSTS.has(parsed.hostname.toLowerCase())
+    trustedHosts.has(parsed.hostname.toLowerCase())
   )
 }
 

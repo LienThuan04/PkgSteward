@@ -21,6 +21,7 @@ import { getBrowserUpdateStatus, refreshBrowserUpdateStatus } from "@/lib/api/se
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
 import type { SettingsSnapshot, UpdateStatusResponse } from "@/lib/settings/types"
 import {
+  deriveTrustedReleaseHosts,
   isSafeExternalReleaseUrl,
   resolveUpdateBadgeVariant,
   resolveUpdateErrorKey,
@@ -149,7 +150,8 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
     : autoCheckSetting
       ? "startupEnabled"
       : "startupOptInOff"
-  const releaseHref = isSafeExternalReleaseUrl(updateStatus?.releaseUrl)
+  const trustedReleaseHosts = deriveTrustedReleaseHosts(snapshot.document.endpoints)
+  const releaseHref = isSafeExternalReleaseUrl(updateStatus?.releaseUrl, trustedReleaseHosts)
     ? updateStatus?.releaseUrl ?? null
     : null
   const showCommand = shouldShowUpgradeCommand(updateStatus)
