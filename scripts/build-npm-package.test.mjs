@@ -249,6 +249,16 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   ]) {
     writeFileSync(join(repo, 'scripts', s), `export const ok = true; // ${s}\n`);
   }
+  mkdirSync(join(repo, 'apps', 'api', 'src', 'config'), { recursive: true });
+  mkdirSync(join(repo, 'apps', 'api', 'dist', 'config'), { recursive: true });
+  writeFileSync(
+    join(repo, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), 'utf8'),
+  );
+  writeFileSync(
+    join(repo, 'apps', 'api', 'dist', 'config', 'external-endpoints.config.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), 'utf8'),
+  );
   writeFileSync(join(repo, 'apps', 'api', 'dist', 'main.js'), 'console.log("api");\n//# sourceMappingURL=main.js.map\n');
   writeFileSync(join(repo, 'apps', 'api', 'dist', 'main.js.map'), '{"sources":["C:\\\\Users\\\\Secret"]}');
   writeFileSync(join(repo, 'apps', 'api', 'dist', 'main.d.ts'), 'export {};');

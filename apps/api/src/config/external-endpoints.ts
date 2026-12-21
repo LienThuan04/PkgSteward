@@ -28,6 +28,8 @@ export interface IExternalEndpointDefaults {
   yarnRegistryOrigin: string;
   npmWebHosts: readonly string[];
   githubOrigin: string;
+  githubApiOrigin: string;
+  githubRawOrigin: string;
   githubCodeloadOrigin: string;
   advisoryAllowedHosts: readonly string[];
   defaultCorsOrigin: string;
@@ -41,8 +43,13 @@ export interface IExternalEndpoints {
   readonly yarnRegistryHost: string;
   readonly yarnRegistryAuthPrefix: string;
   readonly npmWebHosts: readonly string[];
+  readonly npmWebOrigin: string;
   readonly githubOrigin: string;
   readonly githubHost: string;
+  readonly githubApiOrigin: string;
+  readonly githubApiHost: string;
+  readonly githubRawOrigin: string;
+  readonly githubRawHost: string;
   readonly githubCodeloadOrigin: string;
   readonly githubCodeloadHost: string;
   readonly advisoryAllowedHosts: readonly string[];
@@ -176,6 +183,8 @@ const parseDefaultExternalEndpoints = (
     yarnRegistryOrigin: parsed.yarnRegistryOrigin as string,
     npmWebHosts: parsed.npmWebHosts as readonly string[],
     githubOrigin: parsed.githubOrigin as string,
+    githubApiOrigin: parsed.githubApiOrigin as string,
+    githubRawOrigin: parsed.githubRawOrigin as string,
     githubCodeloadOrigin: parsed.githubCodeloadOrigin as string,
     advisoryAllowedHosts: parsed.advisoryAllowedHosts as readonly string[],
     defaultCorsOrigin: parsed.defaultCorsOrigin as string,
@@ -205,6 +214,8 @@ const assembleExternalEndpoints = (raw: {
   yarnRegistryOrigin: unknown;
   npmWebHosts: unknown;
   githubOrigin: unknown;
+  githubApiOrigin: unknown;
+  githubRawOrigin: unknown;
   githubCodeloadOrigin: unknown;
   advisoryAllowedHosts: unknown;
   defaultCorsOrigin: unknown;
@@ -218,6 +229,14 @@ const assembleExternalEndpoints = (raw: {
     'yarnRegistryOrigin',
   );
   const githubUrl = normalizeHttpsOrigin(raw.githubOrigin, 'githubOrigin');
+  const githubApiUrl = normalizeHttpsOrigin(
+    raw.githubApiOrigin,
+    'githubApiOrigin',
+  );
+  const githubRawUrl = normalizeHttpsOrigin(
+    raw.githubRawOrigin,
+    'githubRawOrigin',
+  );
   const githubCodeloadUrl = normalizeHttpsOrigin(
     raw.githubCodeloadOrigin,
     'githubCodeloadOrigin',
@@ -234,6 +253,8 @@ const assembleExternalEndpoints = (raw: {
 
   const npmRegistryHost = npmUrl.host.toLowerCase();
   const yarnRegistryHost = yarnUrl.host.toLowerCase();
+  const preferredNpmWebHost =
+    npmWebHosts.find((host) => host.startsWith('www.')) ?? npmWebHosts[0];
 
   return Object.freeze({
     npmRegistryOrigin: npmUrl.origin,
@@ -243,8 +264,13 @@ const assembleExternalEndpoints = (raw: {
     yarnRegistryHost,
     yarnRegistryAuthPrefix: `//${yarnRegistryHost}/:`,
     npmWebHosts,
+    npmWebOrigin: `https://${preferredNpmWebHost}`,
     githubOrigin: githubUrl.origin,
     githubHost: githubUrl.host.toLowerCase(),
+    githubApiOrigin: githubApiUrl.origin,
+    githubApiHost: githubApiUrl.host.toLowerCase(),
+    githubRawOrigin: githubRawUrl.origin,
+    githubRawHost: githubRawUrl.host.toLowerCase(),
     githubCodeloadOrigin: githubCodeloadUrl.origin,
     githubCodeloadHost: githubCodeloadUrl.host.toLowerCase(),
     advisoryAllowedHosts,
@@ -284,11 +310,14 @@ export function createDefaultEndpointsSettings(
 
 export function buildExternalEndpoints(
   settings: IEndpointsSettings,
-  defaultCorsOrigin: string = loadDefaultExternalEndpoints().defaultCorsOrigin,
+  defaultCorsOrigin?: string,
+  defaults: IExternalEndpointDefaults = loadDefaultExternalEndpoints(),
 ): IExternalEndpoints {
   return assembleExternalEndpoints({
     ...settings,
-    defaultCorsOrigin,
+    githubApiOrigin: defaults.githubApiOrigin,
+    githubRawOrigin: defaults.githubRawOrigin,
+    defaultCorsOrigin: defaultCorsOrigin ?? defaults.defaultCorsOrigin,
   });
 }
 
@@ -303,6 +332,8 @@ export function resolveExternalEndpoints(
       nonBlankEnv(env, 'YARN_REGISTRY_URL') ?? defaults.yarnRegistryOrigin,
     npmWebHosts: nonBlankEnv(env, 'NPM_WEB_HOSTS') ?? defaults.npmWebHosts,
     githubOrigin: nonBlankEnv(env, 'GITHUB_WEB_URL') ?? defaults.githubOrigin,
+    githubApiOrigin: defaults.githubApiOrigin,
+    githubRawOrigin: defaults.githubRawOrigin,
     githubCodeloadOrigin:
       nonBlankEnv(env, 'GITHUB_CODELOAD_URL') ?? defaults.githubCodeloadOrigin,
     advisoryAllowedHosts:

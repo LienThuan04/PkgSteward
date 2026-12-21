@@ -8,13 +8,17 @@ import { test } from 'node:test';
 function setupNotices(t, responses = {}) {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-notices-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ['scripts', 'apps/api', 'apps/web', 'bin']) {
+  for (const folder of ['scripts', 'apps/api/src/config', 'apps/web', 'bin']) {
     mkdirSync(join(root, folder), { recursive: true });
   }
 
   const script = join(root, 'scripts', 'third-party-notices.mjs');
   const bin = join(root, 'bin');
   copyFileSync(new URL('./third-party-notices.mjs', import.meta.url), script);
+  copyFileSync(
+    new URL('../apps/api/src/config/external-endpoints.config.json', import.meta.url),
+    join(root, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
+  );
   const data = {
     'Example\nLicense': [{
       name: 'fixture-package',

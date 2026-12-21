@@ -12,6 +12,10 @@ import {
 import { dirname, join } from 'node:path';
 import * as semver from 'semver';
 import {
+  EXTERNAL_ENDPOINTS,
+  type IEndpointsSettings,
+} from '@/config/external-endpoints';
+import {
   parseGitHubRepoSlug,
   resolveUpdateCheckConfig,
   type IResolvedUpdateCheckConfig,
@@ -27,7 +31,6 @@ export const UPDATE_CHECK_FETCH = Symbol('UPDATE_CHECK_FETCH');
 export const UPDATE_CHECK_ENV = Symbol('UPDATE_CHECK_ENV');
 
 const UPDATE_CACHE_FILE_NAME = 'update-check.json';
-const NPM_WEB_HOST = 'www.npmjs.com';
 
 interface ICachedUpdateRecord {
   schemaVersion: 1;
@@ -69,23 +72,28 @@ export class UpdateStatusService {
   async getStatus({
     currentVersion,
     enabledBySettings,
+    liveEndpoints,
   }: {
     currentVersion: string;
     enabledBySettings: boolean;
+    liveEndpoints?: Partial<IEndpointsSettings>;
   }): Promise<IUpdateStatusResponse> {
     return this.executeCheck({
       currentVersion,
       enabledBySettings,
       forceRefresh: false,
+      liveEndpoints,
     });
   }
 
   async refreshStatus({
     currentVersion,
     enabledBySettings,
+    liveEndpoints,
   }: {
     currentVersion: string;
     enabledBySettings: boolean;
+    liveEndpoints?: Partial<IEndpointsSettings>;
   }): Promise<IUpdateStatusResponse> {
     if (this.inFlightRefresh) {
       return this.inFlightRefresh;
@@ -94,6 +102,7 @@ export class UpdateStatusService {
       currentVersion,
       enabledBySettings,
       forceRefresh: true,
+      liveEndpoints,
     }).finally(() => {
       if (this.inFlightRefresh === promise) {
         this.inFlightRefresh = null;
@@ -107,17 +116,19 @@ export class UpdateStatusService {
     currentVersion,
     enabledBySettings,
     forceRefresh,
+    liveEndpoints,
   }: {
     currentVersion: string;
     enabledBySettings: boolean;
     forceRefresh: boolean;
+    liveEndpoints?: Partial<IEndpointsSettings>;
   }): Promise<IUpdateStatusResponse> {
-    const meta = this.readPackageMeta();
+    const meta = this.readPackageMeta(liveEndpoints?.githubOrigin);
     const env = this.envOverride ?? process.env;
 
     let config: IResolvedUpdateCheckConfig;
     try {
-      config = resolveUpdateCheckConfig(env, meta);
+      config = resolveUpdateCheckConfig(env, meta, undefined, liveEndpoints);
     } catch (error) {
       return {
         status: 'error',
@@ -197,10 +208,7 @@ export class UpdateStatusService {
         source: preserved?.source ?? null,
         channel: preserved?.channel ?? null,
         releaseUrl: preserved
-          ? this.sanitizeAllowedUrl(preserved.releaseUrl, [
-              ...config.allowedHosts,
-              NPM_WEB_HOST,
-            ])
+          ? this.sanitizeAllowedUrl(preserved.releaseUrl, config.allowedHosts)
           : null,
         upgradeCommand: preserved?.upgradeCommand ?? null,
         checkedAt: preserved?.checkedAt ?? null,
@@ -220,10 +228,10 @@ export class UpdateStatusService {
         updateAvailable: Boolean(rec.updateAvailable),
         source: rec.source ?? null,
         channel: rec.channel ?? null,
-        releaseUrl: this.sanitizeAllowedUrl(rec.releaseUrl, [
-          ...config.allowedHosts,
-          NPM_WEB_HOST,
-        ]),
+        releaseUrl: this.sanitizeAllowedUrl(
+          rec.releaseUrl,
+          config.allowedHosts,
+        ),
         upgradeCommand: rec.upgradeCommand ?? null,
         checkedAt: rec.checkedAt ?? null,
         fromCache: true,
@@ -360,7 +368,20 @@ export class UpdateStatusService {
     }
   }
 
-  private readPackageMeta(): { packageName: string; repository: unknown } {
+  private readPackageMeta(githubOriginOverride?: string): {
+    packageName: string;
+    repository: unknown;
+  } {
+    let expectedGitHubHost = EXTERNAL_ENDPOINTS.githubHost;
+    if (githubOriginOverride) {
+      try {
+        expectedGitHubHost = new URL(
+          githubOriginOverride,
+        ).hostname.toLowerCase();
+      } catch {
+        // Fallback to EXTERNAL_ENDPOINTS.githubHost when override is invalid.
+      }
+    }
     const candidates = [
       ...(this.appPaths.sourceCheckoutDir
         ? [join(this.appPaths.sourceCheckoutDir, 'package.json')]
@@ -386,7 +407,7 @@ export class UpdateStatusService {
         ) {
           packageName = parsed.name.trim();
         }
-        if (parseGitHubRepoSlug(parsed.repository)) {
+        if (parseGitHubRepoSlug(parsed.repository, expectedGitHubHost)) {
           repository = parsed.repository;
           if (packageName) break;
         }
@@ -464,8 +485,8 @@ export class UpdateStatusService {
         if (!allowPrerelease && (semver.prerelease(parsed)?.length ?? 0) > 0)
           continue;
         const npmHref = this.sanitizeAllowedUrl(
-          `https://${NPM_WEB_HOST}/package/${encodeURIComponent(config.packageName)}/v/${encodeURIComponent(parsed)}`,
-          [...config.allowedHosts, NPM_WEB_HOST],
+          `${config.npmWebOrigin}/package/${encodeURIComponent(config.packageName)}/v/${encodeURIComponent(parsed)}`,
+          config.allowedHosts,
         );
         candidates.push({
           version: parsed,
@@ -491,7 +512,7 @@ export class UpdateStatusService {
             ? rel.html_url
             : null;
         const fallbackUrl = config.githubRepoSlug
-          ? `https://github.com/${config.githubRepoSlug}/releases/tag/${encodeURIComponent(rawTag)}`
+          ? `${config.githubOrigin}/${config.githubRepoSlug}/releases/tag/${encodeURIComponent(rawTag)}`
           : null;
         const safeUrl = this.sanitizeAllowedUrl(
           rawUrl ?? fallbackUrl,

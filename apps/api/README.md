@@ -81,8 +81,8 @@ Full list in `.env.example`.
 Optional third-party endpoint overrides (`NPM_REGISTRY_URL`, `YARN_REGISTRY_URL`, `NPM_WEB_HOSTS`,
 `GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`) default to `src/config/external-endpoints.config.json`,
 optional recovery/trash/rollback/audit-log/Explorer limits (9 `PKGSTEWARD_*` keys listed in `.env.example`)
-default to `src/config/recovery-defaults.config.json`, and opt-in update-checker defaults (`PKGSTEWARD_UPDATE_CHECK_*` overrides)
-live in `src/config/update-check.config.json`. Runtime, endpoint, and recovery groups can be edited with live hot-reload under
+default to `src/config/recovery-defaults.config.json`, and opt-in update-checker tunables (`PKGSTEWARD_UPDATE_CHECK_*` overrides)
+live in `src/config/update-check.config.json` while reusing the canonical third-party origins and hostnames from `src/config/external-endpoints.config.json`. Runtime, endpoint, and recovery groups can be edited with live hot-reload under
 **Settings → Advanced** with preview, confirmation, and audit logging.
 
 See [Settings API](#settings-api) for the persisted format and how settings override environment variables.

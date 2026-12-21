@@ -37,6 +37,10 @@ function makeFakePkgRoot(t, version = '0.5.0-alpha') {
     }),
   );
   writeFileSync(
+    join(root, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), 'utf8'),
+  );
+  writeFileSync(
     join(root, 'apps', 'api', 'src', 'config', 'update-check.config.json'),
     readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'update-check.config.json'), 'utf8'),
   );
@@ -205,6 +209,38 @@ test('checkForUpdates enforces HTTPS allowlist, timeout, body size cap, and syml
   const dataDir = makeTempDir(t, 'pkgsteward-upd-sec-');
   writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({ schemaVersion: 1, behavior: { checkForUpdates: true } }));
 
+  // Changing external-endpoints.config.json alone switches all derived origins/hosts/links.
+  const customRoot = makeFakePkgRoot(t, '0.5.0-alpha');
+  writeFileSync(
+    join(customRoot, 'package.json'),
+    JSON.stringify({
+      name: 'pkgsteward',
+      version: '0.5.0-alpha',
+      repository: { type: 'git', url: 'https://git.corp.example/Corp/Pkg.git' },
+    }),
+  );
+  writeFileSync(
+    join(customRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
+    JSON.stringify({
+      npmRegistryOrigin: 'https://npm.corp.example',
+      yarnRegistryOrigin: 'https://yarn.corp.example',
+      npmWebHosts: ['web.npm.corp.example'],
+      githubOrigin: 'https://git.corp.example',
+      githubApiOrigin: 'https://api.git.corp.example',
+      githubRawOrigin: 'https://raw.git.corp.example',
+      githubCodeloadOrigin: 'https://codeload.git.corp.example',
+      advisoryAllowedHosts: ['git.corp.example', 'web.npm.corp.example'],
+      defaultCorsOrigin: 'http://localhost:24680',
+    }),
+  );
+  const customResolved = resolveUpdateCheckConfig({ pkgRoot: customRoot, env: {} });
+  assert.equal(customResolved.githubOrigin, 'https://git.corp.example');
+  assert.equal(customResolved.githubApiOrigin, 'https://api.git.corp.example');
+  assert.equal(customResolved.npmRegistryOrigin, 'https://npm.corp.example');
+  assert.equal(customResolved.npmWebOrigin, 'https://web.npm.corp.example');
+  assert.equal(customResolved.githubRepoSlug, 'Corp/Pkg');
+  assert.ok(new Set(customResolved.allowedHosts).has('web.npm.corp.example'));
+
   assert.throws(
     () =>
       resolveUpdateCheckConfig({
@@ -213,6 +249,7 @@ test('checkForUpdates enforces HTTPS allowlist, timeout, body size cap, and syml
       }),
     /https:\/\//,
   );
+
   assert.throws(
     () =>
       resolveUpdateCheckConfig({

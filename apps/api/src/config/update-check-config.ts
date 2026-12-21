@@ -1,8 +1,14 @@
 import { readFileSync } from 'node:fs';
+import {
+  EXTERNAL_ENDPOINTS,
+  normalizeHttpsOriginString,
+  type IEndpointsSettings,
+} from '@/config/external-endpoints';
 import defaultUpdateCheckJson from '@/config/update-check.config.json';
 
 export const UPDATE_CHECK_ENV_KEYS = Object.freeze({
   disabled: 'PKGSTEWARD_NO_UPDATE_CHECK',
+  githubOrigin: 'PKGSTEWARD_UPDATE_CHECK_GITHUB_WEB_URL',
   githubApiOrigin: 'PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL',
   npmRegistryOrigin: 'PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL',
   allowedHosts: 'PKGSTEWARD_UPDATE_CHECK_ALLOWED_HOSTS',
@@ -26,8 +32,12 @@ export const UPDATE_CHECK_MAX_BYTES_BOUNDS = Object.freeze({
 });
 
 export interface IUpdateCheckDefaults {
+  readonly githubOrigin: string;
+  readonly githubHost: string;
   readonly githubApiOrigin: string;
   readonly npmRegistryOrigin: string;
+  readonly npmWebHosts: readonly string[];
+  readonly npmWebOrigin: string;
   readonly allowedHosts: readonly string[];
   readonly cacheTtlMs: number;
   readonly timeoutMs: number;
@@ -37,8 +47,12 @@ export interface IUpdateCheckDefaults {
 
 export interface IResolvedUpdateCheckConfig {
   readonly disabledByEnv: boolean;
+  readonly githubOrigin: string;
+  readonly githubHost: string;
   readonly githubApiOrigin: string;
   readonly npmRegistryOrigin: string;
+  readonly npmWebHosts: readonly string[];
+  readonly npmWebOrigin: string;
   readonly allowedHosts: readonly string[];
   readonly githubRepoSlug: string | null;
   readonly packageName: string;
@@ -152,7 +166,10 @@ const normalizeCleanHttpsOrigin = (
 /**
  * Extracts and validates an `owner/repo` slug from a package.json `repository` value.
  */
-export function parseGitHubRepoSlug(repositoryField: unknown): string | null {
+export function parseGitHubRepoSlug(
+  repositoryField: unknown,
+  expectedGitHubHost: string = EXTERNAL_ENDPOINTS.githubHost,
+): string | null {
   const raw =
     typeof repositoryField === 'string'
       ? repositoryField
@@ -175,14 +192,16 @@ export function parseGitHubRepoSlug(repositoryField: unknown): string | null {
   } catch {
     return null;
   }
-  if (parsed.hostname.toLowerCase() !== 'github.com') return null;
+  if (parsed.hostname.toLowerCase() !== expectedGitHubHost.toLowerCase()) {
+    return null;
+  }
   const slug = parsed.pathname.replace(/^\/+|\/+$/g, '');
   if (!SLUG_REGEX.test(slug) || slug.includes('..')) return null;
   return slug;
 }
 
 /**
- * Loads default update-check settings from `update-check.config.json`.
+ * Loads default update-check settings from `update-check.config.json` combined with `EXTERNAL_ENDPOINTS`.
  */
 export function loadDefaultUpdateCheckConfig(
   filePath?: string,
@@ -194,18 +213,41 @@ export function loadDefaultUpdateCheckConfig(
   if (!isRecord(parsed)) {
     throw new Error('update-check.config.json must contain a JSON object');
   }
-  const allowedHosts = normalizeHostList(parsed.allowedHosts, []);
+  const defaultAllowed = Object.freeze([
+    ...new Set([
+      EXTERNAL_ENDPOINTS.githubApiHost,
+      EXTERNAL_ENDPOINTS.githubHost,
+      EXTERNAL_ENDPOINTS.npmRegistryHost,
+      ...EXTERNAL_ENDPOINTS.npmWebHosts,
+    ]),
+  ]);
+  const allowedHosts =
+    parsed.allowedHosts === undefined
+      ? defaultAllowed
+      : normalizeHostList(parsed.allowedHosts, []);
+  const githubOrigin = normalizeCleanHttpsOrigin(
+    parsed.githubOrigin ?? EXTERNAL_ENDPOINTS.githubOrigin,
+    'githubOrigin',
+    allowedHosts,
+  );
+  const npmWebHosts = EXTERNAL_ENDPOINTS.npmWebHosts;
+  const npmWebOrigin = EXTERNAL_ENDPOINTS.npmWebOrigin;
+
   return Object.freeze({
+    githubOrigin,
+    githubHost: new URL(githubOrigin).hostname.toLowerCase(),
     githubApiOrigin: normalizeCleanHttpsOrigin(
-      parsed.githubApiOrigin,
+      parsed.githubApiOrigin ?? EXTERNAL_ENDPOINTS.githubApiOrigin,
       'githubApiOrigin',
       allowedHosts,
     ),
     npmRegistryOrigin: normalizeCleanHttpsOrigin(
-      parsed.npmRegistryOrigin,
+      parsed.npmRegistryOrigin ?? EXTERNAL_ENDPOINTS.npmRegistryOrigin,
       'npmRegistryOrigin',
       allowedHosts,
     ),
+    npmWebHosts,
+    npmWebOrigin,
     allowedHosts,
     cacheTtlMs: clampInt(
       parsed.cacheTtlMs,
@@ -224,34 +266,85 @@ export function loadDefaultUpdateCheckConfig(
 }
 
 /**
- * Resolves bounded, HTTPS-validated update-check runtime parameters from defaults and env overrides.
+ * Resolves bounded, HTTPS-validated update-check runtime parameters from defaults, live endpoints, and env overrides.
  */
 export function resolveUpdateCheckConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   meta: { packageName?: string; repository?: unknown } = {},
   defaults: IUpdateCheckDefaults = loadDefaultUpdateCheckConfig(),
+  liveEndpoints?: Partial<IEndpointsSettings>,
 ): IResolvedUpdateCheckConfig {
-  const allowedHosts = normalizeHostList(
-    nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.allowedHosts),
-    defaults.allowedHosts,
+  const baseGithubOrigin = liveEndpoints?.githubOrigin
+    ? normalizeHttpsOriginString(liveEndpoints.githubOrigin, 'githubOrigin')
+    : defaults.githubOrigin;
+  const baseGithubHost = new URL(baseGithubOrigin).hostname.toLowerCase();
+  const baseNpmRegistryOrigin = liveEndpoints?.npmRegistryOrigin
+    ? normalizeHttpsOriginString(
+        liveEndpoints.npmRegistryOrigin,
+        'npmRegistryOrigin',
+      )
+    : defaults.npmRegistryOrigin;
+  const baseNpmRegistryHost = new URL(
+    baseNpmRegistryOrigin,
+  ).hostname.toLowerCase();
+  const baseNpmWebHosts = liveEndpoints?.npmWebHosts?.length
+    ? normalizeHostList(liveEndpoints.npmWebHosts, [])
+    : defaults.npmWebHosts;
+  const baseNpmWebHost =
+    baseNpmWebHosts.find((host) => host.startsWith('www.')) ??
+    baseNpmWebHosts[0];
+  const baseNpmWebOrigin = `https://${baseNpmWebHost}`;
+
+  const envAllowedHostsRaw = nonBlankEnv(
+    env,
+    UPDATE_CHECK_ENV_KEYS.allowedHosts,
   );
-  const githubApiOrigin = normalizeCleanHttpsOrigin(
+  const githubOriginCandidate =
+    nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.githubOrigin) ?? baseGithubOrigin;
+  const githubApiOriginCandidate =
     nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.githubApiOrigin) ??
-      defaults.githubApiOrigin,
+    defaults.githubApiOrigin;
+  const npmRegistryOriginCandidate =
+    nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.npmRegistryOrigin) ??
+    baseNpmRegistryOrigin;
+
+  const computedDefaultAllowed = Object.freeze([
+    ...new Set([
+      ...defaults.allowedHosts,
+      baseGithubHost,
+      baseNpmRegistryHost,
+      ...baseNpmWebHosts,
+      ...(liveEndpoints?.advisoryAllowedHosts ?? []).map((h) =>
+        h.trim().toLowerCase(),
+      ),
+    ]),
+  ]);
+
+  const allowedHosts = normalizeHostList(
+    envAllowedHostsRaw,
+    computedDefaultAllowed,
+  );
+  const githubOrigin = normalizeCleanHttpsOrigin(
+    githubOriginCandidate,
+    'githubOrigin',
+    allowedHosts,
+  );
+  const githubHost = new URL(githubOrigin).hostname.toLowerCase();
+  const githubApiOrigin = normalizeCleanHttpsOrigin(
+    githubApiOriginCandidate,
     'githubApiOrigin',
     allowedHosts,
   );
   const npmRegistryOrigin = normalizeCleanHttpsOrigin(
-    nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.npmRegistryOrigin) ??
-      defaults.npmRegistryOrigin,
+    npmRegistryOriginCandidate,
     'npmRegistryOrigin',
     allowedHosts,
   );
 
   const envRepoRaw = nonBlankEnv(env, UPDATE_CHECK_ENV_KEYS.githubRepoSlug);
   const githubRepoSlug = envRepoRaw
-    ? parseGitHubRepoSlug(envRepoRaw)
-    : parseGitHubRepoSlug(meta.repository);
+    ? parseGitHubRepoSlug(envRepoRaw, githubHost)
+    : parseGitHubRepoSlug(meta.repository, githubHost);
   if (envRepoRaw && !githubRepoSlug) {
     throw new Error(
       `Invalid ${UPDATE_CHECK_ENV_KEYS.githubRepoSlug}: "${envRepoRaw}"`,
@@ -261,8 +354,12 @@ export function resolveUpdateCheckConfig(
   return Object.freeze({
     disabledByEnv:
       isTruthyFlag(env[UPDATE_CHECK_ENV_KEYS.disabled]) || isTruthyFlag(env.CI),
+    githubOrigin,
+    githubHost,
     githubApiOrigin,
     npmRegistryOrigin,
+    npmWebHosts: baseNpmWebHosts,
+    npmWebOrigin: baseNpmWebOrigin,
     allowedHosts,
     githubRepoSlug,
     packageName:

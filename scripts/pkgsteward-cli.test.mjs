@@ -205,6 +205,7 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
   }
   mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
   mkdirSync(join(fixture, 'plugins', 'lib'), { recursive: true });
+  cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'), join(fixture, 'api', 'dist', 'config', 'external-endpoints.config.json'));
   cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'update-check.config.json'), join(fixture, 'api', 'dist', 'config', 'update-check.config.json'));
   cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));
   cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'manifest-validator.mjs'), join(fixture, 'plugins', 'lib', 'manifest-validator.mjs'));

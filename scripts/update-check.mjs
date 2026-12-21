@@ -23,7 +23,6 @@ export const RESPONSE_BYTES_BOUNDS = Object.freeze({ min: 4_096, max: 1_048_576 
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
 const SLUG_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 const HOSTNAME_RE = /^[a-z0-9.-]+$/i;
-const NPM_WEB_HOST = 'www.npmjs.com';
 
 function isTruthyFlag(value) {
   if (typeof value !== 'string') return false;
@@ -51,9 +50,51 @@ function parseJsonFileSafe(filePath) {
 }
 
 /**
+ * Loads canonical third-party origins and host allowlists from `external-endpoints.config.json`.
+ */
+export function loadExternalEndpointsConfig(pkgRoot = defaultRootDir) {
+  const resolvedRoot = resolve(pkgRoot);
+  const candidates = [
+    join(resolvedRoot, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json'),
+    join(resolvedRoot, 'api', 'dist', 'config', 'external-endpoints.config.json'),
+    join(resolvedRoot, 'apps', 'api', 'dist', 'config', 'external-endpoints.config.json'),
+    ...(resolvedRoot !== resolve(defaultRootDir)
+      ? [join(defaultRootDir, 'apps', 'api', 'src', 'config', 'external-endpoints.config.json')]
+      : []),
+  ];
+  for (const filePath of candidates) {
+    if (!existsSync(filePath)) continue;
+    const parsed = parseJsonFileSafe(filePath);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(`Invalid external-endpoints.config.json at ${filePath}`);
+    }
+    const githubUrl = new URL(String(parsed.githubOrigin));
+    const githubApiUrl = new URL(String(parsed.githubApiOrigin));
+    const npmRegUrl = new URL(String(parsed.npmRegistryOrigin));
+    const npmWebHosts = normalizeHostList(parsed.npmWebHosts, []);
+    const advisoryAllowedHosts = Array.isArray(parsed.advisoryAllowedHosts)
+      ? normalizeHostList(parsed.advisoryAllowedHosts, [])
+      : [];
+    const preferredNpmWebHost = npmWebHosts.find((h) => h.startsWith('www.')) ?? npmWebHosts[0];
+    return {
+      githubOrigin: githubUrl.origin,
+      githubHost: githubUrl.hostname.toLowerCase(),
+      githubApiOrigin: githubApiUrl.origin,
+      githubApiHost: githubApiUrl.hostname.toLowerCase(),
+      npmRegistryOrigin: npmRegUrl.origin,
+      npmRegistryHost: npmRegUrl.hostname.toLowerCase(),
+      npmWebHosts,
+      npmWebOrigin: `https://${preferredNpmWebHost}`,
+      advisoryAllowedHosts,
+    };
+  }
+  throw new Error(`Could not locate external-endpoints.config.json under ${resolvedRoot}`);
+}
+
+/**
  * Extracts a validated `owner/repo` GitHub slug from a package.json `repository` value.
  */
-export function parseGitHubRepoSlug(repositoryField) {
+export function parseGitHubRepoSlug(repositoryField, expectedGitHubHost = loadExternalEndpointsConfig().githubHost) {
   const raw =
     typeof repositoryField === 'string'
       ? repositoryField
@@ -73,7 +114,7 @@ export function parseGitHubRepoSlug(repositoryField) {
   } catch {
     return null;
   }
-  if (parsed.hostname.toLowerCase() !== 'github.com') return null;
+  if (parsed.hostname.toLowerCase() !== String(expectedGitHubHost).toLowerCase()) return null;
   const slug = parsed.pathname.replace(/^\/+|\/+$/g, '');
   if (!SLUG_RE.test(slug) || slug.includes('..')) return null;
   return slug;
@@ -209,7 +250,7 @@ function normalizeCleanHttpsOrigin(raw, fieldName, allowedHosts) {
   return url.origin;
 }
 
-function readPackageMetadata(pkgRoot) {
+function readPackageMetadata(pkgRoot, expectedGitHubHost) {
   const resolvedRoot = resolve(pkgRoot);
   let name = 'pkgsteward';
   let version = '0.0.0-dev';
@@ -227,7 +268,7 @@ function readPackageMetadata(pkgRoot) {
         if (version === '0.0.0-dev' && candidateVer) {
           version = candidateVer;
         }
-        const parsedSlug = parseGitHubRepoSlug(parsed.repository);
+        const parsedSlug = parseGitHubRepoSlug(parsed.repository, expectedGitHubHost);
         if (parsedSlug) {
           githubRepoSlug = parsedSlug;
           break;
@@ -249,28 +290,67 @@ export function resolveUpdateCheckConfig({
   overrides = {},
 } = {}) {
   const defaults = loadDefaultUpdateCheckConfig(pkgRoot);
-  const meta = readPackageMetadata(pkgRoot);
+  const endpointsDefaults = loadExternalEndpointsConfig(pkgRoot);
+  const endpointSettings = overrides?.endpoints && typeof overrides.endpoints === 'object' ? overrides.endpoints : {};
+
+  const baseGithubOrigin =
+    nonBlankString(endpointSettings.githubOrigin) ??
+    nonBlankString(env.GITHUB_WEB_URL) ??
+    defaults.githubOrigin ??
+    endpointsDefaults.githubOrigin;
+  const baseNpmRegistryOrigin =
+    nonBlankString(endpointSettings.npmRegistryOrigin) ??
+    nonBlankString(env.NPM_REGISTRY_URL) ??
+    defaults.npmRegistryOrigin ??
+    endpointsDefaults.npmRegistryOrigin;
+  const baseNpmWebHosts = Array.isArray(endpointSettings.npmWebHosts) && endpointSettings.npmWebHosts.length > 0
+    ? normalizeHostList(endpointSettings.npmWebHosts, endpointsDefaults.npmWebHosts)
+    : nonBlankString(env.NPM_WEB_HOSTS)
+      ? normalizeHostList(env.NPM_WEB_HOSTS, endpointsDefaults.npmWebHosts)
+      : endpointsDefaults.npmWebHosts;
+  const preferredNpmWebHost = baseNpmWebHosts.find((h) => h.startsWith('www.')) ?? baseNpmWebHosts[0];
+  const baseNpmWebOrigin = `https://${preferredNpmWebHost}`;
+
+  const defaultAllowedHosts = Object.freeze([
+    ...new Set([
+      ...(Array.isArray(defaults.allowedHosts) ? defaults.allowedHosts : []),
+      endpointsDefaults.githubApiHost,
+      new URL(baseGithubOrigin).hostname.toLowerCase(),
+      new URL(baseNpmRegistryOrigin).hostname.toLowerCase(),
+      ...baseNpmWebHosts,
+      ...endpointsDefaults.advisoryAllowedHosts,
+    ]),
+  ]);
 
   const allowedHosts = normalizeHostList(
     nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_ALLOWED_HOSTS),
-    defaults.allowedHosts,
+    defaultAllowedHosts,
   );
+  const githubOrigin = normalizeCleanHttpsOrigin(
+    nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_GITHUB_WEB_URL) ?? baseGithubOrigin,
+    'githubOrigin',
+    allowedHosts,
+  );
+  const githubHost = new URL(githubOrigin).hostname.toLowerCase();
   const githubApiOrigin = normalizeCleanHttpsOrigin(
-    nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL) ?? defaults.githubApiOrigin,
+    nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL) ??
+      defaults.githubApiOrigin ??
+      endpointsDefaults.githubApiOrigin,
     'githubApiOrigin',
     allowedHosts,
   );
   const npmRegistryOrigin = normalizeCleanHttpsOrigin(
-    nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL) ?? defaults.npmRegistryOrigin,
+    nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL) ?? baseNpmRegistryOrigin,
     'npmRegistryOrigin',
     allowedHosts,
   );
 
+  const meta = readPackageMetadata(pkgRoot, githubHost);
   const disabledByEnv = isTruthyFlag(env.PKGSTEWARD_NO_UPDATE_CHECK) || isTruthyFlag(env.CI);
   const enabled = !disabledByEnv && overrides?.behavior?.checkForUpdates === true;
 
   const envSlugRaw = nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO);
-  const githubRepoSlug = envSlugRaw ? parseGitHubRepoSlug(envSlugRaw) : meta.githubRepoSlug;
+  const githubRepoSlug = envSlugRaw ? parseGitHubRepoSlug(envSlugRaw, githubHost) : meta.githubRepoSlug;
   if (envSlugRaw && !githubRepoSlug) {
     throw new Error(`Invalid PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO "${envSlugRaw}"`);
   }
@@ -281,8 +361,12 @@ export function resolveUpdateCheckConfig({
     currentVersion: meta.version,
     packageName: nonBlankString(env.PKGSTEWARD_UPDATE_CHECK_PACKAGE_NAME) ?? meta.name,
     githubRepoSlug,
+    githubOrigin,
+    githubHost,
     githubApiOrigin,
     npmRegistryOrigin,
+    npmWebHosts: baseNpmWebHosts,
+    npmWebOrigin: baseNpmWebOrigin,
     allowedHosts,
     cacheTtlMs: clampBoundedInt(
       env.PKGSTEWARD_UPDATE_CHECK_CACHE_TTL_MS,
@@ -343,9 +427,23 @@ export function selectLatestUpdateCandidate({
   githubReleases = null,
   packageName = 'pkgsteward',
   githubRepoSlug = null,
-  allowedHosts = ['api.github.com', 'github.com', 'registry.npmjs.org'],
+  githubOrigin: githubOriginArg,
+  npmWebOrigin: npmWebOriginArg,
+  allowedHosts: allowedHostsArg,
   preferPrereleaseChannelForPrereleaseVersion = true,
 }) {
+  const endpointsDefaults =
+    githubOriginArg && npmWebOriginArg && allowedHostsArg
+      ? null
+      : loadExternalEndpointsConfig();
+  const githubOrigin = githubOriginArg ?? endpointsDefaults.githubOrigin;
+  const npmWebOrigin = npmWebOriginArg ?? endpointsDefaults.npmWebOrigin;
+  const allowedHosts = allowedHostsArg ?? [
+    endpointsDefaults.githubApiHost,
+    endpointsDefaults.githubHost,
+    endpointsDefaults.npmRegistryHost,
+    ...endpointsDefaults.npmWebHosts,
+  ];
   const currentParsed = parseSemver(currentVersion);
   const allowPrerelease =
     Boolean(currentParsed && currentParsed.prerelease.length > 0) &&
@@ -361,8 +459,8 @@ export function selectLatestUpdateCandidate({
       if (!allowPrerelease && parsed.prerelease.length > 0) continue;
       const cleanVersion = String(rawVer).trim().replace(/^v/, '');
       const npmHref = sanitizeAllowedHttpsUrl(
-        `https://${NPM_WEB_HOST}/package/${encodeURIComponent(packageName)}/v/${encodeURIComponent(cleanVersion)}`,
-        [...allowedHosts, NPM_WEB_HOST],
+        `${npmWebOrigin}/package/${encodeURIComponent(packageName)}/v/${encodeURIComponent(cleanVersion)}`,
+        allowedHosts,
       );
       candidates.push({
         version: cleanVersion,
@@ -384,7 +482,7 @@ export function selectLatestUpdateCandidate({
       const cleanVersion = tag.replace(/^v/, '');
       const rawHtmlUrl = typeof rel.html_url === 'string' && rel.html_url.trim() !== '' ? rel.html_url : null;
       const fallbackReleaseUrl = githubRepoSlug
-        ? `https://github.com/${githubRepoSlug}/releases/tag/${encodeURIComponent(tag)}`
+        ? `${githubOrigin}/${githubRepoSlug}/releases/tag/${encodeURIComponent(tag)}`
         : null;
       const safeReleaseUrl = sanitizeAllowedHttpsUrl(
         rawHtmlUrl ?? fallbackReleaseUrl,
@@ -562,7 +660,8 @@ export async function checkForUpdates({
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
 } = {}) {
-  const meta = readPackageMetadata(pkgRoot);
+  const endpointBase = loadExternalEndpointsConfig(pkgRoot);
+  const meta = readPackageMetadata(pkgRoot, endpointBase.githubHost);
   const overrides = readSettingsSafe(dataDir);
 
   let config;
@@ -626,7 +725,7 @@ export async function checkForUpdates({
           channel: cached.record.channel ?? null,
           releaseUrl: sanitizeAllowedHttpsUrl(
             cached.record.releaseUrl,
-            [...config.allowedHosts, NPM_WEB_HOST],
+            config.allowedHosts,
           ),
           upgradeCommand: cached.record.upgradeCommand ?? null,
           checkedAt: cached.record.checkedAt ?? null,
@@ -661,6 +760,8 @@ export async function checkForUpdates({
           npmDistTags,
           packageName: config.packageName,
           githubRepoSlug: config.githubRepoSlug,
+          githubOrigin: config.githubOrigin,
+          npmWebOrigin: config.npmWebOrigin,
           allowedHosts: config.allowedHosts,
           preferPrereleaseChannelForPrereleaseVersion: config.preferPrereleaseChannelForPrereleaseVersion,
         })
@@ -696,6 +797,8 @@ export async function checkForUpdates({
       githubReleases,
       packageName: config.packageName,
       githubRepoSlug: config.githubRepoSlug,
+      githubOrigin: config.githubOrigin,
+      npmWebOrigin: config.npmWebOrigin,
       allowedHosts: config.allowedHosts,
       preferPrereleaseChannelForPrereleaseVersion: config.preferPrereleaseChannelForPrereleaseVersion,
     });

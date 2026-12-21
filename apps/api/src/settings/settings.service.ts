@@ -173,6 +173,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     return this.getUpdateStatusService().getStatus({
       currentVersion: this.resolveAppVersion(),
       enabledBySettings: document.behavior.checkForUpdates,
+      liveEndpoints: this.runtimeConfig.getEndpointsSettings(),
     });
   }
 
@@ -181,6 +182,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     return this.getUpdateStatusService().refreshStatus({
       currentVersion: this.resolveAppVersion(),
       enabledBySettings: document.behavior.checkForUpdates,
+      liveEndpoints: this.runtimeConfig.getEndpointsSettings(),
     });
   }
 
