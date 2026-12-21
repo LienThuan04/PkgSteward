@@ -413,7 +413,7 @@ export class UpdateStatusService {
       parsed.protocol !== 'https:' ||
       parsed.username !== '' ||
       parsed.password !== '' ||
-      !allowedHosts.includes(parsed.hostname.toLowerCase())
+      !new Set(allowedHosts).has(parsed.hostname.toLowerCase())
     ) {
       return null;
     }
@@ -490,11 +490,13 @@ export class UpdateStatusService {
           typeof rel.html_url === 'string' && rel.html_url.trim()
             ? rel.html_url
             : null;
-        const safeUrl = rawUrl
-          ? this.sanitizeAllowedUrl(rawUrl, config.allowedHosts)
-          : config.githubRepoSlug && config.allowedHosts.includes('github.com')
-            ? `https://github.com/${config.githubRepoSlug}/releases/tag/${encodeURIComponent(rawTag)}`
-            : null;
+        const fallbackUrl = config.githubRepoSlug
+          ? `https://github.com/${config.githubRepoSlug}/releases/tag/${encodeURIComponent(rawTag)}`
+          : null;
+        const safeUrl = this.sanitizeAllowedUrl(
+          rawUrl ?? fallbackUrl,
+          config.allowedHosts,
+        );
         candidates.push({
           version: parsed,
           source: 'github',

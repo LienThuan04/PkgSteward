@@ -85,7 +85,7 @@ describe('UpdateStatusService', () => {
               ? input.href
               : input.url;
         expect(init?.redirect).toBe('error');
-        if (url.includes('registry.npmjs.org')) {
+        if (new URL(url).hostname === 'registry.npmjs.org') {
           return new Response(JSON.stringify({ error: 'Not found' }), {
             status: 404,
           });

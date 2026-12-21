@@ -139,7 +139,7 @@ describe('SettingsModule (e2e)', () => {
             : input instanceof URL
               ? input.href
               : input.url;
-        if (url.includes('registry.npmjs.org')) {
+        if (new URL(url).hostname === 'registry.npmjs.org') {
           return Promise.resolve(
             new Response(
               JSON.stringify({ latest: '0.4.0', beta: '0.9.0-beta.1' }),

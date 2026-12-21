@@ -122,7 +122,7 @@ test('checkForUpdates caches for 24h, falls back from npm 404 to GitHub Releases
   const requestedUrls = [];
   const fetchImpl = async (url, init) => {
     requestedUrls.push({ url: String(url), redirect: init?.redirect });
-    if (String(url).includes('registry.npmjs.org')) {
+    if (new URL(String(url)).hostname === 'registry.npmjs.org') {
       return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
     }
     return new Response(

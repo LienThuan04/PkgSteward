@@ -312,7 +312,7 @@ function sanitizeAllowedHttpsUrl(rawUrl, extraAllowedHosts) {
     parsed.protocol !== 'https:' ||
     parsed.username !== '' ||
     parsed.password !== '' ||
-    !extraAllowedHosts.includes(parsed.hostname.toLowerCase())
+    !new Set(extraAllowedHosts).has(parsed.hostname.toLowerCase())
   ) {
     return null;
   }
@@ -383,11 +383,13 @@ export function selectLatestUpdateCandidate({
       if (!allowPrerelease && isPrerelease) continue;
       const cleanVersion = tag.replace(/^v/, '');
       const rawHtmlUrl = typeof rel.html_url === 'string' && rel.html_url.trim() !== '' ? rel.html_url : null;
-      const safeReleaseUrl = rawHtmlUrl
-        ? sanitizeAllowedHttpsUrl(rawHtmlUrl, allowedHosts)
-        : (githubRepoSlug && allowedHosts.includes('github.com')
-            ? `https://github.com/${githubRepoSlug}/releases/tag/${encodeURIComponent(tag)}`
-            : null);
+      const fallbackReleaseUrl = githubRepoSlug
+        ? `https://github.com/${githubRepoSlug}/releases/tag/${encodeURIComponent(tag)}`
+        : null;
+      const safeReleaseUrl = sanitizeAllowedHttpsUrl(
+        rawHtmlUrl ?? fallbackReleaseUrl,
+        allowedHosts,
+      );
       candidates.push({
         version: cleanVersion,
         parsed,
