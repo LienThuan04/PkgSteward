@@ -25,6 +25,7 @@ export type SettingsSearchSectionId =
   | "plugins.discovered"
   | "plugins.trash"
   | "server.running"
+  | "server.updates"
   | "server.systemPaths"
   | "endpoints.registries"
   | "endpoints.sources"
@@ -267,9 +268,13 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SettingsSearchSectionDefinition[
       "focus",
       "confirm navigation",
       "design system",
+      "check updates",
+      "update check",
+      "auto update",
       "tự làm mới",
       "xác nhận điều hướng",
       "luồng làm việc",
+      "kiểm tra cập nhật",
     ],
   },
   {
@@ -454,6 +459,25 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SettingsSearchSectionDefinition[
       "địa chỉ",
       "cổng",
       "phiên bản",
+    ],
+  },
+  {
+    id: "server.updates",
+    categoryId: "server",
+    advancedOnly: true,
+    requiresSnapshot: true,
+    keywords: [
+      "updates",
+      "update check",
+      "version",
+      "release",
+      "npm",
+      "github",
+      "check now",
+      "cập nhật",
+      "phiên bản mới",
+      "kiểm tra cập nhật",
+      "phát hành",
     ],
   },
   {

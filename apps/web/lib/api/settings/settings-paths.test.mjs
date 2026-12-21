@@ -14,6 +14,8 @@ test("settingsPaths defines exact canonical backend/proxy suffixes", () => {
     resetExecute: "/settings/reset",
     undo: "/settings/undo",
     redo: "/settings/redo",
+    updateStatus: "/settings/update-status",
+    updateStatusRefresh: "/settings/update-status/refresh",
     plugins: "/settings/plugins",
     pluginsCatalog: "/settings/plugins/catalog",
     pluginsInstallPreview: "/settings/plugins/install/preview",

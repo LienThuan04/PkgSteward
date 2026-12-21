@@ -15,6 +15,7 @@ import type {
   SettingsPreviewResponse,
   SettingsResetScope,
   SettingsSnapshot,
+  UpdateStatusResponse,
 } from "@/lib/settings/types"
 
 async function mutate<T>(
@@ -274,4 +275,26 @@ export async function getBrowserPluginSandboxDocument(
 
 export function buildBrowserPluginAssetUrl(pluginId: string, assetPath: string): string {
   return `/api${pluginAssetPath(pluginId, assetPath)}`
+}
+
+export async function getBrowserUpdateStatus(signal?: AbortSignal): Promise<UpdateStatusResponse> {
+  return unwrapApiData(
+    await requestApi<UpdateStatusResponse>(`/api${settingsPaths.updateStatus}`, {
+      method: "GET",
+      signal,
+    })
+  )
+}
+
+export async function refreshBrowserUpdateStatus(signal?: AbortSignal): Promise<UpdateStatusResponse> {
+  return unwrapApiData(
+    await requestApi<UpdateStatusResponse>(
+      `/api${settingsPaths.updateStatusRefresh}`,
+      {
+        method: "POST",
+        signal,
+      },
+      null
+    )
+  )
 }

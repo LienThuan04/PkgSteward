@@ -20,6 +20,8 @@ export const settingsPaths = {
   pluginsRollbackExecute: "/settings/plugins/rollback",
   pluginsRestoreDefaults: "/settings/plugins/restore-defaults",
   pluginsWallpaperMedia: "/settings/plugins/wallpaper-media",
+  updateStatus: "/settings/update-status",
+  updateStatusRefresh: "/settings/update-status/refresh",
 } as const
 
 export function pluginSandboxDocumentPath(pluginId: string): string {

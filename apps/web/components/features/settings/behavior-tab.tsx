@@ -120,6 +120,21 @@ export function BehaviorTab() {
             </div>
           </label>
 
+          <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background p-3 select-none">
+            <Checkbox
+              checked={behavior.checkForUpdates}
+              onCheckedChange={(val) => patchBehavior({ checkForUpdates: val === true })}
+            />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-body-sm font-medium text-foreground">
+                {t("checkForUpdatesLabel")}
+              </span>
+              <span className="text-caption text-muted-foreground">
+                {t("checkForUpdatesDesc")}
+              </span>
+            </div>
+          </label>
+
           {behavior.advancedMode && (
             <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background p-3 select-none">
               <Checkbox

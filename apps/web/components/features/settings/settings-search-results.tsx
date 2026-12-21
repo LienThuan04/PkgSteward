@@ -135,6 +135,10 @@ export function useSettingsSearchSections(): ResolvedSettingsSection[] {
         title: t("server.runningTitle"),
         description: t("server.runningDescription"),
       },
+      "server.updates": {
+        title: t("server.updates.title"),
+        description: t("server.updates.description"),
+      },
       "server.systemPaths": {
         title: t("server.systemPathsTitle"),
         description: t("server.systemPathsDescription"),

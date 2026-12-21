@@ -53,6 +53,11 @@ function makeSampleSections() {
       description: "Địa chỉ 127.0.0.1, cổng, chế độ và phiên bản",
       categoryLabel: "Máy chủ & Đường dẫn",
     },
+    "server.updates": {
+      title: "Phiên bản & Cập nhật",
+      description: "Kiểm tra bản phát hành mới từ npm registry hoặc GitHub Releases",
+      categoryLabel: "Máy chủ & Đường dẫn",
+    },
     "shortcuts.table": {
       title: "Danh sách tổ hợp phím",
       description: "Tìm kiếm, ghi lại và đặt lại phím tắt",
@@ -256,13 +261,20 @@ test("SETTINGS_SEARCH_SECTIONS has unique valid IDs and matches data-settings-se
   const expectedSorted = [...seenIds].sort()
   const actualSorted = [...foundIds].sort()
   assert.deepEqual(actualSorted, expectedSorted)
-  assert.equal(expectedSorted.length, 30)
+  assert.equal(expectedSorted.length, 31)
 
   const sections = makeSampleSections()
   const recoveryHit = searchSettings({ query: "recovery khoi phuc", sections })
   assert.ok(
     recoveryHit.items.some(
       (item) => item.kind === "section" && item.sectionId === "backup.recoveryLimits",
+    ),
+  )
+
+  const updatesHit = searchSettings({ query: "cap nhat update", sections })
+  assert.ok(
+    updatesHit.items.some(
+      (item) => item.kind === "section" && item.sectionId === "server.updates",
     ),
   )
 })

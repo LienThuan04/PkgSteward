@@ -11,9 +11,10 @@ function getByPath(obj, dottedPath) {
   return dottedPath.split(".").reduce((cur, key) => (cur && typeof cur === "object" ? cur[key] : undefined), obj)
 }
 
-test("ServerTab is read-only and displays runningServer address, mode, version, and copy button", () => {
+test("ServerTab is read-only and displays runningServer address, mode, version, updates card, and copy button", () => {
   const src = readFileSync(join(webRoot, "components", "features", "settings", "server-tab.tsx"), "utf8")
   assert.match(src, /data-settings-section="server\.running"/)
+  assert.match(src, /data-settings-section="server\.updates"/)
   assert.match(src, /data-settings-section="server\.systemPaths"/)
   assert.match(src, /snapshot\.runningServer/)
   assert.match(src, /running\.address/)
@@ -64,6 +65,14 @@ test("vi.json and en.json have the read-only running server keys and zero remove
     "settings.server.runningVersionLabel",
     "settings.server.copyAddress",
     "settings.server.addressCopied",
+    "settings.server.updates.title",
+    "settings.server.updates.description",
+    "settings.server.updates.checkNow",
+    "settings.server.updates.states.disabled",
+    "settings.server.updates.states.up-to-date",
+    "settings.server.updates.states.update-available",
+    "settings.behavior.checkForUpdatesLabel",
+    "settings.behavior.checkForUpdatesDesc",
   ]
 
   for (const locale of ["vi", "en"]) {

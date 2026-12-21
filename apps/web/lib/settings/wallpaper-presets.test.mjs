@@ -56,6 +56,7 @@ function makeSnapshot(overrides = {}) {
         dateFormat: "relative",
         showDesignSystemInNav: false,
         advancedMode: false,
+        checkForUpdates: false,
       },
       plugins: {
         enabled: true,
