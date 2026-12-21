@@ -34,6 +34,7 @@ import {
   sanitizeChildOutputLine,
 } from '../scripts/console-ui.mjs';
 import { stopProcessTree } from '../scripts/package-manager.mjs';
+import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/update-check.mjs';
 
 const SUPPORTED_NODE_MINIMUM = '22.18.0';
 const FLOOR_PARTS = SUPPORTED_NODE_MINIMUM.split('.').map(Number);
@@ -164,11 +165,12 @@ Subcommands:
   plugin <command>     Run the offline/loopback plugin manager CLI (catalog, list, install, doctor)
 
 Environment variables:
-  PORT                 Web UI port override (1024-65535)
-  SCAN_ROOT_PATHS      Comma-separated scan roots or "*" (default)
-  PKGSTEWARD_DATA_DIR  Runtime data folder for settings, cache, logs, and plugins
-  PKGSTEWARD_NO_BROWSER=1   Skip automatic browser launch
-  PKGSTEWARD_CONSOLE_UI     "branded" or "plain"
+  PORT                         Web UI port override (1024-65535)
+  SCAN_ROOT_PATHS              Comma-separated scan roots or "*" (default)
+  PKGSTEWARD_DATA_DIR          Runtime data folder for settings, cache, logs, and plugins
+  PKGSTEWARD_NO_BROWSER=1      Skip automatic browser launch
+  PKGSTEWARD_NO_UPDATE_CHECK=1 Disable opt-in startup update check
+  PKGSTEWARD_CONSOLE_UI        "branded" or "plain"
 `;
 }
 
@@ -216,9 +218,14 @@ function printHelp(version, caps) {
 async function runSetupCommand(layout, restArgs, caps) {
   if (existsSync(layout.setupWizard)) {
     const res = spawnSync(process.execPath, [layout.setupWizard, ...restArgs], {
+      env: { ...process.env, PKGSTEWARD_PKG_ROOT: layout.pkgRoot },
       stdio: 'inherit',
       shell: false,
     });
+    if (res.error) {
+      console.error(`[pkgsteward] ${res.error.message}`);
+      return 1;
+    }
     return res.status ?? 1;
   }
 
@@ -410,6 +417,17 @@ function openInBrowser(rawUrl, caps) {
   child.unref();
 }
 
+async function resolveCliRuntimeDataDir(layout) {
+  try {
+    const modPath =
+      layout.kind === 'packaged' ? '../plugins/lib/data-dir.mjs' : '../apps/plugins/lib/data-dir.mjs';
+    const dataDirMod = await import(new URL(modPath, import.meta.url));
+    return dataDirMod.resolveRuntimeDataDir({ harnessDir: layout.pluginsDir }).dataDir;
+  } catch {
+    return undefined;
+  }
+}
+
 async function runServices(layout, options, caps, errCaps) {
   const startupTimeoutMs = Number(process.env.PKGSTEWARD_STARTUP_TIMEOUT_MS ?? 120_000);
   if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1 || startupTimeoutMs > 2_147_483_647) {
@@ -448,6 +466,21 @@ async function runServices(layout, options, caps, errCaps) {
   const resolvedWebUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.webPort}`;
   const openBrowser = !options.noOpen && process.env.PKGSTEWARD_NO_BROWSER !== '1';
   const version = readRootVersion(layout.pkgRoot);
+  const runtimeDataDir = await resolveCliRuntimeDataDir(layout);
+  let updateResult = null;
+  let updateNoticePrinted = false;
+  const updateCheckPromise = runtimeDataDir
+    ? checkForUpdates({
+        pkgRoot: layout.pkgRoot,
+        dataDir: runtimeDataDir,
+        env: process.env,
+      })
+        .then((res) => {
+          updateResult = res;
+          return res;
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
 
   if (caps.mode === 'branded') {
     console.log('');
@@ -651,6 +684,22 @@ async function runServices(layout, options, caps, errCaps) {
             if (openBrowser && !browserOpened) {
               browserOpened = true;
               openInBrowser(displayWeb, caps);
+            }
+
+            const maybePrintUpdateNotice = (res) => {
+              if (updateNoticePrinted || stoppedByUser || !res?.updateAvailable) return;
+              const line = formatStartupUpdateNotice(res, caps);
+              if (line) {
+                updateNoticePrinted = true;
+                console.log(line);
+              }
+            };
+            if (updateResult) {
+              maybePrintUpdateNotice(updateResult);
+            } else {
+              void updateCheckPromise.then((res) => {
+                if (dashboardPrinted) maybePrintUpdateNotice(res);
+              });
             }
           }
         }

@@ -10,6 +10,9 @@ Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows
 
 ### Highlights since `v0.5.0-alpha`
 
+- **Interactive First-Run Setup Wizard & Opt-In Update Checks:**
+  - Upgraded `pkgsteward setup` / `pnpm setup` into a zero-dependency interactive TTY wizard (`[Y/n]`, `[y/N]`, Enter defaults, `--yes`, `--dry-run`, `--data-dir <dir>`, `--json`) covering runtime data path hints, `SCAN_ROOT_PATHS` validation against OS denylists, bundled plugin activation, and opt-in startup update preferences without mutating unrelated `settings.json` keys.
+  - Added an environment- and JSON-configurable, default-OFF non-blocking startup and in-app update checker (`scripts/update-check.mjs`, `apps/api/src/config/update-check.config.json`, 24h file cache, `2500ms` timeout, strict HTTPS host allowlist, `PKGSTEWARD_NO_UPDATE_CHECK=1` / `CI` kill-switch, and SemVer prerelease comparison) plus `GET /api/v1/settings/update-status`, `POST /api/v1/settings/update-status/refresh`, Settings → Behavior opt-in toggle, and read-only Settings → Server **Version & Updates** card.
 - **`npx pkgsteward` CLI Packaging & Library Documentation:**
   - Added single-package CLI entrypoint `bin/pkgsteward.mjs` (`npx pkgsteward`, `--port`, `--api-port`, `--no-open`, `--mode`, `--version`, `--help`, `setup`, `plugin`) with coordinated loopback startup (`127.0.0.1`), bundled `<pkgRoot>/plugins/` fallback discovery, and `resolveLauncherPorts` `--api-port` support.
   - Added `scripts/build-npm-package.mjs` (`pnpm pack:prepare`, `pnpm pack:verify`) producing clean publish-ready distributions in `dist/npm-package/` (`"os": ["win32"]`, `"engines": { "node": ">=22.18" }`, strict `"files"` allowlist), stripping source maps, normalizing Next.js `required-server-files.{json,js}` build paths, and validating unpacked tarballs for zero leaked local paths, secrets, or dev artifacts (enforced in CI).

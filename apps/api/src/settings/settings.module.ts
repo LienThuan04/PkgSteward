@@ -12,6 +12,11 @@ import { PLUGIN_SETTINGS_STORE } from '@/settings/interfaces/plugin-settings-sto
 import { SettingsController } from '@/settings/settings.controller';
 import { SettingsService } from '@/settings/settings.service';
 import { createSettingsFs, SETTINGS_FS } from '@/settings/storage/settings-fs';
+import {
+  UPDATE_CHECK_ENV,
+  UPDATE_CHECK_FETCH,
+  UpdateStatusService,
+} from '@/settings/update-status/update-status.service';
 
 @Module({
   imports: [
@@ -26,6 +31,13 @@ import { createSettingsFs, SETTINGS_FS } from '@/settings/storage/settings-fs';
   providers: [
     RejectPrototypePollutionGuard,
     { provide: SETTINGS_FS, useFactory: createSettingsFs },
+    {
+      provide: UPDATE_CHECK_FETCH,
+      useValue: ((...args: Parameters<typeof fetch>) =>
+        globalThis.fetch(...args)) as typeof fetch,
+    },
+    { provide: UPDATE_CHECK_ENV, useValue: null },
+    UpdateStatusService,
     SettingsService,
     { provide: PLUGIN_SETTINGS_STORE, useExisting: SettingsService },
   ],

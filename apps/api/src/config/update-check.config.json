@@ -1,0 +1,9 @@
+{
+  "githubApiOrigin": "https://api.github.com",
+  "npmRegistryOrigin": "https://registry.npmjs.org",
+  "allowedHosts": ["api.github.com", "github.com", "registry.npmjs.org"],
+  "cacheTtlMs": 86400000,
+  "timeoutMs": 2500,
+  "maxResponseBytes": 262144,
+  "preferPrereleaseChannelForPrereleaseVersion": true
+}

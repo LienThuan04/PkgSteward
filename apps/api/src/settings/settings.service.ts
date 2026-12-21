@@ -49,6 +49,7 @@ import type {
   ISettingsPreviewResponse,
   ISettingsRisk,
   ISettingsSnapshot,
+  IUpdateStatusResponse,
   SettingsResetScope,
 } from '@/settings/interfaces/settings.types';
 import {
@@ -65,6 +66,7 @@ import {
   type ISettingsFs,
 } from '@/settings/storage/settings-fs';
 import { SettingsStore } from '@/settings/storage/settings-store';
+import { UpdateStatusService } from '@/settings/update-status/update-status.service';
 
 export const SETTINGS_PROCESS_ENV = Symbol('SETTINGS_PROCESS_ENV');
 
@@ -101,6 +103,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
   private cachedDrives: { drives: string[]; fetchedAtMs: number } | null = null;
   private drivesInFlight: Promise<string[]> | null = null;
   private cachedAppVersion: string | null = null;
+  private resolvedUpdateStatusService: UpdateStatusService | null = null;
 
   constructor(
     private readonly appPaths: AppPathsService,
@@ -122,6 +125,8 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     @Optional()
     @Inject(SETTINGS_FS)
     private readonly fs: ISettingsFs = createSettingsFs(),
+    @Optional()
+    private readonly updateStatusService?: UpdateStatusService,
   ) {
     this.store = new SettingsStore(
       appPaths,
@@ -153,6 +158,30 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
 
   async getSnapshot(): Promise<ISettingsSnapshot> {
     return this.buildSnapshot({ reuseCachedDrives: false });
+  }
+
+  private getUpdateStatusService(): UpdateStatusService {
+    if (!this.resolvedUpdateStatusService) {
+      this.resolvedUpdateStatusService =
+        this.updateStatusService ?? new UpdateStatusService(this.appPaths);
+    }
+    return this.resolvedUpdateStatusService;
+  }
+
+  async getUpdateStatus(): Promise<IUpdateStatusResponse> {
+    const { document } = await this.store.readCurrentState();
+    return this.getUpdateStatusService().getStatus({
+      currentVersion: this.resolveAppVersion(),
+      enabledBySettings: document.behavior.checkForUpdates,
+    });
+  }
+
+  async refreshUpdateStatus(): Promise<IUpdateStatusResponse> {
+    const { document } = await this.store.readCurrentState();
+    return this.getUpdateStatusService().refreshStatus({
+      currentVersion: this.resolveAppVersion(),
+      enabledBySettings: document.behavior.checkForUpdates,
+    });
   }
 
   async getPluginsSettings(): Promise<IPluginsSettings> {

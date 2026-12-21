@@ -207,6 +207,7 @@ export interface IBehaviorSettings {
   dateFormat: SettingsDateFormat;
   showDesignSystemInNav: boolean;
   advancedMode: boolean;
+  checkForUpdates: boolean;
 }
 
 export interface IPluginEntrySetting {
@@ -314,6 +315,7 @@ export const DEFAULT_BEHAVIOR_SETTINGS: Readonly<IBehaviorSettings> =
     dateFormat: 'relative',
     showDesignSystemInNav: false,
     advancedMode: false,
+    checkForUpdates: false,
   });
 
 export const DEFAULT_PLUGINS_SETTINGS: Readonly<IPluginsSettings> =
@@ -430,6 +432,7 @@ const BEHAVIOR_KEYS = new Set([
   'dateFormat',
   'showDesignSystemInNav',
   'advancedMode',
+  'checkForUpdates',
 ]);
 const PLUGINS_KEYS = new Set([
   'enabled',
@@ -1077,6 +1080,13 @@ const parseBehaviorSection = (
         out.advancedMode = assertBoolean(
           value,
           'behavior.advancedMode',
+          filePath,
+        );
+        break;
+      case 'checkForUpdates':
+        out.checkForUpdates = assertBoolean(
+          value,
+          'behavior.checkForUpdates',
           filePath,
         );
         break;

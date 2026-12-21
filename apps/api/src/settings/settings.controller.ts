@@ -23,6 +23,7 @@ import type {
   ISettingsExportResponse,
   ISettingsPreviewResponse,
   ISettingsSnapshot,
+  IUpdateStatusResponse,
 } from '@/settings/interfaces/settings.types';
 import { SettingsService } from '@/settings/settings.service';
 
@@ -42,6 +43,33 @@ export class SettingsController {
       statusCode: 200,
       message: 'Settings retrieved successfully',
       data: await this.settingsService.getSnapshot(),
+    };
+  }
+
+  @Get('update-status')
+  @ApiOperation({
+    summary:
+      'Get cached or opt-in release update status for this PkgSteward installation',
+  })
+  async getUpdateStatus(): Promise<IApiResponse<IUpdateStatusResponse>> {
+    return {
+      statusCode: 200,
+      message: 'Update status retrieved successfully',
+      data: await this.settingsService.getUpdateStatus(),
+    };
+  }
+
+  @Post('update-status/refresh')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Perform a manual release update check against configured endpoints',
+  })
+  async refreshUpdateStatus(): Promise<IApiResponse<IUpdateStatusResponse>> {
+    return {
+      statusCode: 200,
+      message: 'Update status refreshed successfully',
+      data: await this.settingsService.refreshUpdateStatus(),
     };
   }
 

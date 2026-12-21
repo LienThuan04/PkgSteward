@@ -32,6 +32,7 @@ const RUNTIME_SCRIPTS = [
   'port-resolver.mjs',
   'package-manager.mjs',
   'setup-wizard.mjs',
+  'update-check.mjs',
 ];
 
 const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;

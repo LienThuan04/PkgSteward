@@ -26,7 +26,7 @@ npx pkgsteward@beta --version
 # Start on a custom local port without opening a browser tab
 npx pkgsteward@beta --port 3000 --no-open
 
-# Initialize runtime data directory and default bundled plugins
+# Interactive first-run setup (add --yes for defaults or --dry-run to preview)
 npx pkgsteward@beta setup --yes
 
 # Manage bundled or local plugins from the terminal
@@ -80,7 +80,7 @@ npx pkgsteward [command] [options]
 | `--api-port <n>` | Custom internal service port (`1024`–`65535`; defaults to `webPort + 1` or `24681`) |
 | `--no-open` | Start without automatically opening a browser tab |
 | `--mode <mode>` | `production` (default for published CLI) or `development` |
-| `setup [options]` | Initialize runtime data folder and bundled default plugins (`--yes`, `--data-dir <dir>`, `--json`) |
+| `setup [options]` | Interactive first-run wizard for runtime data folder, plugins, and update-check opt-in (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
 | `plugin <command>` | Run plugin CLI (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `-v, --version` | Print installed PkgSteward version and exit |
 | `-h, --help` | Show CLI usage and options |
@@ -96,6 +96,7 @@ Optional environment variables:
 | `NPM_COMMAND_TIMEOUT_MS` | *(none)* | Optional timeout for npm/pnpm commands in milliseconds (minimum `1000`) |
 | `PKGSTEWARD_DATA_DIR` | OS user data dir | Stores `settings.json`, logs, cache, and plugins (defaults to `%LOCALAPPDATA%\PkgSteward` on Windows, or `PkgStewardLog` when `portable.flag` / `PORTABLE_EXECUTABLE_DIR` is used) |
 | `PKGSTEWARD_NO_BROWSER` | *(unset)* | Set to `1` to skip automatic browser launch on startup |
+| `PKGSTEWARD_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable startup update checks even when opted in |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Set to `branded` or `plain` (`CI`, non-TTY, and `NO_COLOR` auto-switch to `plain`) |
 | `PKGSTEWARD_VERBOSE` | *(unset)* | Set to `1` to stream full raw startup logs instead of compact progress output |
 

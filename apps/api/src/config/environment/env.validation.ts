@@ -335,6 +335,46 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   PKGSTEWARD_EXPLORER_TIMEOUT_MS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_NO_UPDATE_CHECK?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_ALLOWED_HOSTS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_PACKAGE_NAME?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_CACHE_TTL_MS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_TIMEOUT_MS?: string;
 }
 
 type FieldErrors = { field: string; messages: string[] }[];
