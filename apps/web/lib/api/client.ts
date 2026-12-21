@@ -1,10 +1,11 @@
 import "server-only"
 
+import { DEFAULT_API_BASE_URL } from "../config/pkgsteward-defaults.ts"
 import { requestApi } from "./request.ts"
 import { unwrapApiData } from "./response.ts"
 import type { ApiResponse } from "@/lib/api/types"
 
-const API_BASE_URL = (process.env.API_BASE_URL || "http://127.0.0.1:24681/api/v1").replace(/\/+$/, "")
+const API_BASE_URL = (process.env.API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, "")
 
 export function apiFetchEnvelope<T>(path: string, init?: RequestInit, timeoutMs?: number | null): Promise<ApiResponse<T>> {
   return requestApi<T>(`${API_BASE_URL}/${path.replace(/^\/+/, "")}`, init, timeoutMs)

@@ -18,7 +18,12 @@ function createWebTaskFixture(t, { nextCliSource, includeSharedUi = true } = {})
   t.after(() => rmSync(root, { recursive: true, force: true }))
 
   const webDir = join(root, "apps", "web")
+  mkdirSync(join(root, "apps", "api", "src", "config"), { recursive: true })
   mkdirSync(join(webDir, "scripts"), { recursive: true })
+  copyFileSync(
+    new URL("../../api/src/config/pkgsteward.defaults.json", import.meta.url),
+    join(root, "apps", "api", "src", "config", "pkgsteward.defaults.json")
+  )
   copyFileSync(
     new URL("./run-web-task.mjs", import.meta.url),
     join(webDir, "scripts", "run-web-task.mjs")
@@ -34,6 +39,10 @@ function createWebTaskFixture(t, { nextCliSource, includeSharedUi = true } = {})
 
   if (includeSharedUi) {
     mkdirSync(join(root, "scripts"), { recursive: true })
+    copyFileSync(
+      new URL("../../../scripts/defaults-loader.mjs", import.meta.url),
+      join(root, "scripts", "defaults-loader.mjs")
+    )
     copyFileSync(
       new URL("../../../scripts/console-ui.mjs", import.meta.url),
       join(root, "scripts", "console-ui.mjs")

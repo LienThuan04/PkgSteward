@@ -193,6 +193,7 @@ export const DEFAULT_BEHAVIOR: Readonly<BehaviorSettings> = {
   dateFormat: "relative",
   showDesignSystemInNav: false,
   advancedMode: false,
+  checkForUpdates: false,
 }
 
 function pickEnum<T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T {

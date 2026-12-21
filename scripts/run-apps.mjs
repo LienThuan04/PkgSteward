@@ -10,6 +10,7 @@ import { performance } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, stripVTControlCharacters } from 'node:util';
+import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 import {
   FIXED_LOOPBACK_HOST,
   parseLauncherCliArgs,
@@ -157,11 +158,12 @@ function readApiEnvFile() {
 }
 
 function buildApiBaseUrl(apiPort) {
+  const s = PKGSTEWARD_DEFAULTS.server;
   const apiEnvFile = readApiEnvFile();
-  const rawPrefix = process.env.GLOBAL_PREFIX ?? apiEnvFile.GLOBAL_PREFIX ?? 'api';
-  const rawVersion = process.env.VERSION ?? apiEnvFile.VERSION ?? '1';
-  const prefix = String(rawPrefix).trim().replace(/^\/+|\/+$/g, '') || 'api';
-  const version = String(rawVersion).trim().replace(/^v+/i, '') || '1';
+  const rawPrefix = process.env.GLOBAL_PREFIX ?? apiEnvFile.GLOBAL_PREFIX ?? s.apiPrefix;
+  const rawVersion = process.env.VERSION ?? apiEnvFile.VERSION ?? s.apiVersion;
+  const prefix = String(rawPrefix).trim().replace(/^\/+|\/+$/g, '') || s.apiPrefix;
+  const version = String(rawVersion).trim().replace(/^v+/i, '') || s.apiVersion;
   return `http://${FIXED_LOOPBACK_HOST}:${apiPort}/${prefix}/v${version}`;
 }
 
@@ -676,7 +678,7 @@ function isLoopbackHttpUrl(rawUrl) {
   } catch {
     return undefined;
   }
-  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+  if (url.protocol !== 'http:' || !PKGSTEWARD_DEFAULTS.server.loopbackHostnames.includes(url.hostname)) {
     return undefined;
   }
   return url;

@@ -17,6 +17,7 @@ import type {
   SettingsPreviewResponse,
   SettingsResetScope,
   SettingsSnapshot,
+  UpdateStatusResponse,
 } from "@/lib/settings/types"
 
 const jsonInit = (method: "POST" | "PATCH", body: unknown): RequestInit => ({
@@ -211,4 +212,16 @@ export function getPluginSandboxDocument(
   signal?: AbortSignal
 ): Promise<ApiResponse<PluginSandboxDocumentResponse>> {
   return apiFetchEnvelope<PluginSandboxDocumentResponse>(pluginSandboxDocumentPath(pluginId), { method: "GET", signal })
+}
+
+export function getUpdateStatus(signal?: AbortSignal): Promise<ApiResponse<UpdateStatusResponse>> {
+  return apiFetchEnvelope<UpdateStatusResponse>(settingsPaths.updateStatus, { method: "GET", signal })
+}
+
+export function refreshUpdateStatus(signal?: AbortSignal): Promise<ApiResponse<UpdateStatusResponse>> {
+  return apiFetchEnvelope<UpdateStatusResponse>(
+    settingsPaths.updateStatusRefresh,
+    { method: "POST", signal },
+    null
+  )
 }

@@ -15,23 +15,65 @@ import {
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPkgStewardDefaults, PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 import { readRootPackageVersion } from './sync-version.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const defaultRootDir = join(scriptsDir, '..');
 
-export const PACKAGE_NAME = 'pkgsteward';
+export const PACKAGE_NAME = PKGSTEWARD_DEFAULTS.runtime.packageName;
 export const DEFAULT_PACK_OUT_REL = join('dist', 'npm-package');
-export const TARGET_OS = ['win32'];
-export const TARGET_ENGINES = { node: '>=22.18' };
-export const REPO_GITHUB_WEB = 'https://github.com/LienThuan04/PkgSteward';
-export const REPO_GITHUB_RAW = 'https://raw.githubusercontent.com/LienThuan04/PkgSteward/main';
+export const TARGET_OS = [...PKGSTEWARD_DEFAULTS.runtime.targetOs];
+export const TARGET_ENGINES = { node: PKGSTEWARD_DEFAULTS.runtime.supportedNodeRange };
+
+function readEndpointsConfig(rootDir = defaultRootDir) {
+  return loadPkgStewardDefaults(rootDir).endpoints;
+}
+
+function extractRepoSlugFromManifest(manifest, expectedGithubHost) {
+  const raw =
+    typeof manifest?.repository === 'string'
+      ? manifest.repository
+      : typeof manifest?.repository?.url === 'string'
+        ? manifest.repository.url
+        : '';
+  const clean = raw.trim().replace(/^git\+/, '').replace(/\.git$/i, '');
+  if (!clean) return null;
+  if (/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(clean)) return clean;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.hostname.toLowerCase() !== expectedGithubHost) return null;
+    return parsed.pathname.replace(/^\/+|\/+$/g, '') || null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOverride) {
+  const endpoints = readEndpointsConfig(rootDir);
+  const githubOrigin = new URL(String(endpoints.githubOrigin)).origin;
+  const githubRawOrigin = new URL(String(endpoints.githubRawOrigin)).origin;
+  const githubHost = new URL(githubOrigin).hostname.toLowerCase();
+  const rootManifest = rootManifestOverride?.repository
+    ? rootManifestOverride
+    : readJson(join(defaultRootDir, 'package.json'));
+  const slug = extractRepoSlugFromManifest(rootManifest, githubHost);
+  if (!slug) {
+    throw new Error('Could not resolve repository slug from root package.json.');
+  }
+  return {
+    repoWebUrl: `${githubOrigin}/${slug}`,
+    repoRawUrl: `${githubRawOrigin}/${slug}/main`,
+  };
+}
 
 const RUNTIME_SCRIPTS = [
+  'defaults-loader.mjs',
   'console-ui.mjs',
   'port-resolver.mjs',
   'package-manager.mjs',
   'setup-wizard.mjs',
+  'update-check.mjs',
 ];
 
 const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;
@@ -87,15 +129,18 @@ export function mergeRuntimeDependencies(apiManifest, webManifest) {
 }
 
 /**
- * Rewrites repository-relative markdown and HTML links to absolute GitHub URLs for npmjs.com rendering.
+ * Rewrites repository-relative markdown and HTML links to absolute repository URLs for registry package pages.
  */
 export function rewriteReadmeForNpm(
   markdown,
   {
-    webBase = `${REPO_GITHUB_WEB}/blob/main`,
-    rawBase = REPO_GITHUB_RAW,
+    webBase,
+    rawBase,
   } = {},
 ) {
+  const resolvedDefaults = webBase && rawBase ? null : resolveRepoGithubUrls();
+  const effectiveWebBase = webBase ?? `${resolvedDefaults.repoWebUrl}/blob/main`;
+  const effectiveRawBase = rawBase ?? resolvedDefaults.repoRawUrl;
   const resolveTarget = (rawTarget) => {
     const trimmed = String(rawTarget).trim();
     if (
@@ -107,9 +152,9 @@ export function rewriteReadmeForNpm(
     }
     const clean = trimmed.replace(/^\.\//, '');
     if (IMAGE_EXT_RE.test(clean)) {
-      return `${rawBase}/${clean}`;
+      return `${effectiveRawBase}/${clean}`;
     }
-    return `${webBase}/${clean}`;
+    return `${effectiveWebBase}/${clean}`;
   };
 
   return String(markdown)
@@ -125,6 +170,7 @@ export function buildPublishedPackageManifest({
   apiManifest,
   webManifest,
   hasWebPublic = false,
+  repoUrls = resolveRepoGithubUrls(defaultRootDir, rootManifest),
 }) {
   const version = typeof rootManifest?.version === 'string' ? rootManifest.version.trim() : '';
   if (!version) {
@@ -156,12 +202,12 @@ export function buildPublishedPackageManifest({
     ...(apiManifest?.author ? { author: apiManifest.author } : {}),
     repository: {
       type: 'git',
-      url: `git+${REPO_GITHUB_WEB}.git`,
+      url: `git+${repoUrls.repoWebUrl}.git`,
     },
     bugs: {
-      url: `${REPO_GITHUB_WEB}/issues`,
+      url: `${repoUrls.repoWebUrl}/issues`,
     },
-    homepage: `${REPO_GITHUB_WEB}#readme`,
+    homepage: `${repoUrls.repoWebUrl}#readme`,
     keywords: [
       'pkgsteward',
       'npm',
@@ -347,8 +393,16 @@ export function assembleNpmPackage({
       cpSync(src, join(resolvedOut, doc));
     }
   }
+  const repoUrls = resolveRepoGithubUrls(resolvedRoot, rootManifest);
   const rawReadme = readFileSync(join(resolvedRoot, 'README.md'), 'utf8');
-  writeFileSync(join(resolvedOut, 'README.md'), rewriteReadmeForNpm(rawReadme), 'utf8');
+  writeFileSync(
+    join(resolvedOut, 'README.md'),
+    rewriteReadmeForNpm(rawReadme, {
+      webBase: `${repoUrls.repoWebUrl}/blob/main`,
+      rawBase: repoUrls.repoRawUrl,
+    }),
+    'utf8',
+  );
 
   // 8. Final publishable manifest
   const manifest = buildPublishedPackageManifest({
@@ -356,6 +410,7 @@ export function assembleNpmPackage({
     apiManifest,
     webManifest,
     hasWebPublic,
+    repoUrls,
   });
   writeFileSync(join(resolvedOut, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 

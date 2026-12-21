@@ -26,7 +26,7 @@ npx pkgsteward@beta --version
 # Khởi chạy ở cổng tùy chỉnh và không tự mở tab trình duyệt
 npx pkgsteward@beta --port 3000 --no-open
 
-# Khởi tạo thư mục dữ liệu và đồng bộ plugin mặc định
+# Khởi tạo tương tác lần đầu (thêm --yes để dùng mặc định hoặc --dry-run để xem trước)
 npx pkgsteward@beta setup --yes
 
 # Quản lý plugin ngay từ terminal
@@ -80,7 +80,7 @@ npx pkgsteward [lệnh] [tùy chọn]
 | `--api-port <n>` | Chỉ định cổng dịch vụ nền (`1024`–`65535`; mặc định `webPort + 1` hoặc `24681`) |
 | `--no-open` | Khởi chạy không tự mở trình duyệt |
 | `--mode <mode>` | `production` (mặc định khi dùng CLI) hoặc `development` |
-| `setup [tùy chọn]` | Khởi tạo thư mục dữ liệu và đồng bộ plugin mặc định (`--yes`, `--data-dir <dir>`, `--json`) |
+| `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
 | `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `-v, --version` | In phiên bản PkgSteward hiện tại rồi thoát |
 | `-h, --help` | Hiển thị hướng dẫn sử dụng CLI |
@@ -96,6 +96,7 @@ Các biến môi trường tùy chọn:
 | `NPM_COMMAND_TIMEOUT_MS` | *(trống)* | Giới hạn thời gian chạy lệnh npm/pnpm tính bằng mili giây (tối thiểu `1000`) |
 | `PKGSTEWARD_DATA_DIR` | Thư mục dữ liệu OS | Nơi lưu `settings.json`, nhật ký, bộ nhớ đệm và plugin (mặc định `%LOCALAPPDATA%\PkgSteward` trên Windows, hoặc `PkgStewardLog` khi dùng `portable.flag` / `PORTABLE_EXECUTABLE_DIR`) |
 | `PKGSTEWARD_NO_BROWSER` | *(trống)* | Đặt thành `1` để tắt tự mở trình duyệt khi khởi động |
+| `PKGSTEWARD_NO_UPDATE_CHECK` | *(trống)* | Đặt thành `1` để tắt kiểm tra cập nhật lúc khởi động kể cả khi đã bật opt-in |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Đặt `branded` hoặc `plain` (`CI`, non-TTY và `NO_COLOR` tự động dùng `plain`) |
 | `PKGSTEWARD_VERBOSE` | *(trống)* | Đặt `1` để hiển thị toàn bộ log thô khi khởi động thay vì chế độ thu gọn |
 

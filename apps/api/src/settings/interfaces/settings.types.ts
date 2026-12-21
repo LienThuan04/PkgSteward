@@ -102,3 +102,25 @@ export interface ISettingsExportResponse {
   exportedAt: string;
   document: ISettingsDocument;
 }
+
+export type UpdateCheckState =
+  'disabled' | 'unchecked' | 'up-to-date' | 'update-available' | 'error';
+
+export type UpdateCheckSource = 'npm' | 'github';
+export type UpdateCheckChannel = 'latest' | 'beta' | 'prerelease';
+
+export interface IUpdateStatusResponse {
+  status: UpdateCheckState;
+  enabled: boolean;
+  disabledByEnv: boolean;
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  source: UpdateCheckSource | null;
+  channel: UpdateCheckChannel | null;
+  releaseUrl: string | null;
+  upgradeCommand: string | null;
+  checkedAt: string | null;
+  fromCache: boolean;
+  error: string | null;
+}

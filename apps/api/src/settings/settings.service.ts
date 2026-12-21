@@ -17,6 +17,7 @@ import {
 } from '@/common/exceptions/app.exception';
 import { TtlPreviewStore } from '@/common/stores/ttl-preview.store';
 import { toPathPlatform } from '@/common/utils/path.util';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { resolveRecoveryConfig } from '@/config/recovery-config';
 import {
   assertValidRecoveryCrossFields,
@@ -49,6 +50,7 @@ import type {
   ISettingsPreviewResponse,
   ISettingsRisk,
   ISettingsSnapshot,
+  IUpdateStatusResponse,
   SettingsResetScope,
 } from '@/settings/interfaces/settings.types';
 import {
@@ -65,12 +67,14 @@ import {
   type ISettingsFs,
 } from '@/settings/storage/settings-fs';
 import { SettingsStore } from '@/settings/storage/settings-store';
+import { UpdateStatusService } from '@/settings/update-status/update-status.service';
 
 export const SETTINGS_PROCESS_ENV = Symbol('SETTINGS_PROCESS_ENV');
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const MAX_STORED_PREVIEWS = 20;
-const MAX_IMPORT_JSON_BYTES = 256 * 1024;
+const MAX_IMPORT_JSON_BYTES =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxImportJsonBytes;
 const AVAILABLE_DRIVES_CACHE_TTL_MS = 30_000;
 
 interface IStoredPreview {
@@ -101,6 +105,7 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
   private cachedDrives: { drives: string[]; fetchedAtMs: number } | null = null;
   private drivesInFlight: Promise<string[]> | null = null;
   private cachedAppVersion: string | null = null;
+  private resolvedUpdateStatusService: UpdateStatusService | null = null;
 
   constructor(
     private readonly appPaths: AppPathsService,
@@ -122,6 +127,8 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     @Optional()
     @Inject(SETTINGS_FS)
     private readonly fs: ISettingsFs = createSettingsFs(),
+    @Optional()
+    private readonly updateStatusService?: UpdateStatusService,
   ) {
     this.store = new SettingsStore(
       appPaths,
@@ -153,6 +160,32 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
 
   async getSnapshot(): Promise<ISettingsSnapshot> {
     return this.buildSnapshot({ reuseCachedDrives: false });
+  }
+
+  private getUpdateStatusService(): UpdateStatusService {
+    if (!this.resolvedUpdateStatusService) {
+      this.resolvedUpdateStatusService =
+        this.updateStatusService ?? new UpdateStatusService(this.appPaths);
+    }
+    return this.resolvedUpdateStatusService;
+  }
+
+  async getUpdateStatus(): Promise<IUpdateStatusResponse> {
+    const { document } = await this.store.readCurrentState();
+    return this.getUpdateStatusService().getStatus({
+      currentVersion: this.resolveAppVersion(),
+      enabledBySettings: document.behavior.checkForUpdates,
+      liveEndpoints: this.runtimeConfig.getEndpointsSettings(),
+    });
+  }
+
+  async refreshUpdateStatus(): Promise<IUpdateStatusResponse> {
+    const { document } = await this.store.readCurrentState();
+    return this.getUpdateStatusService().refreshStatus({
+      currentVersion: this.resolveAppVersion(),
+      enabledBySettings: document.behavior.checkForUpdates,
+      liveEndpoints: this.runtimeConfig.getEndpointsSettings(),
+    });
   }
 
   async getPluginsSettings(): Promise<IPluginsSettings> {

@@ -115,7 +115,8 @@ function behaviorEquals(a: BehaviorSettings, b: BehaviorSettings): boolean {
     a.confirmBeforeNavigation === b.confirmBeforeNavigation &&
     a.dateFormat === b.dateFormat &&
     a.showDesignSystemInNav === b.showDesignSystemInNav &&
-    a.advancedMode === b.advancedMode
+    a.advancedMode === b.advancedMode &&
+    a.checkForUpdates === b.checkForUpdates
   )
 }
 

@@ -4,8 +4,13 @@
   "private": true,
   "description": "Repository root: install, run and build both apps with one command (npm, pnpm or yarn).",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LienThuan04/PkgSteward.git"
+  },
   "scripts": {
     "postinstall": "node scripts/install-apps.mjs",
+    "setup": "node scripts/setup-wizard.mjs",
     "dev": "node scripts/run-apps.mjs dev",
     "build": "node scripts/run-apps.mjs build",
     "start": "node scripts/run-apps.mjs start",

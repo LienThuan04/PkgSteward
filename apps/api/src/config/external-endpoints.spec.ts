@@ -14,16 +14,22 @@ import {
 } from '@/config/external-endpoints';
 
 describe('external-endpoints', () => {
-  it('loads valid frozen defaults from external-endpoints.json', () => {
+  it('loads valid frozen defaults from pkgsteward.defaults.json', () => {
     const defaults = loadDefaultExternalEndpoints();
     expect(defaults.npmRegistryOrigin).toBe('https://registry.npmjs.org');
     expect(defaults.yarnRegistryOrigin).toBe('https://registry.yarnpkg.com');
+    expect(defaults.githubOrigin).toBe('https://github.com');
+    expect(defaults.githubApiOrigin).toBe('https://api.github.com');
+    expect(defaults.githubRawOrigin).toBe('https://raw.githubusercontent.com');
     expect(defaults.githubCodeloadOrigin).toBe('https://codeload.github.com');
     expect(defaults.advisoryAllowedHosts).toEqual([
       'github.com',
       'www.npmjs.com',
     ]);
     expect(Object.isFrozen(EXTERNAL_ENDPOINTS)).toBe(true);
+    expect(EXTERNAL_ENDPOINTS.npmWebOrigin).toBe('https://www.npmjs.com');
+    expect(EXTERNAL_ENDPOINTS.githubApiHost).toBe('api.github.com');
+    expect(EXTERNAL_ENDPOINTS.githubRawHost).toBe('raw.githubusercontent.com');
     expect(EXTERNAL_ENDPOINTS.npmRegistryAuthPrefix).toBe(
       '//registry.npmjs.org/:',
     );

@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
 // D6: chặn DNS rebinding — API không auth nên chỉ nhận Host loopback đúng cổng đang lắng nghe.
-const LOOPBACK_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'];
+const LOOPBACK_HOSTNAMES = PKGSTEWARD_DEFAULTS.server.loopbackHostnames;
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export const isAllowedHost = (

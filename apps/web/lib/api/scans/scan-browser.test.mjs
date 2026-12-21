@@ -94,6 +94,7 @@ const asModule = (source) => `data:text/javascript;base64,${Buffer.from(stripTyp
 async function loadScanRoute(relative) {
   const client = (await readFile(new URL("../client.ts", import.meta.url), "utf8"))
     .replace('import "server-only"', "")
+    .replace('"../config/pkgsteward-defaults.ts"', local("../../config/pkgsteward-defaults.ts"))
     .replace('"./request.ts"', local("../request.ts"))
     .replace('"./response.ts"', local("../response.ts"))
   const scans = (await readFile(new URL("./scans.ts", import.meta.url), "utf8"))

@@ -5,8 +5,15 @@ import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPkgStewardDefaults } from './defaults-loader.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const externalEndpoints = loadPkgStewardDefaults(root).endpoints;
+const npmWebHosts = Array.isArray(externalEndpoints.npmWebHosts)
+  ? externalEndpoints.npmWebHosts.map((h) => String(h).trim().toLowerCase()).filter(Boolean)
+  : [];
+const preferredNpmWebHost = npmWebHosts.find((h) => h.startsWith('www.')) ?? npmWebHosts[0];
+const npmWebOrigin = `https://${preferredNpmWebHost}`;
 const apps = [
   { name: '@pkgsteward/api', dir: 'apps/api' },
   { name: '@pkgsteward/web', dir: 'apps/web' },
@@ -102,7 +109,7 @@ const listLicenses = (dir) => {
 const cell = (value) => oneLine(value).replace(/[\\|]/g, '\\$&');
 // Keep the author's name only: npm writes "Name <email> (url)", so take the text before the first "<" or "(".
 const authorName = (author) => cell(String(author ?? '').split(/[<(]/, 1)[0]) || '—';
-const homepage = (pkg) => pkg.homepage || `https://www.npmjs.com/package/${pkg.name}`;
+const homepage = (pkg) => pkg.homepage || `${npmWebOrigin}/package/${pkg.name}`;
 const byName = (a, b) => a.name.localeCompare(b.name, 'en');
 
 const lines = [

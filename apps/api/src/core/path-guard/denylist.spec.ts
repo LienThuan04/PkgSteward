@@ -331,10 +331,18 @@ describe('POSIX (CI only)', () => {
   });
   const denyPosix = (p: string) =>
     findDenyMatch(toComparable(p, 'posix'), posix, 'posix');
-  it('blocks /, /home and the home folder itself', () => {
+  it('blocks POSIX protected system roots and sensitive profile trees while keeping non-system parents scannable', () => {
     expect(denyPosix('/')).not.toBeNull();
     expect(denyPosix('/home')).not.toBeNull();
     expect(denyPosix('/home/alice')).not.toBeNull();
+    expect(denyPosix('/etc')).not.toBeNull();
+    expect(denyPosix('/etc/passwd')).not.toBeNull();
+    expect(denyPosix('/var')).not.toBeNull();
+    expect(denyPosix('/private/var')).not.toBeNull();
+    expect(denyPosix('/var/log/syslog')).not.toBeNull();
+    expect(denyPosix('/home/alice/.ssh/id_rsa')).not.toBeNull();
+    expect(denyPosix('/var/www/app')).toBeNull();
+    expect(denyPosix('/private/var/folders/tmp/app')).toBeNull();
   });
   it('allows folders inside home and is case-sensitive', () => {
     expect(denyPosix('/home/alice/code')).toBeNull();

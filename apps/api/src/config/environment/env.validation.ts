@@ -12,7 +12,11 @@ import {
 } from 'class-validator';
 import { isFullyQualifiedPath, toPathPlatform } from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
-import { resolveExternalEndpoints } from '@/config/external-endpoints';
+import {
+  EXTERNAL_ENDPOINTS_ENV_KEYS,
+  resolveExternalEndpoints,
+} from '@/config/external-endpoints';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { RECOVERY_CONFIG_ENV_KEYS } from '@/config/recovery-config';
 import {
   parseScanRootPaths,
@@ -20,18 +24,13 @@ import {
 } from '@/config/environment/scan-roots';
 
 // D6: API has no auth → always bind to IPv4 loopback (127.0.0.1).
-export const FIXED_LOOPBACK_HOST = '127.0.0.1' as const;
+export const FIXED_LOOPBACK_HOST = PKGSTEWARD_DEFAULTS.server
+  .loopbackHost as '127.0.0.1';
 
 // Legacy server env keys removed from settings.json (ignored silently if present in old files).
-export const IGNORED_LEGACY_SERVER_ENV_KEYS: ReadonlySet<string> = new Set([
-  'MODE',
-  'HOST',
-  'PORT',
-  'GLOBAL_PREFIX',
-  'VERSION',
-  'LIST_ORIGIN_CORS',
-  'EXPORT_SWAGGER_API_JSON',
-]);
+export const IGNORED_LEGACY_SERVER_ENV_KEYS: ReadonlySet<string> = new Set(
+  PKGSTEWARD_DEFAULTS.legacySettings.ignoredServerEnvKeys,
+);
 
 // D4: allowed keys in settings.json = env var names except PKGSTEWARD_DATA_DIR and internal server keys.
 export const SETTINGS_FILE_KEYS: readonly string[] = [
@@ -39,26 +38,24 @@ export const SETTINGS_FILE_KEYS: readonly string[] = [
   'MAX_SCAN_DEPTH',
   'SCAN_TIMEOUT_MS',
   'NPM_COMMAND_TIMEOUT_MS',
-  'NPM_REGISTRY_URL',
-  'YARN_REGISTRY_URL',
-  'NPM_WEB_HOSTS',
-  'GITHUB_WEB_URL',
-  'GITHUB_CODELOAD_URL',
-  'ADVISORY_ALLOWED_HOSTS',
+  EXTERNAL_ENDPOINTS_ENV_KEYS.npmRegistryOrigin,
+  EXTERNAL_ENDPOINTS_ENV_KEYS.yarnRegistryOrigin,
+  EXTERNAL_ENDPOINTS_ENV_KEYS.npmWebHosts,
+  EXTERNAL_ENDPOINTS_ENV_KEYS.githubOrigin,
+  EXTERNAL_ENDPOINTS_ENV_KEYS.githubCodeloadOrigin,
+  EXTERNAL_ENDPOINTS_ENV_KEYS.advisoryAllowedHosts,
   ...Object.values(RECOVERY_CONFIG_ENV_KEYS),
 ];
 
-export const MIN_SERVER_PORT = 1024;
-export const MAX_SERVER_PORT = 65535;
-export const DEFAULT_FRONTEND_PORT = 24680;
-export const DEFAULT_API_PORT = 24681;
+export const MIN_SERVER_PORT = PKGSTEWARD_DEFAULTS.server.minPort;
+export const MAX_SERVER_PORT = PKGSTEWARD_DEFAULTS.server.maxPort;
+export const DEFAULT_FRONTEND_PORT = PKGSTEWARD_DEFAULTS.server.webPort;
+export const DEFAULT_API_PORT = PKGSTEWARD_DEFAULTS.server.apiPort;
 
 export const buildLoopbackOrigins = (port: number): string =>
-  [
-    `http://localhost:${port}`,
-    `http://127.0.0.1:${port}`,
-    `http://[::1]:${port}`,
-  ].join(',');
+  PKGSTEWARD_DEFAULTS.server.loopbackHostnames
+    .map((host) => `http://${host}:${port}`)
+    .join(',');
 
 const parseStrictPort = (
   raw: unknown,
@@ -184,11 +181,11 @@ export class EnvironmentVariables {
 
   @IsString()
   @IsOptional()
-  GLOBAL_PREFIX?: string = 'api';
+  GLOBAL_PREFIX?: string = PKGSTEWARD_DEFAULTS.server.apiPrefix;
 
   @IsString()
   @IsOptional()
-  VERSION?: string = '1';
+  VERSION?: string = PKGSTEWARD_DEFAULTS.server.apiVersion;
 
   // Always auto-derived from the resolved FRONTEND_PORT; external overrides are ignored.
   @Transform(({ obj }: { obj: Record<string, unknown> }) => {
@@ -335,6 +332,46 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   PKGSTEWARD_EXPLORER_TIMEOUT_MS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_NO_UPDATE_CHECK?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_GITHUB_API_URL?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_NPM_REGISTRY_URL?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_ALLOWED_HOSTS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_PACKAGE_NAME?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_CACHE_TTL_MS?: string;
+
+  @Transform(blankToUndefined)
+  @IsString()
+  @IsOptional()
+  PKGSTEWARD_UPDATE_CHECK_TIMEOUT_MS?: string;
 }
 
 type FieldErrors = { field: string; messages: string[] }[];
@@ -381,12 +418,15 @@ const validatePathSettings = (
   }
   try {
     resolveExternalEndpoints({
-      NPM_REGISTRY_URL: config.NPM_REGISTRY_URL,
-      YARN_REGISTRY_URL: config.YARN_REGISTRY_URL,
-      NPM_WEB_HOSTS: config.NPM_WEB_HOSTS,
-      GITHUB_WEB_URL: config.GITHUB_WEB_URL,
-      GITHUB_CODELOAD_URL: config.GITHUB_CODELOAD_URL,
-      ADVISORY_ALLOWED_HOSTS: config.ADVISORY_ALLOWED_HOSTS,
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.npmRegistryOrigin]: config.NPM_REGISTRY_URL,
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.yarnRegistryOrigin]:
+        config.YARN_REGISTRY_URL,
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.npmWebHosts]: config.NPM_WEB_HOSTS,
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.githubOrigin]: config.GITHUB_WEB_URL,
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.githubCodeloadOrigin]:
+        config.GITHUB_CODELOAD_URL,
+      [EXTERNAL_ENDPOINTS_ENV_KEYS.advisoryAllowedHosts]:
+        config.ADVISORY_ALLOWED_HOSTS,
     });
   } catch (error) {
     errors.push({

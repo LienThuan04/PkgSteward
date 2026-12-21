@@ -1,4 +1,6 @@
-export const MAX_SHORTCUT_COMBO_LENGTH = 48
+import { PKGSTEWARD_DEFAULTS } from "../config/pkgsteward-defaults.ts"
+
+export const MAX_SHORTCUT_COMBO_LENGTH = PKGSTEWARD_DEFAULTS.shortcuts.maxComboLength
 
 export type ReservedShortcutCategory =
   | "browser-window"
@@ -102,55 +104,8 @@ const ALLOWED_KEY_TOKENS = new Set([
   "pagedown",
 ])
 
-const RESERVED_COMBOS: Readonly<Record<string, ReservedShortcutCategory>> = {
-  "ctrl+w": "browser-window",
-  "ctrl+t": "browser-window",
-  "ctrl+n": "browser-window",
-  "ctrl+shift+n": "browser-window",
-  "ctrl+shift+t": "browser-window",
-  "ctrl+tab": "browser-window",
-  "ctrl+shift+tab": "browser-window",
-  "alt+f4": "browser-window",
-  "ctrl+f4": "browser-window",
-  f11: "browser-window",
-
-  "ctrl+l": "browser-navigation",
-  "alt+d": "browser-navigation",
-  "ctrl+r": "browser-navigation",
-  "ctrl+shift+r": "browser-navigation",
-  f5: "browser-navigation",
-  "alt+arrowleft": "browser-navigation",
-  "alt+arrowright": "browser-navigation",
-  "ctrl+1": "browser-navigation",
-  "ctrl+2": "browser-navigation",
-  "ctrl+3": "browser-navigation",
-  "ctrl+4": "browser-navigation",
-  "ctrl+5": "browser-navigation",
-  "ctrl+6": "browser-navigation",
-  "ctrl+7": "browser-navigation",
-  "ctrl+8": "browser-navigation",
-  "ctrl+9": "browser-navigation",
-  "ctrl+h": "browser-navigation",
-  "ctrl+j": "browser-navigation",
-
-  f12: "browser-devtools",
-  "ctrl+shift+i": "browser-devtools",
-  "ctrl+shift+j": "browser-devtools",
-  "ctrl+shift+c": "browser-devtools",
-
-  "ctrl+c": "os-editing",
-  "ctrl+v": "os-editing",
-  "ctrl+x": "os-editing",
-  "ctrl+a": "os-editing",
-  "ctrl+z": "os-editing",
-  "ctrl+y": "os-editing",
-  "ctrl+shift+z": "os-editing",
-  "ctrl+f": "os-editing",
-  "ctrl+p": "os-editing",
-  "ctrl+s": "os-editing",
-  "ctrl+o": "os-editing",
-  "ctrl+d": "os-editing",
-}
+const RESERVED_COMBOS: Readonly<Record<string, ReservedShortcutCategory>> =
+  PKGSTEWARD_DEFAULTS.shortcuts.reservedCombos as Readonly<Record<string, ReservedShortcutCategory>>
 
 const MODIFIER_OR_IME_KEYS = new Set([
   "control",

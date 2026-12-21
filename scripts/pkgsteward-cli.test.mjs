@@ -200,9 +200,34 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
   mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
-  for (const file of ['console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs']) {
+  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs']) {
     cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
   }
+  mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
+  mkdirSync(join(fixture, 'plugins', 'lib'), { recursive: true });
+  cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
+  cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));
+  cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'manifest-validator.mjs'), join(fixture, 'plugins', 'lib', 'manifest-validator.mjs'));
+
+  const dataDir = makeTempDir(t, 'pkgsteward-cli-launch-data-');
+  mkdirSync(join(dataDir, 'cache'), { recursive: true });
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({ schemaVersion: 1, behavior: { checkForUpdates: true } }));
+  writeFileSync(
+    join(dataDir, 'cache', 'update-check.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      checkedAtMs: Date.now(),
+      checkedAt: new Date().toISOString(),
+      currentVersion: '0.6.0-beta.1',
+      packageName: 'pkgsteward',
+      latestVersion: '0.6.0-beta.2',
+      updateAvailable: true,
+      source: 'npm',
+      channel: 'beta',
+      releaseUrl: 'https://www.npmjs.com/package/pkgsteward/v/0.6.0-beta.2',
+      upgradeCommand: 'npx pkgsteward@beta',
+    }),
+  );
   writeFileSync(join(fixture, 'package.json'), JSON.stringify({ name: 'pkgsteward', version: '0.6.0-beta.1' }));
   writeFileSync(join(fixture, 'web', '.next', 'BUILD_ID'), 'stub-build');
 
@@ -258,8 +283,15 @@ setTimeout(() => process.exit(0), 150);
   }
   assert.ok(webPort && apiPort, 'Expected a free adjacent loopback port pair');
 
-  const spawnEnv = { ...process.env, PKGSTEWARD_CONSOLE_UI: 'plain', PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000' };
+  const spawnEnv = {
+    ...process.env,
+    PKGSTEWARD_CONSOLE_UI: 'plain',
+    PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+    PKGSTEWARD_DATA_DIR: dataDir,
+  };
   delete spawnEnv.PKGSTEWARD_PLUGINS_HARNESS_DIR;
+  delete spawnEnv.PKGSTEWARD_NO_UPDATE_CHECK;
+  delete spawnEnv.CI;
   const child = spawn(
     process.execPath,
     [join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(webPort), '--api-port', String(apiPort), '--no-open'],
@@ -302,4 +334,6 @@ setTimeout(() => process.exit(0), 150);
   assert.equal(webEnv.apiBaseUrl, `http://${FIXED_LOOPBACK_HOST}:${apiPort}/api/v1`);
   assert.equal(webEnv.nodeEnv, 'production');
   assert.match(stdout, new RegExp(`Ready: http://127\\.0\\.0\\.1:${webPort}`));
+  assert.match(stdout, /Update available: v0\.6\.0-beta\.1 -> v0\.6\.0-beta\.2/);
+  assert.match(stdout, /npx pkgsteward@beta/);
 });

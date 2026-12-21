@@ -76,11 +76,13 @@ Full list in `.env.example`.
 | `NPM_COMMAND_TIMEOUT_MS` | (empty) | No time limit; set milliseconds (minimum `1000`) to stop an npm or pnpm command after that long |
 | `PKGSTEWARD_CONSOLE_UI` | (auto) | `branded` or `plain` for standalone `scripts/run-api.mjs` CLI output; interactive TTY defaults to `branded`, while CI, non-TTY, `NO_COLOR`, and root-managed launches (`PKGSTEWARD_ROOT_MANAGED=1`) stay `plain` / transparent |
 | `PKGSTEWARD_VERBOSE` | (empty) | Set to `1` to stream raw startup logs during `dev` / `start` instead of the compact boot view (clear-screen escapes stay suppressed) |
+| `PKGSTEWARD_NO_UPDATE_CHECK` | (empty) | Set to `1` / `true` / `yes` to disable startup and opt-in background update checks |
 
 Optional third-party endpoint overrides (`NPM_REGISTRY_URL`, `YARN_REGISTRY_URL`, `NPM_WEB_HOSTS`,
-`GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`) default to `src/config/external-endpoints.config.json`,
-and optional recovery/trash/rollback/audit-log/Explorer limits (9 `PKGSTEWARD_*` keys listed in `.env.example`)
-default to `src/config/recovery-defaults.config.json`. Both groups can be edited with live hot-reload under
+`GITHUB_WEB_URL`, `GITHUB_CODELOAD_URL`, `ADVISORY_ALLOWED_HOSTS`), recovery/trash/rollback/audit-log/Explorer
+limits (9 `PKGSTEWARD_*` keys listed in `.env.example`), and opt-in update-checker tunables (`PKGSTEWARD_UPDATE_CHECK_*`
+overrides) all default to the unified single-source-of-truth config in `src/config/pkgsteward.defaults.json`.
+Runtime, endpoint, and recovery groups can be edited with live hot-reload under
 **Settings → Advanced** with preview, confirmation, and audit logging.
 
 See [Settings API](#settings-api) for the persisted format and how settings override environment variables.
@@ -101,6 +103,7 @@ Update the frontend's `API_BASE_URL` (default `http://127.0.0.1:24681/api/v1`) w
 - `PATCH /settings/preferences` saves `appearance`, `behavior`, `shortcuts`, `desktop`, and allowed `plugins` toggles without a preview. Use `POST /settings/preview` before `PATCH /settings` for changes to `runtime`, `endpoints`, `recovery`, or privileged plugin fields. Send the returned `previewId`, `confirm: true`, and the codes of any high risks in `acknowledgedRisks`.
 - Runtime, external endpoint, and recovery limit settings apply without restarting (hot-reload).
 - `POST /settings/undo` and `POST /settings/redo` step through bounded settings history using `{ expectedCurrentHash }` optimistic locking (`409 INPUT_CHANGED` on mismatch).
+- `GET /settings/update-status` returns cached opt-in release/package update status (`Cache-Control: no-store`, respects `behavior.checkForUpdates`, `PKGSTEWARD_NO_UPDATE_CHECK`, and `CI`), and `POST /settings/update-status/refresh` bypasses the cache to query allowed GitHub Releases / npm registry hosts directly.
 - `GET /audit-log` returns sanitized recent entries from `logs/dangerous-operations.jsonl` with `Cache-Control: no-store`, enforcing the live `recovery.auditLogMaxLimit` (`400` if `limit` exceeds it).
 - `GET /settings/export` returns `{ exportedAt, document }` in `data`; the web UI saves the document as a backup file. Import and reset (including the `recovery` reset scope) have separate preview and confirmation steps.
 - `GET /settings/plugins/catalog` lists packages from the configured bundled plugin harness directory (`apps/plugins/` in monorepo checkouts, falling back to `<pkgRoot>/plugins/` in packaged CLI distributions); `GET /settings/plugins/trash` lists bounded local trash archives for plugin/wallpaper rollback. Plugin installation (catalog, local folder, archive, or remote) and removal require preview and confirmation, and the API never runs plugin lifecycle scripts or loads plugin code into the backend process.

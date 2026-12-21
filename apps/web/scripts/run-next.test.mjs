@@ -188,11 +188,17 @@ for (const mode of ["dev", "start"]) {
 }
 
 function createRunNextFixture(t, nextCliSource, { includeFakeNext = true } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "pkgsteward-run-next-test-"))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const tempRoot = mkdtempSync(join(tmpdir(), "pkgsteward-run-next-test-"))
+  t.after(() => rmSync(tempRoot, { recursive: true, force: true }))
 
+  const root = join(tempRoot, "apps", "web")
+  mkdirSync(join(tempRoot, "apps", "api", "src", "config"), { recursive: true })
   mkdirSync(join(root, "scripts"), { recursive: true })
   mkdirSync(join(root, "lib", "config"), { recursive: true })
+  copyFileSync(
+    new URL("../../api/src/config/pkgsteward.defaults.json", import.meta.url),
+    join(tempRoot, "apps", "api", "src", "config", "pkgsteward.defaults.json")
+  )
   copyFileSync(new URL("./run-next.mjs", import.meta.url), join(root, "scripts", "run-next.mjs"))
   copyFileSync(
     new URL("./node-runtime.mjs", import.meta.url),
@@ -372,9 +378,18 @@ function createBrandedRunNextFixture(t, nextCliSource) {
 
   const webDir = join(root, "apps", "web")
   mkdirSync(join(root, "scripts"), { recursive: true })
+  mkdirSync(join(root, "apps", "api", "src", "config"), { recursive: true })
   mkdirSync(join(webDir, "scripts"), { recursive: true })
   mkdirSync(join(webDir, "lib", "config"), { recursive: true })
 
+  copyFileSync(
+    new URL("../../../scripts/defaults-loader.mjs", import.meta.url),
+    join(root, "scripts", "defaults-loader.mjs")
+  )
+  copyFileSync(
+    new URL("../../api/src/config/pkgsteward.defaults.json", import.meta.url),
+    join(root, "apps", "api", "src", "config", "pkgsteward.defaults.json")
+  )
   copyFileSync(new URL("../../../scripts/console-ui.mjs", import.meta.url), join(root, "scripts", "console-ui.mjs"))
   copyFileSync(new URL("../../../scripts/package-manager.mjs", import.meta.url), join(root, "scripts", "package-manager.mjs"))
   copyFileSync(new URL("./run-next.mjs", import.meta.url), join(webDir, "scripts", "run-next.mjs"))

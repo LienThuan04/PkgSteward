@@ -464,7 +464,7 @@ export function PluginsTab({
                     setInstallUrlInput(e.target.value)
                     if (installUrlSubmitted) setInstallUrlSubmitted(false)
                   }}
-                  placeholder="https://github.com/user/wallpaper-repo | npm:pkg | https://..."
+                  placeholder={`${snapshot.document.endpoints.githubOrigin}/user/wallpaper-repo | npm:pkg | https://...`}
                   aria-invalid={urlInputError ? true : undefined}
                   className="pl-9 font-mono"
                 />
@@ -596,7 +596,7 @@ export function PluginsTab({
                   id="plugins-registries"
                   value={registriesInput}
                   onChange={(e) => setRegistriesInput(e.target.value)}
-                  placeholder="https://registry.npmjs.org"
+                  placeholder={snapshot.document.endpoints.npmRegistryOrigin}
                   aria-invalid={registriesError ? true : undefined}
                   className="font-mono"
                 />

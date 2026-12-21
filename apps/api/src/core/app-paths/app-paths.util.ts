@@ -7,12 +7,18 @@ import {
 } from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
 
-export const CO_LOCATED_DATA_DIR_NAME = 'PkgStewardLog';
-export const APP_DATA_DIR_NAME = 'PkgSteward';
-export const PORTABLE_FLAG_FILE_NAME = 'portable.flag';
-export const SETTINGS_FILE_NAME = 'settings.json';
-export const AUDIT_LOG_FILE_NAME = 'dangerous-operations.jsonl';
-export const PLUGINS_DIR_NAME = 'plugins';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
+
+export const CO_LOCATED_DATA_DIR_NAME =
+  PKGSTEWARD_DEFAULTS.paths.coLocatedDataDirName;
+export const APP_DATA_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.appDataDirName;
+export const PORTABLE_FLAG_FILE_NAME =
+  PKGSTEWARD_DEFAULTS.paths.portableFlagFileName;
+export const SETTINGS_FILE_NAME = PKGSTEWARD_DEFAULTS.paths.settingsFileName;
+export const AUDIT_LOG_FILE_NAME = PKGSTEWARD_DEFAULTS.paths.auditLogFileName;
+export const UPDATE_CACHE_FILE_NAME =
+  PKGSTEWARD_DEFAULTS.paths.updateCacheFileName;
+export const PLUGINS_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.pluginsDirName;
 
 export type DataDirTier = 'explicit' | 'co-located' | 'os-user';
 
@@ -224,7 +230,7 @@ export const resolveAppDataDir = ({
     }
     if (!isPlainRelativePath(rawOverride, pathPlatform)) {
       throw new Error(
-        `Environment validation failed: PKGSTEWARD_DATA_DIR must be an absolute path (e.g. D:\\PkgStewardData) or a path relative to the project folder (e.g. ../PkgStewardLog) (got "${rawOverride}")`,
+        `Environment validation failed: PKGSTEWARD_DATA_DIR must be an absolute path (e.g. D:\\PkgStewardData) or a path relative to the project folder (e.g. ../${CO_LOCATED_DATA_DIR_NAME}) (got "${rawOverride}")`,
       );
     }
     if (coLocatedBaseDir === null) {

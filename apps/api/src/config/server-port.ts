@@ -3,8 +3,10 @@ import {
   MAX_SERVER_PORT,
   MIN_SERVER_PORT,
 } from '@/config/environment/env.validation';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
-export const MAX_PORT_PROBE_ATTEMPTS = 20;
+export const MAX_PORT_PROBE_ATTEMPTS =
+  PKGSTEWARD_DEFAULTS.server.maxPortProbeAttempts;
 
 const VALID_MODES = new Set(['development', 'production']);
 

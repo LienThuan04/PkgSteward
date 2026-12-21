@@ -240,9 +240,26 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n');
   writeFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
   writeFileSync(join(repo, 'bin', 'pkgsteward.mjs'), '#!/usr/bin/env node\nconsole.log("ok");\n');
-  for (const s of ['console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs']) {
+  for (const s of [
+    'defaults-loader.mjs',
+    'console-ui.mjs',
+    'port-resolver.mjs',
+    'package-manager.mjs',
+    'setup-wizard.mjs',
+    'update-check.mjs',
+  ]) {
     writeFileSync(join(repo, 'scripts', s), `export const ok = true; // ${s}\n`);
   }
+  mkdirSync(join(repo, 'apps', 'api', 'src', 'config'), { recursive: true });
+  mkdirSync(join(repo, 'apps', 'api', 'dist', 'config'), { recursive: true });
+  writeFileSync(
+    join(repo, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
+  );
+  writeFileSync(
+    join(repo, 'apps', 'api', 'dist', 'config', 'pkgsteward.defaults.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
+  );
   writeFileSync(join(repo, 'apps', 'api', 'dist', 'main.js'), 'console.log("api");\n//# sourceMappingURL=main.js.map\n');
   writeFileSync(join(repo, 'apps', 'api', 'dist', 'main.js.map'), '{"sources":["C:\\\\Users\\\\Secret"]}');
   writeFileSync(join(repo, 'apps', 'api', 'dist', 'main.d.ts'), 'export {};');
@@ -270,6 +287,10 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
 
   const built = assembleNpmPackage({ rootDir: repo, outDir, requireBuild: true });
   assert.equal(built.version, '0.6.0-beta.1');
+  assert.equal(existsSync(join(outDir, 'scripts', 'defaults-loader.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'setup-wizard.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'update-check.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'api', 'dist', 'config', 'pkgsteward.defaults.json')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.js.map')), false);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.d.ts')), false);
   assert.equal(existsSync(join(outDir, 'web', '.next', 'dev')), false);

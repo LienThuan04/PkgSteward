@@ -1,6 +1,0 @@
-{
-  "defaultHarnessRelativeDir": "apps/plugins",
-  "catalogFileName": "catalog.json",
-  "schemaRelativePath": "schema/plugin-manifest.v1.schema.json",
-  "maxLocalDirectoryFiles": 250
-}

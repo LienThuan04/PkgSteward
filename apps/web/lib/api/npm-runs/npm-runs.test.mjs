@@ -9,7 +9,7 @@ const asModule = source => `data:text/javascript;base64,${Buffer.from(stripTypeS
 const local = file => JSON.stringify(new URL(file, import.meta.url).href)
 async function loadRoute(relative) {
   let client = await readFile(new URL("../client.ts", import.meta.url), "utf8")
-  client = client.replace('import "server-only"', "").replace('"./request.ts"', local("../request.ts")).replace('"./response.ts"', local("../response.ts"))
+  client = client.replace('import "server-only"', "").replace('"../config/pkgsteward-defaults.ts"', local("../../config/pkgsteward-defaults.ts")).replace('"./request.ts"', local("../request.ts")).replace('"./response.ts"', local("../response.ts"))
   let bridge = await readFile(new URL("./npm-runs.ts", import.meta.url), "utf8")
   assert.ok(bridge.includes('import "server-only"'))
   bridge = bridge.replace('import "server-only"', "").replace('"@/lib/api/client"', JSON.stringify(asModule(client))).replace("\"@/lib/api/npm-runs/npm-runs-paths\"", local("./npm-runs-paths.ts"))

@@ -10,6 +10,7 @@ const asModule = source => `data:text/javascript;base64,${Buffer.from(stripTypeS
 async function loadRoute(relative) {
   const client = (await readFile(new URL("../client.ts", import.meta.url), "utf8"))
     .replace('import "server-only"', "")
+    .replace('"../config/pkgsteward-defaults.ts"', local("../../config/pkgsteward-defaults.ts"))
     .replace('"./request.ts"', local("../request.ts"))
     .replace('"./response.ts"', local("../response.ts"))
   const bridge = (await readFile(new URL("./node-runtime.ts", import.meta.url), "utf8"))

@@ -36,7 +36,12 @@ import type {
   ISettingsExportResponse,
   ISettingsPreviewResponse,
   ISettingsSnapshot,
+  IUpdateStatusResponse,
 } from '@/settings/interfaces/settings.types';
+import {
+  UPDATE_CHECK_ENV,
+  UPDATE_CHECK_FETCH,
+} from '@/settings/update-status/update-status.service';
 import { createTestAppPaths } from './create-test-app-paths';
 
 function buildStoredZip(entries: { name: string; content: Buffer }[]): Buffer {
@@ -123,6 +128,31 @@ describe('SettingsModule (e2e)', () => {
         listFixedDrives: jest.fn(() =>
           Promise.resolve([allowedProjectDir, nextAllowedDir]),
         ),
+      })
+      .overrideProvider(UPDATE_CHECK_ENV)
+      .useValue({})
+      .overrideProvider(UPDATE_CHECK_FETCH)
+      .useValue((input: URL | RequestInfo) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        if (new URL(url).hostname === 'registry.npmjs.org') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ latest: '0.4.0', beta: '0.9.0-beta.1' }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          );
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
       })
       .compile();
 
@@ -1073,5 +1103,47 @@ describe('SettingsModule (e2e)', () => {
       readFileSync(join(dataDir, 'settings.json'), 'utf8'),
     ) as Record<string, unknown>;
     expect(Object.prototype.hasOwnProperty.call(saved, 'server')).toBe(false);
+  });
+
+  it('keeps update checks disabled by default, supports manual refresh and opt-in toggle via preferences with Cache-Control: no-store', async () => {
+    const initialStatus = await request(app.getHttpServer())
+      .get('/api/v1/settings/update-status')
+      .expect(200);
+    expect(initialStatus.headers['cache-control']).toBe('no-store');
+    const initialBody =
+      initialStatus.body as IApiResponse<IUpdateStatusResponse>;
+    expect(initialBody.data?.status).toBe('disabled');
+    expect(initialBody.data?.enabled).toBe(false);
+
+    const refreshed = await request(app.getHttpServer())
+      .post('/api/v1/settings/update-status/refresh')
+      .expect(200);
+    expect(refreshed.headers['cache-control']).toBe('no-store');
+    const refreshedBody = refreshed.body as IApiResponse<IUpdateStatusResponse>;
+    expect(refreshedBody.data?.status).toBe('update-available');
+    expect(refreshedBody.data?.latestVersion).toBe('0.9.0-beta.1');
+    expect(refreshedBody.data?.upgradeCommand).toBe('npx pkgsteward@beta');
+    expect(refreshedBody.data?.enabled).toBe(false);
+
+    const optInRes = await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({ behavior: { checkForUpdates: true } })
+      .expect(200);
+    const optInBody = optInRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(optInBody.data?.document.behavior.checkForUpdates).toBe(true);
+
+    const enabledStatus = await request(app.getHttpServer())
+      .get('/api/v1/settings/update-status')
+      .expect(200);
+    const enabledBody =
+      enabledStatus.body as IApiResponse<IUpdateStatusResponse>;
+    expect(enabledBody.data?.status).toBe('update-available');
+    expect(enabledBody.data?.enabled).toBe(true);
+    expect(enabledBody.data?.fromCache).toBe(true);
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({ behavior: { checkForUpdates: false } })
+      .expect(200);
   });
 });

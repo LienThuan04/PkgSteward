@@ -10,13 +10,42 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { assertNoForbiddenKeysDeep } from './manifest-validator.mjs';
 
-export const CO_LOCATED_DATA_DIR_NAME = 'PkgStewardLog';
-export const APP_DATA_DIR_NAME = 'PkgSteward';
-export const PORTABLE_FLAG_FILE_NAME = 'portable.flag';
-export const SETTINGS_FILE_NAME = 'settings.json';
-export const AUDIT_LOG_FILE_NAME = 'dangerous-operations.jsonl';
+function loadSharedDefaults() {
+  const candidates = [
+    fileURLToPath(new URL('../../api/src/config/pkgsteward.defaults.json', import.meta.url)),
+    fileURLToPath(new URL('../../api/dist/config/pkgsteward.defaults.json', import.meta.url)),
+  ];
+  for (const filePath of candidates) {
+    let st;
+    try {
+      st = lstatSync(filePath);
+    } catch (err) {
+      if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) continue;
+      throw err;
+    }
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw new Error(`Refusing symlinked or non-regular config file at "${filePath}"`);
+    }
+    return JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+  }
+  throw new Error('Could not locate pkgsteward.defaults.json from plugins runtime.');
+}
+
+const SHARED_DEFAULTS = loadSharedDefaults();
+const SHARED_SERVER = SHARED_DEFAULTS.server;
+const SHARED_PATHS = SHARED_DEFAULTS.paths;
+
+export const CO_LOCATED_DATA_DIR_NAME = SHARED_PATHS.coLocatedDataDirName;
+export const APP_DATA_DIR_NAME = SHARED_PATHS.appDataDirName;
+export const PORTABLE_FLAG_FILE_NAME = SHARED_PATHS.portableFlagFileName;
+export const SETTINGS_FILE_NAME = SHARED_PATHS.settingsFileName;
+export const AUDIT_LOG_FILE_NAME = SHARED_PATHS.auditLogFileName;
+export const PLUGINS_DIR_NAME = SHARED_PATHS.pluginsDirName;
+export const LOOPBACK_HOSTNAMES = SHARED_SERVER.loopbackHostnames;
+export const DEFAULT_API_BASE_URL = `http://${SHARED_SERVER.loopbackHost}:${SHARED_SERVER.apiPort}/${SHARED_SERVER.apiPrefix}/v${SHARED_SERVER.apiVersion}`;
 
 function nonBlank(value) {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
@@ -133,7 +162,7 @@ export function resolveEffectivePluginsConfig(dataDir, env = process.env) {
       removedPreinstalled: Array.isArray(rawPlugins.removedPreinstalled) ? rawPlugins.removedPreinstalled : [],
       entries: rawPlugins.entries && typeof rawPlugins.entries === 'object' ? rawPlugins.entries : {},
     },
-    pluginsDir: customDir ? resolve(customDir) : join(dataDir, 'plugins'),
+    pluginsDir: customDir ? resolve(customDir) : join(dataDir, PLUGINS_DIR_NAME),
   };
 }
 

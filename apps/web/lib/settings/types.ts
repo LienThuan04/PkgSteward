@@ -106,6 +106,7 @@ export interface BehaviorSettings {
   dateFormat: SettingsDateFormat
   showDesignSystemInNav: boolean
   advancedMode: boolean
+  checkForUpdates: boolean
 }
 
 export interface PluginEntrySetting {
@@ -487,4 +488,30 @@ export interface PrivilegedSettingsPatch {
   }
   plugins?: Partial<PluginsSettings>
   desktop?: Record<string, PrimitiveConfigValue>
+}
+
+export type UpdateCheckState =
+  | "disabled"
+  | "unchecked"
+  | "up-to-date"
+  | "update-available"
+  | "error"
+
+export type UpdateCheckSource = "npm" | "github"
+export type UpdateCheckChannel = "latest" | "beta" | "prerelease"
+
+export interface UpdateStatusResponse {
+  status: UpdateCheckState
+  enabled: boolean
+  disabledByEnv: boolean
+  currentVersion: string
+  latestVersion: string | null
+  updateAvailable: boolean
+  source: UpdateCheckSource | null
+  channel: UpdateCheckChannel | null
+  releaseUrl: string | null
+  upgradeCommand: string | null
+  checkedAt: string | null
+  fromCache: boolean
+  error: string | null
 }

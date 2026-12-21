@@ -12,6 +12,7 @@ import {
   SETTINGS_FILE_KEYS,
 } from '@/config/environment/env.validation';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   createDefaultRecoveryConfig,
   RECOVERY_CONFIG_BOUNDS,
@@ -30,14 +31,21 @@ import {
 export type { IRecoveryConfig } from '@/config/recovery-config';
 export type { IShortcutsSettings } from '@/config/shortcuts-config';
 
-export const SETTINGS_SCHEMA_VERSION = 1 as const;
-export const MAX_SETTINGS_PLUGIN_ENTRIES = 100;
-export const MAX_SETTINGS_PLUGIN_CONFIG_KEYS = 50;
-export const MAX_SETTINGS_TRUSTED_REGISTRIES = 20;
-export const MAX_SETTINGS_DESKTOP_KEYS = 50;
-export const MAX_PLUGIN_CONFIG_STRING_LENGTH = 2048;
-export const MAX_SCAN_DEPTH_LIMIT = 20;
-export const MAX_TIMEOUT_MS = 86_400_000;
+export const SETTINGS_SCHEMA_VERSION = PKGSTEWARD_DEFAULTS.settingsLimits
+  .schemaVersion as 1;
+export const MAX_SETTINGS_PLUGIN_ENTRIES =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxPluginEntries;
+export const MAX_SETTINGS_PLUGIN_CONFIG_KEYS =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxPluginConfigKeys;
+export const MAX_SETTINGS_TRUSTED_REGISTRIES =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxTrustedRegistries;
+export const MAX_SETTINGS_DESKTOP_KEYS =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxDesktopKeys;
+export const MAX_PLUGIN_CONFIG_STRING_LENGTH =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxPluginConfigStringLength;
+export const MAX_SCAN_DEPTH_LIMIT =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxScanDepthLimit;
+export const MAX_TIMEOUT_MS = PKGSTEWARD_DEFAULTS.settingsLimits.maxTimeoutMs;
 
 export const PLUGIN_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
@@ -110,9 +118,12 @@ export const SURFACE_STYLES = [
   'crystal',
 ] as const;
 export type SettingsSurfaceStyle = (typeof SURFACE_STYLES)[number];
-export const SURFACE_OPACITY_RANGE = { min: 35, max: 100 } as const;
-export const SURFACE_BLUR_RANGE = { min: 0, max: 40 } as const;
-export const SURFACE_SATURATION_RANGE = { min: 100, max: 220 } as const;
+export const SURFACE_OPACITY_RANGE =
+  PKGSTEWARD_DEFAULTS.settingsLimits.surfaceGlassBounds.surfaceOpacity;
+export const SURFACE_BLUR_RANGE =
+  PKGSTEWARD_DEFAULTS.settingsLimits.surfaceGlassBounds.surfaceBlurPx;
+export const SURFACE_SATURATION_RANGE =
+  PKGSTEWARD_DEFAULTS.settingsLimits.surfaceGlassBounds.surfaceSaturation;
 
 export const TEXT_READABILITY_MODES = ['auto', 'off', 'custom'] as const;
 export type SettingsTextReadabilityMode =
@@ -135,9 +146,12 @@ export const TEXT_SHADOW_STRENGTHS = [
 export type SettingsTextShadowStrength = (typeof TEXT_SHADOW_STRENGTHS)[number];
 export const TEXT_EFFECT_SCOPES = ['wallpaper-only', 'always'] as const;
 export type SettingsTextEffectScope = (typeof TEXT_EFFECT_SCOPES)[number];
-export const TEXT_SHADOW_BLUR_RANGE = { min: 0, max: 24 } as const;
-export const TEXT_SHADOW_OPACITY_RANGE = { min: 0, max: 100 } as const;
-export const TEXT_OUTLINE_WIDTH_RANGE = { min: 0, max: 3 } as const;
+export const TEXT_SHADOW_BLUR_RANGE =
+  PKGSTEWARD_DEFAULTS.settingsLimits.textReadabilityBounds.textShadowBlurPx;
+export const TEXT_SHADOW_OPACITY_RANGE =
+  PKGSTEWARD_DEFAULTS.settingsLimits.textReadabilityBounds.textShadowOpacity;
+export const TEXT_OUTLINE_WIDTH_RANGE =
+  PKGSTEWARD_DEFAULTS.settingsLimits.textReadabilityBounds.textOutlineWidthPx;
 export const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 export const APP_LOCALES = ['vi', 'en'] as const;
@@ -207,6 +221,7 @@ export interface IBehaviorSettings {
   dateFormat: SettingsDateFormat;
   showDesignSystemInNav: boolean;
   advancedMode: boolean;
+  checkForUpdates: boolean;
 }
 
 export interface IPluginEntrySetting {
@@ -314,6 +329,7 @@ export const DEFAULT_BEHAVIOR_SETTINGS: Readonly<IBehaviorSettings> =
     dateFormat: 'relative',
     showDesignSystemInNav: false,
     advancedMode: false,
+    checkForUpdates: false,
   });
 
 export const DEFAULT_PLUGINS_SETTINGS: Readonly<IPluginsSettings> =
@@ -430,6 +446,7 @@ const BEHAVIOR_KEYS = new Set([
   'dateFormat',
   'showDesignSystemInNav',
   'advancedMode',
+  'checkForUpdates',
 ]);
 const PLUGINS_KEYS = new Set([
   'enabled',
@@ -1077,6 +1094,13 @@ const parseBehaviorSection = (
         out.advancedMode = assertBoolean(
           value,
           'behavior.advancedMode',
+          filePath,
+        );
+        break;
+      case 'checkForUpdates':
+        out.checkForUpdates = assertBoolean(
+          value,
+          'behavior.checkForUpdates',
           filePath,
         );
         break;
