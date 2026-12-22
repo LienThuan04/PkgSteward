@@ -16,9 +16,13 @@ jobs:
   repo-hygiene:
     name: Repository hygiene
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
 
       - uses: actions/setup-node@v7
         with:
@@ -29,6 +33,13 @@ jobs:
 
       - name: Check workspace version alignment
         run: node scripts/sync-version.mjs --check
+
+      - name: Test root scripts and plugin harness on Linux
+        env:
+          pnpm_config_verify_deps_before_run: 'false'
+        run: |
+          pnpm test:scripts
+          pnpm test:plugins
 
   backend:
     name: Backend (lint, build, test)

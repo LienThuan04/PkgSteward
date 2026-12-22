@@ -312,11 +312,15 @@ test('interactive custom choices support re-prompting on denylisted root, opt-in
   const customDataDir = join(makeTempDir(t, 'pkgsteward-wiz-custom-base-'), 'MyData');
   const scanTarget = makeTempDir(t, 'pkgsteward-wiz-scan-target-');
 
+  const isWin = process.platform === 'win32';
+  const denylistedRoot = isWin ? 'C:\\Windows' : '/etc';
+  const mockHomeDir = isWin ? 'C:\\Users\\Tester' : '/home/tester';
+
   const pluginCalls = [];
   const io = makeMockIo(
     [
       'en', // locale
-      'C:\\Windows', // invalid -> re-prompt!
+      denylistedRoot, // invalid -> re-prompt!
       scanTarget, // valid scan root
       'y', // custom dataDir? yes
       customDataDir, // path
@@ -335,8 +339,8 @@ test('interactive custom choices support re-prompting on denylisted root, opt-in
     stdout: io.stdout,
     stderr: io.stderr,
     env: {},
-    platform: 'win32',
-    homeDir: 'C:\\Users\\Tester',
+    platform: process.platform,
+    homeDir: mockHomeDir,
     pkgRoot,
     detectTools: () => ['npm 10'],
     runPluginAction: (action) => {

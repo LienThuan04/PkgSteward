@@ -35,7 +35,7 @@ npx pkgsteward@beta plugin list
 ```
 
 > [!NOTE]
-> PkgSteward is in **`0.x` beta** (`v0.6.0-beta.1` on the npm `beta` dist-tag). Run `npm view pkgsteward dist-tags` or `npx pkgsteward@beta --version` to confirm you are using the latest beta release. For source builds and monorepo contribution setup, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> PkgSteward is in **`0.x` beta** on the npm `beta` dist-tag. Run `npm view pkgsteward dist-tags` or `npx pkgsteward@beta --version` to confirm you are running the latest beta release (see [`CHANGELOG.md`](CHANGELOG.md) for release notes). For source builds and monorepo contribution setup, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Key capabilities
 
@@ -54,9 +54,9 @@ npx pkgsteward@beta plugin list
 
 | Platform | Beta support tier | Status |
 |---|---|---|
-| **Windows 11** | **Primary** | Supported in `v0.6.0-beta.1` (`"os": ["win32"]`) |
-| **Linux** | Planned (`v0.6.0-beta.2`) | Cross-OS safety & runtime support scheduled after beta.1 |
-| **macOS** | Experimental (`v0.6.0-beta.2`) | Planned alongside Linux CI & Docker verification |
+| **Windows 11** | **Primary** | Supported in current `0.x` beta (`"os": ["win32"]`) |
+| **Linux** | Planned (next cross-OS beta) | Cross-OS safety & runtime support scheduled next |
+| **macOS** | Experimental (next cross-OS beta) | Planned alongside Linux CI & Docker verification |
 
 ### Package manager support matrix
 
