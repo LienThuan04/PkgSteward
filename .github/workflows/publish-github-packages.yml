@@ -1,0 +1,84 @@
+name: Publish GitHub Packages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: Optional npm dist-tag override (defaults to SemVer channel)
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - beta
+          - latest
+          - alpha
+          - next
+          - rc
+      dry_run:
+        description: Validate and run npm publish --dry-run without uploading
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish scoped mirror
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify repository hygiene and version alignment
+        run: |
+          node scripts/check-tracked-files.mjs
+          node scripts/sync-version.mjs --check
+
+      - name: Run root script and plugin tests
+        env:
+          pnpm_config_verify_deps_before_run: 'false'
+        run: |
+          pnpm test:scripts
+          pnpm test:plugins
+
+      - name: Install and build backend
+        working-directory: apps/api
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install and build web workspace
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Assemble, pack, and leak-scan GitHub Packages mirror
+        run: node scripts/build-npm-package.mjs --registry github --out dist/github-package --pack --verify
+
+      - name: Publish scoped mirror to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PKGSTEWARD_GHPKG_DIST_TAG: ${{ inputs.dist_tag || 'auto' }}
+          PKGSTEWARD_GHPKG_DRY_RUN: ${{ inputs.dry_run || false }}
+          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+        run: node scripts/github-packages-publish.mjs --dir dist/github-package

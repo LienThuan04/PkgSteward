@@ -23,6 +23,8 @@ const defaultRootDir = join(scriptsDir, '..');
 
 export const PACKAGE_NAME = PKGSTEWARD_DEFAULTS.runtime.packageName;
 export const DEFAULT_PACK_OUT_REL = join('dist', 'npm-package');
+export const DEFAULT_GITHUB_PACK_OUT_REL = join('dist', 'github-package');
+export const SUPPORTED_PUBLISH_REGISTRIES = Object.freeze(['npm', 'github']);
 export const TARGET_OS = [...PKGSTEWARD_DEFAULTS.runtime.targetOs];
 export const TARGET_ENGINES = { node: PKGSTEWARD_DEFAULTS.runtime.supportedNodeRange };
 
@@ -43,16 +45,42 @@ function extractRepoSlugFromManifest(manifest, expectedGithubHost) {
   try {
     const parsed = new URL(clean);
     if (parsed.hostname.toLowerCase() !== expectedGithubHost) return null;
-    return parsed.pathname.replace(/^\/+|\/+$/g, '') || null;
+    const pathnameSlug = parsed.pathname.replace(/^\/+|\/+$/g, '');
+    return /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(pathnameSlug) ? pathnameSlug : null;
   } catch {
     return null;
   }
 }
 
+function parseCleanHttpsOrigin(rawOrigin, fieldName) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawOrigin ?? '').trim());
+  } catch {
+    throw new Error(`Invalid ${fieldName} in configuration.`);
+  }
+  if (
+    parsed.protocol !== 'https:' ||
+    !parsed.hostname ||
+    parsed.pathname !== '/' ||
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    parsed.search !== '' ||
+    parsed.hash !== ''
+  ) {
+    throw new Error(`Invalid ${fieldName}: expected a clean https:// origin.`);
+  }
+  return parsed;
+}
+
 export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOverride) {
   const endpoints = readEndpointsConfig(rootDir);
-  const githubOrigin = new URL(String(endpoints.githubOrigin)).origin;
-  const githubRawOrigin = new URL(String(endpoints.githubRawOrigin)).origin;
+  const githubOrigin = parseCleanHttpsOrigin(endpoints.githubOrigin, 'endpoints.githubOrigin').origin;
+  const githubRawOrigin = parseCleanHttpsOrigin(endpoints.githubRawOrigin, 'endpoints.githubRawOrigin').origin;
+  const githubPackagesUrl = parseCleanHttpsOrigin(
+    endpoints.githubPackagesRegistryOrigin,
+    'endpoints.githubPackagesRegistryOrigin',
+  );
   const githubHost = new URL(githubOrigin).hostname.toLowerCase();
   const rootManifest = rootManifestOverride?.repository
     ? rootManifestOverride
@@ -61,9 +89,14 @@ export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOver
   if (!slug) {
     throw new Error('Could not resolve repository slug from root package.json.');
   }
+  const [repoOwner, repoName] = slug.split('/');
   return {
+    repoSlug: slug,
+    repoOwner,
+    repoName,
     repoWebUrl: `${githubOrigin}/${slug}`,
     repoRawUrl: `${githubRawOrigin}/${slug}/main`,
+    githubPackagesRegistryOrigin: githubPackagesUrl.origin,
   };
 }
 
@@ -163,19 +196,69 @@ export function rewriteReadmeForNpm(
 }
 
 /**
- * Builds the publishable dist/npm-package/package.json manifest with strict files allowlist and Node/OS policy.
+ * Normalizes and validates the target package registry identifier.
+ */
+export function normalizePublishRegistry(registry = 'npm') {
+  const normalized = typeof registry === 'string' ? registry.trim().toLowerCase() : '';
+  if (!SUPPORTED_PUBLISH_REGISTRIES.includes(normalized)) {
+    throw new Error(
+      `Unsupported publish registry "${registry}". Expected one of: ${SUPPORTED_PUBLISH_REGISTRIES.join(', ')}.`,
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Resolves the target package name and optional publishConfig for the selected registry.
+ */
+export function resolvePublishedPackageTarget({ registry = 'npm', repoUrls } = {}) {
+  const normalizedRegistry = normalizePublishRegistry(registry);
+  if (normalizedRegistry === 'npm') {
+    return {
+      registry: 'npm',
+      packageName: PACKAGE_NAME,
+      publishConfig: undefined,
+    };
+  }
+
+  const ownerScope = String(repoUrls?.repoOwner ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(ownerScope)) {
+    throw new Error(
+      `Invalid repository owner "${repoUrls?.repoOwner ?? ''}" for scoped GitHub Packages publishing.`,
+    );
+  }
+
+  const githubPackagesUrl = parseCleanHttpsOrigin(
+    repoUrls?.githubPackagesRegistryOrigin,
+    'githubPackagesRegistryOrigin',
+  );
+
+  return {
+    registry: 'github',
+    packageName: `@${ownerScope}/${PACKAGE_NAME}`,
+    publishConfig: {
+      registry: githubPackagesUrl.origin,
+    },
+  };
+}
+
+/**
+ * Builds the publishable package.json manifest with strict files allowlist and Node/OS policy.
  */
 export function buildPublishedPackageManifest({
   rootManifest,
   apiManifest,
   webManifest,
   hasWebPublic = false,
+  registry = 'npm',
   repoUrls = resolveRepoGithubUrls(defaultRootDir, rootManifest),
 }) {
   const version = typeof rootManifest?.version === 'string' ? rootManifest.version.trim() : '';
   if (!version) {
     throw new Error('Root package.json must declare a valid version.');
   }
+
+  const target = resolvePublishedPackageTarget({ registry, repoUrls });
 
   const files = [
     'bin/',
@@ -194,7 +277,7 @@ export function buildPublishedPackageManifest({
   ];
 
   const manifest = {
-    name: PACKAGE_NAME,
+    name: target.packageName,
     version,
     description:
       'Local CLI and web workspace to scan, inspect, measure disk usage, clean, and manage Node.js projects and npm / pnpm / Yarn packages.',
@@ -224,6 +307,7 @@ export function buildPublishedPackageManifest({
     },
     os: [...TARGET_OS],
     engines: { ...TARGET_ENGINES },
+    ...(target.publishConfig ? { publishConfig: target.publishConfig } : {}),
     files,
     dependencies: mergeRuntimeDependencies(apiManifest, webManifest),
   };
@@ -275,11 +359,19 @@ function copyFilteredTree(srcDir, dstDir, { skipEntry }) {
  */
 export function assembleNpmPackage({
   rootDir = defaultRootDir,
-  outDir = join(defaultRootDir, DEFAULT_PACK_OUT_REL),
+  outDir,
+  registry = 'npm',
   requireBuild = true,
 } = {}) {
+  const normalizedRegistry = normalizePublishRegistry(registry);
+  const effectiveOutDir =
+    outDir ??
+    join(
+      defaultRootDir,
+      normalizedRegistry === 'github' ? DEFAULT_GITHUB_PACK_OUT_REL : DEFAULT_PACK_OUT_REL,
+    );
   const resolvedRoot = resolve(rootDir);
-  const resolvedOut = resolve(outDir);
+  const resolvedOut = resolve(effectiveOutDir);
   const version = readRootPackageVersion(resolvedRoot);
 
   const rootManifest = readJson(join(resolvedRoot, 'package.json'));
@@ -410,6 +502,7 @@ export function assembleNpmPackage({
     apiManifest,
     webManifest,
     hasWebPublic,
+    registry: normalizedRegistry,
     repoUrls,
   });
   writeFileSync(join(resolvedOut, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
@@ -417,6 +510,7 @@ export function assembleNpmPackage({
   return {
     outDir: resolvedOut,
     version,
+    registry: normalizedRegistry,
     manifest,
   };
 }
@@ -510,7 +604,10 @@ export function scanDirectoryForLeaks(
   return violations;
 }
 
-function resolveNpmPackRunner() {
+/**
+ * Resolves the active npm CLI entrypoint using process.execPath / npm_execpath for shell-free invocation.
+ */
+export function resolveNpmCliRunner() {
   const envExec = process.env.npm_execpath;
   if (envExec && /npm-cli\.js$/i.test(envExec) && existsSync(envExec)) {
     return { command: process.execPath, prefixArgs: [envExec] };
@@ -579,7 +676,7 @@ export function packAndVerifyTarball({
   mkdirSync(extractDir, { recursive: true });
 
   try {
-    const runner = resolveNpmPackRunner();
+    const runner = resolveNpmCliRunner();
     const packResult = spawnSync(
       runner.command,
       [...runner.prefixArgs, 'pack', '--json', '--pack-destination', resolvedPack],
@@ -627,17 +724,44 @@ export function packAndVerifyTarball({
 function runCli(argv = process.argv.slice(2)) {
   const pack = argv.includes('--pack');
   const verify = argv.includes('--verify');
-  let outDir = join(defaultRootDir, DEFAULT_PACK_OUT_REL);
+  let explicitOutDir = null;
+  let rawRegistry = 'npm';
+
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--out' && argv[i + 1]) {
-      outDir = resolve(argv[i + 1]);
+    const arg = argv[i];
+    if (arg === '--out') {
+      if (!argv[i + 1]) {
+        throw new Error('Missing value for --out.');
+      }
+      explicitOutDir = resolve(argv[i + 1]);
       i += 1;
-    } else if (argv[i].startsWith('--out=')) {
-      outDir = resolve(argv[i].slice('--out='.length));
+    } else if (arg.startsWith('--out=')) {
+      explicitOutDir = resolve(arg.slice('--out='.length));
+    } else if (arg === '--registry') {
+      if (!argv[i + 1]) {
+        throw new Error('Missing value for --registry.');
+      }
+      rawRegistry = argv[i + 1];
+      i += 1;
+    } else if (arg.startsWith('--registry=')) {
+      rawRegistry = arg.slice('--registry='.length);
     }
   }
 
-  const built = assembleNpmPackage({ rootDir: defaultRootDir, outDir, requireBuild: true });
+  const registry = normalizePublishRegistry(rawRegistry);
+  const outDir =
+    explicitOutDir ??
+    join(
+      defaultRootDir,
+      registry === 'github' ? DEFAULT_GITHUB_PACK_OUT_REL : DEFAULT_PACK_OUT_REL,
+    );
+
+  const built = assembleNpmPackage({
+    rootDir: defaultRootDir,
+    outDir,
+    registry,
+    requireBuild: true,
+  });
   console.log(`[build-npm-package] Assembled ${built.manifest.name}@${built.version} -> ${built.outDir}`);
 
   if (pack || verify) {
