@@ -1888,7 +1888,7 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Customize appearance, defaults, runtime scanning, and server options — stored cleanly inside one portable settings.json file.",
+    "description": "Customize general preferences, appearance, project scanning, shortcuts, and updates — stored cleanly inside one portable settings.json file.",
     "refreshCta": "Reload from settings.json",
     "undoCta": "Undo",
     "undoTooltip": "Undo last settings change",
@@ -1905,12 +1905,12 @@
     "shortcutUnboundHint": "Quick toggle: Unbound",
     "apiUnavailableHint": "Backend API is currently unavailable to load or save this section. Start the backend and click Reload.",
     "tabs": {
-      "appearance": "Appearance & Layout",
-      "behavior": "Behavior & Defaults",
+      "appearance": "Appearance",
+      "behavior": "General",
       "shortcuts": "Shortcuts",
-      "runtime": "Scan & Runner",
-      "server": "Server & Paths",
-      "endpoints": "External Endpoints",
+      "runtime": "Projects & Scan",
+      "server": "Updates & About",
+      "endpoints": "Network & Sources",
       "plugins": "Plugins",
       "backup": "Backup & Reset"
     },
@@ -1927,6 +1927,7 @@
       "emptyDescription": "Nothing matched “{query}”. Try a shorter keyword or pick a quick suggestion below.",
       "suggestionsTitle": "Quick suggestions",
       "suggestions": {
+        "updates": "Updates",
         "theme": "Theme",
         "shortcuts": "Shortcuts",
         "scan": "Scan",
@@ -2280,19 +2281,13 @@
       "textApplyTuningCta": "Apply text readability"
     },
     "behavior": {
-      "generalTitle": "Behavior Defaults",
-      "generalDescription": "Configure default language, runner terminal, and list behavior.",
+      "generalTitle": "Language & Time",
+      "generalDescription": "Choose your interface language and timestamp format across the workspace.",
       "localeLabel": "Interface language",
       "locales": {
         "vi": "Tiếng Việt",
         "en": "English"
       },
-      "defaultShellLabel": "Default console shell for project runs",
-      "shells": {
-        "cmd": "cmd",
-        "powershell": "powershell"
-      },
-      "defaultShellHint": "Applied to projects immediately when changed; you can still override the shell per project afterwards.",
       "defaultPageSizeLabel": "Default items per section / page",
       "pageSizeOption": "{count} items",
       "dateFormatLabel": "Timestamp display format",
@@ -2307,8 +2302,6 @@
       "autoRefreshDesc": "Sync active job and scan status when returning to the window.",
       "confirmNavigationLabel": "Warn before leaving sensitive tasks",
       "confirmNavigationDesc": "Keep safety confirmations active while destructive actions are in progress.",
-      "checkForUpdatesLabel": "Check for PkgSteward updates on startup",
-      "checkForUpdatesDesc": "Off by default. When enabled, checks npm or GitHub Releases non-blockingly (24h cache).",
       "showDesignSystemLabel": "Show Design system in main navigation",
       "showDesignSystemDesc": "Turn off to hide the Design system showcase link from navigation menus.",
       "paginationTitle": "Pagination & Lists",
@@ -2351,7 +2344,15 @@
       "previewSaveCta": "Preview & apply changes",
       "wildcardConfirmTitle": "Replace custom folders with \"*\"?",
       "wildcardConfirmDescription": "Switching to \"*\" clears your current custom folders list and scans all fixed drives instead.",
-      "wildcardConfirmCta": "Switch to \"*\""
+      "wildcardConfirmCta": "Switch to \"*\"",
+      "shellTitle": "Default Terminal Shell",
+      "shellDescription": "Choose which shell launches when running project scripts or package commands.",
+      "defaultShellLabel": "Default shell for project commands",
+      "shells": {
+        "cmd": "cmd",
+        "powershell": "powershell"
+      },
+      "defaultShellHint": "Takes effect immediately; you can still override the shell inside individual projects."
     },
     "server": {
       "runningTitle": "Running server",
@@ -2363,15 +2364,14 @@
       "addressCopied": "Copied server address.",
       "updates": {
         "title": "Version & Updates",
-        "description": "Read-only release update status via npm or GitHub Releases (off by default unless opted in or triggered manually).",
+        "description": "Check for and review new PkgSteward releases via npm or GitHub Releases.",
+        "autoCheckLabel": "Check for PkgSteward updates on startup",
+        "autoCheckDesc": "Off by default. When enabled, checks npm or GitHub Releases non-blockingly (24h cache).",
         "checkNow": "Check now",
         "checking": "Checking...",
         "checkFailed": "Could not check for updates right now.",
         "currentVersionLabel": "Current version",
         "statusLabel": "Update status",
-        "startupPolicyLabel": "Startup auto-check",
-        "startupEnabled": "Enabled",
-        "startupOptInOff": "Disabled (opt-in)",
         "startupEnvDisabled": "Disabled by environment",
         "latestVersionLabel": "Latest version",
         "lastCheckedLabel": "Last checked",
@@ -2511,7 +2511,7 @@
     },
     "backup": {
       "exportTitle": "Export Portable settings.json",
-      "exportDescription": "Download or copy a full settings.json snapshot (appearance, behavior, runtime, plugins, external endpoints, recovery limits) to back up or migrate to another machine.",
+      "exportDescription": "Download or copy a full settings.json snapshot (general, appearance, project scan, plugins, network sources, recovery limits) to back up or migrate to another machine.",
       "downloadJsonCta": "Download settings.json",
       "copyJsonCta": "Copy full JSON",
       "exportSuccess": "Downloaded settings.json backup.",
@@ -2524,15 +2524,15 @@
       "fileReadFailed": "Could not read selected file.",
       "previewImportCta": "Validate & preview import",
       "resetTitle": "Scoped Reset to Defaults",
-      "resetDescription": "Reset a chosen section (resetting Scan removes overrides from settings.json so .env or system defaults take over).",
+      "resetDescription": "Reset a chosen section (resetting Projects & Scan removes overrides from settings.json so .env or system defaults take over).",
       "resetScopeLabel": "Reset scope",
       "resetScopes": {
-        "appearance": "Appearance & Layout",
-        "behavior": "Behavior",
+        "appearance": "Appearance",
+        "behavior": "General & Behavior",
         "shortcuts": "Shortcuts",
-        "runtime": "Scan & Runner",
+        "runtime": "Projects & Scan",
         "plugins": "Plugins",
-        "endpoints": "External Endpoints",
+        "endpoints": "Network & Sources",
         "recovery": "Recovery Limits",
         "all": "Entire settings.json"
       },

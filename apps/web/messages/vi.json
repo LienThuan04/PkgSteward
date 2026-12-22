@@ -1898,7 +1898,7 @@
   },
   "settings": {
     "title": "Cài đặt",
-    "description": "Tùy biến giao diện, hành vi, cấu hình quét và máy chủ — lưu thống nhất trong một tệp settings.json để sao lưu và đồng bộ dễ dàng.",
+    "description": "Tùy biến giao diện, hành vi, quét dự án, phím tắt và cập nhật — lưu thống nhất trong một tệp settings.json để sao lưu và đồng bộ dễ dàng.",
     "refreshCta": "Tải lại từ settings.json",
     "undoCta": "Hoàn tác",
     "undoTooltip": "Hoàn tác thay đổi cài đặt gần nhất",
@@ -1915,13 +1915,13 @@
     "shortcutUnboundHint": "Đóng/mở nhanh: Chưa gán",
     "apiUnavailableHint": "Hiện chưa kết nối được backend API để đọc/ghi mục cài đặt này. Hãy bật backend rồi bấm Tải lại.",
     "tabs": {
-      "appearance": "Giao diện & Bố cục",
-      "behavior": "Hành vi & Mặc định",
+      "appearance": "Giao diện",
+      "behavior": "Chung",
       "shortcuts": "Shortcuts",
-      "runtime": "Quét & Thực thi",
-      "server": "Máy chủ & Đường dẫn",
-      "endpoints": "Nguồn ngoài & Liên kết",
-      "plugins": "Tiện ích (Plugins)",
+      "runtime": "Dự án & Quét",
+      "server": "Cập nhật & Giới thiệu",
+      "endpoints": "Mạng & Nguồn gói",
+      "plugins": "Tiện ích",
       "backup": "Sao lưu & Khôi phục"
     },
     "search": {
@@ -1937,6 +1937,7 @@
       "emptyDescription": "Không có mục hay phím tắt nào khớp với “{query}”. Thử từ khóa ngắn hơn hoặc chọn gợi ý bên dưới.",
       "suggestionsTitle": "Gợi ý nhanh",
       "suggestions": {
+        "updates": "Cập nhật",
         "theme": "Chủ đề",
         "shortcuts": "Shortcuts",
         "scan": "Quét",
@@ -2290,19 +2291,13 @@
       "textApplyTuningCta": "Áp dụng tinh chỉnh chữ"
     },
     "behavior": {
-      "generalTitle": "Tùy chọn hành vi mặc định",
-      "generalDescription": "Thiết lập các giá trị khởi tạo cho ngôn ngữ, terminal và danh sách.",
+      "generalTitle": "Ngôn ngữ & Thời gian",
+      "generalDescription": "Chọn ngôn ngữ hiển thị và cách định dạng thời gian trong toàn ứng dụng.",
       "localeLabel": "Ngôn ngữ giao diện",
       "locales": {
         "vi": "Tiếng Việt",
         "en": "English"
       },
-      "defaultShellLabel": "Terminal mặc định khi chạy lệnh dự án",
-      "shells": {
-        "cmd": "cmd",
-        "powershell": "powershell"
-      },
-      "defaultShellHint": "Áp dụng cho mọi dự án ngay khi thay đổi; bạn vẫn có thể chọn riêng shell trong từng dự án sau đó.",
       "defaultPageSizeLabel": "Số mục mặc định mỗi nhóm / trang",
       "pageSizeOption": "{count} mục",
       "dateFormatLabel": "Định dạng hiển thị thời gian",
@@ -2317,8 +2312,6 @@
       "autoRefreshDesc": "Đồng bộ lại trạng thái phiên quét/tác vụ khi tab ứng dụng được focus.",
       "confirmNavigationLabel": "Cảnh báo khi rời trang giữa tác vụ nhạy cảm",
       "confirmNavigationDesc": "Giữ nguyên nhắc nhở an toàn khi thao tác xoá hoặc đổi phiên bản chưa chốt.",
-      "checkForUpdatesLabel": "Kiểm tra phiên bản PkgSteward mới khi khởi động",
-      "checkForUpdatesDesc": "Mặc định tắt. Khi bật, ứng dụng kiểm tra bản phát hành qua npm hoặc GitHub Releases (bộ nhớ đệm 24 giờ, không chặn khởi động).",
       "showDesignSystemLabel": "Hiển thị mục Design system trên thanh điều hướng",
       "showDesignSystemDesc": "Tắt mục này nếu bạn muốn ẩn trang trình diễn hệ thống thiết kế khỏi menu chính.",
       "paginationTitle": "Phân trang & Danh sách",
@@ -2361,7 +2354,15 @@
       "previewSaveCta": "Xem lại & áp dụng thay đổi",
       "wildcardConfirmTitle": "Thay thế danh sách thư mục bằng \"*\"?",
       "wildcardConfirmDescription": "Bạn đang có các thư mục quét tùy chỉnh. Chuyển sang \"*\" sẽ xoá danh sách đó và cho phép quét toàn bộ ổ đĩa cố định.",
-      "wildcardConfirmCta": "Chuyển sang \"*\""
+      "wildcardConfirmCta": "Chuyển sang \"*\"",
+      "shellTitle": "Terminal mặc định",
+      "shellDescription": "Chọn shell dòng lệnh dùng khi chạy script hoặc lệnh trong dự án.",
+      "defaultShellLabel": "Shell khi chạy lệnh dự án",
+      "shells": {
+        "cmd": "cmd",
+        "powershell": "powershell"
+      },
+      "defaultShellHint": "Áp dụng ngay lập tức; bạn vẫn có thể chọn riêng shell ngay trong từng dự án."
     },
     "server": {
       "runningTitle": "Máy chủ đang chạy",
@@ -2373,15 +2374,14 @@
       "addressCopied": "Đã sao chép địa chỉ máy chủ.",
       "updates": {
         "title": "Phiên bản & Cập nhật",
-        "description": "Trạng thái kiểm tra bản phát hành mới qua npm hoặc GitHub Releases (chỉ đọc; mặc định chỉ kiểm tra khi bật hoặc bấm Kiểm tra ngay).",
+        "description": "Kiểm tra và theo dõi bản phát hành PkgSteward mới qua npm hoặc GitHub Releases.",
+        "autoCheckLabel": "Kiểm tra phiên bản PkgSteward mới khi khởi động",
+        "autoCheckDesc": "Mặc định tắt. Khi bật, ứng dụng kiểm tra bản phát hành qua npm hoặc GitHub Releases (bộ nhớ đệm 24 giờ, không chặn khởi động).",
         "checkNow": "Kiểm tra ngay",
         "checking": "Đang kiểm tra...",
         "checkFailed": "Không thể kiểm tra cập nhật lúc này.",
         "currentVersionLabel": "Phiên bản hiện tại",
         "statusLabel": "Trạng thái cập nhật",
-        "startupPolicyLabel": "Kiểm tra lúc khởi động",
-        "startupEnabled": "Đang bật",
-        "startupOptInOff": "Đang tắt (chỉ bật khi cho phép)",
         "startupEnvDisabled": "Đã tắt qua biến môi trường",
         "latestVersionLabel": "Phiên bản mới nhất",
         "lastCheckedLabel": "Kiểm tra gần nhất",
@@ -2521,7 +2521,7 @@
     },
     "backup": {
       "exportTitle": "Xuất cấu hình ra tệp settings.json",
-      "exportDescription": "Tạo bản sao lưu đầy đủ toàn bộ cấu hình (giao diện, hành vi, quét, plugin, nguồn ngoài, giới hạn khôi phục) để chuyển sang máy khác.",
+      "exportDescription": "Tạo bản sao lưu đầy đủ toàn bộ cấu hình (chung, giao diện, quét dự án, tiện ích, mạng & nguồn gói, giới hạn khôi phục) để chuyển sang máy khác.",
       "downloadJsonCta": "Tải xuống settings.json",
       "copyJsonCta": "Sao chép toàn bộ JSON",
       "exportSuccess": "Đã tải xuống tệp sao lưu settings.json.",
@@ -2534,15 +2534,15 @@
       "fileReadFailed": "Không đọc được tệp đã chọn.",
       "previewImportCta": "Kiểm tra & xem trước nhập cấu hình",
       "resetTitle": "Khôi phục mặc định theo từng phần",
-      "resetDescription": "Đưa nhóm cài đặt được chọn về mặc định (nhóm Quét sẽ xoá ghi đè trong settings.json để quay lại giá trị .env hoặc mặc định hệ thống).",
+      "resetDescription": "Đưa nhóm cài đặt được chọn về mặc định (nhóm Dự án & Quét sẽ xoá ghi đè trong settings.json để quay lại giá trị .env hoặc mặc định hệ thống).",
       "resetScopeLabel": "Phạm vi khôi phục",
       "resetScopes": {
-        "appearance": "Giao diện & Bố cục",
-        "behavior": "Hành vi",
+        "appearance": "Giao diện",
+        "behavior": "Chung & Hành vi",
         "shortcuts": "Shortcuts",
-        "runtime": "Quét & Timeout",
-        "plugins": "Plugins",
-        "endpoints": "Nguồn ngoài & Liên kết",
+        "runtime": "Dự án & Quét",
+        "plugins": "Tiện ích",
+        "endpoints": "Mạng & Nguồn gói",
         "recovery": "Giới hạn khôi phục",
         "all": "Toàn bộ settings.json"
       },

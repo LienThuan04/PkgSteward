@@ -11,26 +11,43 @@ function getByPath(obj, dottedPath) {
   return dottedPath.split(".").reduce((cur, key) => (cur && typeof cur === "object" ? cur[key] : undefined), obj)
 }
 
-test("ServerTab is read-only and displays runningServer address, mode, version, updates card, and copy button", () => {
+test("ServerTab places unified Updates first, preserves read-only Running server card, and gates system paths to advanced mode", () => {
   const src = readFileSync(join(webRoot, "components", "features", "settings", "server-tab.tsx"), "utf8")
-  assert.match(src, /data-settings-section="server\.running"/)
-  assert.match(src, /data-settings-section="server\.updates"/)
-  assert.match(src, /data-settings-section="server\.systemPaths"/)
+  const updatesIdx = src.indexOf('data-settings-section="server.updates"')
+  const runningIdx = src.indexOf('data-settings-section="server.running"')
+  const pathsIdx = src.indexOf('data-settings-section="server.systemPaths"')
+  assert.notEqual(updatesIdx, -1)
+  assert.notEqual(runningIdx, -1)
+  assert.notEqual(pathsIdx, -1)
+  assert.ok(updatesIdx < runningIdx && runningIdx < pathsIdx, "Expected updates -> running -> systemPaths card order")
+
+  const updatesBlock = src.slice(updatesIdx, runningIdx)
+  assert.match(src, /behavior\.checkForUpdates/)
+  assert.match(updatesBlock, /<Checkbox\b/)
+  assert.match(updatesBlock, /autoCheckSetting/)
+  assert.match(updatesBlock, /handleToggleAutoCheck/)
+  assert.match(updatesBlock, /updates\.autoCheckLabel/)
+  assert.match(updatesBlock, /handleCheckNow/)
+
+  const runningBlock = src.slice(runningIdx, pathsIdx)
+  assert.doesNotMatch(runningBlock, /<Checkbox\b/)
+  assert.doesNotMatch(runningBlock, /updatePreferences/)
+  assert.match(runningBlock, /running\.address/)
+  assert.match(runningBlock, /running\.mode/)
+  assert.match(runningBlock, /running\.version/)
+  assert.match(runningBlock, /copyAddress/)
+
   assert.match(src, /snapshot\.runningServer/)
-  assert.match(src, /running\.address/)
-  assert.match(src, /running\.mode/)
-  assert.match(src, /running\.version/)
-  assert.match(src, /copyAddress/)
+  assert.match(src, /\{behavior\.advancedMode\s*&&\s*\(\s*<Card data-settings-section="server\.systemPaths"/)
   assert.doesNotMatch(src, /<form\b/)
   assert.doesNotMatch(src, /<Input\b/)
   assert.doesNotMatch(src, /<ToggleGroup\b/)
-  assert.doesNotMatch(src, /<Checkbox\b/)
   assert.doesNotMatch(src, /srv-(port|prefix|version|cors)/)
   assert.doesNotMatch(src, /restartRequiredFields/)
   assert.doesNotMatch(src, /onPreviewUpdate/)
 })
 
-test("vi.json and en.json have the read-only running server keys and zero removed server-config keys", () => {
+test("vi.json and en.json have the unified Updates & About keys and zero removed/orphaned keys", () => {
   const removedKeys = [
     "nav.restartBadge",
     "settings.restartRequiredGlobalBanner",
@@ -43,6 +60,14 @@ test("vi.json and en.json have the read-only running server keys and zero remove
     "settings.confirmDialog.riskReason.SERVER_RESTART_REQUIRED",
     "settings.confirmDialog.effect.restart-required",
     "settings.backup.resetScopes.server",
+    "settings.behavior.defaultShellLabel",
+    "settings.behavior.shells",
+    "settings.behavior.defaultShellHint",
+    "settings.behavior.checkForUpdatesLabel",
+    "settings.behavior.checkForUpdatesDesc",
+    "settings.server.updates.startupPolicyLabel",
+    "settings.server.updates.startupEnabled",
+    "settings.server.updates.startupOptInOff",
     "settings.server.restartPendingBanner",
     "settings.server.restartInfoBanner",
     "settings.server.configTitle",
@@ -58,6 +83,14 @@ test("vi.json and en.json have the read-only running server keys and zero remove
     "settings.server.previewSaveCta",
   ]
   const requiredKeys = [
+    "settings.tabs.behavior",
+    "settings.tabs.runtime",
+    "settings.tabs.server",
+    "settings.tabs.endpoints",
+    "settings.runtime.shellTitle",
+    "settings.runtime.shellDescription",
+    "settings.runtime.defaultShellLabel",
+    "settings.runtime.defaultShellHint",
     "settings.server.runningTitle",
     "settings.server.runningDescription",
     "settings.server.runningAddressLabel",
@@ -67,12 +100,13 @@ test("vi.json and en.json have the read-only running server keys and zero remove
     "settings.server.addressCopied",
     "settings.server.updates.title",
     "settings.server.updates.description",
+    "settings.server.updates.autoCheckLabel",
+    "settings.server.updates.autoCheckDesc",
+    "settings.server.updates.startupEnvDisabled",
     "settings.server.updates.checkNow",
     "settings.server.updates.states.disabled",
     "settings.server.updates.states.up-to-date",
     "settings.server.updates.states.update-available",
-    "settings.behavior.checkForUpdatesLabel",
-    "settings.behavior.checkForUpdatesDesc",
   ]
 
   for (const locale of ["vi", "en"]) {

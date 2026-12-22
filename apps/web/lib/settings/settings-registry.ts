@@ -8,6 +8,8 @@ export type SettingsCategoryId =
   | "endpoints"
   | "backup"
 
+export const DEFAULT_SETTINGS_CATEGORY: SettingsCategoryId = "behavior"
+
 export interface SettingsCategoryDefinition {
   id: SettingsCategoryId
   advancedOnly?: boolean
@@ -16,12 +18,12 @@ export interface SettingsCategoryDefinition {
 
 export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
   {
-    id: "appearance",
-    keywords: ["theme", "font", "wallpaper", "liquid glass", "giao diện", "chủ đề", "hình nền"],
+    id: "behavior",
+    keywords: ["general", "locale", "language", "date", "time", "pagination", "workflow", "chung", "ngôn ngữ", "thời gian", "phân trang", "hành vi"],
   },
   {
-    id: "behavior",
-    keywords: ["locale", "shell", "pagination", "hành vi", "ngôn ngữ", "phân trang"],
+    id: "appearance",
+    keywords: ["theme", "font", "wallpaper", "liquid glass", "giao diện", "chủ đề", "hình nền"],
   },
   {
     id: "shortcuts",
@@ -29,26 +31,24 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
   },
   {
     id: "runtime",
-    keywords: ["scan", "depth", "timeout", "quét", "thư mục gốc"],
+    keywords: ["projects", "scan", "roots", "depth", "timeout", "shell", "cmd", "powershell", "terminal", "dự án", "quét", "thư mục gốc", "dòng lệnh"],
   },
   {
     id: "plugins",
     keywords: ["plugin", "extension", "tiện ích", "kho mở rộng"],
   },
   {
+    id: "backup",
+    keywords: ["export", "import", "reset", "history", "activity", "sao lưu", "khôi phục", "lịch sử"],
+  },
+  {
     id: "server",
-    advancedOnly: true,
-    keywords: ["server", "address", "port", "mode", "version", "paths", "máy chủ", "địa chỉ", "cổng", "phiên bản", "đường dẫn"],
+    keywords: ["updates", "about", "version", "release", "check now", "server", "address", "port", "mode", "paths", "cập nhật", "giới thiệu", "phiên bản", "máy chủ", "địa chỉ", "cổng", "đường dẫn"],
   },
   {
     id: "endpoints",
     advancedOnly: true,
-    keywords: ["registry", "github", "advisory", "nguồn ngoài", "liên kết"],
-  },
-  {
-    id: "backup",
-    advancedOnly: true,
-    keywords: ["export", "import", "reset", "sao lưu", "khôi phục"],
+    keywords: ["network", "registry", "github", "advisory", "sources", "mạng", "nguồn gói", "nguồn ngoài", "liên kết"],
   },
 ]
 
@@ -56,17 +56,34 @@ const CATEGORY_MAP = new Map<SettingsCategoryId, SettingsCategoryDefinition>(
   SETTINGS_CATEGORIES.map((category) => [category.id, category]),
 )
 
+const CATEGORY_ALIASES: Readonly<Record<string, SettingsCategoryId>> = {
+  general: "behavior",
+  projects: "runtime",
+  updates: "server",
+  about: "server",
+  network: "endpoints",
+}
+
 export function isSettingsCategoryId(value: unknown): value is SettingsCategoryId {
   return typeof value === "string" && CATEGORY_MAP.has(value as SettingsCategoryId)
+}
+
+export function normalizeSettingsCategoryId(value: unknown): SettingsCategoryId | null {
+  if (typeof value !== "string") return null
+  const normalized = value.trim().toLowerCase()
+  if (!normalized) return null
+  if (isSettingsCategoryId(normalized)) return normalized
+  return CATEGORY_ALIASES[normalized] ?? null
 }
 
 export function resolveSettingsCategory(
   requested: unknown,
   advancedMode: boolean,
 ): SettingsCategoryId {
-  if (!isSettingsCategoryId(requested)) return "appearance"
-  const def = CATEGORY_MAP.get(requested)
-  if (!def) return "appearance"
-  if (def.advancedOnly && !advancedMode) return "appearance"
+  const normalized = normalizeSettingsCategoryId(requested)
+  if (!normalized) return DEFAULT_SETTINGS_CATEGORY
+  const def = CATEGORY_MAP.get(normalized)
+  if (!def) return DEFAULT_SETTINGS_CATEGORY
+  if (def.advancedOnly && !advancedMode) return DEFAULT_SETTINGS_CATEGORY
   return def.id
 }

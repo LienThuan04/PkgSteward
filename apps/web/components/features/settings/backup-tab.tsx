@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl"
 
 import { ActivityHistoryCard } from "@/components/features/settings/activity-history-card"
 import { UnitNumberInput } from "@/components/features/settings/unit-number-input"
+import { useSettingsBehavior } from "@/components/settings/settings-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -106,6 +107,7 @@ export function BackupTab({
   const t = useTranslations("settings.backup")
   const tSettings = useTranslations("settings")
   const tVal = useTranslations("settings.validation")
+  const behavior = useSettingsBehavior()
   const locale = useLocale() === "en" ? "en" : "vi"
   const numLocale = locale === "vi" ? "vi-VN" : "en-US"
   const [importText, setImportText] = useState("")
@@ -123,6 +125,7 @@ export function BackupTab({
     : null
 
   const recoveryDirty =
+    behavior.advancedMode &&
     activeRecoveryValues !== null &&
     baseRecoveryValues !== null &&
     RECOVERY_FIELD_ORDER.some((key) => activeRecoveryValues[key] !== baseRecoveryValues[key])
@@ -345,97 +348,99 @@ export function BackupTab({
         </CardContent>
       </Card>
 
-      <Card data-settings-section="backup.recoveryLimits">
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>{t("recoveryLimits.title")}</CardTitle>
-            <Badge variant="success">{t("recoveryLimits.hotReloadBadge")}</Badge>
-          </div>
-          <CardDescription>{t("recoveryLimits.description")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!snapshot || !activeRecoveryValues ? (
-            <p className="text-body-sm text-muted-foreground">{tSettings("apiUnavailableHint")}</p>
-          ) : (
-            <form className="flex flex-col gap-5" onSubmit={handleSubmitRecovery}>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {RECOVERY_FIELD_ORDER.map((fieldKey) => {
-                  const bound = RECOVERY_LIMIT_BOUNDS[fieldKey]
-                  const rawValue = activeRecoveryValues[fieldKey]
-                  const errorCode = recoveryErrors[fieldKey]
-                  const unitText = t(`recoveryLimits.fields.${fieldKey}.unit`)
-                  const errorMessage =
-                    errorCode === "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX"
-                      ? tVal("RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX")
-                      : errorCode === "RECOVERY_INT_RANGE"
-                        ? tVal("RECOVERY_INT_RANGE", {
-                            min: bound.min.toLocaleString(numLocale),
-                            max: bound.max.toLocaleString(numLocale),
-                          })
+      {behavior.advancedMode && (
+        <Card data-settings-section="backup.recoveryLimits">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>{t("recoveryLimits.title")}</CardTitle>
+              <Badge variant="success">{t("recoveryLimits.hotReloadBadge")}</Badge>
+            </div>
+            <CardDescription>{t("recoveryLimits.description")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {!snapshot || !activeRecoveryValues ? (
+              <p className="text-body-sm text-muted-foreground">{tSettings("apiUnavailableHint")}</p>
+            ) : (
+              <form className="flex flex-col gap-5" onSubmit={handleSubmitRecovery}>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {RECOVERY_FIELD_ORDER.map((fieldKey) => {
+                    const bound = RECOVERY_LIMIT_BOUNDS[fieldKey]
+                    const rawValue = activeRecoveryValues[fieldKey]
+                    const errorCode = recoveryErrors[fieldKey]
+                    const unitText = t(`recoveryLimits.fields.${fieldKey}.unit`)
+                    const errorMessage =
+                      errorCode === "RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX"
+                        ? tVal("RECOVERY_AUDIT_DEFAULT_EXCEEDS_MAX")
+                        : errorCode === "RECOVERY_INT_RANGE"
+                          ? tVal("RECOVERY_INT_RANGE", {
+                              min: bound.min.toLocaleString(numLocale),
+                              max: bound.max.toLocaleString(numLocale),
+                            })
+                          : null
+                    const rangeHint = t("recoveryLimits.rangeHint", {
+                      min: bound.min.toLocaleString(numLocale),
+                      max: bound.max.toLocaleString(numLocale),
+                    })
+                    const convertedHint = BYTE_RECOVERY_FIELDS.has(fieldKey)
+                      ? formatBytesHint(rawValue, locale)
+                      : fieldKey === "explorerLaunchTimeoutMs"
+                        ? formatDurationHintMs(rawValue, locale)
                         : null
-                  const rangeHint = t("recoveryLimits.rangeHint", {
-                    min: bound.min.toLocaleString(numLocale),
-                    max: bound.max.toLocaleString(numLocale),
-                  })
-                  const convertedHint = BYTE_RECOVERY_FIELDS.has(fieldKey)
-                    ? formatBytesHint(rawValue, locale)
-                    : fieldKey === "explorerLaunchTimeoutMs"
-                      ? formatDurationHintMs(rawValue, locale)
-                      : null
-                  const hintText = convertedHint ? `${convertedHint} · ${rangeHint}` : rangeHint
+                    const hintText = convertedHint ? `${convertedHint} · ${rangeHint}` : rangeHint
 
-                  return (
-                    <div key={fieldKey} className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Label htmlFor={`recovery-${fieldKey}`}>
-                          {t(`recoveryLimits.fields.${fieldKey}.label`)}
-                        </Label>
-                        <SourceBadge source={snapshot.sources.recovery[fieldKey]} />
+                    return (
+                      <div key={fieldKey} className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Label htmlFor={`recovery-${fieldKey}`}>
+                            {t(`recoveryLimits.fields.${fieldKey}.label`)}
+                          </Label>
+                          <SourceBadge source={snapshot.sources.recovery[fieldKey]} />
+                        </div>
+                        <p className="text-caption text-muted-foreground">
+                          {t(`recoveryLimits.fields.${fieldKey}.description`)}
+                        </p>
+                        <UnitNumberInput
+                          id={`recovery-${fieldKey}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={bound.min}
+                          max={bound.max}
+                          step={1}
+                          compact
+                          unit={unitText || null}
+                          value={rawValue}
+                          hint={hintText}
+                          error={errorMessage}
+                          onChange={(e) => updateRecoveryField(fieldKey, e.target.value)}
+                        />
                       </div>
-                      <p className="text-caption text-muted-foreground">
-                        {t(`recoveryLimits.fields.${fieldKey}.description`)}
-                      </p>
-                      <UnitNumberInput
-                        id={`recovery-${fieldKey}`}
-                        type="number"
-                        inputMode="numeric"
-                        min={bound.min}
-                        max={bound.max}
-                        step={1}
-                        compact
-                        unit={unitText || null}
-                        value={rawValue}
-                        hint={hintText}
-                        error={errorMessage}
-                        onChange={(e) => updateRecoveryField(fieldKey, e.target.value)}
-                      />
-                    </div>
-                  )
-                })}
-              </div>
+                    )
+                  })}
+                </div>
 
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy || !recoveryDirty}
-                  onClick={() => setRecoveryDraft(null)}
-                >
-                  <RotateCcwIcon className="size-4" aria-hidden />
-                  {t("recoveryLimits.resetDraftCta")}
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={busy || !recoveryDirty || hasRecoveryErrors || !onPreviewUpdate}
-                >
-                  <EyeIcon className="size-4" aria-hidden />
-                  {t("recoveryLimits.previewCta")}
-                </Button>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy || !recoveryDirty}
+                    onClick={() => setRecoveryDraft(null)}
+                  >
+                    <RotateCcwIcon className="size-4" aria-hidden />
+                    {t("recoveryLimits.resetDraftCta")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={busy || !recoveryDirty || hasRecoveryErrors || !onPreviewUpdate}
+                  >
+                    <EyeIcon className="size-4" aria-hidden />
+                    {t("recoveryLimits.previewCta")}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <ActivityHistoryCard
         defaultLimit={snapshot?.document.recovery.auditLogDefaultLimit}

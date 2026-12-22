@@ -5,7 +5,8 @@ import { useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { UnitNumberInput } from "@/components/features/settings/unit-number-input"
-import { useSettingsBehavior } from "@/components/settings/settings-provider"
+import { useSettingsActions, useSettingsBehavior } from "@/components/settings/settings-provider"
+import { clearNavigationViewStateByPrefix } from "@/lib/ui/navigation-store"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -32,7 +33,14 @@ import {
   validateTimeoutInput,
   willWildcardReplaceCustomPaths,
 } from "@/lib/settings/settings-validation"
-import type { PrivilegedSettingsPatch, SettingsSnapshot, SettingValueSource } from "@/lib/settings/types"
+import type {
+  PrivilegedSettingsPatch,
+  SettingsConsoleShell,
+  SettingsSnapshot,
+  SettingValueSource,
+} from "@/lib/settings/types"
+
+const SHELLS: readonly SettingsConsoleShell[] = ["cmd", "powershell"]
 
 function SourceBadge({ source }: { source: SettingValueSource }) {
   const t = useTranslations("settings.sources")
@@ -67,6 +75,7 @@ export function RuntimeTab({
   const tCommon = useTranslations("common")
   const locale = useLocale() === "en" ? "en" : "vi"
   const behavior = useSettingsBehavior()
+  const { updatePreferences } = useSettingsActions()
   const initial = snapshot.document.runtime
   const availableDrives = snapshot.availableDrives ?? []
 
@@ -248,7 +257,8 @@ export function RuntimeTab({
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
       <div className="flex items-start gap-2.5 rounded-md border border-border bg-card p-3.5 text-body-sm text-foreground">
         <ZapIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <span>{t("hotReloadBanner")}</span>
@@ -517,6 +527,37 @@ export function RuntimeTab({
           </CardContent>
         </Card>
       )}
+      </form>
+
+      <Card data-settings-section="runtime.shell">
+        <CardHeader>
+          <CardTitle>{t("shellTitle")}</CardTitle>
+          <CardDescription>{t("shellDescription")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2">
+            <Label>{t("defaultShellLabel")}</Label>
+            <ToggleGroup
+              type="single"
+              value={behavior.defaultConsoleShell}
+              onValueChange={(val) => {
+                if (val && SHELLS.includes(val as SettingsConsoleShell)) {
+                  clearNavigationViewStateByPrefix("npmRunner:consoleShell::")
+                  void updatePreferences({ behavior: { defaultConsoleShell: val as SettingsConsoleShell } })
+                }
+              }}
+            >
+              {SHELLS.map((shell) => (
+                <ToggleGroupItem key={shell} value={shell} className="font-mono">
+                  {t(`shells.${shell}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <p className="text-caption text-muted-foreground">{t("defaultShellHint")}</p>
+          </div>
+        </CardContent>
+      </Card>
+
       <AlertDialog open={wildcardConfirmOpen} onOpenChange={setWildcardConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -541,6 +582,6 @@ export function RuntimeTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </form>
+    </div>
   )
 }
