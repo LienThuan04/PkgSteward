@@ -166,4 +166,238 @@ describe('Windows native console preflight and process ownership', () => {
       status: 'unavailable',
     });
   });
+
+  describe('packaged api/dist native console layout and fail-closed probes', () => {
+    const packagedInstallDir = 'C:\\PkgSteward';
+    const monorepoSupervisor =
+      'C:\\PkgSteward\\dist\\npm-runner\\native-session\\native-console-supervisor.js';
+    const monorepoEntry =
+      'C:\\PkgSteward\\dist\\npm-runner\\native-session\\native-console-entry.js';
+    const packagedSupervisor =
+      'C:\\PkgSteward\\api\\dist\\npm-runner\\native-session\\native-console-supervisor.js';
+    const packagedEntry =
+      'C:\\PkgSteward\\api\\dist\\npm-runner\\native-session\\native-console-entry.js';
+
+    function setupPackaged(overrides?: {
+      monorepoMissingCode?: 'ENOENT' | 'ENOTDIR';
+      statByPath?: Record<string, Partial<ReturnType<typeof setup>['stat']>>;
+      errorByPath?: Record<string, Error>;
+      realpathByPath?: Record<string, string>;
+    }) {
+      const base = setup();
+      const missingCode = overrides?.monorepoMissingCode ?? 'ENOENT';
+      const defaultErrors: Record<string, Error> = {
+        [monorepoSupervisor]: Object.assign(new Error(missingCode), {
+          code: missingCode,
+        }),
+        [monorepoEntry]: Object.assign(new Error(missingCode), {
+          code: missingCode,
+        }),
+        ...overrides?.errorByPath,
+      };
+      const statOverrides = overrides?.statByPath ?? {};
+      const realpathOverrides = overrides?.realpathByPath ?? {};
+
+      base.fs.lstat.mockImplementation((file: string) => {
+        if (file in statOverrides) {
+          return Promise.resolve({ ...base.stat, ...statOverrides[file] });
+        }
+        if (file in defaultErrors) {
+          return Promise.reject(defaultErrors[file]);
+        }
+        return Promise.resolve(base.stat);
+      });
+      base.fs.realpath.mockImplementation((file: string) => {
+        if (file in realpathOverrides) {
+          return Promise.resolve(realpathOverrides[file]);
+        }
+        return Promise.resolve(file);
+      });
+
+      const adapter = createWindowsNativeConsole({
+        fs: base.fs as unknown as IRunnerFs,
+        snapshot: { capture: base.capture },
+        processes: base.processes,
+        platform: 'win32',
+        execPath: node,
+        systemRoot: 'C:\\Windows',
+        appInstallDir: packagedInstallDir,
+      });
+
+      return { ...base, adapter };
+    }
+
+    it.each(['ENOENT', 'ENOTDIR'] as const)(
+      'resolves api/dist entries when dist entries fail with %s',
+      async (missingCode) => {
+        const { adapter, fs, stat } = setupPackaged({
+          monorepoMissingCode: missingCode,
+        });
+        await expect(adapter.capability()).resolves.toBe(true);
+
+        const cmdPreflight = await adapter.preflight('cmd');
+        expect(cmdPreflight.status).toBe('ok');
+        if (cmdPreflight.status !== 'ok') return;
+        expect(cmdPreflight.value).toMatchObject({
+          execPath: node,
+          supervisorFile: packagedSupervisor,
+          bridgeFile: packagedEntry,
+          shellFile: 'C:\\Windows\\System32\\cmd.exe',
+          shellArgs: ['/d'],
+        });
+        await expect(adapter.revalidate(cmdPreflight.value)).resolves.toBe(
+          true,
+        );
+
+        fs.lstat.mockImplementation((file: string) =>
+          file === packagedSupervisor
+            ? Promise.resolve({ ...stat, ino: 99 })
+            : Promise.resolve(stat),
+        );
+        await expect(adapter.revalidate(cmdPreflight.value)).resolves.toBe(
+          false,
+        );
+
+        const psPreflight = await setupPackaged({
+          monorepoMissingCode: missingCode,
+        }).adapter.preflight('powershell');
+        expect(psPreflight.status).toBe('ok');
+        if (psPreflight.status !== 'ok') return;
+        expect(psPreflight.value).toMatchObject({
+          supervisorFile: packagedSupervisor,
+          bridgeFile: packagedEntry,
+          shellFile:
+            'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+          shellArgs: ['-NoLogo', '-NoProfile'],
+        });
+      },
+    );
+
+    it('fails closed without fallback when dist supervisor is a symlink or fails realpath', async () => {
+      const symlinkCase = setupPackaged({
+        errorByPath: {},
+        statByPath: {
+          [monorepoSupervisor]: { isSymbolicLink: () => true },
+        },
+      });
+      await expect(symlinkCase.adapter.capability()).resolves.toBe(false);
+      await expect(symlinkCase.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+      expect(symlinkCase.fs.lstat).not.toHaveBeenCalledWith(packagedSupervisor);
+
+      const realpathCase = setupPackaged({
+        statByPath: {
+          [monorepoSupervisor]: {},
+        },
+        realpathByPath: {
+          [monorepoSupervisor]: 'C:\\attacker\\native-console-supervisor.js',
+        },
+      });
+      await expect(realpathCase.adapter.capability()).resolves.toBe(false);
+      await expect(realpathCase.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+      expect(realpathCase.fs.lstat).not.toHaveBeenCalledWith(
+        packagedSupervisor,
+      );
+    });
+
+    it('fails closed without fallback on partial or invalid dist layout', async () => {
+      const entryOnly = setupPackaged({
+        statByPath: {
+          [monorepoEntry]: {},
+        },
+      });
+      await expect(entryOnly.adapter.capability()).resolves.toBe(false);
+      await expect(entryOnly.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+      expect(entryOnly.fs.lstat).not.toHaveBeenCalledWith(packagedSupervisor);
+
+      const supervisorOnly = setupPackaged({
+        statByPath: {
+          [monorepoSupervisor]: {},
+        },
+      });
+      await expect(supervisorOnly.adapter.capability()).resolves.toBe(false);
+      await expect(supervisorOnly.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+      expect(supervisorOnly.fs.lstat).not.toHaveBeenCalledWith(
+        packagedSupervisor,
+      );
+
+      const symlinkEntry = setupPackaged({
+        statByPath: {
+          [monorepoSupervisor]: {},
+          [monorepoEntry]: { isSymbolicLink: () => true },
+        },
+      });
+      await expect(symlinkEntry.adapter.capability()).resolves.toBe(false);
+      await expect(symlinkEntry.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+      expect(symlinkEntry.fs.lstat).not.toHaveBeenCalledWith(
+        packagedSupervisor,
+      );
+    });
+
+    it('fails closed without fallback when dist entry disappears mid-probe during realpath', async () => {
+      const { adapter, fs, stat } = setupPackaged({
+        statByPath: {
+          [monorepoSupervisor]: {},
+        },
+      });
+      fs.realpath.mockImplementation((file: string) =>
+        file === monorepoSupervisor
+          ? Promise.reject(
+              Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+            )
+          : Promise.resolve(file),
+      );
+      await expect(adapter.capability()).resolves.toBe(false);
+      await expect(adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+      expect(fs.lstat).not.toHaveBeenCalledWith(packagedSupervisor);
+      void stat;
+    });
+
+    it('fails closed without fallback when lstat throws a non-missing error (e.g. EACCES)', async () => {
+      const { adapter } = setupPackaged({
+        errorByPath: {
+          [monorepoSupervisor]: Object.assign(new Error('EACCES'), {
+            code: 'EACCES',
+          }),
+        },
+      });
+      await expect(adapter.capability()).resolves.toBe(false);
+      await expect(adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+    });
+
+    it('fails closed when api/dist entries are symlinks or fail realpath', async () => {
+      const symlinkApi = setupPackaged({
+        statByPath: {
+          [packagedEntry]: { isSymbolicLink: () => true },
+        },
+      });
+      await expect(symlinkApi.adapter.capability()).resolves.toBe(false);
+      await expect(symlinkApi.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+
+      const realpathApi = setupPackaged({
+        realpathByPath: {
+          [packagedSupervisor]: 'C:\\attacker\\native-console-supervisor.js',
+        },
+      });
+      await expect(realpathApi.adapter.capability()).resolves.toBe(false);
+      await expect(realpathApi.adapter.preflight('cmd')).resolves.toEqual({
+        status: 'unavailable',
+      });
+    });
+  });
 });

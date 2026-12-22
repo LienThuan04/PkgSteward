@@ -13,9 +13,11 @@ import {
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
+import { useSettingsActions, useSettingsBehavior } from "@/components/settings/settings-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import { useDateFormat } from "@/hooks/use-date-format"
 import { getBrowserUpdateStatus, refreshBrowserUpdateStatus } from "@/lib/api/settings/settings-browser"
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
@@ -44,22 +46,33 @@ function StatusStateIcon({ status }: { status: UpdateStatusResponse["status"] | 
 export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
   const t = useTranslations("settings.server")
   const tSettings = useTranslations("settings")
+  const behavior = useSettingsBehavior()
+  const { updatePreferences } = useSettingsActions()
   const { formatTimestamp } = useDateFormat()
   const running = snapshot.runningServer
   const paths = snapshot.systemPaths
-  const autoCheckSetting = snapshot.document.behavior.checkForUpdates
+  const autoCheckSetting = behavior.checkForUpdates
+  const historyHash = snapshot.history?.currentHash
+  const syncKey = `${autoCheckSetting}:${historyHash ?? ""}`
 
   const [updateStatus, setUpdateStatus] = useState<UpdateStatusResponse | null>(null)
   const [resolvedAutoCheck, setResolvedAutoCheck] = useState<boolean | null>(null)
   const [refreshingStatus, setRefreshingStatus] = useState(false)
+  const [savingAutoCheck, setSavingAutoCheck] = useState(false)
   const loadingStatus = resolvedAutoCheck !== autoCheckSetting
+  const mountedRef = useRef(true)
+  const togglingAutoCheckRef = useRef(false)
+  const lastFetchedKeyRef = useRef<string | null>(null)
   const reqIdRef = useRef(0)
   const refreshSeqRef = useRef(0)
   const activeAbortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       activeAbortRef.current?.abort()
+      lastFetchedKeyRef.current = null
     }
   }, [])
 
@@ -72,33 +85,53 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
     }
   }
 
-  useEffect(() => {
+  const loadUpdateStatus = useCallback(async (forAutoCheck: boolean, fetchKey: string) => {
     activeAbortRef.current?.abort()
     const controller = new AbortController()
     activeAbortRef.current = controller
     const reqId = ++reqIdRef.current
+    lastFetchedKeyRef.current = fetchKey
 
-    void getBrowserUpdateStatus(controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted && reqId === reqIdRef.current) {
-          setUpdateStatus(res)
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted && reqId === reqIdRef.current) {
-          setUpdateStatus((prev) => prev)
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted && reqId === reqIdRef.current) {
-          setResolvedAutoCheck(autoCheckSetting)
-        }
-      })
-
-    return () => {
-      controller.abort()
+    try {
+      const res = await getBrowserUpdateStatus(controller.signal)
+      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
+        setUpdateStatus(res)
+        setResolvedAutoCheck(forAutoCheck)
+      }
+    } catch {
+      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
+        setUpdateStatus((prev) => prev)
+        setResolvedAutoCheck(forAutoCheck)
+      }
     }
-  }, [autoCheckSetting])
+  }, [])
+
+  useEffect(() => {
+    if (togglingAutoCheckRef.current) return
+    if (lastFetchedKeyRef.current === syncKey) return
+    void loadUpdateStatus(autoCheckSetting, syncKey)
+  }, [autoCheckSetting, loadUpdateStatus, syncKey])
+
+  const handleToggleAutoCheck = useCallback(
+    async (next: boolean) => {
+      togglingAutoCheckRef.current = true
+      setSavingAutoCheck(true)
+      try {
+        const saved = await updatePreferences({ behavior: { checkForUpdates: next } })
+        if (mountedRef.current && saved) {
+          const committed = saved.document.behavior.checkForUpdates
+          const nextKey = `${committed}:${saved.history?.currentHash ?? ""}`
+          void loadUpdateStatus(committed, nextKey)
+        }
+      } finally {
+        togglingAutoCheckRef.current = false
+        if (mountedRef.current) {
+          setSavingAutoCheck(false)
+        }
+      }
+    },
+    [loadUpdateStatus, updatePreferences],
+  )
 
   const handleCheckNow = useCallback(async () => {
     activeAbortRef.current?.abort()
@@ -109,9 +142,10 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
     setRefreshingStatus(true)
     try {
       const next = await refreshBrowserUpdateStatus(controller.signal)
-      if (!controller.signal.aborted && reqId === reqIdRef.current) {
+      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
         setUpdateStatus(next)
         setResolvedAutoCheck(autoCheckSetting)
+        lastFetchedKeyRef.current = syncKey
         if (next.status === "error" && next.error) {
           toast.error(
             t("updates.errorPrefix", {
@@ -121,15 +155,15 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
         }
       }
     } catch (err) {
-      if (!controller.signal.aborted && reqId === reqIdRef.current) {
+      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
         toast.error(tSettings(resolveSettingsErrorKey(err, "refreshFailed")))
       }
     } finally {
-      if (myRefreshId === refreshSeqRef.current) {
+      if (mountedRef.current && myRefreshId === refreshSeqRef.current) {
         setRefreshingStatus(false)
       }
     }
-  }, [autoCheckSetting, t, tSettings])
+  }, [autoCheckSetting, syncKey, t, tSettings])
 
   const pathRows: [string, string][] = [
     [t("paths.settingsFilePath"), paths.settingsFilePath],
@@ -145,11 +179,6 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
   ]
 
   const effectiveState = updateStatus?.status ?? (autoCheckSetting ? "unchecked" : "disabled")
-  const startupModeKey = updateStatus?.disabledByEnv
-    ? "startupEnvDisabled"
-    : autoCheckSetting
-      ? "startupEnabled"
-      : "startupOptInOff"
   const trustedReleaseHosts = deriveTrustedReleaseHosts(snapshot.document.endpoints)
   const releaseHref = isSafeExternalReleaseUrl(updateStatus?.releaseUrl, trustedReleaseHosts)
     ? updateStatus?.releaseUrl ?? null
@@ -158,62 +187,6 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card data-settings-section="server.running">
-        <CardHeader>
-          <CardTitle>{t("runningTitle")}</CardTitle>
-          <CardDescription>{t("runningDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <dl className="divide-y divide-border rounded-md border border-border bg-background">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
-                {t("runningAddressLabel")}
-              </dt>
-              <dd className="flex min-w-0 max-w-full flex-1 items-center justify-end gap-2">
-                <code
-                  title={running.address}
-                  className="min-w-0 max-w-full truncate font-mono text-caption text-foreground"
-                >
-                  {running.address}
-                </code>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="shrink-0"
-                  aria-label={t("copyAddress")}
-                  onClick={() => void copyValue(running.address, t("addressCopied"))}
-                >
-                  <CopyIcon className="size-3.5" aria-hidden />
-                </Button>
-              </dd>
-            </div>
-
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
-                {t("runningModeLabel")}
-              </dt>
-              <dd className="flex items-center justify-end">
-                <Badge variant="secondary" className="font-mono">
-                  {running.mode}
-                </Badge>
-              </dd>
-            </div>
-
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
-                {t("runningVersionLabel")}
-              </dt>
-              <dd className="flex items-center justify-end">
-                <code className="font-mono text-caption text-foreground">
-                  v{running.version}
-                </code>
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
-
       <Card data-settings-section="server.updates">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
@@ -224,7 +197,7 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
             type="button"
             variant="secondary"
             size="sm"
-            disabled={refreshingStatus || Boolean(updateStatus?.disabledByEnv)}
+            disabled={refreshingStatus || savingAutoCheck || Boolean(updateStatus?.disabledByEnv)}
             onClick={() => void handleCheckNow()}
           >
             <RefreshCwIcon
@@ -234,7 +207,36 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
             <span>{refreshingStatus ? t("updates.checking") : t("updates.checkNow")}</span>
           </Button>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-4">
+          <label
+            className={
+              updateStatus?.disabledByEnv || savingAutoCheck
+                ? "flex cursor-not-allowed items-center justify-between gap-3 rounded-md border border-border bg-background p-3 opacity-75 select-none"
+                : "flex cursor-pointer items-center justify-between gap-3 rounded-md border border-border bg-background p-3 select-none"
+            }
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <Checkbox
+                checked={autoCheckSetting}
+                disabled={savingAutoCheck || Boolean(updateStatus?.disabledByEnv)}
+                onCheckedChange={(val) => void handleToggleAutoCheck(val === true)}
+              />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-body-sm font-medium text-foreground">
+                  {t("updates.autoCheckLabel")}
+                </span>
+                <span className="text-caption text-muted-foreground">
+                  {t("updates.autoCheckDesc")}
+                </span>
+              </span>
+            </span>
+            {updateStatus?.disabledByEnv && (
+              <Badge variant="secondary" className="shrink-0">
+                {t("updates.startupEnvDisabled")}
+              </Badge>
+            )}
+          </label>
+
           <dl className="divide-y divide-border rounded-md border border-border bg-background">
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
               <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
@@ -259,21 +261,6 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
                 <Badge variant={resolveUpdateBadgeVariant(effectiveState)}>
                   <StatusStateIcon status={effectiveState} />
                   <span>{t(`updates.states.${effectiveState}`)}</span>
-                </Badge>
-              </dd>
-            </div>
-
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
-                {t("updates.startupPolicyLabel")}
-              </dt>
-              <dd className="flex items-center justify-end">
-                <Badge
-                  variant={
-                    autoCheckSetting && !updateStatus?.disabledByEnv ? "success" : "secondary"
-                  }
-                >
-                  {t(`updates.${startupModeKey}`)}
                 </Badge>
               </dd>
             </div>
@@ -356,7 +343,7 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
           </dl>
 
           {updateStatus?.status === "error" && updateStatus.error && (
-            <p role="alert" className="mt-3 text-caption text-destructive">
+            <p role="alert" className="text-caption text-destructive">
               {t("updates.errorPrefix", {
                 reason: t(`updates.errors.${resolveUpdateErrorKey(updateStatus.error)}`),
               })}
@@ -365,36 +352,94 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
         </CardContent>
       </Card>
 
-      <Card data-settings-section="server.systemPaths">
+      <Card data-settings-section="server.running">
         <CardHeader>
-          <CardTitle>{t("systemPathsTitle")}</CardTitle>
-          <CardDescription>{t("systemPathsDescription")}</CardDescription>
+          <CardTitle>{t("runningTitle")}</CardTitle>
+          <CardDescription>{t("runningDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <dl className="divide-y divide-border rounded-md border border-border bg-background">
-            {pathRows.map(([label, val]) => (
-              <div key={label} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">{label}</dt>
-                <dd className="flex min-w-0 max-w-full flex-1 items-center justify-end gap-2">
-                  <code title={val} className="min-w-0 max-w-full truncate font-mono text-caption text-foreground sm:max-w-md">
-                    {val}
-                  </code>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="shrink-0"
-                    aria-label={t("copyValue", { label })}
-                    onClick={() => void copyValue(val, t("copied"))}
-                  >
-                    <CopyIcon className="size-3.5" aria-hidden />
-                  </Button>
-                </dd>
-              </div>
-            ))}
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
+                {t("runningAddressLabel")}
+              </dt>
+              <dd className="flex min-w-0 max-w-full flex-1 items-center justify-end gap-2">
+                <code
+                  title={running.address}
+                  className="min-w-0 max-w-full truncate font-mono text-caption text-foreground"
+                >
+                  {running.address}
+                </code>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="shrink-0"
+                  aria-label={t("copyAddress")}
+                  onClick={() => void copyValue(running.address, t("addressCopied"))}
+                >
+                  <CopyIcon className="size-3.5" aria-hidden />
+                </Button>
+              </dd>
+            </div>
+
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
+                {t("runningModeLabel")}
+              </dt>
+              <dd className="flex items-center justify-end">
+                <Badge variant="secondary" className="font-mono">
+                  {running.mode}
+                </Badge>
+              </dd>
+            </div>
+
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
+                {t("runningVersionLabel")}
+              </dt>
+              <dd className="flex items-center justify-end">
+                <code className="font-mono text-caption text-foreground">
+                  v{running.version}
+                </code>
+              </dd>
+            </div>
           </dl>
         </CardContent>
       </Card>
+
+      {behavior.advancedMode && (
+        <Card data-settings-section="server.systemPaths">
+          <CardHeader>
+            <CardTitle>{t("systemPathsTitle")}</CardTitle>
+            <CardDescription>{t("systemPathsDescription")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="divide-y divide-border rounded-md border border-border bg-background">
+              {pathRows.map(([label, val]) => (
+                <div key={label} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                  <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">{label}</dt>
+                  <dd className="flex min-w-0 max-w-full flex-1 items-center justify-end gap-2">
+                    <code title={val} className="min-w-0 max-w-full truncate font-mono text-caption text-foreground sm:max-w-md">
+                      {val}
+                    </code>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="shrink-0"
+                      aria-label={t("copyValue", { label })}
+                      onClick={() => void copyValue(val, t("copied"))}
+                    >
+                      <CopyIcon className="size-3.5" aria-hidden />
+                    </Button>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

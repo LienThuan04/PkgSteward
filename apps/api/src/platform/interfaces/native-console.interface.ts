@@ -72,7 +72,7 @@ export interface IWindowsNativeConsoleDeps {
   platform: string;
   execPath: string;
   systemRoot: string | undefined;
-  /** Canonical installed API package root, containing dist/. */
+  /** Canonical installed package root (containing dist/ or packaged api/dist/). */
   appInstallDir: string;
 }
 

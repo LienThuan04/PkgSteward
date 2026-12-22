@@ -103,6 +103,10 @@ export function useSettingsSearchSections(): ResolvedSettingsSection[] {
         title: t("runtime.scanRootsTitle"),
         description: t("runtime.scanRootsDescription"),
       },
+      "runtime.shell": {
+        title: t("runtime.shellTitle"),
+        description: t("runtime.shellDescription"),
+      },
       "runtime.limits": {
         title: t("runtime.limitsTitle"),
         description: t("runtime.limitsDescription"),
@@ -229,6 +233,7 @@ export function SettingsSearchResults({
   }, [activeIndex, results.length])
 
   const suggestions = [
+    t("search.suggestions.updates"),
     t("search.suggestions.theme"),
     t("search.suggestions.shortcuts"),
     t("search.suggestions.scan"),

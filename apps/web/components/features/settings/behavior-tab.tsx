@@ -8,16 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { clearNavigationViewStateByPrefix } from "@/lib/ui/navigation-store"
 import type {
-  SettingsConsoleShell,
   SettingsDateFormat,
   SettingsLocale,
   SettingsPageSize,
 } from "@/lib/settings/types"
 
 const LOCALES: readonly SettingsLocale[] = ["vi", "en"]
-const SHELLS: readonly SettingsConsoleShell[] = ["cmd", "powershell"]
 const PAGE_SIZES: readonly SettingsPageSize[] = [10, 25, 50, 100]
 const DATE_FORMATS: readonly SettingsDateFormat[] = ["relative", "absolute", "iso"]
 
@@ -58,46 +55,23 @@ export function BehaviorTab() {
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label>{t("defaultShellLabel")}</Label>
+            <Label>{t("dateFormatLabel")}</Label>
             <ToggleGroup
               type="single"
-              value={behavior.defaultConsoleShell}
+              value={behavior.dateFormat}
               onValueChange={(val) => {
-                if (val && SHELLS.includes(val as SettingsConsoleShell)) {
-                  clearNavigationViewStateByPrefix("npmRunner:consoleShell::")
-                  patchBehavior({ defaultConsoleShell: val as SettingsConsoleShell })
+                if (val && DATE_FORMATS.includes(val as SettingsDateFormat)) {
+                  patchBehavior({ dateFormat: val as SettingsDateFormat })
                 }
               }}
             >
-              {SHELLS.map((shell) => (
-                <ToggleGroupItem key={shell} value={shell} className="font-mono">
-                  {t(`shells.${shell}`)}
+              {DATE_FORMATS.map((fmt) => (
+                <ToggleGroupItem key={fmt} value={fmt}>
+                  {t(`dateFormats.${fmt}`)}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <p className="text-caption text-muted-foreground">{t("defaultShellHint")}</p>
           </div>
-
-          {behavior.advancedMode && (
-            <div className="flex flex-col gap-2">
-              <Label>{t("dateFormatLabel")}</Label>
-              <ToggleGroup
-                type="single"
-                value={behavior.dateFormat}
-                onValueChange={(val) => {
-                  if (val && DATE_FORMATS.includes(val as SettingsDateFormat)) {
-                    patchBehavior({ dateFormat: val as SettingsDateFormat })
-                  }
-                }}
-              >
-                {DATE_FORMATS.map((fmt) => (
-                  <ToggleGroupItem key={fmt} value={fmt}>
-                    {t(`dateFormats.${fmt}`)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-          )}
         </CardContent>
       </Card>
 
@@ -117,21 +91,6 @@ export function BehaviorTab() {
                 {t("autoRefreshLabel")}
               </span>
               <span className="text-caption text-muted-foreground">{t("autoRefreshDesc")}</span>
-            </div>
-          </label>
-
-          <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background p-3 select-none">
-            <Checkbox
-              checked={behavior.checkForUpdates}
-              onCheckedChange={(val) => patchBehavior({ checkForUpdates: val === true })}
-            />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-body-sm font-medium text-foreground">
-                {t("checkForUpdatesLabel")}
-              </span>
-              <span className="text-caption text-muted-foreground">
-                {t("checkForUpdatesDesc")}
-              </span>
             </div>
           </label>
 

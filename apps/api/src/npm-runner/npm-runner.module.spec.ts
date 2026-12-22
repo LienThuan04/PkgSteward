@@ -14,16 +14,20 @@ import {
 
 // TEST only; không phải yêu cầu nghiệp vụ.
 describe('createNpmRunnerRuntime native staging wiring', () => {
-  const baseBindings = () => {
+  const baseBindings = (
+    appInstallDir = 'C:\\PkgSteward\\apps\\api',
+    entryRelativeSegments: readonly string[] = [
+      'dist',
+      'npm-runner',
+      'native-session',
+    ],
+  ) => {
     const input = fsFixture();
     input.put(nodeFile, 'TEST node');
-    const appInstallDir = 'C:\\PkgSteward\\apps\\api';
     input.put(
       win32.join(
         appInstallDir,
-        'dist',
-        'npm-runner',
-        'native-session',
+        ...entryRelativeSegments,
         'native-console-supervisor.js',
       ),
       'TEST supervisor',
@@ -31,9 +35,7 @@ describe('createNpmRunnerRuntime native staging wiring', () => {
     input.put(
       win32.join(
         appInstallDir,
-        'dist',
-        'npm-runner',
-        'native-session',
+        ...entryRelativeSegments,
         'native-console-entry.js',
       ),
       'TEST entry',
@@ -184,5 +186,49 @@ describe('createNpmRunnerRuntime native staging wiring', () => {
     });
     expect(runtime.input.scanRoots).toEqual(['E:\\Updated']);
     expect(runtime.timeoutMs).toBe(6500);
+  });
+
+  it('wires native capability and preflight for packaged single-package api/dist layout', async () => {
+    const packagedRoot = 'C:\\node_modules\\pkgsteward';
+    const f = baseBindings(packagedRoot, [
+      'api',
+      'dist',
+      'npm-runner',
+      'native-session',
+    ]);
+    const persist = jest.fn().mockResolvedValue(undefined);
+    const runtime = createNpmRunnerRuntime({
+      ...f.bindings,
+      native: {
+        appInstallDir: packagedRoot,
+        snapshot: f.snapshot,
+        persist,
+      },
+    });
+    expect(runtime.native).toBeDefined();
+    await expect(runtime.native!.capability()).resolves.toBe(true);
+    await expect(runtime.native!.preflight('cmd')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        shell: 'cmd',
+        supervisorFile: win32.join(
+          packagedRoot,
+          'api',
+          'dist',
+          'npm-runner',
+          'native-session',
+          'native-console-supervisor.js',
+        ),
+        bridgeFile: win32.join(
+          packagedRoot,
+          'api',
+          'dist',
+          'npm-runner',
+          'native-session',
+          'native-console-entry.js',
+        ),
+        shellFile: 'C:\\Windows\\System32\\cmd.exe',
+      },
+    });
   });
 });

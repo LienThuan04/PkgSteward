@@ -86,19 +86,87 @@ export function createWindowsNativeConsole(
       return null;
     }
   };
+  const isMissingEntryError = (error: unknown): boolean => {
+    const code =
+      error !== null && typeof error === 'object' && 'code' in error
+        ? (error as { code?: unknown }).code
+        : undefined;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+  };
+  const probeEntryFile = async (
+    file: string,
+  ): Promise<
+    | { status: 'ok'; identity: IRunnerFileIdentity }
+    | { status: 'missing' }
+    | { status: 'invalid' }
+  > => {
+    if (!isFullyQualifiedPath(file, 'win32')) return { status: 'invalid' };
+    let before: IRunnerFileIdentity;
+    try {
+      before = runnerIdentity(file, await deps.fs.lstat(file));
+    } catch (error) {
+      return isMissingEntryError(error)
+        ? { status: 'missing' }
+        : { status: 'invalid' };
+    }
+    try {
+      if (
+        !before.stat.isFile() ||
+        before.stat.isSymbolicLink() ||
+        !samePath(await deps.fs.realpath(file), file)
+      ) {
+        return { status: 'invalid' };
+      }
+      const after = await deps.fs.lstat(file);
+      return sameRunnerIdentity(before.stat, after)
+        ? { status: 'ok', identity: before }
+        : { status: 'invalid' };
+    } catch {
+      return { status: 'invalid' };
+    }
+  };
   const checkFile = async (
     file: string,
   ): Promise<IRunnerFileIdentity | null> => {
-    if (!isFullyQualifiedPath(file, 'win32')) return null;
-    const before = runnerIdentity(file, await deps.fs.lstat(file));
-    if (
-      !before.stat.isFile() ||
-      before.stat.isSymbolicLink() ||
-      !samePath(await deps.fs.realpath(file), file)
-    )
+    const result = await probeEntryFile(file);
+    return result.status === 'ok' ? result.identity : null;
+  };
+  const resolveCompiledEntries = async (): Promise<{
+    supervisorFile: string;
+    bridgeFile: string;
+    supervisor: IRunnerFileIdentity;
+    bridge: IRunnerFileIdentity;
+  } | null> => {
+    const candidateDirs = [
+      win32.join(deps.appInstallDir, 'dist', 'npm-runner', 'native-session'),
+      win32.join(
+        deps.appInstallDir,
+        'api',
+        'dist',
+        'npm-runner',
+        'native-session',
+      ),
+    ];
+    for (const dir of candidateDirs) {
+      const supervisorFile = win32.join(dir, 'native-console-supervisor.js');
+      const supervisor = await probeEntryFile(supervisorFile);
+      if (supervisor.status === 'invalid') return null;
+      const bridgeFile = win32.join(dir, 'native-console-entry.js');
+      const bridge = await probeEntryFile(bridgeFile);
+      if (supervisor.status === 'ok' && bridge.status === 'ok') {
+        return {
+          supervisorFile,
+          bridgeFile,
+          supervisor: supervisor.identity,
+          bridge: bridge.identity,
+        };
+      }
+      if (supervisor.status === 'missing' && bridge.status === 'missing') {
+        continue;
+      }
       return null;
-    const after = await deps.fs.lstat(file);
-    return sameRunnerIdentity(before.stat, after) ? before : null;
+    }
+    return null;
   };
   const capability = async (): Promise<boolean> => {
     if (
@@ -109,20 +177,8 @@ export function createWindowsNativeConsole(
     )
       return false;
     try {
-      const dir = win32.join(
-        deps.appInstallDir,
-        'dist',
-        'npm-runner',
-        'native-session',
-      );
-      for (const file of [
-        deps.execPath,
-        win32.join(dir, 'native-console-supervisor.js'),
-        win32.join(dir, 'native-console-entry.js'),
-      ]) {
-        if (!(await checkFile(file))) return false;
-      }
-      return true;
+      if (!(await checkFile(deps.execPath))) return false;
+      return (await resolveCompiledEntries()) !== null;
     } catch {
       return false;
     }
@@ -139,41 +195,38 @@ export function createWindowsNativeConsole(
     )
       return { status: 'unavailable' };
     try {
-      const dir = win32.join(
-        deps.appInstallDir,
-        'dist',
-        'npm-runner',
-        'native-session',
-      );
+      const execIdentity = await checkFile(deps.execPath);
+      if (!execIdentity) return { status: 'unavailable' };
+      const entries = await resolveCompiledEntries();
+      if (!entries) return { status: 'unavailable' };
+      const shellFile =
+        shell === 'cmd'
+          ? win32.join(systemRoot, 'System32', 'cmd.exe')
+          : win32.join(
+              systemRoot,
+              'System32',
+              'WindowsPowerShell',
+              'v1.0',
+              'powershell.exe',
+            );
+      const shellArgs = shell === 'cmd' ? ['/d'] : ['-NoLogo', '-NoProfile'];
+      const shellIdentity = await checkFile(shellFile);
+      if (!shellIdentity) return { status: 'unavailable' };
       const value: INativeConsolePreflight = {
         execPath: deps.execPath,
-        supervisorFile: win32.join(dir, 'native-console-supervisor.js'),
-        bridgeFile: win32.join(dir, 'native-console-entry.js'),
+        supervisorFile: entries.supervisorFile,
+        bridgeFile: entries.bridgeFile,
         shell,
         systemRoot,
-        shellFile:
-          shell === 'cmd'
-            ? win32.join(systemRoot, 'System32', 'cmd.exe')
-            : win32.join(
-                systemRoot,
-                'System32',
-                'WindowsPowerShell',
-                'v1.0',
-                'powershell.exe',
-              ),
-        shellArgs: shell === 'cmd' ? ['/d'] : ['-NoLogo', '-NoProfile'],
-        files: [],
+        shellFile,
+        shellArgs,
+        files: [
+          execIdentity,
+          entries.supervisor,
+          entries.bridge,
+          shellIdentity,
+        ],
       };
-      for (const file of [
-        value.execPath,
-        value.supervisorFile,
-        value.bridgeFile,
-        value.shellFile,
-      ]) {
-        const identity = await checkFile(file);
-        if (!identity) return { status: 'unavailable' };
-        value.files.push(identity);
-      }
       return { status: 'ok', value };
     } catch {
       return { status: 'unavailable' };

@@ -2,15 +2,15 @@
 
 import {
   ArchiveRestoreIcon,
+  FolderSearchIcon,
   GlobeIcon,
-  HardDriveIcon,
+  InfoIcon,
   KeyboardIcon,
   PaletteIcon,
   PuzzleIcon,
   Redo2Icon,
   RefreshCwIcon,
   SearchIcon,
-  ServerIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
   Undo2Icon,
@@ -80,6 +80,7 @@ import {
 } from "@/lib/api/settings/settings-browser"
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
 import {
+  DEFAULT_SETTINGS_CATEGORY,
   SETTINGS_CATEGORIES,
   resolveSettingsCategory,
   type SettingsCategoryDefinition,
@@ -107,19 +108,19 @@ const CATEGORY_ICONS: Readonly<
     React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>
   >
 > = {
-  appearance: PaletteIcon,
   behavior: SlidersHorizontalIcon,
+  appearance: PaletteIcon,
   shortcuts: KeyboardIcon,
-  runtime: HardDriveIcon,
+  runtime: FolderSearchIcon,
   plugins: PuzzleIcon,
-  server: ServerIcon,
-  endpoints: GlobeIcon,
   backup: ArchiveRestoreIcon,
+  server: InfoIcon,
+  endpoints: GlobeIcon,
 }
 
 export function SettingsWorkspace({
   initialSnapshot,
-  initialTab = "appearance",
+  initialTab = DEFAULT_SETTINGS_CATEGORY,
   variant = "page",
   onClose,
 }: {

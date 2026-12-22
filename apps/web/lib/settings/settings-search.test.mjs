@@ -36,12 +36,22 @@ function makeSampleSections() {
     "appearance.wallpaper": {
       title: "Hình nền động",
       description: "Chọn hình nền tích hợp hoặc tải lên video/ảnh riêng",
-      categoryLabel: "Giao diện & Bố cục",
+      categoryLabel: "Giao diện",
     },
     "behavior.general": {
-      title: "Ngôn ngữ & Môi trường dòng lệnh",
-      description: "Chọn ngôn ngữ hiển thị và shell mặc định",
-      categoryLabel: "Hành vi & Mặc định",
+      title: "Ngôn ngữ & Thời gian",
+      description: "Chọn ngôn ngữ hiển thị và cách định dạng thời gian trong toàn ứng dụng",
+      categoryLabel: "Chung",
+    },
+    "behavior.workflow": {
+      title: "Luồng làm việc & Điều hướng",
+      description: "Tùy biến trải nghiệm khi chuyển trang hoặc quay lại cửa sổ ứng dụng",
+      categoryLabel: "Chung",
+    },
+    "runtime.shell": {
+      title: "Terminal mặc định",
+      description: "Chọn shell dòng lệnh dùng khi chạy script hoặc lệnh trong dự án",
+      categoryLabel: "Dự án & Quét",
     },
     "backup.reset": {
       title: "Đặt lại mặc định",
@@ -51,12 +61,12 @@ function makeSampleSections() {
     "server.running": {
       title: "Máy chủ đang chạy",
       description: "Địa chỉ 127.0.0.1, cổng, chế độ và phiên bản",
-      categoryLabel: "Máy chủ & Đường dẫn",
+      categoryLabel: "Cập nhật & Giới thiệu",
     },
     "server.updates": {
       title: "Phiên bản & Cập nhật",
-      description: "Kiểm tra bản phát hành mới từ npm registry hoặc GitHub Releases",
-      categoryLabel: "Máy chủ & Đường dẫn",
+      description: "Kiểm tra và theo dõi bản phát hành PkgSteward mới qua npm hoặc GitHub Releases",
+      categoryLabel: "Cập nhật & Giới thiệu",
     },
     "shortcuts.table": {
       title: "Danh sách tổ hợp phím",
@@ -96,13 +106,18 @@ test("searchSettings handles empty query, Vietnamese diacritic-insensitive match
 
   const reset = searchSettings({ query: "dat lai", sections })
   assert.equal(reset.items[0]?.sectionId, "backup.reset")
-  assert.equal(reset.items[0]?.advancedOnly, true)
+  assert.equal(reset.items[0]?.advancedOnly, false)
+
+  const shellHit = searchSettings({ query: "powershell", sections })
+  assert.equal(shellHit.items[0]?.sectionId, "runtime.shell")
+  assert.equal(shellHit.items[0]?.advancedOnly, false)
 
   const multiTokenMiss = searchSettings({ query: "hinh nen powershell", sections })
   assert.equal(multiTokenMiss.totalMatches, 0)
 
   const multiTokenHit = searchSettings({ query: "may chu port", sections })
   assert.equal(multiTokenHit.items[0]?.sectionId, "server.running")
+  assert.equal(multiTokenHit.items[0]?.advancedOnly, false)
 })
 
 test("searchSettings ranks title prefix ahead of description match and preserves category counts under categoryFilter", () => {
@@ -179,11 +194,11 @@ test("searchSettings matches shortcut entries by title and active/default combo 
   const groups = groupSettingsResults([
     {
       kind: "section",
-      id: "section:backup.reset",
-      sectionId: "backup.reset",
-      categoryId: "backup",
-      categoryLabel: "Backup",
-      title: "Reset",
+      id: "section:endpoints.registries",
+      sectionId: "endpoints.registries",
+      categoryId: "endpoints",
+      categoryLabel: "Network & Sources",
+      title: "Registries",
       description: "",
       advancedOnly: true,
       requiresSnapshot: false,
@@ -192,19 +207,19 @@ test("searchSettings matches shortcut entries by title and active/default combo 
     ...multi.items,
     {
       kind: "section",
-      id: "section:appearance.theme",
-      sectionId: "appearance.theme",
-      categoryId: "appearance",
-      categoryLabel: "Appearance",
-      title: "Theme",
+      id: "section:behavior.general",
+      sectionId: "behavior.general",
+      categoryId: "behavior",
+      categoryLabel: "General",
+      title: "Language & Time",
       description: "",
       advancedOnly: false,
       requiresSnapshot: false,
       score: 50,
     },
   ])
-  assert.equal(groups[0]?.categoryId, "appearance")
-  assert.equal(groups[groups.length - 1]?.categoryId, "backup")
+  assert.equal(groups[0]?.categoryId, "behavior")
+  assert.equal(groups[groups.length - 1]?.categoryId, "endpoints")
 })
 
 test("getHighlightSegments preserves original characters across NFC, NFD, đ/Đ, multi-token, and overlap", () => {
@@ -261,20 +276,35 @@ test("SETTINGS_SEARCH_SECTIONS has unique valid IDs and matches data-settings-se
   const expectedSorted = [...seenIds].sort()
   const actualSorted = [...foundIds].sort()
   assert.deepEqual(actualSorted, expectedSorted)
-  assert.equal(expectedSorted.length, 31)
+  assert.equal(expectedSorted.length, 32)
 
   const sections = makeSampleSections()
   const recoveryHit = searchSettings({ query: "recovery khoi phuc", sections })
   assert.ok(
     recoveryHit.items.some(
-      (item) => item.kind === "section" && item.sectionId === "backup.recoveryLimits",
+      (item) =>
+        item.kind === "section" &&
+        item.sectionId === "backup.recoveryLimits" &&
+        item.advancedOnly === true,
     ),
   )
 
   const updatesHit = searchSettings({ query: "cap nhat update", sections })
+  assert.equal(updatesHit.items[0]?.kind, "section")
+  assert.equal(updatesHit.items[0]?.sectionId, "server.updates")
+  assert.equal(updatesHit.items[0]?.advancedOnly, false)
+  assert.equal(
+    updatesHit.items.some((item) => item.kind === "section" && item.sectionId === "behavior.workflow"),
+    false,
+  )
+
+  const pathsHit = searchSettings({ query: "settings.json paths", sections })
   assert.ok(
-    updatesHit.items.some(
-      (item) => item.kind === "section" && item.sectionId === "server.updates",
+    pathsHit.items.some(
+      (item) =>
+        item.kind === "section" &&
+        item.sectionId === "server.systemPaths" &&
+        item.advancedOnly === true,
     ),
   )
 })
