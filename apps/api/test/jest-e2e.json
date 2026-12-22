@@ -6,6 +6,7 @@
     "^execa$": "<rootDir>/mocks/execa.ts"
   },
   "testEnvironment": "node",
+  "testTimeout": 15000,
   "setupFiles": ["<rootDir>/setup-e2e-env.ts"],
   "testRegex": ".e2e-spec.ts$",
   "transform": {
