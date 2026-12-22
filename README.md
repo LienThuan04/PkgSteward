@@ -35,7 +35,7 @@ npx pkgsteward@beta plugin list
 ```
 
 > [!NOTE]
-> PkgSteward is currently in **`0.x` pre-release**, targeting its first public npm beta (`v0.6.0-beta.1`). After publishing, run `npm view pkgsteward dist-tags` or `npx pkgsteward@beta --version` to confirm you are running the latest beta tag. For source builds and monorepo contribution setup, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> PkgSteward is in **`0.x` beta** (`v0.6.0-beta.1` on the npm `beta` dist-tag). Run `npm view pkgsteward dist-tags` or `npx pkgsteward@beta --version` to confirm you are using the latest beta release. For source builds and monorepo contribution setup, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Key capabilities
 
