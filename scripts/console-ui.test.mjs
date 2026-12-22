@@ -517,7 +517,7 @@ test('console-ui.mjs --preview runs cleanly in wide UTF-8, narrow 60-col, and le
   });
   assert.equal(narrow.status, 0, narrow.stderr);
 
-  const asciiEnv = { ...process.env, NO_COLOR: '1', COLUMNS: '90' };
+  const asciiEnv = { ...process.env, NO_COLOR: '1', TERM: 'dumb', COLUMNS: '90' };
   delete asciiEnv.WT_SESSION;
   delete asciiEnv.TERM_PROGRAM;
   delete asciiEnv.ConEmuPID;

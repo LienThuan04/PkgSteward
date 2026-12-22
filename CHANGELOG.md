@@ -6,7 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Upcoming cross-platform work toward `v0.6.0-beta.2` (Linux and macOS compatibility).
+Upcoming cross-platform work (Linux and macOS compatibility).
+
+## [0.6.0-beta.2] - 2026-12-22
+
+Patch beta release refining production runtime console output and adding automated GitHub Packages publishing alongside the primary `npmjs.org` release.
+
+### Changed since `v0.6.0-beta.1`
+
+- **Quiet Production Runtime Logs (#460, #461):** Suppressed routine per-request HTTP/4xx and startup chatter when running in `production` mode while keeping readiness URLs, `5xx` errors, `stderr`, crash ring buffers, and `development` / `PKGSTEWARD_VERBOSE=1` logs intact.
+- **Scoped GitHub Packages Mirror (#462, #463):** Extended the packager (`--registry github`, `pnpm pack:verify:github`) to assemble a verified `@lienthuan04/pkgsteward` mirror with centralized `pkgsteward.defaults.json` config and added a least-privilege release workflow that publishes automatically to GitHub Packages on GitHub Release publication, while keeping unscoped `pkgsteward` on `npmjs.org` as the primary zero-auth `npx` package.
+- **Linux CI Script Test Portability (#464):** Fixed POSIX terminal ASCII detection in `scripts/console-ui.test.mjs` (`TERM: 'dumb'`) and host-aligned temp paths in `scripts/setup-wizard.test.mjs`, and added Linux `pnpm test:scripts` and `pnpm test:plugins` verification to `.github/workflows/ci.yml`.
 
 ## [0.6.0-beta.1] - 2026-12-22
 
@@ -102,7 +112,8 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 
 - Initial alpha release with Host/Origin safety foundation, `ScannerModule`, `DiskUsageModule`, and `FileOpsModule` (`node_modules` and build-cache cleanup).
 
-[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.1...HEAD
+[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.2...HEAD
+[0.6.0-beta.2]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.1...v0.6.0-beta.2
 [0.6.0-beta.1]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...v0.6.0-beta.1
 [0.5.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.4.0-alpha...v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.3.0-alpha...v0.4.0-alpha

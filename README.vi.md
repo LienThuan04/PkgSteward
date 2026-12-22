@@ -35,7 +35,7 @@ npx pkgsteward@beta plugin list
 ```
 
 > [!NOTE]
-> PkgSteward đang ở dòng **`0.x` beta** (`v0.6.0-beta.1` trên nhãn npm `beta`). Chạy `npm view pkgsteward dist-tags` hoặc `npx pkgsteward@beta --version` để kiểm tra đúng phiên bản beta mới nhất. Nếu muốn tự build từ mã nguồn hoặc đóng góp vào dự án, xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> PkgSteward đang ở dòng **`0.x` beta** trên nhãn npm `beta`. Chạy `npm view pkgsteward dist-tags` hoặc `npx pkgsteward@beta --version` để kiểm tra đúng phiên bản beta mới nhất (xem nhật ký thay đổi tại [`CHANGELOG.md`](CHANGELOG.md)). Nếu muốn tự build từ mã nguồn hoặc đóng góp vào dự án, xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Tính năng chính
 
@@ -54,9 +54,9 @@ npx pkgsteward@beta plugin list
 
 | Hệ điều hành | Nhánh phát hành | Trạng thái |
 |---|---|---|
-| **Windows 11** | **Hỗ trợ chính** | Bản đầu tiên `v0.6.0-beta.1` (`"os": ["win32"]`) |
-| **Linux** | Kế hoạch (`v0.6.0-beta.2`) | Hỗ trợ bảo vệ đường dẫn, gói global và kiểm thử Docker sau beta.1 |
-| **macOS** | Thử nghiệm (`v0.6.0-beta.2`) | Phát triển song song với Linux ở chặng beta.2 |
+| **Windows 11** | **Hỗ trợ chính** | Hỗ trợ trong nhánh `0.x` beta hiện tại (`"os": ["win32"]`) |
+| **Linux** | Kế hoạch (chặng cross-OS tiếp theo) | Hỗ trợ bảo vệ đường dẫn, gói global và kiểm thử Docker ở bản tiếp theo |
+| **macOS** | Thử nghiệm (chặng cross-OS tiếp theo) | Phát triển song song với Linux ở chặng tiếp theo |
 
 ### Ma trận hỗ trợ trình quản lý gói
 
