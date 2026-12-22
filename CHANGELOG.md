@@ -6,13 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows workspace and `npx pkgsteward` CLI to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js `22.18` or newer; development uses Node.js `24`.
+Upcoming cross-platform work toward `v0.6.0-beta.2` (Linux and macOS compatibility).
+
+## [0.6.0-beta.1] - 2026-12-22
+
+First public Windows beta release targeting `npx pkgsteward@beta` — a local, single-user Windows workspace and CLI to scan, inspect, measure, clean, and manage Node.js / npm / pnpm / Yarn projects on your machine. Requires Node.js `22.18` or newer; development uses Node.js `24`.
 
 ### Highlights since `v0.5.0-alpha`
 
 - **Interactive First-Run Setup Wizard & Opt-In Update Checks:**
   - Upgraded `pkgsteward setup` / `pnpm setup` into a zero-dependency interactive TTY wizard (`[Y/n]`, `[y/N]`, Enter defaults, `--yes`, `--dry-run`, `--data-dir <dir>`, `--json`) covering runtime data path hints, `SCAN_ROOT_PATHS` validation against OS denylists, bundled plugin activation, and opt-in startup update preferences without mutating unrelated `settings.json` keys.
-  - Added an environment- and JSON-configurable, default-OFF non-blocking startup and in-app update checker (`scripts/update-check.mjs`, `apps/api/src/config/pkgsteward.defaults.json`, 24h file cache, `2500ms` timeout, strict HTTPS host allowlist, `PKGSTEWARD_NO_UPDATE_CHECK=1` / `CI` kill-switch, and SemVer prerelease comparison) plus `GET /api/v1/settings/update-status`, `POST /api/v1/settings/update-status/refresh`, Settings → Behavior opt-in toggle, and read-only Settings → Server **Version & Updates** card.
+  - Added an environment- and JSON-configurable, default-OFF non-blocking startup and in-app update checker (`scripts/update-check.mjs`, `apps/api/src/config/pkgsteward.defaults.json`, 24h file cache, `2500ms` timeout, strict HTTPS host allowlist, `PKGSTEWARD_NO_UPDATE_CHECK=1` / `CI` kill-switch, and SemVer prerelease comparison) plus `GET /api/v1/settings/update-status`, `POST /api/v1/settings/update-status/refresh`, and an integrated **Updates & About** tab in Basic Settings.
+- **Packaged Windows Native Console Resolution:**
+  - Updated native Windows console entry resolution (`windows-native-console.ts`, `#456`) so both monorepo checkouts (`dist/npm-runner/native-session/`) and single-package `npx pkgsteward` installs (`api/dist/npm-runner/native-session/`) detect Script Runner helpers reliably while preserving strict fail-closed symlink, `realpath`, partial-layout, and inode-drift checks.
 - **Unified Single-Source-of-Truth Config (`pkgsteward.defaults.json`):**
   - Consolidated all shared operational defaults, limits, bounds, external endpoints, server ports/loopback hostnames, runtime data filenames, keyboard shortcut bindings/reserved lists, protected OS path denylists, and environment-key mappings across backend, CLI/scripts, plugin harness, and frontend into one canonical `apps/api/src/config/pkgsteward.defaults.json`.
 - **`npx pkgsteward` CLI Packaging & Library Documentation:**
@@ -30,10 +36,11 @@ Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows
   - Inline filterable version/tag selector for global package updates and parity between the top-right **Refresh** button and `Alt+R` (`resolveGlobalRefreshAction`).
   - Upfront Yarn Classic 1.x scope clarity in the command runner and package-manager pin panel so users know npm/pnpm 10–12 vs Yarn Classic 1.x coverage before acting.
   - Relative timestamps clamp slight future clock skew to `"bây giờ"` / `"now"` by default (`allowFuture` opt-in).
-- **Shortcuts & Settings Search:**
+- **Settings Organization, Shortcuts & Settings Search:**
+  - Reorganized Settings around familiar desktop conventions: opens directly on **General** (interface language, timestamp format, workflow preferences), surfaces **Backup & Reset** in Basic mode (keeping **Recovery & Audit Limits** under Advanced), moves **Default Terminal Shell** into **Projects & Scan** as an instant preference card, unifies the startup update-check toggle, **Check now**, and read-only **Running server** card inside Basic **Updates & About** (with **System Paths** under Advanced), groups external endpoints under Advanced **Network & Sources**, and supports friendly `?tab=` URL aliases (`general`, `projects`, `updates`, `about`, `network`).
   - Global customizable keyboard shortcuts system (`shortcuts` section in `settings.json` v1) with a **Shortcuts** manager tab, conflict/reserved checks, inactive-tab handler protection across `forceMount` tabs, and `Alt+R` / hover shortcut tooltip parity across `/files` and `/projects` tabs.
-  - Diacritic-insensitive bilingual **Settings Search** (`Ctrl+K`) covering all 30 settings cards and shortcut entries with category filters.
-  - Empty `/` project list states include a secondary **Configure scan roots** action opening Settings → **Runtime**.
+  - Diacritic-insensitive bilingual **Settings Search** (`Ctrl+K`) covering all 32 settings cards and shortcut entries with category filters.
+  - Empty `/` project list states include a secondary **Configure scan roots** action opening Settings → **Projects & Scan**.
 - **Recovery, Undo/Redo & Configurable Limits (`I8`):**
   - Four-tier scoped Undo/Redo (`settings.undo` / `settings.redo` with hash guard), bounded Plugin Trash rollback, package-manager pin `package.json` rollback, read-only **Activity History** (`GET /api/v1/audit-log`) mapping all 22 backend audit operations with category filters, Tier 4 non-undoable badges, and shared `dateFormat` timestamps (matching Plugin Trash), plus Windows **File Explorer** / **Recycle Bin** quick actions.
   - Exposed all 9 recovery/audit/trash/rollback/Explorer limits (`settings.json` → `.env` → `pkgsteward.defaults.json`) with live hot-reload, cross-field validation (`auditLogDefaultLimit <= auditLogMaxLimit`), `'recovery'` reset scope, and Advanced Settings UI (`backup.recoveryLimits`).
@@ -95,7 +102,8 @@ Upcoming beta release targeting `v0.6.0-beta.1` — a local, single-user Windows
 
 - Initial alpha release with Host/Origin safety foundation, `ScannerModule`, `DiskUsageModule`, and `FileOpsModule` (`node_modules` and build-cache cleanup).
 
-[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...HEAD
+[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.1...HEAD
+[0.6.0-beta.1]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...v0.6.0-beta.1
 [0.5.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.4.0-alpha...v0.5.0-alpha
 [0.4.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.3.0-alpha...v0.4.0-alpha
 [0.3.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.2.5-alpha...v0.3.0-alpha

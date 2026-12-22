@@ -35,7 +35,7 @@ npx pkgsteward@beta plugin list
 ```
 
 > [!NOTE]
-> PkgSteward đang ở dòng **`0.x` thử nghiệm**, hướng tới bản npm beta đầu tiên (`v0.6.0-beta.1`). Sau khi phát hành, có thể chạy `npm view pkgsteward dist-tags` hoặc `npx pkgsteward@beta --version` để kiểm tra đúng phiên bản beta mới nhất. Nếu muốn tự build từ mã nguồn hoặc đóng góp vào dự án, xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> PkgSteward đang ở dòng **`0.x` beta** (`v0.6.0-beta.1` trên nhãn npm `beta`). Chạy `npm view pkgsteward dist-tags` hoặc `npx pkgsteward@beta --version` để kiểm tra đúng phiên bản beta mới nhất. Nếu muốn tự build từ mã nguồn hoặc đóng góp vào dự án, xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Tính năng chính
 
