@@ -37,11 +37,25 @@ const run = (exception: unknown) => {
 describe('AllExceptionsFilter', () => {
   let warn: jest.SpyInstance<void, [unknown, ...unknown[]]>;
   let error: jest.SpyInstance<void, [unknown, ...unknown[]]>;
+  let origMode: string | undefined;
+  let origNodeEnv: string | undefined;
+  let origVerbose: string | undefined;
   beforeEach(() => {
+    origMode = process.env.MODE;
+    origNodeEnv = process.env.NODE_ENV;
+    origVerbose = process.env.PKGSTEWARD_VERBOSE;
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    if (origMode === undefined) delete process.env.MODE;
+    else process.env.MODE = origMode;
+    if (origNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = origNodeEnv;
+    if (origVerbose === undefined) delete process.env.PKGSTEWARD_VERBOSE;
+    else process.env.PKGSTEWARD_VERBOSE = origVerbose;
+    jest.restoreAllMocks();
+  });
 
   it('maps ValidationPipe errors to VALIDATION_ERROR and keeps details', async () => {
     const exception: unknown = await createValidationPipe()
@@ -241,4 +255,40 @@ describe('AllExceptionsFilter', () => {
       expect(warn).not.toHaveBeenCalled();
     },
   );
+
+  it('suppresses 4xx warn logs in production unless PKGSTEWARD_VERBOSE=1 while still logging 5xx errors', () => {
+    delete process.env.PKGSTEWARD_VERBOSE;
+    process.env.MODE = 'production';
+
+    const notFound = run(new NestNotFoundException('Latest scan not found'));
+    expect(notFound.status).toHaveBeenCalledWith(404);
+    expect(notFound.body).toMatchObject({
+      statusCode: 404,
+      code: 'NOT_FOUND',
+      message: 'Latest scan not found',
+    });
+    const conflict = run(new ConflictException('busy'));
+    expect(conflict.status).toHaveBeenCalledWith(409);
+    expect(conflict.body).toMatchObject({
+      statusCode: 409,
+      code: 'CONFLICT',
+      message: 'busy',
+    });
+    expect(warn).not.toHaveBeenCalled();
+
+    const serverErr = new InternalServerException('boom');
+    const failed = run(serverErr);
+    expect(failed.status).toHaveBeenCalledWith(500);
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 500,
+        message: 'boom',
+        stack: serverErr.stack,
+      }),
+    );
+
+    process.env.PKGSTEWARD_VERBOSE = '1';
+    run(new NestNotFoundException('Latest scan not found'));
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
 });

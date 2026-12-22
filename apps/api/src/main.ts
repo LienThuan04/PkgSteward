@@ -10,6 +10,10 @@ import {
   FIXED_LOOPBACK_HOST,
 } from '@/config/environment/env.validation';
 import { listenWithPortPolicy, parseApiCliArgs } from '@/config/server-port';
+import {
+  isVerboseRuntimeLoggingEnabled,
+  resolveNestLoggerLevels,
+} from '@/config/runtime-logging';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 
 async function bootstrap() {
@@ -19,8 +23,11 @@ async function bootstrap() {
   const cli = parseApiCliArgs(process.argv.slice(2));
   if (cli.port !== undefined) process.env.PORT = String(cli.port);
   if (cli.mode !== undefined) process.env.MODE = cli.mode;
+  const initialVerboseLogs = isVerboseRuntimeLoggingEnabled(process.env);
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: resolveNestLoggerLevels(process.env),
+  });
   const configService = app.get(ConfigService);
 
   // Cho phép đóng app an toàn và giải phóng tài nguyên khi có tín hiệu terminate
@@ -50,18 +57,30 @@ async function bootstrap() {
       : bound.port;
   app.get(RuntimeConfigService).setActualBoundPort(actualPort);
 
+  const verboseLogs = isVerboseRuntimeLoggingEnabled(process.env);
+  const canUseNestLogger = initialVerboseLogs && verboseLogs;
   if (bound.shifted) {
-    logger.warn(
-      `Default port ${bound.requestedPort} is in use on ${host}; listening on http://${host}:${actualPort} instead.`,
-    );
+    const shiftMessage = `Default port ${bound.requestedPort} is in use on ${host}; listening on http://${host}:${actualPort} instead.`;
+    if (canUseNestLogger) {
+      logger.warn(shiftMessage);
+    } else {
+      process.stdout.write(`${shiftMessage}\n`);
+    }
   }
 
   const baseUrl = `http://${host}:${actualPort}`;
-  logger.log(
-    `Application is running on: ${baseUrl}/${globalPrefix}/v${version}`,
-  );
-  if (swaggerEnabled) {
-    logger.log(`Swagger is running on: ${baseUrl}/swagger`);
+  const readyMessage = `Application is running on: ${baseUrl}/${globalPrefix}/v${version}`;
+  if (canUseNestLogger) {
+    logger.log(readyMessage);
+    if (swaggerEnabled) {
+      logger.log(`Swagger is running on: ${baseUrl}/swagger`);
+    }
+  } else {
+    // Always write readiness directly to stdout when Nest info/warn levels were muted before ConfigModule loaded .env.
+    process.stdout.write(`${readyMessage}\n`);
+    if (swaggerEnabled) {
+      process.stdout.write(`Swagger is running on: ${baseUrl}/swagger\n`);
+    }
   }
 }
 

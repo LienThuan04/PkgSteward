@@ -98,7 +98,7 @@ Các biến môi trường tùy chọn:
 | `PKGSTEWARD_NO_BROWSER` | *(trống)* | Đặt thành `1` để tắt tự mở trình duyệt khi khởi động |
 | `PKGSTEWARD_NO_UPDATE_CHECK` | *(trống)* | Đặt thành `1` để tắt kiểm tra cập nhật lúc khởi động kể cả khi đã bật opt-in |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Đặt `branded` hoặc `plain` (`CI`, non-TTY và `NO_COLOR` tự động dùng `plain`) |
-| `PKGSTEWARD_VERBOSE` | *(trống)* | Đặt `1` để hiển thị toàn bộ log thô khi khởi động thay vì chế độ thu gọn |
+| `PKGSTEWARD_VERBOSE` | *(trống)* | Đặt `1` để hiển thị toàn bộ log khởi động và log chạy thô (mặc định production chỉ in khi có lỗi) |
 
 Mọi thiết lập quét, nguồn registry ngoài, giới hạn khôi phục/kiểm toán, phím tắt và giao diện được lưu trong `settings.json` tại `PKGSTEWARD_DATA_DIR` và áp dụng ngay trong phần **Cài đặt** (`Ctrl+K` để tìm kiếm). Địa chỉ lắng nghe (`127.0.0.1`), cổng và chế độ máy chủ chỉ nhận từ CLI/biến môi trường và không lưu trong `settings.json`.
 

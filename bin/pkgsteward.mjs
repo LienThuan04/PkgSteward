@@ -176,6 +176,7 @@ Environment variables:
   PKGSTEWARD_NO_BROWSER=1      Skip automatic browser launch
   PKGSTEWARD_NO_UPDATE_CHECK=1 Disable opt-in startup update check
   PKGSTEWARD_CONSOLE_UI        "branded" or "plain"
+  PKGSTEWARD_VERBOSE=1         Stream full raw startup and runtime logs
 `;
 }
 
@@ -513,7 +514,9 @@ async function runServices(layout, options, caps, errCaps) {
     console.log(caps.mode === 'branded' ? renderRailStep('warn', msg, '', caps) : `[pkgsteward] ${msg}`);
   }
 
-  const compactBoot = caps.mode === 'branded' && process.env.PKGSTEWARD_VERBOSE !== '1';
+  const verboseLogs = process.env.PKGSTEWARD_VERBOSE === '1';
+  const streamRuntimeLogs = mode === 'development' || verboseLogs;
+  const compactBoot = caps.mode === 'branded' && !verboseLogs;
   const spinner = compactBoot && process.stdout.isTTY ? createSpinner(process.stdout, caps) : null;
   const bootBuffers = new Map();
   const streamSeparator = caps.mode === 'branded' ? '  ' : ' ';
@@ -570,7 +573,7 @@ async function runServices(layout, options, caps, errCaps) {
     let stoppingPrinted = false;
     let browserOpened = false;
     let dashboardPrinted = false;
-    let streamingLive = !compactBoot;
+    let streamingLive = verboseLogs || (mode === 'development' && !compactBoot);
     let webUrl;
     let apiUrl;
 
@@ -603,7 +606,7 @@ async function runServices(layout, options, caps, errCaps) {
       if (!spec || stoppedByUser || exitCode !== undefined || started.has(spec.id)) return;
       started.add(spec.id);
       startTimes.set(spec.id, performance.now());
-      if (compactBoot) bootBuffers.set(spec.id, createLogRingBuffer());
+      if (compactBoot || !streamRuntimeLogs) bootBuffers.set(spec.id, createLogRingBuffer());
 
       if (compactBoot && spinner) {
         spinner.start(`Starting ${spec.label}...`);
@@ -656,34 +659,41 @@ async function runServices(layout, options, caps, errCaps) {
           if (ready.size === steps.length) {
             const displayWeb = webUrl ?? resolvedWebUrl;
             const displayApi = apiUrl ?? apiBaseUrl;
-            if (caps.mode === 'branded' && !dashboardPrinted) {
-              dashboardPrinted = true;
-              const webValid = isLoopbackHttpUrl(displayWeb);
-              const apiValid = isLoopbackHttpUrl(displayApi);
-              console.log(renderRailGap(caps));
-              console.log(
-                renderCard({
-                  title: 'PkgSteward Live',
-                  rightText: `ready in ${formatDuration(performance.now() - bootStart)}`,
-                  tone: 'success',
-                  prefixFirst: caps.unicode ? '  ╰─ ' : '  +- ',
-                  prefixRest: '     ',
-                  rows: [
-                    `${formatCardTag('WEB', 'web', caps)} ${webValid ? hyperlink(webValid.href, displayWeb, caps) : displayWeb}`,
-                    `${formatCardTag('API', 'api', caps)} ${apiValid ? hyperlink(apiValid.href, displayApi, caps) : displayApi}`,
-                  ],
-                  footer: openBrowser
-                    ? 'Ctrl+Click URL to open · Browser auto-open enabled · Ctrl+C to stop'
-                    : 'Ctrl+Click URL to open · Press Ctrl+C to stop cleanly',
-                  caps,
-                }),
-              );
-              console.log('');
+            if (!dashboardPrinted) {
+              if (caps.mode === 'branded') {
+                dashboardPrinted = true;
+                const webValid = isLoopbackHttpUrl(displayWeb);
+                const apiValid = isLoopbackHttpUrl(displayApi);
+                console.log(renderRailGap(caps));
+                console.log(
+                  renderCard({
+                    title: 'PkgSteward Live',
+                    rightText: `ready in ${formatDuration(performance.now() - bootStart)}`,
+                    tone: 'success',
+                    prefixFirst: caps.unicode ? '  ╰─ ' : '  +- ',
+                    prefixRest: '     ',
+                    rows: [
+                      `${formatCardTag('WEB', 'web', caps)} ${webValid ? hyperlink(webValid.href, displayWeb, caps) : displayWeb}`,
+                      `${formatCardTag('API', 'api', caps)} ${apiValid ? hyperlink(apiValid.href, displayApi, caps) : displayApi}`,
+                    ],
+                    footer: openBrowser
+                      ? 'Ctrl+Click URL to open · Browser auto-open enabled · Ctrl+C to stop'
+                      : 'Ctrl+Click URL to open · Press Ctrl+C to stop cleanly',
+                    caps,
+                  }),
+                );
+                console.log('');
+              } else {
+                dashboardPrinted = true;
+                console.log(`[pkgsteward] Ready: ${displayWeb}`);
+              }
               bootBuffers.clear();
-              streamingLive = true;
-            } else if (caps.mode !== 'branded' && !dashboardPrinted) {
-              dashboardPrinted = true;
-              console.log(`[pkgsteward] Ready: ${displayWeb}`);
+              if (!streamRuntimeLogs) {
+                for (const stepSpec of steps) {
+                  bootBuffers.set(stepSpec.id, createLogRingBuffer());
+                }
+              }
+              streamingLive = streamRuntimeLogs;
             }
 
             if (openBrowser && !browserOpened) {
@@ -721,7 +731,7 @@ async function runServices(layout, options, caps, errCaps) {
         }
         const entry = bootBuffers.get(spec.id)?.push(streamName, sanitized);
         const plain = stripVTControlCharacters(sanitized);
-        if (streamName === 'stderr' || isBootDiagnosticLine(plain)) {
+        if (streamName === 'stderr' || (!dashboardPrinted && isBootDiagnosticLine(plain))) {
           if (entry) entry.printed = true;
           if (spinner) spinner.pause();
           target.write(`${prefix}${streamSeparator}${sanitized}\n`);
@@ -744,11 +754,13 @@ async function runServices(layout, options, caps, errCaps) {
         if (exitCode === undefined) {
           exitCode = stoppedByUser ? 0 : (code || 1);
           spinner?.stop();
-          if (caps.mode === 'branded' && !stoppedByUser && !streamingLive) {
-            const elapsed = formatDuration(performance.now() - (startTimes.get(spec.id) ?? bootStart));
-            console.log(renderRailStep('error', spec.label, elapsed, caps));
+          if (!stoppedByUser && !streamingLive) {
+            if (caps.mode === 'branded' && !dashboardPrinted) {
+              const elapsed = formatDuration(performance.now() - (startTimes.get(spec.id) ?? bootStart));
+              console.log(renderRailStep('error', spec.label, elapsed, caps));
+            }
             flushBootBuffer(spec.id);
-            if (errCaps.mode === 'branded') {
+            if (caps.mode === 'branded' && errCaps.mode === 'branded') {
               console.error(renderErrorLine(spec.id, `stopped unexpectedly (exit code ${code})`, errCaps));
             }
           }

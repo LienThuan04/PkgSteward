@@ -176,6 +176,10 @@ if (spec.kind === 'service' || spec.kind === 'prod') {
 }
 
 const childEnv = { ...process.env, ...cliEnvOverrides };
+if (spec.kind === 'prod') {
+  if (!String(childEnv.MODE ?? '').trim()) childEnv.MODE = 'production';
+  if (!String(childEnv.NODE_ENV ?? '').trim()) childEnv.NODE_ENV = 'production';
+}
 const require = createRequire(import.meta.url);
 
 let targetArgs;
@@ -409,9 +413,12 @@ function runBuildBranded() {
 function runServiceBranded() {
   const bootStart = performance.now();
   const compactBoot = process.env.PKGSTEWARD_VERBOSE !== '1';
+  const effectiveMode =
+    String(childEnv.MODE ?? '').trim().toLowerCase() || (spec.kind === 'prod' ? 'production' : 'development');
+  const streamRuntimeLogs = effectiveMode === 'development' || process.env.PKGSTEWARD_VERBOSE === '1';
   const sanitizeLine = ui.sanitizeChildOutputLine ?? ((s) => s);
   const isDiagLine = ui.isBootDiagnosticLine ?? (() => false);
-  const bootBuffer = compactBoot && ui.createLogRingBuffer ? ui.createLogRingBuffer() : null;
+  const bootBuffer = (compactBoot || !streamRuntimeLogs) && ui.createLogRingBuffer ? ui.createLogRingBuffer() : null;
   const spinner = compactBoot && process.stdout.isTTY && ui.createSpinner
     ? ui.createSpinner(process.stdout, caps)
     : null;
@@ -501,18 +508,18 @@ function runServiceBranded() {
 
     if (/Application is running on:/.test(text) && !dashboardPrinted) {
       dashboardPrinted = true;
-      streamingLive = true;
+      streamingLive = streamRuntimeLogs;
       spinner?.stop();
       bootBuffer?.clear();
       const elapsed = ui.formatDuration(performance.now() - bootStart);
       console.log(ui.renderRailStep('success', 'Backend API ready', elapsed, caps));
-      printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed: elapsed });
+      printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed: elapsed, effectiveMode });
       return;
     }
 
     if (!streamingLive) {
       const entry = bootBuffer?.push('stdout', sanitized);
-      if (isDiagLine(text)) {
+      if (!dashboardPrinted && isDiagLine(text)) {
         if (entry) entry.printed = true;
         writePrefixed(process.stdout, sanitized);
       } else if (spinner) {
@@ -559,6 +566,8 @@ function runServiceBranded() {
       if (!dashboardPrinted) {
         const elapsed = ui.formatDuration(performance.now() - bootStart);
         console.log(ui.renderRailStep('error', 'Backend API   apps/api', elapsed, caps));
+      }
+      if (!streamingLive) {
         flushBootBuffer();
       }
       if (errCaps?.mode === 'branded') {
@@ -607,13 +616,13 @@ function isLoopbackHttpUrl(rawUrl) {
   return parsed;
 }
 
-function printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed }) {
+function printApiLiveCard({ apiUrl, swaggerUrl, bootElapsed, effectiveMode }) {
   const rows = [];
   if (apiUrl) {
     const validApi = isLoopbackHttpUrl(apiUrl);
     rows.push(`${ui.formatCardTag('API', 'api', caps)} ${validApi ? ui.hyperlink(validApi.href, apiUrl, caps) : apiUrl}`);
     const validSwagger = isLoopbackHttpUrl(swaggerUrl)?.href
-      ?? (spec.deriveSwaggerFallback && validApi ? new URL('/swagger', validApi).href : undefined);
+      ?? (spec.deriveSwaggerFallback && effectiveMode === 'development' && validApi ? new URL('/swagger', validApi).href : undefined);
     if (validSwagger) {
       rows.push(`${ui.formatCardTag('DOCS', 'docs', caps)} ${ui.hyperlink(validSwagger, validSwagger, caps)}`);
     }
