@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AppException } from '@/common/exceptions/app.exception';
+import { isVerboseRuntimeLoggingEnabled } from '@/config/runtime-logging';
 
 interface HttpExceptionBody {
   message?: string | string[];
@@ -111,7 +112,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ...logPayload,
         stack: exception instanceof Error ? exception.stack : null,
       });
-    } else {
+    } else if (isVerboseRuntimeLoggingEnabled()) {
       this.logger.warn(logPayload);
     }
 

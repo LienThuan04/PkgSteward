@@ -360,6 +360,8 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
   const baseEnv = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
   if (process.stdout.isTTY && baseEnv.FORCE_COLOR === undefined && baseEnv.NO_COLOR === undefined) baseEnv.FORCE_COLOR = '1';
   const resolvedWebUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.webPort}`;
+  const effectiveMode = cliOptions.mode ?? (taskName === 'start' ? 'production' : 'development');
+  const streamRuntimeLogs = effectiveMode === 'development' || process.env.PKGSTEWARD_VERBOSE === '1';
 
   const envForApp = (app) => {
     if (app === 'api') {
@@ -369,7 +371,8 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
         PORT: String(portPlan.apiPort),
         FRONTEND_PORT: String(portPlan.webPort),
         LIST_ORIGIN_CORS: portPlan.allowedOrigins,
-        ...(cliOptions.mode ? { MODE: cliOptions.mode, NODE_ENV: cliOptions.mode } : {}),
+        MODE: effectiveMode,
+        NODE_ENV: effectiveMode,
       };
     }
     if (app === 'web') {
@@ -487,17 +490,25 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
 
         if (index + 1 < apps.length) startApp(index + 1);
 
-        if (ready.size === apps.length && caps.mode === 'branded' && !dashboardPrinted) {
+        if (ready.size === apps.length && !dashboardPrinted) {
           dashboardPrinted = true;
-          printLiveDashboard({
-            apiUrl: apiUrl ?? resolvedApiBaseUrl,
-            swaggerUrl,
-            webUrl: webUrl ?? resolvedWebUrl,
-            bootElapsed: formatDuration(performance.now() - bootStart),
-            openBrowser,
-          });
+          if (caps.mode === 'branded') {
+            printLiveDashboard({
+              apiUrl: apiUrl ?? resolvedApiBaseUrl,
+              swaggerUrl,
+              webUrl: webUrl ?? resolvedWebUrl,
+              bootElapsed: formatDuration(performance.now() - bootStart),
+              openBrowser,
+              showSwagger: effectiveMode === 'development',
+            });
+          }
           bootBuffers.clear();
-          streamingLive = true;
+          if (!streamRuntimeLogs) {
+            for (const [appName] of apps) {
+              bootBuffers.set(appName, createLogRingBuffer());
+            }
+          }
+          streamingLive = streamRuntimeLogs;
         }
 
         if (openBrowser && !browserOpened && ready.size === apps.length) {
@@ -529,7 +540,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       const buffer = bootBuffers.get(app);
       const entry = buffer?.push('stdout', sanitized);
       const plain = stripVTControlCharacters(sanitized);
-      if (isBootDiagnosticLine(plain)) {
+      if (!dashboardPrinted && isBootDiagnosticLine(plain)) {
         if (entry) entry.printed = true;
         writeAppLine(process.stdout, stdoutPrefix, sanitized);
       } else if (spinner && ready.size === index) {
@@ -581,9 +592,11 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       if (exitCode === undefined) {
         exitCode = stoppedByUser ? 0 : (code || 1);
         spinner?.stop();
-        if (caps.mode === 'branded' && !stoppedByUser && !streamingLive) {
-          const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
-          console.log(renderRailStep('error', `${label}   apps/${app}`, appElapsed, caps));
+        if (!stoppedByUser && !streamingLive) {
+          if (caps.mode === 'branded' && !dashboardPrinted) {
+            const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
+            console.log(renderRailStep('error', `${label}   apps/${app}`, appElapsed, caps));
+          }
           flushBootBuffer(app);
         }
         const suffix = running.size > 0 ? '; stopping the other app.' : '.';
@@ -635,7 +648,7 @@ function formatLoopbackDisplay(rawUrl, capsRef) {
   return hyperlink(valid.href, rawUrl, capsRef);
 }
 
-function printLiveDashboard({ apiUrl, swaggerUrl, webUrl, bootElapsed, openBrowser }) {
+function printLiveDashboard({ apiUrl, swaggerUrl, webUrl, bootElapsed, openBrowser, showSwagger = false }) {
   const rows = [];
   if (webUrl) {
     rows.push(`${formatCardTag('WEB', 'web', caps)} ${formatLoopbackDisplay(webUrl, caps)}`);
@@ -645,7 +658,7 @@ function printLiveDashboard({ apiUrl, swaggerUrl, webUrl, bootElapsed, openBrows
   if (apiUrl) {
     rows.push(`${formatCardTag('API', 'api', caps)} ${formatLoopbackDisplay(apiUrl, caps)}`);
     const effectiveSwagger = isLoopbackHttpUrl(swaggerUrl)?.href
-      ?? (taskName === 'dev' ? deriveLoopbackSwaggerUrl(apiUrl) : undefined);
+      ?? (showSwagger ? deriveLoopbackSwaggerUrl(apiUrl) : undefined);
     if (effectiveSwagger) {
       rows.push(`${formatCardTag('DOCS', 'docs', caps)} ${hyperlink(effectiveSwagger, effectiveSwagger, caps)}`);
     }

@@ -337,3 +337,199 @@ setTimeout(() => process.exit(0), 150);
   assert.match(stdout, /Update available: v0\.6\.0-beta\.1 -> v0\.6\.0-beta\.2/);
   assert.match(stdout, /npx pkgsteward@beta/);
 });
+
+test('bin/pkgsteward.mjs suppresses routine post-ready stdout in production while forwarding stderr, crash flush, dev mode, and verbose runs', async (t) => {
+  const createPackagedFixture = (name) => {
+    const fixture = makeTempDir(t, `pkgsteward-quiet-${name}-`);
+    mkdirSync(join(fixture, 'bin'), { recursive: true });
+    mkdirSync(join(fixture, 'scripts'), { recursive: true });
+    mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
+    mkdirSync(join(fixture, 'web', '.next'), { recursive: true });
+    mkdirSync(join(fixture, 'plugins', 'lib'), { recursive: true });
+    mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
+
+    cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
+    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs']) {
+      cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
+    }
+    cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
+    cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));
+    cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'manifest-validator.mjs'), join(fixture, 'plugins', 'lib', 'manifest-validator.mjs'));
+    writeFileSync(join(fixture, 'package.json'), JSON.stringify({ name: 'pkgsteward', version: '0.6.0-beta.1' }));
+    writeFileSync(join(fixture, 'web', '.next', 'BUILD_ID'), 'stub-build');
+
+    writeFileSync(
+      join(fixture, 'api', 'dist', 'main.js'),
+      `'use strict';
+console.log('Application is running on: http://127.0.0.1:' + process.env.PORT + '/api/v1');
+const t1 = setInterval(() => console.log('[Nest] LOG [HTTP] GET /api/v1/settings -> 200 | 1ms'), 25);
+t1.unref();
+if (process.env.TEST_EMIT_STDERR === '1') {
+  setTimeout(() => console.error('ERR_CRITICAL_BACKEND_STDERR'), 40);
+}
+setInterval(() => {}, 1000);
+`,
+    );
+
+    writeFileSync(
+      join(fixture, 'node_modules', 'next', 'dist', 'bin', 'next'),
+      `'use strict';
+console.log('Local: http://127.0.0.1:' + process.env.PORT);
+console.log('Ready in 10ms');
+setTimeout(() => console.log('Running next.config.ts took 905ms'), 20);
+if (process.env.TEST_CRASH_AFTER_READY === '1') {
+  setTimeout(() => {
+    console.log('BUFFERED_CRASH_CONTEXT');
+    process.exit(9);
+  }, 60);
+} else {
+  setInterval(() => {}, 1000);
+}
+`,
+    );
+
+    const interruptPreload = join(fixture, 'interrupt.cjs');
+    writeFileSync(
+      interruptPreload,
+      `const { stripVTControlCharacters } = require('node:util');
+const write = process.stdout.write.bind(process.stdout);
+let captured = '';
+let sent = false;
+const marker = process.env.TEST_READY_MARKER || 'PkgSteward Live';
+const delayMs = Number(process.env.TEST_INTERRUPT_DELAY_MS || '140');
+process.stdout.write = function (chunk, ...args) {
+  const ok = write(chunk, ...args);
+  captured += stripVTControlCharacters(String(chunk));
+  if (!sent && captured.includes(marker)) {
+    sent = true;
+    setTimeout(() => process.emit('SIGINT'), delayMs);
+  }
+  return ok;
+};
+`,
+    );
+    return { fixture, interruptPreload };
+  };
+
+  const findPair = async () => {
+    for (let base = 44200; base < 45000; base += 2) {
+      const a = await probePortAvailable(base);
+      const b = await probePortAvailable(base + 1);
+      if (a.available && b.available) return { webPort: base, apiPort: base + 1 };
+    }
+    throw new Error('Expected free loopback port pair');
+  };
+
+  // 1. Branded production: suppresses routine API & Web stdout lines, forwards stderr
+  {
+    const { fixture, interruptPreload } = createPackagedFixture('branded-prod');
+    const dataDir = makeTempDir(t, 'pkgsteward-quiet-data-1-');
+    const { webPort, apiPort } = await findPair();
+    const res = spawnSync(
+      process.execPath,
+      ['--require', interruptPreload, join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(webPort), '--api-port', String(apiPort), '--no-open'],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'branded',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+          WT_SESSION: '1',
+          COLUMNS: '96',
+          TEST_EMIT_STDERR: '1',
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(res.stdout.includes('PkgSteward Live'));
+    assert.doesNotMatch(res.stdout, /LOG \[HTTP\]/);
+    assert.doesNotMatch(res.stdout, /Running next\.config\.ts/);
+    assert.match(res.stderr, /ERR_CRITICAL_BACKEND_STDERR/);
+  }
+
+  // 2. Plain production: suppresses routine stdout AND flushes post-ready buffer on unexpected crash
+  {
+    const { fixture, interruptPreload } = createPackagedFixture('plain-prod');
+    const dataDir = makeTempDir(t, 'pkgsteward-quiet-data-2-');
+    const pair1 = await findPair();
+    const plainOk = spawnSync(
+      process.execPath,
+      ['--require', interruptPreload, join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(pair1.webPort), '--api-port', String(pair1.apiPort), '--no-open'],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'plain',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+          TEST_READY_MARKER: '[pkgsteward] Ready:',
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(plainOk.status, 0, plainOk.stderr);
+    assert.match(plainOk.stdout, /\[pkgsteward\] Ready:/);
+    assert.doesNotMatch(plainOk.stdout, /LOG \[HTTP\]/);
+    assert.doesNotMatch(plainOk.stdout, /Running next\.config\.ts/);
+
+    const pair2 = await findPair();
+    const crashRes = spawnSync(
+      process.execPath,
+      [join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(pair2.webPort), '--api-port', String(pair2.apiPort), '--no-open'],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'plain',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+          TEST_CRASH_AFTER_READY: '1',
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(crashRes.status, 9);
+    assert.match(crashRes.stdout, /BUFFERED_CRASH_CONTEXT/);
+    assert.match(crashRes.stderr, /Web interface stopped \(exit code 9\)/);
+  }
+
+  // 3. --mode development and PKGSTEWARD_VERBOSE=1 both stream runtime stdout after Live card
+  for (const [label, extraArgs, extraEnv] of [
+    ['dev-mode', ['--mode', 'development'], {}],
+    ['verbose-env', [], { PKGSTEWARD_VERBOSE: '1' }],
+  ]) {
+    const { fixture, interruptPreload } = createPackagedFixture(label);
+    const dataDir = makeTempDir(t, `pkgsteward-quiet-data-${label}-`);
+    const { webPort, apiPort } = await findPair();
+    const res = spawnSync(
+      process.execPath,
+      ['--require', interruptPreload, join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(webPort), '--api-port', String(apiPort), '--no-open', ...extraArgs],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'branded',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+          WT_SESSION: '1',
+          COLUMNS: '96',
+          ...extraEnv,
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(res.status, 0, `${label}: ${res.stderr}`);
+    assert.match(res.stdout, /LOG \[HTTP\]/, label);
+    assert.match(res.stdout, /Running next\.config\.ts/, label);
+  }
+});

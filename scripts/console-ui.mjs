@@ -11,7 +11,7 @@ const ESCAPE_TOKEN_PATTERN = /(\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]
 const RIS_PATTERN = /\x1bc/g;
 const DEC_PRIVATE_MODE_PATTERN = /\x1b\[\?[0-9;]*[hl]/g;
 const CSI_DESTRUCTIVE_PATTERN = /\x1b\[\??[0-9;]*[HfABCDEFGJKsu]/g;
-const BOOT_DIAGNOSTIC_PATTERN = /\berror TS\d+|\bFound [1-9]\d* error|\[Nest\].*\bERROR\b|\bEADDRINUSE\b|\bEACCES\b|\bENOENT\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bRangeError\b|\bUnhandledPromiseRejection\b|Failed to compile|\bELIFECYCLE\b/;
+const BOOT_DIAGNOSTIC_PATTERN = /\berror TS\d+|\bFound [1-9]\d* error|\[Nest\].*\bERROR\b|\bDefault port \d+ is in use\b|\bEADDRINUSE\b|\bEACCES\b|\bENOENT\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bRangeError\b|\bUnhandledPromiseRejection\b|Failed to compile|\bELIFECYCLE\b/;
 
 /**
  * Half-left + center column (13 chars x 24 rows), mirrored to 25x24 pixels

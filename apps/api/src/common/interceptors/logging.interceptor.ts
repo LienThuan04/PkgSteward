@@ -9,6 +9,7 @@ import type { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import type { Request, Response } from 'express';
 import { POLLING_ENDPOINT_KEY } from '@/common/decorators/throttle.decorator';
+import { isVerboseRuntimeLoggingEnabled } from '@/config/runtime-logging';
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
@@ -17,6 +18,10 @@ export class LoggingInterceptor implements NestInterceptor {
   constructor(private readonly reflector: Reflector) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+    if (!isVerboseRuntimeLoggingEnabled()) {
+      return next.handle();
+    }
+
     const request = context.switchToHttp().getRequest<Request>();
     const response = context.switchToHttp().getResponse<Response>();
 

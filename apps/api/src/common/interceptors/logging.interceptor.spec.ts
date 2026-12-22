@@ -28,13 +28,27 @@ describe('LoggingInterceptor', () => {
   let log: jest.SpyInstance;
   let debug: jest.SpyInstance;
   let error: jest.SpyInstance;
+  let origMode: string | undefined;
+  let origNodeEnv: string | undefined;
+  let origVerbose: string | undefined;
   const interceptor = new LoggingInterceptor(new Reflector());
   beforeEach(() => {
+    origMode = process.env.MODE;
+    origNodeEnv = process.env.NODE_ENV;
+    origVerbose = process.env.PKGSTEWARD_VERBOSE;
     log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
     debug = jest.spyOn(Logger.prototype, 'debug').mockImplementation();
     error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    if (origMode === undefined) delete process.env.MODE;
+    else process.env.MODE = origMode;
+    if (origNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = origNodeEnv;
+    if (origVerbose === undefined) delete process.env.PKGSTEWARD_VERBOSE;
+    else process.env.PKGSTEWARD_VERBOSE = origVerbose;
+    jest.restoreAllMocks();
+  });
 
   it('logs GET polling endpoints at debug', async () => {
     await lastValueFrom(
@@ -55,6 +69,43 @@ describe('LoggingInterceptor', () => {
     );
     expect(log).toHaveBeenCalledTimes(2);
     expect(debug).not.toHaveBeenCalled();
+  });
+
+  it('suppresses routine HTTP logs in production unless PKGSTEWARD_VERBOSE=1 or development mode', async () => {
+    delete process.env.PKGSTEWARD_VERBOSE;
+    process.env.MODE = 'production';
+    await expect(
+      lastValueFrom(
+        interceptor.intercept(context('GET', Handlers.prototype.plain), ok),
+      ),
+    ).resolves.toBe('x');
+    await expect(
+      lastValueFrom(
+        interceptor.intercept(context('GET', Handlers.prototype.poll), ok),
+      ),
+    ).resolves.toBe('x');
+    expect(log).not.toHaveBeenCalled();
+    expect(debug).not.toHaveBeenCalled();
+
+    delete process.env.MODE;
+    process.env.NODE_ENV = 'production';
+    await lastValueFrom(
+      interceptor.intercept(context('GET', Handlers.prototype.plain), ok),
+    );
+    expect(log).not.toHaveBeenCalled();
+
+    process.env.MODE = 'development';
+    await lastValueFrom(
+      interceptor.intercept(context('GET', Handlers.prototype.plain), ok),
+    );
+    expect(log).toHaveBeenCalledTimes(1);
+
+    process.env.MODE = 'production';
+    process.env.PKGSTEWARD_VERBOSE = '1';
+    await lastValueFrom(
+      interceptor.intercept(context('GET', Handlers.prototype.poll), ok),
+    );
+    expect(debug).toHaveBeenCalledTimes(1);
   });
 
   it('leaves error logging to the exception filter', async () => {

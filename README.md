@@ -98,7 +98,7 @@ Optional environment variables:
 | `PKGSTEWARD_NO_BROWSER` | *(unset)* | Set to `1` to skip automatic browser launch on startup |
 | `PKGSTEWARD_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable startup update checks even when opted in |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Set to `branded` or `plain` (`CI`, non-TTY, and `NO_COLOR` auto-switch to `plain`) |
-| `PKGSTEWARD_VERBOSE` | *(unset)* | Set to `1` to stream full raw startup logs instead of compact progress output |
+| `PKGSTEWARD_VERBOSE` | *(unset)* | Set to `1` to stream full raw startup and runtime logs (production stays quiet after ready except errors) |
 
 Runtime settings, third-party registry endpoints, recovery/audit limits, shortcuts, and appearance preferences are saved in `settings.json` inside `PKGSTEWARD_DATA_DIR` and can be adjusted live from **Settings** (`Ctrl+K` to search). Server bind host (`127.0.0.1`), ports, and mode are controlled strictly by CLI flags or environment variables and are never saved in `settings.json`.
 

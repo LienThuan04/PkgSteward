@@ -184,7 +184,13 @@ test('run-api dev and start:prod render branded live cards, strip clear-screen, 
     ].join('\n'),
     distMainSource: [
       "console.log('Application is running on: http://127.0.0.1:37781/api/v1');",
-      "setTimeout(() => process.exit(0), 80);",
+      "setTimeout(() => console.log('LOG [HTTP] GET /api/v1/settings -> 200'), 15);",
+      "setTimeout(() => console.error('ERR [Bootstrap] Prod stderr marker'), 25);",
+      "if (process.env.TEST_PROD_CRASH === '1') {",
+      "  setTimeout(() => { console.log('POST_READY_PROD_CRASH_CONTEXT'); process.exit(9); }, 45);",
+      "} else {",
+      "  setTimeout(() => process.exit(0), 80);",
+      "}",
     ].join('\n'),
   });
 
@@ -255,7 +261,7 @@ test('run-api dev and start:prod render branded live cards, strip clear-screen, 
   assert.doesNotMatch(verboseRes.stdout, /\x1b\[2J|\x1b\[3J|\x1b\[H|\x1bc/);
   assert.ok(stripFormatting(verboseRes.stdout).includes('Mapped {/api/v1/health, GET}'));
 
-  // start:prod renders PROD hero and omits unmounted /swagger link unless explicitly logged
+  // start:prod renders PROD hero, omits /swagger, suppresses routine post-ready stdout, and forwards stderr
   const prodRes = runApi('start:prod', {
     PKGSTEWARD_CONSOLE_UI: 'branded',
     WT_SESSION: '1',
@@ -266,6 +272,38 @@ test('run-api dev and start:prod render branded live cards, strip clear-screen, 
   assert.ok(plainProd.includes('PROD'));
   assert.ok(plainProd.includes('http://127.0.0.1:37781/api/v1'));
   assert.doesNotMatch(plainProd, /\/swagger/);
+  assert.doesNotMatch(plainProd, /GET \/api\/v1\/settings/);
+  assert.match(stripFormatting(prodRes.stderr), /Prod stderr marker/);
+
+  // start:prod with PKGSTEWARD_VERBOSE=1 streams post-ready runtime stdout
+  const prodVerboseRes = runApi('start:prod', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    PKGSTEWARD_VERBOSE: '1',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+  });
+  assert.equal(prodVerboseRes.status, 0, prodVerboseRes.stderr);
+  assert.match(stripFormatting(prodVerboseRes.stdout), /GET \/api\/v1\/settings/);
+
+  // start:prod flushes buffered post-ready lines when the server crashes unexpectedly
+  const prodCrashRes = runApi('start:prod', {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+    TEST_PROD_CRASH: '1',
+  });
+  assert.equal(prodCrashRes.status, 9);
+  assert.match(stripFormatting(prodCrashRes.stdout), /POST_READY_PROD_CRASH_CONTEXT/);
+
+  // dev --mode production omits unmounted /swagger link on Backend API Live card
+  const devProdModeRes = runApi(['dev', '--mode', 'production'], {
+    PKGSTEWARD_CONSOLE_UI: 'branded',
+    WT_SESSION: '1',
+    COLUMNS: '96',
+    TEST_EXIT_MS: '80',
+  });
+  assert.equal(devProdModeRes.status, 0, devProdModeRes.stderr);
+  assert.doesNotMatch(stripFormatting(devProdModeRes.stdout), /\/swagger/);
 
   // Non-loopback URLs never wrap in OSC-8 hyperlinks
   const evilRes = runApi('dev', {
