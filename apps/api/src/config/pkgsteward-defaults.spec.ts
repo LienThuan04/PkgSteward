@@ -37,6 +37,9 @@ describe('pkgsteward-defaults', () => {
     expect(PKGSTEWARD_DEFAULTS.paths.updateCacheFileName).toBe(
       'update-check.json',
     );
+    expect(PKGSTEWARD_DEFAULTS.endpoints.githubPackagesRegistryOrigin).toBe(
+      'https://npm.pkg.github.com',
+    );
     expect(Object.keys(PKGSTEWARD_DEFAULTS.shortcuts.defaults)).toHaveLength(
       14,
     );

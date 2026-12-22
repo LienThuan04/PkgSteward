@@ -36,6 +36,10 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.packageName, 'pkgsteward');
   assert.equal(PKGSTEWARD_DEFAULTS.server.webPort, 24680);
   assert.equal(PKGSTEWARD_DEFAULTS.server.apiPort, 24681);
+  assert.equal(
+    PKGSTEWARD_DEFAULTS.endpoints.githubPackagesRegistryOrigin,
+    'https://npm.pkg.github.com',
+  );
   assert.equal(resolveDefaultCorsOrigin(), 'http://localhost:24680');
   assert.equal(resolveDefaultApiBaseUrl(), 'http://127.0.0.1:24681/api/v1');
 });

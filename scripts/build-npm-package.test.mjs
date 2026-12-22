@@ -5,13 +5,17 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  DEFAULT_GITHUB_PACK_OUT_REL,
+  SUPPORTED_PUBLISH_REGISTRIES,
   TARGET_ENGINES,
   TARGET_OS,
   assembleNpmPackage,
   buildPublishedPackageManifest,
   extractTarball,
   mergeRuntimeDependencies,
+  normalizePublishRegistry,
   packAndVerifyTarball,
+  resolvePublishedPackageTarget,
   rewriteReadmeForNpm,
   sanitizeNextServerFilesManifest,
   scanDirectoryForLeaks,
@@ -73,6 +77,7 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
   assert.equal(manifest.name, 'pkgsteward');
   assert.equal(manifest.version, '0.6.0-beta.1');
   assert.equal('private' in manifest, false);
+  assert.equal('publishConfig' in manifest, false);
   assert.deepEqual(manifest.bin, { pkgsteward: 'bin/pkgsteward.mjs' });
   assert.deepEqual(manifest.os, TARGET_OS);
   assert.deepEqual(manifest.engines, TARGET_ENGINES);
@@ -80,6 +85,59 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
   assert.ok(manifest.files.includes('api/dist/'));
   assert.ok(manifest.files.includes('web/.next/'));
   assert.ok(manifest.files.includes('plugins/'));
+});
+
+test('buildPublishedPackageManifest derives scoped mirror manifest for GitHub Packages and rejects invalid registries', () => {
+  assert.deepEqual(SUPPORTED_PUBLISH_REGISTRIES, ['npm', 'github']);
+  assert.equal(normalizePublishRegistry('GitHub'), 'github');
+  assert.throws(() => normalizePublishRegistry('unknown'), /Unsupported publish registry/);
+
+  assert.equal(DEFAULT_GITHUB_PACK_OUT_REL.replaceAll('\\', '/'), 'dist/github-package');
+
+  const manifest = buildPublishedPackageManifest({
+    rootManifest: {
+      name: 'pkgsteward',
+      version: '0.6.0-beta.1',
+      private: true,
+      license: 'MIT',
+      repository: { type: 'git', url: 'git+https://github.com/AcmeOwner/PkgSteward.git' },
+    },
+    apiManifest: { dependencies: { execa: '^10.2.1' } },
+    webManifest: { dependencies: { next: '16.5.1', react: '19.3.1' } },
+    hasWebPublic: true,
+    registry: 'github',
+  });
+
+  assert.equal(manifest.name, '@acmeowner/pkgsteward');
+  assert.deepEqual(manifest.bin, { pkgsteward: 'bin/pkgsteward.mjs' });
+  assert.deepEqual(manifest.publishConfig, { registry: 'https://npm.pkg.github.com' });
+  assert.deepEqual(manifest.repository, {
+    type: 'git',
+    url: 'git+https://github.com/AcmeOwner/PkgSteward.git',
+  });
+  assert.deepEqual(manifest.os, TARGET_OS);
+  assert.deepEqual(manifest.engines, TARGET_ENGINES);
+  assert.equal(manifest.files.includes('web/public/'), true);
+
+  assert.throws(
+    () =>
+      buildPublishedPackageManifest({
+        rootManifest: { name: 'pkgsteward', version: '0.6.0-beta.1' },
+        apiManifest: { dependencies: {} },
+        webManifest: { dependencies: {} },
+        registry: 'invalid',
+      }),
+    /Unsupported publish registry/,
+  );
+
+  assert.throws(
+    () =>
+      resolvePublishedPackageTarget({
+        registry: 'github',
+        repoUrls: { repoOwner: '../bad', githubPackagesRegistryOrigin: 'https://npm.pkg.github.com' },
+      }),
+    /Invalid repository owner/,
+  );
 });
 
 test('sanitizeNextServerFilesManifest normalizes appDir, outputFileTracingRoot, repoRoot, and turbopack.root', () => {
@@ -308,6 +366,28 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
     host: 'DEV-BOX-99',
   });
   assert.equal(verified.ok, true, JSON.stringify(verified.violations));
+
+  const ghOutDir = join(repo, 'dist', 'github-package');
+  const builtGithub = assembleNpmPackage({
+    rootDir: repo,
+    outDir: ghOutDir,
+    registry: 'github',
+    requireBuild: true,
+  });
+  assert.equal(builtGithub.registry, 'github');
+  assert.equal(builtGithub.manifest.name, '@lienthuan04/pkgsteward');
+  assert.deepEqual(builtGithub.manifest.publishConfig, {
+    registry: 'https://npm.pkg.github.com',
+  });
+  const verifiedGithub = packAndVerifyTarball({
+    outDir: ghOutDir,
+    keepArtifacts: false,
+    repoRoot: realRepoRoot,
+    homeDir: 'C:\\Users\\FakePerson',
+    username: 'FakePerson',
+    host: 'DEV-BOX-99',
+  });
+  assert.equal(verifiedGithub.ok, true, JSON.stringify(verifiedGithub.violations));
 
   const gitBashGnuTar = 'C:\\Program Files\\Git\\usr\\bin\\tar.exe';
   if (process.platform === 'win32' && existsSync(gitBashGnuTar)) {

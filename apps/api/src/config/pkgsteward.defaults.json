@@ -33,6 +33,7 @@
     "githubApiOrigin": "https://api.github.com",
     "githubRawOrigin": "https://raw.githubusercontent.com",
     "githubCodeloadOrigin": "https://codeload.github.com",
+    "githubPackagesRegistryOrigin": "https://npm.pkg.github.com",
     "advisoryAllowedHosts": ["github.com", "www.npmjs.com"],
     "maxHostEntries": 20,
     "envKeys": {

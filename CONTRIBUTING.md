@@ -75,6 +75,7 @@ pnpm 11 only runs dependency build scripts listed in each app's `pnpm-workspace.
 | `pnpm check:tracked` | Verify all git-tracked files adhere to the clean public repository layout |
 | `pnpm pack:prepare` | Assemble clean publishable distribution into `dist/npm-package/` (requires prior `pnpm build`) |
 | `pnpm pack:verify` | Build `dist/npm-package/`, run `npm pack`, extract `.tgz`, and assert `0` leaked paths, secrets, or dev artifacts |
+| `pnpm pack:verify:github` | Assemble scoped GitHub Packages mirror into `dist/github-package/`, pack, and run leak verification |
 
 ## Project rules
 
