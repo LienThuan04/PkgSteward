@@ -9,11 +9,15 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         versions: [">=25"]
-      # TypeScript 7.0 ships the `tsc` binary only without the programmatic
-      # compiler API required by @nestjs/cli, typescript-eslint, and ts-jest
-      # (expected to return in 7.1).
+      # TypeScript 7.x moved the programmatic compiler API to new entry points;
+      # @nestjs/cli (12.1.0), typescript-eslint (8.77.0), and ts-jest (29.4.15)
+      # still require TypeScript 6.x. Re-enable once all three support TS 7.x.
       - dependency-name: "typescript"
-        versions: ["7.0.x"]
+        versions: [">=7"]
+      # ts-loader 10+ requires TypeScript >=7.1.2 (dropping TS 6) and conflicts
+      # with typescript ~6.0.3 and @nestjs/cli's ts-loader ^9.5.4 peer range.
+      - dependency-name: "ts-loader"
+        versions: [">=10"]
     # A dependency joins the first group it matches, so nestjs comes first:
     # all @nestjs/* packages update together, including majors.
     groups:
@@ -32,11 +36,10 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         versions: [">=25"]
-      # TypeScript 7.0 ships the `tsc` binary only without the programmatic
-      # compiler API required by @nestjs/cli, typescript-eslint, and ts-jest
-      # (expected to return in 7.1).
+      # eslint-config-next (16.5.3) and typescript-eslint (8.77.0) still require
+      # TypeScript <6.1.0 and throw when linting against TypeScript 7.x.
       - dependency-name: "typescript"
-        versions: ["7.0.x"]
+        versions: [">=7"]
     groups:
       nestjs:
         patterns: ["@nestjs/*"]
