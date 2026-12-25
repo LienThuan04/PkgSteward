@@ -47,11 +47,15 @@ pstw doctor
 # Soi nhanh packageManager, lockfile, tương thích Node, gói và dung lượng dự án hiện tại
 pstw inspect
 
-# Quét các dự án Node.js trong thư mục dạng bảng gọn
-pstw scan D:\Projects --depth 3
+# Quét các dự án Node.js cũ hoặc nặng trong thư mục dạng bảng gọn
+pstw scan D:\Projects --depth 3 --sort age --older-than 90d
 
-# Đo dung lượng node_modules, bộ đệm build và thư mục build có thể giải phóng (100% chỉ đọc)
-pstw disk D:\Projects --top 10
+# Đo dung lượng node_modules, bộ đệm build và build output có thể giải phóng (100% chỉ đọc)
+pstw disk D:\Projects --profile all --top 10 --size-unit mb
+
+# Xem trước và dọn dẹp node_modules & cache cũ an toàn ngay trên terminal (TUI tương tác)
+pstw clean D:\Projects --older-than 90d --dry-run
+pstw clean D:\Projects --profile node,caches --older-than 90d
 
 # Xem cấu hình hiệu lực & đường dẫn lưu dữ liệu
 pstw config show
@@ -71,7 +75,7 @@ pstw plugin list
 pstw completion powershell
 ```
 
-Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `config`, `update`, `setup`, `plugin` hoặc `--version` để xuất JSON thuần cho script/CI, hoặc **`--plain`** để in văn bản thuần không màu.
+Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `update`, `setup`, `plugin` hoặc `--version` để xuất JSON thuần cho script/CI, **`--json-stream`** cho `scan` / `disk` để xuất từng dòng NDJSON, hoặc **`--plain`** để in văn bản thuần không màu.
 
 ## Tính năng chính
 
@@ -114,9 +118,10 @@ pkgsteward [lệnh] [tùy chọn]
 |---|---|
 | *(mặc định)* / `start` | Khởi động dịch vụ cục bộ và mở giao diện tại `http://127.0.0.1:24680` |
 | `doctor [--check-update]` | Kiểm tra Node.js, trình quản lý gói, thư mục dữ liệu, plugin, cổng và bản build |
-| `inspect [path]` *(viết tắt `info`)* | Soi `package.json`, lockfile, tương thích Node, scripts và dung lượng dự án (`--no-size`) |
-| `scan [path]` | Quét nhanh các dự án trong thư mục (`--depth <0-20>`, `--sort size\|name`, `--limit <n>`, `--no-size`) |
-| `disk [path]` | Đo dung lượng `node_modules`, bộ đệm và build output theo dạng bảng + biểu đồ chỉ đọc (`--depth <0-20>`, `--top <n>`) |
+| `inspect [path]` *(viết tắt `info`)* | Soi `package.json`, lockfile, tương thích Node, thời gian chạm mã nguồn cuối và dung lượng (`--no-size`, `--no-age`, `--no-stats`, `--size-unit`) |
+| `scan [path]` | Quét nhanh dự án (`--depth <0-20>`, `--sort size\|age\|name\|path`, `--older-than <dur>`, `--min-size <sz>`, `--exclude <dirs>`, `--full`, `--limit <n>`, `--json-stream`) |
+| `disk [path]` | Đo dung lượng theo hồ sơ chỉ đọc (`--profile node\|caches\|all\|list`, `--target <names>`, `--depth <0-20>`, `--top <n>`, `--older-than`, `--min-size`, `--size-unit auto\|mb\|gb`, `--json-stream`) |
+| `clean [path]` | Xem trước và dọn dẹp `node_modules` / cache tái tạo được bằng TUI tương tác (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`), hỗ trợ `--dry-run`, `--yes`, `--no-tui` và luôn ghi nhật ký kiểm toán |
 | `config [show\|path]` | Xem cấu hình hiệu lực theo thứ tự ưu tiên hoặc in đường dẫn `PKGSTEWARD_DATA_DIR` (`--data-dir <dir>`) |
 | `update [--check]` | Kiểm tra bản phát hành mới nhất trên npm registry & GitHub Releases |
 | `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
@@ -127,7 +132,7 @@ pkgsteward [lệnh] [tùy chọn]
 | `--no-open` | Khởi chạy không tự mở trình duyệt |
 | `--mode <mode>` | `production` (mặc định khi dùng CLI) hoặc `development` |
 | `--plain` | Xuất văn bản thuần không màu / không ký tự trang trí |
-| `--json` | Xuất dữ liệu JSON thuần (hỗ trợ cho `--version` và các lệnh chẩn đoán/cấu hình) |
+| `--json` | Xuất dữ liệu JSON thuần (dùng `--json-stream` với `scan`/`disk` để xuất từng dòng NDJSON) |
 | `-v, --version` | In phiên bản PkgSteward hiện tại rồi thoát |
 | `-h, --help` | Hiển thị hướng dẫn CLI (`pstw <lệnh> --help` để xem hướng dẫn riêng từng lệnh) |
 

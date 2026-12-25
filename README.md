@@ -47,11 +47,15 @@ pstw doctor
 # Summarize the current project's packageManager, lockfile, Node reqs, deps, and footprint
 pstw inspect
 
-# Discover Node.js projects in a workspace as a compact table
-pstw scan D:\Projects --depth 3
+# Discover stale or large Node.js projects in a workspace as a compact table
+pstw scan D:\Projects --depth 3 --sort age --older-than 90d
 
 # Measure reclaimable node_modules, framework caches, and build outputs (100% read-only)
-pstw disk D:\Projects --top 10
+pstw disk D:\Projects --profile all --top 10 --size-unit mb
+
+# Preview and safely prune old node_modules & caches interactively on the terminal (TUI)
+pstw clean D:\Projects --older-than 90d --dry-run
+pstw clean D:\Projects --profile node,caches --older-than 90d
 
 # Inspect resolved config precedence & runtime data directory
 pstw config show
@@ -71,7 +75,7 @@ pstw plugin list
 pstw completion powershell
 ```
 
-Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `config`, `update`, `setup`, `plugin`, or `--version` for machine-readable script output, or **`--plain`** for unstyled ASCII/text output.
+Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `update`, `setup`, `plugin`, or `--version` for machine-readable script output, **`--json-stream`** to `scan` or `disk` for line-by-line NDJSON, or **`--plain`** for unstyled ASCII/text output.
 
 ## Key capabilities
 
@@ -114,9 +118,10 @@ pkgsteward [command] [options]
 |---|---|
 | *(default)* / `start` | Start the local service and open the workspace UI at `http://127.0.0.1:24680` |
 | `doctor [--check-update]` | Diagnose Node.js, package managers, data dir, plugins, ports, and runtime readiness |
-| `inspect [path]` *(alias `info`)* | Inspect `package.json`, lockfiles, Node compatibility, scripts, and disk footprint (`--no-size`) |
-| `scan [path]` | Discover projects in a directory (`--depth <0-20>`, `--sort size\|name`, `--limit <n>`, `--no-size`) |
-| `disk [path]` | Read-only measurement of `node_modules`, framework caches, and build outputs (`--depth <0-20>`, `--top <n>`) |
+| `inspect [path]` *(alias `info`)* | Inspect `package.json`, lockfiles, Node compatibility, workspace activity, and disk footprint (`--no-size`, `--no-age`, `--no-stats`, `--size-unit`) |
+| `scan [path]` | Discover projects in a directory (`--depth <0-20>`, `--sort size\|age\|name\|path`, `--older-than <dur>`, `--min-size <sz>`, `--exclude <dirs>`, `--full`, `--limit <n>`, `--json-stream`) |
+| `disk [path]` | Read-only measurement of target artifacts (`--profile node\|caches\|all\|list`, `--target <names>`, `--depth <0-20>`, `--top <n>`, `--older-than`, `--min-size`, `--size-unit auto\|mb\|gb`, `--json-stream`) |
+| `clean [path]` | Preview and prune regenerable `node_modules` / framework caches safely with interactive TUI (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`), `--dry-run`, `--yes`, `--no-tui`, and audit log |
 | `config [show\|path]` | Display effective configuration precedence or print `PKGSTEWARD_DATA_DIR` (`--data-dir <dir>`) |
 | `update [--check]` | Query npm registry & GitHub Releases for newer PkgSteward versions |
 | `setup [options]` | Interactive first-run wizard for data folder, plugins, and update-check opt-in (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
@@ -127,7 +132,7 @@ pkgsteward [command] [options]
 | `--no-open` | Start without automatically opening a browser tab |
 | `--mode <mode>` | `production` (default for published CLI) or `development` |
 | `--plain` | Force plain unstyled text output |
-| `--json` | Emit machine-readable JSON output (supported by `--version` and diagnostic/config commands) |
+| `--json` | Emit machine-readable JSON output (use `--json-stream` on `scan`/`disk` for NDJSON lines) |
 | `-v, --version` | Print installed PkgSteward version and exit |
 | `-h, --help` | Show CLI usage (`pstw <command> --help` shows command-specific help) |
 

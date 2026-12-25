@@ -17,11 +17,12 @@ For security issues, **do not open a public issue**: follow [`SECURITY.md`](SECU
 PkgSteward is organized as an independent monorepo with one CLI entrypoint, shared launcher/packaging scripts, and three workspace packages:
 
 ```text
-bin/pkgsteward.mjs   Published CLI entrypoint (`pkgsteward` and short alias `pstw`)
+bin/pkgsteward.mjs   Published primary CLI entrypoint (`pkgsteward`)
+bin/pstw.mjs         Short CLI alias entrypoint (`pstw`)
 apps/api/            Backend REST API (NestJS 12, TypeScript) -> apps/api/README.md
 apps/web/            Browser Workspace UI (Next.js 16 App Router, React 19, Tailwind v4, shadcn/ui, next-intl) -> apps/web/README.md
 apps/plugins/        Decoupled zero-dependency Plugin Harness, catalog, & CLI -> apps/plugins/README.md
-scripts/             Monorepo wrappers, console UI, headless CLI commands (`cli-commands.mjs`), version sync, & npm packager
+scripts/             Monorepo wrappers, console UI, CLI commands (`cli-workspace.mjs`, `cli-commands.mjs`, `cli-clean.mjs`), version sync, & npm packager
 package.json         Root orchestrator scripts (stays `"private": true`)
 ```
 
