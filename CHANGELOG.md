@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Interactive Terminal Cleanup (`pstw clean`):** Added a safe keyboard-driven terminal selector (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`, `Ctrl+C`) with automatic `[y/N]` fallback, `--dry-run` preview, non-TTY `--yes` confirmation gate, TOCTOU symlink/junction checks right before deletion, and `cli.clean` intent/result entries written directly to `dangerous-operations.jsonl`.
 - **Console UI & CLI Polish:** Added invocation-aware help cards (`pstw` vs `pkgsteward`), typo suggestions with exit codes (`0`/`1`/`2`), aligned terminal tables (`renderTable`), ratio bars (`renderBar`), compact age & unit formatters (`formatAge`, `formatBytes`), and status badges across Unicode, narrow, and ASCII consoles.
 - **Maintenance:** Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root, plugin, and contributor documentation.
+- **Security:** Updated transitive devDependency `postcss-selector-parser` from `7.1.7` to `7.2.1` in `apps/web/pnpm-lock.yaml` (GHSA-67xj-gfww-g738 / CVE-2026-144684) and removed unused `cssesc`.
 
 ## [0.6.0-beta.2] - 2026-12-22
 
