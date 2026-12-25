@@ -78,7 +78,11 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
   assert.equal(manifest.version, '0.6.0-beta.1');
   assert.equal('private' in manifest, false);
   assert.equal('publishConfig' in manifest, false);
-  assert.deepEqual(manifest.bin, { pkgsteward: 'bin/pkgsteward.mjs' });
+  assert.deepEqual(manifest.bin, {
+    pkgsteward: 'bin/pkgsteward.mjs',
+    pstw: 'bin/pkgsteward.mjs',
+  });
+  assert.equal(manifest.keywords.includes('pstw'), true);
   assert.deepEqual(manifest.os, TARGET_OS);
   assert.deepEqual(manifest.engines, TARGET_ENGINES);
   assert.equal(manifest.files.includes('web/public/'), false);
@@ -109,7 +113,11 @@ test('buildPublishedPackageManifest derives scoped mirror manifest for GitHub Pa
   });
 
   assert.equal(manifest.name, '@acmeowner/pkgsteward');
-  assert.deepEqual(manifest.bin, { pkgsteward: 'bin/pkgsteward.mjs' });
+  assert.deepEqual(manifest.bin, {
+    pkgsteward: 'bin/pkgsteward.mjs',
+    pstw: 'bin/pkgsteward.mjs',
+  });
+  assert.equal(manifest.keywords.includes('pstw'), true);
   assert.deepEqual(manifest.publishConfig, { registry: 'https://npm.pkg.github.com' });
   assert.deepEqual(manifest.repository, {
     type: 'git',
@@ -305,6 +313,7 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
     'package-manager.mjs',
     'setup-wizard.mjs',
     'update-check.mjs',
+    'cli-commands.mjs',
   ]) {
     writeFileSync(join(repo, 'scripts', s), `export const ok = true; // ${s}\n`);
   }
@@ -348,6 +357,7 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   assert.equal(existsSync(join(outDir, 'scripts', 'defaults-loader.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'setup-wizard.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'update-check.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli-commands.mjs')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'config', 'pkgsteward.defaults.json')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.js.map')), false);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.d.ts')), false);

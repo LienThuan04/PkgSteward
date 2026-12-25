@@ -9,10 +9,13 @@ import {
   createLogRingBuffer,
   createSpinner,
   detectTerminalCapabilities,
+  formatBytes,
   formatDuration,
   formatServicePrefix,
+  formatStatusBadge,
   hyperlink,
   isBootDiagnosticLine,
+  renderBar,
   renderCard,
   renderDivider,
   renderEmblem,
@@ -21,7 +24,9 @@ import {
   renderProgressLine,
   renderRailStart,
   renderRailStep,
+  renderSectionHeader,
   renderShutdownLine,
+  renderTable,
   resolvePreviewUrls,
   sanitizeChildOutputLine,
   stripFormatting,
@@ -598,4 +603,97 @@ test('resolvePreviewUrls reads env and .env files dynamically, handles IPv6, and
   assert.ok(plainCli.includes('http://localhost:39080'));
   assert.ok(plainCli.includes('http://localhost:39081/api/v1'));
   assert.ok(plainCli.includes('http://localhost:39081/swagger'));
+});
+
+test('formatBytes, renderBar, renderSectionHeader, formatStatusBadge, and renderTable handle Unicode, narrow, and ASCII modes', () => {
+  assert.equal(formatBytes(0), '0 B');
+  assert.equal(formatBytes(-5), '0 B');
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(14541), '14.2 KB');
+  assert.equal(formatBytes(86.4 * 1024 * 1024), '86.4 MB');
+  assert.equal(formatBytes(1.24 * 1024 * 1024 * 1024), '1.24 GB');
+  assert.equal(formatBytes(2.1 * 1024 ** 4), '2.10 TB');
+
+  const truecolorCaps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 92 },
+    env: { WT_SESSION: '1' },
+    platform: 'win32',
+  });
+  const narrowCaps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 56 },
+    env: { WT_SESSION: '1' },
+    platform: 'win32',
+  });
+  const asciiNoColorCaps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 80 },
+    env: { PKGSTEWARD_CONSOLE_UI: 'branded', NO_COLOR: '1' },
+    platform: 'win32',
+  });
+  const plainCaps = detectTerminalCapabilities({
+    stream: { isTTY: false, columns: 80 },
+    env: {},
+    platform: 'linux',
+  });
+
+  const barUni = renderBar(0.5, 10, truecolorCaps);
+  assert.equal(visibleWidth(barUni), 10);
+  assert.match(stripFormatting(barUni), /^█{5}░{5}$/);
+
+  const barAsc = renderBar(1.8, 8, asciiNoColorCaps);
+  assert.equal(visibleWidth(barAsc), 8);
+  assert.equal(barAsc, '########');
+  assert.doesNotMatch(barAsc, /[^\x00-\x7F]/);
+
+  const secUni = renderSectionHeader('Inspect & Diagnostics', truecolorCaps);
+  assert.ok(stripFormatting(secUni).includes('Inspect & Diagnostics'));
+  const secAsc = renderSectionHeader('Inspect & Diagnostics · Quick', asciiNoColorCaps);
+  assert.doesNotMatch(secAsc, /[^\x00-\x7F]/);
+  assert.doesNotMatch(secAsc, /\x1b/);
+
+  assert.match(stripFormatting(formatStatusBadge('ok', 'Ready', truecolorCaps)), /^✔ Ready$/);
+  assert.match(stripFormatting(formatStatusBadge('warn', 'Port busy', asciiNoColorCaps)), /^\[!\] Port busy$/);
+  assert.match(stripFormatting(formatStatusBadge('fail', 'Missing', asciiNoColorCaps)), /^\[ERR\] Missing$/);
+  assert.match(stripFormatting(formatStatusBadge('info', 'Note', asciiNoColorCaps)), /^\[\*\] Note$/);
+  assert.match(stripFormatting(formatStatusBadge('info', 'Note', plainCaps)), /^● Note$/);
+
+  const cols = [
+    { key: 'name', label: 'Project', minWidth: 10 },
+    { key: 'pm', label: 'PM', minWidth: 6 },
+    { key: 'size', label: 'Size', align: 'right', minWidth: 8 },
+    { key: 'path', label: 'Path', flex: true, minWidth: 12 },
+  ];
+  const sampleRows = [
+    {
+      name: 'pkgsteward-monorepo',
+      pm: 'pnpm',
+      size: formatBytes(125 * 1024 * 1024),
+      path: 'D:\\Projects\\VeryLongWorkspaceFolder\\SubFolder\\pkgsteward-monorepo',
+    },
+    {
+      name: 'web',
+      pm: 'npm',
+      size: formatBytes(840 * 1024),
+      path: 'apps/web',
+    },
+  ];
+
+  const uniTable = renderTable({ columns: cols, rows: sampleRows, caps: truecolorCaps });
+  for (const line of uniTable.split('\n')) {
+    assert.ok(visibleWidth(line) <= 92, `Unicode table overflowed 92 cols: ${visibleWidth(line)}`);
+  }
+
+  const narrowTable = renderTable({ columns: cols, rows: sampleRows, caps: narrowCaps });
+  for (const line of narrowTable.split('\n')) {
+    assert.ok(visibleWidth(line) <= 56, `Narrow table overflowed 56 cols: ${visibleWidth(line)}`);
+  }
+
+  const asciiTable = renderTable({ columns: cols, rows: sampleRows, caps: asciiNoColorCaps });
+  assert.doesNotMatch(asciiTable, /[^\x00-\x7F]/);
+  assert.doesNotMatch(asciiTable, /\x1b/);
+  for (const line of asciiTable.split('\n')) {
+    assert.ok(visibleWidth(line) <= 80, `ASCII table overflowed 80 cols: ${visibleWidth(line)}`);
+  }
+
+  const plainTable = renderTable({ columns: cols, rows: sampleRows, caps: plainCaps });
+  assert.doesNotMatch(plainTable, /\x1b/);
 });

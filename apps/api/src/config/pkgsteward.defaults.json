@@ -1,6 +1,7 @@
 {
   "runtime": {
     "packageName": "pkgsteward",
+    "cliAlias": "pstw",
     "supportedNodeMinimum": "22.18.0",
     "supportedNodeRange": ">=22.18",
     "targetOs": ["win32"]

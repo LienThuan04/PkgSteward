@@ -22,6 +22,7 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const defaultRootDir = join(scriptsDir, '..');
 
 export const PACKAGE_NAME = PKGSTEWARD_DEFAULTS.runtime.packageName;
+export const CLI_ALIAS = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
 export const DEFAULT_PACK_OUT_REL = join('dist', 'npm-package');
 export const DEFAULT_GITHUB_PACK_OUT_REL = join('dist', 'github-package');
 export const SUPPORTED_PUBLISH_REGISTRIES = Object.freeze(['npm', 'github']);
@@ -107,6 +108,7 @@ const RUNTIME_SCRIPTS = [
   'package-manager.mjs',
   'setup-wizard.mjs',
   'update-check.mjs',
+  'cli-commands.mjs',
 ];
 
 const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;
@@ -293,6 +295,7 @@ export function buildPublishedPackageManifest({
     homepage: `${repoUrls.repoWebUrl}#readme`,
     keywords: [
       'pkgsteward',
+      CLI_ALIAS,
       'npm',
       'pnpm',
       'yarn',
@@ -304,6 +307,7 @@ export function buildPublishedPackageManifest({
     ],
     bin: {
       [PACKAGE_NAME]: 'bin/pkgsteward.mjs',
+      [CLI_ALIAS]: 'bin/pkgsteward.mjs',
     },
     os: [...TARGET_OS],
     engines: { ...TARGET_ENGINES },
