@@ -11,39 +11,79 @@
 
 ## Bắt đầu nhanh
 
-Khởi chạy PkgSteward trực tiếp qua `npx` mà không cần clone mã nguồn:
+### Cài global một lần (khuyên dùng hằng ngày)
+
+Sau khi cài global, bạn có thể gõ thẳng lệnh viết tắt **`pstw`** hoặc **`pkgsteward`** ở mọi terminal mà không cần gõ `npx`:
 
 ```bash
-npx pkgsteward@beta
+npm install -g pkgsteward
+pstw
 ```
 
-Các lệnh CLI thường dùng hằng ngày:
+Hoặc cài bằng pnpm:
 
 ```bash
-# Kiểm tra phiên bản đang cài đặt
-npx pkgsteward@beta --version
+pnpm add -g pkgsteward
+pstw
+```
 
-# Khởi chạy ở cổng tùy chỉnh và không tự mở tab trình duyệt
-npx pkgsteward@beta --port 3000 --no-open
+### Chạy thử ngay không cần cài đặt
 
-# Khởi tạo tương tác lần đầu (thêm --yes để dùng mặc định hoặc --dry-run để xem trước)
-npx pkgsteward@beta setup --yes
-
-# Quản lý plugin ngay từ terminal
-npx pkgsteward@beta plugin catalog
-npx pkgsteward@beta plugin list
+```bash
+npx pkgsteward
 ```
 
 > [!NOTE]
-> PkgSteward đang ở dòng **`0.x` beta** trên nhãn npm `beta`. Chạy `npm view pkgsteward dist-tags` hoặc `npx pkgsteward@beta --version` để kiểm tra đúng phiên bản beta mới nhất (xem nhật ký thay đổi tại [`CHANGELOG.md`](CHANGELOG.md)). Nếu muốn tự build từ mã nguồn hoặc đóng góp vào dự án, xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> PkgSteward đang ở dòng **`0.x` beta**. Để cài/chạy rõ theo nhãn beta, dùng `npm install -g pkgsteward@beta` hoặc `npx pkgsteward@beta`. Chạy `pstw update` hoặc `pstw --version` bất kỳ lúc nào để kiểm tra phiên bản đang dùng (xem nhật ký thay đổi tại [`CHANGELOG.md`](CHANGELOG.md)). Nếu muốn tự build từ mã nguồn hoặc đóng góp, xem [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Lệnh CLI nhanh hằng ngày (không cần khởi chạy giao diện web)
+
+Kiểm tra nhanh môi trường, soi cấu hình dự án, đo dung lượng `node_modules` hoặc xuất JSON cho script ngay trên terminal trong tích tắc:
+
+```bash
+# Kiểm tra Node.js, npm/pnpm/yarn, thư mục dữ liệu, plugin và cổng cục bộ
+pstw doctor
+
+# Soi nhanh packageManager, lockfile, tương thích Node, gói và dung lượng dự án hiện tại
+pstw inspect
+
+# Quét các dự án Node.js cũ hoặc nặng trong thư mục dạng bảng gọn
+pstw scan D:\Projects --depth 3 --sort age --older-than 90d
+
+# Đo dung lượng node_modules, bộ đệm build và build output có thể giải phóng (100% chỉ đọc)
+pstw disk D:\Projects --profile all --top 10 --size-unit mb
+
+# Xem trước và dọn dẹp node_modules & cache cũ an toàn ngay trên terminal (TUI tương tác)
+pstw clean D:\Projects --older-than 90d --dry-run
+pstw clean D:\Projects --profile node,caches --older-than 90d
+
+# Xem cấu hình hiệu lực & đường dẫn lưu dữ liệu
+pstw config show
+pstw config path
+
+# Kiểm tra phiên bản mới nhất trên npm & GitHub Releases
+pstw update --check
+
+# Trình hướng dẫn cấu hình lần đầu (thêm --yes để dùng mặc định hoặc --dry-run để xem trước)
+pstw setup
+
+# Quản lý plugin ngay trên terminal
+pstw plugin catalog
+pstw plugin list
+
+# Tạo script gợi ý phím Tab cho shell (powershell, pwsh, bash, zsh)
+pstw completion powershell
+```
+
+Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `update`, `setup`, `plugin` hoặc `--version` để xuất JSON thuần cho script/CI, **`--json-stream`** cho `scan` / `disk` để xuất từng dòng NDJSON, hoặc **`--plain`** để in văn bản thuần không màu.
 
 ## Tính năng chính
 
-- **Quét dự án & phân tích phụ thuộc:** Tự động tìm các thư mục chứa dự án Node.js theo cấu hình hoặc toàn bộ ổ đĩa cố định; kiểm tra dependency, lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), bản cập nhật và cảnh báo lỗ hổng bảo mật.
-- **Đo dung lượng & dọn dẹp an toàn:** Đo kích thước thực tế (unique apparent bytes) của `node_modules` và bộ nhớ đệm build; hỗ trợ xóa hàng loạt qua bước bắt buộc **xem trước → xác nhận → nhật ký kiểm toán**.
+- **Quét dự án & phân tích phụ thuộc:** Tự động tìm dự án Node.js qua `pstw scan` hoặc giao diện trình duyệt; kiểm tra dependency, lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), bản cập nhật và cảnh báo lỗ hổng bảo mật.
+- **Đo dung lượng & dọn dẹp an toàn:** Đo kích thước thực tế (unique apparent bytes) của `node_modules` và bộ nhớ đệm build qua lệnh chỉ đọc `pstw disk` hoặc trên giao diện; xóa hàng loạt qua bước bắt buộc **xem trước → xác nhận → nhật ký kiểm toán**.
 - **Chạy lệnh dự án bản địa Windows:** Thực thi cài đặt, cập nhật, gỡ gói hoặc chạy script (`npm` / `pnpm` 10–12) trong cửa sổ CMD / PowerShell riêng biệt, có theo dõi cây tiến trình và khóa khôi phục an toàn.
 - **Quản lý gói global & ghim `packageManager`:** Xem, cài mới, nâng/hạ cấp hoặc gỡ gói global (`npm` 10–12, `pnpm` 10–12, `Yarn Classic 1.x`); ghim trường `packageManager` trong `package.json` và hỗ trợ hoàn tác 1 bước.
-- **Kiểm tra tương thích Node.js:** Đối chiếu phiên bản Node.js đang chạy với `.nvmrc`, `.node-version` và `engines.node` trên các dự án (chỉ đọc, kèm nút sao chép lệnh gợi ý).
+- **Kiểm tra tương thích Node.js:** Đối chiếu phiên bản Node.js đang chạy với `.nvmrc`, `.node-version` và `engines.node` qua `pstw inspect` hoặc giao diện web (chỉ đọc, kèm nút sao chép lệnh gợi ý).
 - **Tùy biến linh hoạt:** Giao diện Sáng/Tối, song ngữ Việt/Anh, hệ thống **Shortcuts** (`Ctrl+K` tìm nhanh cài đặt, `Shift+?` bảng phím tắt), Hoàn tác/Làm lại theo phạm vi, lịch sử thao tác và kho plugin mở rộng.
 
 ## Yêu cầu hệ thống & tương thích
@@ -70,20 +110,33 @@ npx pkgsteward@beta plugin list
 ## Tham chiếu CLI & biến môi trường
 
 ```text
-npx pkgsteward [lệnh] [tùy chọn]
+pstw [lệnh] [tùy chọn]
+pkgsteward [lệnh] [tùy chọn]
 ```
 
 | Lệnh / Cờ CLI | Mô tả |
 |---|---|
 | *(mặc định)* / `start` | Khởi động dịch vụ cục bộ và mở giao diện tại `http://127.0.0.1:24680` |
+| `doctor [--check-update]` | Kiểm tra Node.js, trình quản lý gói, thư mục dữ liệu, plugin, cổng và bản build |
+| `inspect [path]` *(viết tắt `info`)* | Soi `package.json`, lockfile, tương thích Node, thời gian chạm mã nguồn cuối và dung lượng (`--no-size`, `--no-age`, `--no-stats`, `--size-unit`) |
+| `scan [path]` | Quét nhanh dự án (`--depth <0-20>`, `--sort size\|age\|name\|path`, `--older-than <dur>`, `--min-size <sz>`, `--exclude <dirs>`, `--full`, `--limit <n>`, `--json-stream`) |
+| `disk [path]` | Đo dung lượng theo hồ sơ chỉ đọc (`--profile node\|caches\|all\|list`, `--target <names>`, `--depth <0-20>`, `--top <n>`, `--older-than`, `--min-size`, `--size-unit auto\|mb\|gb`, `--json-stream`) |
+| `clean [path]` | Xem trước và dọn dẹp `node_modules` / cache tái tạo được bằng TUI tương tác (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`), hỗ trợ `--dry-run`, `--yes`, `--no-tui` và luôn ghi nhật ký kiểm toán |
+| `config [show\|path]` | Xem cấu hình hiệu lực theo thứ tự ưu tiên hoặc in đường dẫn `PKGSTEWARD_DATA_DIR` (`--data-dir <dir>`) |
+| `update [--check]` | Kiểm tra bản phát hành mới nhất trên npm registry & GitHub Releases |
+| `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
+| `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
+| `completion <shell>` | Xuất script tự hoàn thiện phím Tab cho cả `pkgsteward` và `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Chỉ định cổng giao diện (`1024`–`65535`; báo lỗi ngay nếu cổng đang bị chiếm) |
 | `--api-port <n>` | Chỉ định cổng dịch vụ nền (`1024`–`65535`; mặc định `webPort + 1` hoặc `24681`) |
 | `--no-open` | Khởi chạy không tự mở trình duyệt |
 | `--mode <mode>` | `production` (mặc định khi dùng CLI) hoặc `development` |
-| `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
-| `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
+| `--plain` | Xuất văn bản thuần không màu / không ký tự trang trí |
+| `--json` | Xuất dữ liệu JSON thuần (dùng `--json-stream` với `scan`/`disk` để xuất từng dòng NDJSON) |
 | `-v, --version` | In phiên bản PkgSteward hiện tại rồi thoát |
-| `-h, --help` | Hiển thị hướng dẫn sử dụng CLI |
+| `-h, --help` | Hiển thị hướng dẫn CLI (`pstw <lệnh> --help` để xem hướng dẫn riêng từng lệnh) |
+
+Mã thoát: `0` thành công, `1` kiểm tra không đạt hoặc lỗi thực thi, `2` sai cú pháp lệnh hoặc cờ.
 
 Các biến môi trường tùy chọn:
 
@@ -110,7 +163,7 @@ Mọi thiết lập quét, nguồn registry ngoài, giới hạn khôi phục/ki
 > [!WARNING]
 > **Chỉ chạy lệnh trên các dự án bạn tin cậy:** Thao tác cài/cập nhật/chạy script dự án và quản lý gói global gọi trực tiếp `npm` / `pnpm` / `Yarn` trên máy với quyền người dùng hiện tại mà không có sandbox; script vòng đời và `.npmrc` có thể truy cập mạng hoặc tệp bên ngoài dự án.
 
-- **Hoạt động mạng:** Quét thư mục dự án, đọc manifest, đo dung lượng và dọn dẹp chạy **100% ngoại tuyến**. Kết nối HTTPS tới npm/Yarn registry hoặc GitHub chỉ phát sinh **khi bạn chủ động yêu cầu** kiểm tra phiên bản mới, lỗ hổng bảo mật, danh sách gói global hoặc cài plugin từ xa. Cơ chế kiểm tra cập nhật PkgSteward lúc khởi động chỉ chạy khi bạn bật tùy chọn cho phép.
+- **Hoạt động mạng:** Quét thư mục dự án, đọc manifest, đo dung lượng (`pstw scan`, `pstw inspect`, `pstw disk`) và dọn dẹp chạy **100% ngoại tuyến**. Kết nối HTTPS tới npm/Yarn registry hoặc GitHub chỉ phát sinh **khi bạn chủ động yêu cầu** kiểm tra phiên bản mới (`pstw update`, `pstw doctor --check-update`), kiểm tra lỗ hổng bảo mật, danh sách gói global hoặc cài plugin từ xa. Cơ chế kiểm tra cập nhật PkgSteward lúc khởi động chỉ chạy khi bạn bật tùy chọn cho phép.
 
 ## Tài liệu & đóng góp
 

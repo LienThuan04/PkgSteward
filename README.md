@@ -11,39 +11,79 @@ English · [Tiếng Việt](README.vi.md)
 
 ## Quick start
 
-Launch PkgSteward directly with `npx` (no repository clone required):
+### Global install (recommended for daily use)
+
+Install once globally to register both the short **`pstw`** command alias and **`pkgsteward`** on your `PATH`:
 
 ```bash
-npx pkgsteward@beta
+npm install -g pkgsteward
+pstw
 ```
 
-Useful everyday CLI commands:
+Or with pnpm:
 
 ```bash
-# Verify the installed CLI version
-npx pkgsteward@beta --version
+pnpm add -g pkgsteward
+pstw
+```
 
-# Start on a custom local port without opening a browser tab
-npx pkgsteward@beta --port 3000 --no-open
+### Try instantly without installing
 
-# Interactive first-run setup (add --yes for defaults or --dry-run to preview)
-npx pkgsteward@beta setup --yes
-
-# Manage bundled or local plugins from the terminal
-npx pkgsteward@beta plugin catalog
-npx pkgsteward@beta plugin list
+```bash
+npx pkgsteward
 ```
 
 > [!NOTE]
-> PkgSteward is in **`0.x` beta** on the npm `beta` dist-tag. Run `npm view pkgsteward dist-tags` or `npx pkgsteward@beta --version` to confirm you are running the latest beta release (see [`CHANGELOG.md`](CHANGELOG.md) for release notes). For source builds and monorepo contribution setup, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+> PkgSteward is in **`0.x` beta**. To pin the beta dist-tag explicitly, run `npm install -g pkgsteward@beta` or `npx pkgsteward@beta`. Run `pstw update` or `pstw --version` anytime to verify your installed version (see [`CHANGELOG.md`](CHANGELOG.md) for release notes). For source builds and contributor setup, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Everyday terminal commands (no web server required)
+
+Run quick diagnostics, inspect projects, measure reclaimable disk space, or pipe structured JSON straight in your terminal without booting the browser workspace:
+
+```bash
+# Check Node.js compatibility, npm/pnpm/yarn, data folder, plugins, and local ports
+pstw doctor
+
+# Summarize the current project's packageManager, lockfile, Node reqs, deps, and footprint
+pstw inspect
+
+# Discover stale or large Node.js projects in a workspace as a compact table
+pstw scan D:\Projects --depth 3 --sort age --older-than 90d
+
+# Measure reclaimable node_modules, framework caches, and build outputs (100% read-only)
+pstw disk D:\Projects --profile all --top 10 --size-unit mb
+
+# Preview and safely prune old node_modules & caches interactively on the terminal (TUI)
+pstw clean D:\Projects --older-than 90d --dry-run
+pstw clean D:\Projects --profile node,caches --older-than 90d
+
+# Inspect resolved config precedence & runtime data directory
+pstw config show
+pstw config path
+
+# Check npm registry / GitHub Releases for a newer release
+pstw update --check
+
+# Interactive first-run configuration wizard (add --yes for defaults or --dry-run to preview)
+pstw setup
+
+# Manage bundled or local plugins from the terminal
+pstw plugin catalog
+pstw plugin list
+
+# Enable tab completion in your shell (powershell, pwsh, bash, zsh)
+pstw completion powershell
+```
+
+Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `update`, `setup`, `plugin`, or `--version` for machine-readable script output, **`--json-stream`** to `scan` or `disk` for line-by-line NDJSON, or **`--plain`** for unstyled ASCII/text output.
 
 ## Key capabilities
 
-- **Workspace & dependency discovery:** Scan configured roots (or all local fixed drives) to inspect dependencies, lockfile status (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), outdated releases, and security advisories across projects and workspaces.
-- **Disk usage & safe cleanup:** Measure true unique byte sizes for `node_modules` and build caches, and bulk-clean unused artifacts behind mandatory **preview → confirm → audit log** checks.
+- **Workspace & dependency discovery:** Scan configured roots (or all local fixed drives) from either `pstw scan` or the browser workspace to inspect dependencies, lockfile status (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), outdated releases, and security advisories across projects and workspaces.
+- **Disk usage & safe cleanup:** Measure true unique byte sizes for `node_modules` and build caches via read-only `pstw disk` or the workspace UI, and bulk-clean unused artifacts behind mandatory **preview → confirm → audit log** checks.
 - **Native Windows command runner:** Run install, update, uninstall, or project scripts (`npm` / `pnpm` 10–12) in dedicated CMD or PowerShell windows with tracked process trees and recovery holds.
 - **Global packages & manager pinning:** Inspect, install, update, switch, or repair global packages (`npm` 10–12, `pnpm` 10–12, `Yarn Classic 1.x`), pin `packageManager` cleanly in `package.json`, and roll back the previous pin in one step.
-- **Node.js compatibility inspector:** Compare installed Node.js runtimes against `.nvmrc`, `.node-version`, and `engines.node` declarations across all scanned projects (read-only with copyable terminal commands).
+- **Node.js compatibility inspector:** Compare installed Node.js runtimes against `.nvmrc`, `.node-version`, and `engines.node` declarations via `pstw inspect` or in the workspace (read-only with copyable terminal commands).
 - **Customizable workspace:** Light/dark themes, Vietnamese/English UI, global **Shortcuts** (`Ctrl+K` Settings Search, `Shift+?` cheatsheet), scoped Undo/Redo, activity history, and optional sandboxed UI/wallpaper plugins.
 
 ## Requirements & compatibility
@@ -70,20 +110,33 @@ npx pkgsteward@beta plugin list
 ## CLI reference & environment variables
 
 ```text
-npx pkgsteward [command] [options]
+pstw [command] [options]
+pkgsteward [command] [options]
 ```
 
 | Command / Flag | Description |
 |---|---|
 | *(default)* / `start` | Start the local service and open the workspace UI at `http://127.0.0.1:24680` |
+| `doctor [--check-update]` | Diagnose Node.js, package managers, data dir, plugins, ports, and runtime readiness |
+| `inspect [path]` *(alias `info`)* | Inspect `package.json`, lockfiles, Node compatibility, workspace activity, and disk footprint (`--no-size`, `--no-age`, `--no-stats`, `--size-unit`) |
+| `scan [path]` | Discover projects in a directory (`--depth <0-20>`, `--sort size\|age\|name\|path`, `--older-than <dur>`, `--min-size <sz>`, `--exclude <dirs>`, `--full`, `--limit <n>`, `--json-stream`) |
+| `disk [path]` | Read-only measurement of target artifacts (`--profile node\|caches\|all\|list`, `--target <names>`, `--depth <0-20>`, `--top <n>`, `--older-than`, `--min-size`, `--size-unit auto\|mb\|gb`, `--json-stream`) |
+| `clean [path]` | Preview and prune regenerable `node_modules` / framework caches safely with interactive TUI (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`), `--dry-run`, `--yes`, `--no-tui`, and audit log |
+| `config [show\|path]` | Display effective configuration precedence or print `PKGSTEWARD_DATA_DIR` (`--data-dir <dir>`) |
+| `update [--check]` | Query npm registry & GitHub Releases for newer PkgSteward versions |
+| `setup [options]` | Interactive first-run wizard for data folder, plugins, and update-check opt-in (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
+| `plugin <command>` | Run plugin CLI (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
+| `completion <shell>` | Emit tab-completion script registering both `pkgsteward` and `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Custom UI loopback port (`1024`–`65535`; fails fast if already occupied) |
 | `--api-port <n>` | Custom internal service port (`1024`–`65535`; defaults to `webPort + 1` or `24681`) |
 | `--no-open` | Start without automatically opening a browser tab |
 | `--mode <mode>` | `production` (default for published CLI) or `development` |
-| `setup [options]` | Interactive first-run wizard for runtime data folder, plugins, and update-check opt-in (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
-| `plugin <command>` | Run plugin CLI (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
+| `--plain` | Force plain unstyled text output |
+| `--json` | Emit machine-readable JSON output (use `--json-stream` on `scan`/`disk` for NDJSON lines) |
 | `-v, --version` | Print installed PkgSteward version and exit |
-| `-h, --help` | Show CLI usage and options |
+| `-h, --help` | Show CLI usage (`pstw <command> --help` shows command-specific help) |
+
+Exit codes: `0` success, `1` check failed or runtime error, `2` invalid command or flag syntax.
 
 Optional environment variables:
 
@@ -110,7 +163,7 @@ Runtime settings, third-party registry endpoints, recovery/audit limits, shortcu
 > [!WARNING]
 > **Trust project commands before running them:** Project installs, updates, scripts, and global package changes invoke your system `npm` / `pnpm` / `Yarn` executables without a sandbox and may execute lifecycle scripts or `.npmrc` plugins under your OS user permissions.
 
-- **Network activity:** Filesystem scanning, dependency manifest reading, disk measurement, and cleanup work **100% offline**. Outbound HTTPS requests (to npm/Yarn registries or GitHub) occur **only** when you explicitly check outdated versions, security advisories, global package versions, or install remote plugins. Startup update checks against GitHub/npm are **disabled unless opted in**.
+- **Network activity:** Filesystem scanning, dependency manifest reading, disk measurement (`pstw scan`, `pstw inspect`, `pstw disk`), and cleanup work **100% offline**. Outbound HTTPS requests (to npm/Yarn registries or GitHub) occur **only** when you explicitly check outdated versions, security advisories, global package versions, run `pstw update` / `pstw doctor --check-update`, or install remote plugins. Startup update checks against GitHub/npm are **disabled unless opted in**.
 
 ## Documentation & contributing
 

@@ -17,6 +17,20 @@ import {
 const cliDir = dirname(fileURLToPath(import.meta.url));
 const defaultHarnessDir = findHarnessDir(cliDir);
 
+function resolvePluginCliHints() {
+  const raw = String(process.env.PKGSTEWARD_CLI_NAME ?? '').trim().toLowerCase();
+  if (raw === 'pstw' || raw === 'pkgsteward') {
+    return {
+      cliPrefix: `${raw} plugin`,
+      setupHint: `${raw} setup`,
+    };
+  }
+  return {
+    cliPrefix: 'pnpm plugin',
+    setupHint: 'pnpm plugins:setup',
+  };
+}
+
 async function loadConsoleUi() {
   for (const relPath of ['../../../scripts/console-ui.mjs', '../../scripts/console-ui.mjs']) {
     try {
@@ -74,11 +88,12 @@ function parseCliArgs(argv) {
 }
 
 function printPlainHelp() {
+  const { cliPrefix, setupHint } = resolvePluginCliHints();
   console.log(`PkgSteward Plugin Harness CLI
 
 Usage:
-  pnpm plugins:setup [--restore-all] [--data-dir <dir>] [--api-url <url>]
-  pnpm plugin <command> [args] [options]
+  ${setupHint} [--restore-all] [--data-dir <dir>] [--api-url <url>]
+  ${cliPrefix} <command> [args] [options]
 
 Commands:
   setup                       Install/sync default catalog plugins (minimal user setup)
@@ -120,6 +135,8 @@ function printBrandedHeader(ui, caps, subtitle, meta) {
 }
 
 function printBrandedHelp(ui, caps) {
+  const { cliPrefix, setupHint } = resolvePluginCliHints();
+  const cmdWidth = Math.max(20, cliPrefix.length + 10, setupHint.length + 2);
   printBrandedHeader(ui, caps, 'Plugin Harness CLI', `Node ${process.version} · Zero-Dep Extension Store`);
   console.log(
     ui.renderCard({
@@ -128,13 +145,13 @@ function printBrandedHelp(ui, caps) {
       prefixFirst: '  ',
       prefixRest: '  ',
       rows: [
-        ui.formatCommandHint('pnpm plugins:setup', 'Sync default bundled catalog plugins', 20, caps),
-        ui.formatCommandHint('pnpm plugin catalog', 'List bundled catalog packages', 20, caps),
-        ui.formatCommandHint('pnpm plugin list', 'List installed plugins and status', 20, caps),
-        ui.formatCommandHint('pnpm plugin install', 'Install catalog, dir, .tgz, URL, or npm:<pkg>', 20, caps),
-        ui.formatCommandHint('pnpm plugin init', 'Scaffold a new plugin template', 20, caps),
-        ui.formatCommandHint('pnpm plugin pack', 'Pack a plugin directory into a .tgz', 20, caps),
-        ui.formatCommandHint('pnpm plugin doctor', 'Validate catalog, schema & runtime folder', 20, caps),
+        ui.formatCommandHint(setupHint, 'Sync default bundled catalog plugins', cmdWidth, caps),
+        ui.formatCommandHint(`${cliPrefix} catalog`, 'List bundled catalog packages', cmdWidth, caps),
+        ui.formatCommandHint(`${cliPrefix} list`, 'List installed plugins and status', cmdWidth, caps),
+        ui.formatCommandHint(`${cliPrefix} install`, 'Install catalog, dir, .tgz, URL, or npm:<pkg>', cmdWidth, caps),
+        ui.formatCommandHint(`${cliPrefix} init`, 'Scaffold a new plugin template', cmdWidth, caps),
+        ui.formatCommandHint(`${cliPrefix} pack`, 'Pack a plugin directory into a .tgz', cmdWidth, caps),
+        ui.formatCommandHint(`${cliPrefix} doctor`, 'Validate catalog, schema & runtime folder', cmdWidth, caps),
       ],
       footer: 'Add --json to any command for pure machine-readable output',
       caps,
@@ -216,7 +233,7 @@ function renderBrandedResult(command, result, ui, caps, flags = {}) {
             : ui.styleText(`${dotOff} disabled`, 'muted', caps);
           return `${ui.styleText(p.id.padEnd(idWidth, ' '), 'white', caps, { bold: true })} ${ui.styleText(`v${p.version}`.padEnd(8, ' '), 'api', caps)} ${badge}`;
         })
-      : [ui.styleText('No plugins installed yet. Run "pnpm plugins:setup" to sync defaults.', 'muted', caps)];
+      : [ui.styleText(`No plugins installed yet. Run "${resolvePluginCliHints().setupHint}" to sync defaults.`, 'muted', caps)];
     console.log(
       ui.renderCard({
         title: 'Installed Plugins',
@@ -427,7 +444,7 @@ async function main() {
       }
       break;
     default:
-      throw new Error(`Unknown plugin CLI command "${command}". Run "pnpm plugin help" for usage.`);
+      throw new Error(`Unknown plugin CLI command "${command}". Run "${resolvePluginCliHints().cliPrefix} help" for usage.`);
   }
 
   if (flags.json) {

@@ -170,11 +170,13 @@ export function parseSetupArgs(argv = []) {
   let dryRun = false;
   let restoreAll = false;
   let json = false;
+  let plain = false;
   let help = false;
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--json') json = true;
+    else if (arg === '--plain') plain = true;
     else if (arg === '--yes' || arg === '-y') yes = true;
     else if (arg === '--dry-run') dryRun = true;
     else if (arg === '--restore-all') restoreAll = true;
@@ -196,7 +198,7 @@ export function parseSetupArgs(argv = []) {
     }
   }
 
-  return { ok: true, yes, dryRun, restoreAll, json, help, dataDir };
+  return { ok: true, yes, dryRun, restoreAll, json, plain, help, dataDir };
 }
 
 /**
@@ -814,21 +816,30 @@ export async function runSetupWizard({
   detectTools = defaultDetectTools,
   runPluginAction,
 } = {}) {
+  const rawCli = String(env.PKGSTEWARD_CLI_NAME ?? '').trim().toLowerCase();
+  const cliName =
+    rawCli === PKGSTEWARD_DEFAULTS.runtime.cliAlias || rawCli === PKGSTEWARD_DEFAULTS.runtime.packageName
+      ? rawCli
+      : null;
+  const usageCmd = cliName ?? PKGSTEWARD_DEFAULTS.runtime.packageName;
+  const startCmd = cliName ?? `npx ${PKGSTEWARD_DEFAULTS.runtime.packageName}`;
+
   const parsed = parseSetupArgs(argv);
   if (!parsed.ok) {
-    stderr.write(`[pkgsteward] ${parsed.message}\n`);
+    stderr.write(`[${usageCmd}] ${parsed.message}\n`);
     return { ok: false, exitCode: 1, error: parsed.message };
   }
   if (parsed.help) {
     stdout.write(
       [
-        'Usage: pkgsteward setup [options]',
+        `Usage: ${usageCmd} setup [options]`,
         '',
         'Options:',
         '  -y, --yes           Accept defaults non-interactively without prompting',
         '  --dry-run           Preview planned setup without writing files or plugins',
         '  --data-dir <dir>    Target PKGSTEWARD_DATA_DIR path for setup',
         '  --restore-all       Reinstall removed default plugins during setup',
+        '  --plain             Force plain text output without ANSI styling',
         '  --json              Emit machine-readable setup summary JSON (implies non-interactive)',
         '  -h, --help          Show setup help and exit',
         '',
@@ -840,7 +851,8 @@ export async function runSetupWizard({
   const resolvedPkgRoot = path.resolve(pkgRoot);
   const layout = resolveSetupLayout(resolvedPkgRoot);
   const version = readRootVersion(resolvedPkgRoot);
-  const caps = detectTerminalCapabilities({ stream: stdout, env, platform });
+  const capsEnv = parsed.plain ? { ...env, PKGSTEWARD_CONSOLE_UI: 'plain' } : env;
+  const caps = detectTerminalCapabilities({ stream: stdout, env: capsEnv, platform });
   const isCI = env.CI === 'true' || env.CI === '1';
   const autoConfirm = Boolean(parsed.yes || parsed.json || isCI);
   if (!stdin?.isTTY && !autoConfirm && !parsed.dryRun) {
@@ -1147,7 +1159,7 @@ export async function runSetupWizard({
   if (caps.mode === 'branded') {
     const startHint = customDataDirChosen && !writeApiEnv && dataDirEnvHint
       ? dataDirEnvHint
-      : formatCommandHint(`npx ${PKGSTEWARD_DEFAULTS.runtime.packageName}`, `Start PkgSteward on ${PKGSTEWARD_DEFAULTS.server.loopbackHost}`, 20, caps);
+      : formatCommandHint(startCmd, `Start PkgSteward on ${PKGSTEWARD_DEFAULTS.server.loopbackHost}`, 20, caps);
     stdout.write('\n');
     stdout.write(
       `${renderCard({
@@ -1166,12 +1178,12 @@ export async function runSetupWizard({
       })}\n\n`,
     );
   } else {
-    stdout.write(`[pkgsteward] ${parsed.dryRun ? 'Dry run — no files written.' : `Configuration saved: ${settingsPath}`}\n`);
-    stdout.write(`[pkgsteward] Data directory: ${targetDataDir}\n`);
+    stdout.write(`[${usageCmd}] ${parsed.dryRun ? 'Dry run — no files written.' : `Configuration saved: ${settingsPath}`}\n`);
+    stdout.write(`[${usageCmd}] Data directory: ${targetDataDir}\n`);
     if (dataDirEnvHint && !writeApiEnv) {
-      stdout.write(`[pkgsteward] To use this custom folder on launch, set ${dataDirEnvHint}\n`);
+      stdout.write(`[${usageCmd}] To use this custom folder on launch, set ${dataDirEnvHint}\n`);
     }
-    stdout.write('[pkgsteward] Run "npx pkgsteward" to start.\n');
+    stdout.write(`[${usageCmd}] Run "${startCmd}" to start.\n`);
   }
 
   return payload;

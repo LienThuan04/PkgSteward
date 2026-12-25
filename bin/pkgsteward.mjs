@@ -2,7 +2,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,18 @@ import {
   resolveLauncherPorts,
 } from '../scripts/port-resolver.mjs';
 import { PKGSTEWARD_DEFAULTS } from '../scripts/defaults-loader.mjs';
+import {
+  runCompletionCommand,
+  runConfigCommand,
+  runDiskCommand,
+  runDoctorCommand,
+  runInspectCommand,
+  runScanCommand,
+  runUpdateCommand,
+  suggestClosestToken,
+  TOP_LEVEL_COMMANDS,
+} from '../scripts/cli-commands.mjs';
+import { runCleanCommand } from '../scripts/cli-clean.mjs';
 import {
   createLogRingBuffer,
   createSpinner,
@@ -41,8 +53,39 @@ import {
 import { stopProcessTree } from '../scripts/package-manager.mjs';
 import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/update-check.mjs';
 
+export const CLI_NAME_DEFAULT = PKGSTEWARD_DEFAULTS.runtime.packageName;
+export const CLI_ALIAS = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
 const SUPPORTED_NODE_MINIMUM = PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum;
 const FLOOR_PARTS = SUPPORTED_NODE_MINIMUM.split('.').map(Number);
+const START_FLAGS = Object.freeze([
+  '--port',
+  '--api-port',
+  '--no-open',
+  '--mode',
+  '--plain',
+  '--version',
+  '--help',
+]);
+
+/**
+ * Resolves the user-facing CLI command name (`pstw` or `pkgsteward`) from invocation path or env.
+ */
+export function resolveCliInvocationName(argv1 = process.argv[1], env = process.env) {
+  const override = String(env?.PKGSTEWARD_CLI_NAME ?? '').trim().toLowerCase();
+  if (override === CLI_ALIAS || override === CLI_NAME_DEFAULT) {
+    return override;
+  }
+  const base = basename(String(argv1 ?? '').replaceAll('\\', '/')).toLowerCase();
+  const stem = base.replace(/\.(?:mjs|cjs|js|cmd|bat|ps1|exe)$/i, '');
+  return stem === CLI_ALIAS ? CLI_ALIAS : CLI_NAME_DEFAULT;
+}
+
+/**
+ * Suggests the closest valid command or flag when a user makes a minor typo.
+ */
+export function suggestClosestCommand(input, candidates = TOP_LEVEL_COMMANDS) {
+  return suggestClosestToken(input, candidates);
+}
 
 /**
  * Returns an English warning if the current Node.js runtime is older than the supported minimum.
@@ -95,46 +138,91 @@ export function resolvePkgStewardLayout(pkgRoot) {
   };
 }
 
+const DIRECT_SUBCOMMANDS = Object.freeze({
+  plugin: 'plugin',
+  setup: 'setup',
+  doctor: 'doctor',
+  inspect: 'inspect',
+  info: 'inspect',
+  scan: 'scan',
+  disk: 'disk',
+  clean: 'clean',
+  config: 'config',
+  update: 'update',
+  completion: 'completion',
+});
+
 /**
- * Parses `pkgsteward` CLI subcommands and flags cleanly before booting services.
+ * Parses `pkgsteward` / `pstw` CLI subcommands and flags cleanly before booting services.
  */
 export function parsePkgStewardCliArgs(argv = []) {
   const args = Array.isArray(argv) ? [...argv] : [];
   if (args[0] === '--') args.shift();
 
-  if (args[0] === 'plugin') {
-    return { ok: true, command: 'plugin', rest: args.slice(1) };
-  }
-  if (args[0] === 'setup') {
-    return { ok: true, command: 'setup', rest: args.slice(1) };
+  const head = args[0];
+  if (head && head in DIRECT_SUBCOMMANDS) {
+    return { ok: true, command: DIRECT_SUBCOMMANDS[head], rest: args.slice(1) };
   }
 
-  if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
-    return { ok: true, command: 'version' };
+  if (head === 'help') {
+    const sub = args[1];
+    if (sub && sub in DIRECT_SUBCOMMANDS) {
+      return { ok: true, command: DIRECT_SUBCOMMANDS[sub], rest: ['--help'] };
+    }
+    return { ok: true, command: 'help' };
   }
+
   if (args.length === 0) {
     return { ok: true, command: 'start', port: undefined, apiPort: undefined, mode: undefined, noOpen: false };
   }
-  if (args[0] === 'help' || args.includes('--help') || args.includes('-h')) {
+
+  if (args.includes('--help') || args.includes('-h')) {
     return { ok: true, command: 'help' };
   }
+
   if (args.includes('--version') || args.includes('-v')) {
-    return { ok: true, command: 'version' };
+    return args.includes('--json') ? { ok: true, command: 'version', json: true } : { ok: true, command: 'version' };
   }
 
-  const tail = args[0] === 'start' ? args.slice(1) : args;
+  const tail = head === 'start' ? args.slice(1) : args;
   let noOpen = false;
+  let plain = false;
   const launcherArgs = [];
   for (const token of tail) {
     if (token === '--no-open') {
       noOpen = true;
       continue;
     }
+    if (token === '--plain') {
+      plain = true;
+      continue;
+    }
     launcherArgs.push(token);
   }
 
+  const firstLaunchToken = launcherArgs[0];
+  if (firstLaunchToken && !firstLaunchToken.startsWith('-')) {
+    const suggestion = suggestClosestCommand(firstLaunchToken, TOP_LEVEL_COMMANDS);
+    const hint = suggestion ? ` Did you mean "${suggestion}"?` : '';
+    return {
+      ok: false,
+      exitCode: 2,
+      message: `Unknown command ${JSON.stringify(firstLaunchToken)}.${hint} Run "--help" to list commands.`,
+    };
+  }
+
   const parsed = parseLauncherCliArgs(launcherArgs);
-  if (!parsed.ok) return parsed;
+  if (!parsed.ok) {
+    let message = parsed.message;
+    if (firstLaunchToken && firstLaunchToken.startsWith('-')) {
+      const flagBase = firstLaunchToken.split('=')[0];
+      const suggestion = suggestClosestCommand(flagBase, START_FLAGS);
+      if (suggestion && !message.includes('Did you mean')) {
+        message = `${message} Did you mean "${suggestion}"?`;
+      }
+    }
+    return { ...parsed, message, exitCode: 2 };
+  }
   return {
     ok: true,
     command: 'start',
@@ -142,32 +230,58 @@ export function parsePkgStewardCliArgs(argv = []) {
     apiPort: parsed.apiPort,
     mode: parsed.mode,
     noOpen,
+    ...(plain ? { plain: true } : {}),
   };
 }
 
 /**
  * Returns plain-text CLI usage and flag reference.
  */
-export function buildCliHelpText(version) {
+export function buildCliHelpText(version, cliName = CLI_NAME_DEFAULT) {
   return `PkgSteward v${version} — Local Node.js project, package, and workspace manager
 
 Usage:
-  npx pkgsteward [options]
-  pkgsteward [options]
-  pkgsteward setup [options]
-  pkgsteward plugin <command> [options]
+  npx pkgsteward [command] [options]
+  ${cliName} [command] [options]
+
+Global install exposes both "${CLI_NAME_DEFAULT}" and "${CLI_ALIAS}" directly:
+  npm install -g ${CLI_NAME_DEFAULT}
+
+Workspace commands:
+  start                 Start local web + API services and open browser (default)
+  setup                 Interactive first-run setup for data dir, plugins & updates
+  config [show|path]    Inspect effective config precedence and data folder path
+  update [--check]      Check npm registry & GitHub Releases for newer versions
+
+Instant terminal commands (no web server boot):
+  doctor                Check Node.js, package managers, data dir, plugins & ports
+  inspect [path]        Inspect package.json, lockfiles, Node compat & size (alias: info)
+  scan [path]           Discover Node.js projects cleanly across a workspace
+  disk [path]           Measure node_modules & cache bytes (strictly read-only)
+  clean [path]          Preview and safely prune node_modules & framework caches
+
+Extensions & shell tools:
+  plugin <command>      Manage bundled or custom plugins (catalog, list, install, doctor)
+  completion <shell>    Print tab-completion script (powershell, pwsh, bash, zsh)
+  help [command]        Show general or command-specific usage help
+
+Examples:
+  ${cliName} doctor
+  ${cliName} inspect .
+  ${cliName} scan . --depth 3
+  ${cliName} disk . --top 10
+  ${cliName} clean . --older-than 90d --dry-run
+  ${cliName} --port 3000 --no-open
 
 Options:
-  -p, --port <n>       Web UI loopback port (${MIN_PORT}-${MAX_PORT}, default: ${DEFAULT_WEB_PORT})
-  --api-port <n>       Backend loopback port (${MIN_PORT}-${MAX_PORT}, default: webPort + 1 or ${DEFAULT_API_PORT})
-  --no-open            Start services without opening a browser tab
-  --mode <mode>        Server mode: "production" (default) or "development"
-  -v, --version        Print installed PkgSteward version and exit
-  -h, --help           Show this help message and exit
-
-Subcommands:
-  setup                Initialize runtime data directory and default bundled plugins
-  plugin <command>     Run the offline/loopback plugin manager CLI (catalog, list, install, doctor)
+  -p, --port <n>        Web UI loopback port (${MIN_PORT}-${MAX_PORT}, default: ${DEFAULT_WEB_PORT})
+  --api-port <n>        Backend loopback port (${MIN_PORT}-${MAX_PORT}, default: webPort + 1 or ${DEFAULT_API_PORT})
+  --no-open             Start services without opening a browser tab
+  --mode <mode>         Server mode: "production" (default) or "development"
+  --plain               Force plain ASCII/text output without ANSI animations
+  --json                Emit machine-readable JSON (where supported)
+  -v, --version         Print installed PkgSteward version and exit
+  -h, --help            Show this help message and exit
 
 Environment variables:
   PORT                         Web UI port override (${MIN_PORT}-${MAX_PORT})
@@ -177,22 +291,27 @@ Environment variables:
   PKGSTEWARD_NO_UPDATE_CHECK=1 Disable opt-in startup update check
   PKGSTEWARD_CONSOLE_UI        "branded" or "plain"
   PKGSTEWARD_VERBOSE=1         Stream full raw startup and runtime logs
+
+Exit codes:
+  0  Success
+  1  Check failed or runtime error
+  2  Invalid CLI command or flag syntax
 `;
 }
 
-function printHelp(version, caps) {
+function printHelp(version, caps, cliName = CLI_NAME_DEFAULT) {
   if (caps.mode !== 'branded') {
-    console.log(buildCliHelpText(version));
+    console.log(buildCliHelpText(version, cliName));
     return;
   }
 
   console.log('');
   console.log(
     renderHeroBanner({
-      modeBadge: 'SETUP',
+      modeBadge: 'CLI',
       subtitle: 'Local Package & Workspace Steward CLI',
       version,
-      meta: `Node ${process.version} · Loopback (${FIXED_LOOPBACK_HOST})`,
+      meta: `Commands: ${CLI_NAME_DEFAULT}, ${CLI_ALIAS} · Node ${process.version} · ${FIXED_LOOPBACK_HOST}`,
       caps,
     }),
   );
@@ -201,35 +320,42 @@ function printHelp(version, caps) {
   console.log('');
   console.log(
     renderCard({
-      title: 'PkgSteward CLI',
+      title: `PkgSteward CLI (${cliName})`,
       rightText: `v${version}`,
       tone: 'success',
       prefixFirst: '  ',
       prefixRest: '  ',
       rows: [
-        formatCommandHint('npx pkgsteward', 'Start local server and open Web UI', 28, caps),
-        formatCommandHint('npx pkgsteward --port 3000', 'Start on explicit loopback port 3000', 28, caps),
-        formatCommandHint('npx pkgsteward --no-open', 'Start without launching a browser tab', 28, caps),
-        formatCommandHint('npx pkgsteward setup --yes', 'Initialize data folder and default plugins', 28, caps),
-        formatCommandHint('npx pkgsteward plugin list', 'Manage extensions via plugin CLI', 28, caps),
-        formatCommandHint('npx pkgsteward --version', 'Show current version and exit', 28, caps),
+        formatCommandHint(`${cliName}`, 'Launch local server & open Web UI', 23, caps),
+        formatCommandHint(`${cliName} --port 3000`, 'Start on explicit loopback port 3000', 23, caps),
+        formatCommandHint(`${cliName} --no-open`, 'Start without launching a browser tab', 23, caps),
+        formatCommandHint(`${cliName} doctor`, 'Check Node, PMs, data, plugins & ports', 23, caps),
+        formatCommandHint(`${cliName} inspect [path]`, 'Project metadata, lockfile & footprint', 23, caps),
+        formatCommandHint(`${cliName} scan [path]`, 'Discover Node.js projects cleanly', 23, caps),
+        formatCommandHint(`${cliName} disk [path]`, 'Measure node_modules & caches (read-only)', 23, caps),
+        formatCommandHint(`${cliName} clean [path]`, 'Prune node_modules & caches safely (TUI)', 23, caps),
+        formatCommandHint(`${cliName} config [show|path]`, 'Show effective config & data directory', 23, caps),
+        formatCommandHint(`${cliName} update`, 'Check npm & GitHub Releases for updates', 23, caps),
+        formatCommandHint(`${cliName} setup`, 'Interactive first-run setup wizard', 23, caps),
+        formatCommandHint(`${cliName} plugin <cmd>`, 'Manage catalog & custom plugins', 23, caps),
+        formatCommandHint(`${cliName} completion <sh>`, 'Print PowerShell / Bash / Zsh completion', 23, caps),
       ],
-      footer: 'Always binds to 127.0.0.1 · Local-only single-user workspace',
+      footer: `Install "npm i -g pkgsteward" -> use "${CLI_ALIAS}" · "<cmd> --help"`,
       caps,
     }),
   );
   console.log('');
 }
 
-async function runSetupCommand(layout, restArgs, caps) {
+async function runSetupCommand(layout, restArgs, caps, cliName = CLI_NAME_DEFAULT, envOverrides = {}) {
   if (existsSync(layout.setupWizard)) {
     const res = spawnSync(process.execPath, [layout.setupWizard, ...restArgs], {
-      env: { ...process.env, PKGSTEWARD_PKG_ROOT: layout.pkgRoot },
+      env: { ...process.env, PKGSTEWARD_PKG_ROOT: layout.pkgRoot, PKGSTEWARD_CLI_NAME: cliName, ...envOverrides },
       stdio: 'inherit',
       shell: false,
     });
     if (res.error) {
-      console.error(`[pkgsteward] ${res.error.message}`);
+      console.error(`[${cliName}] ${res.error.message}`);
       return 1;
     }
     return res.status ?? 1;
@@ -242,27 +368,28 @@ async function runSetupCommand(layout, restArgs, caps) {
   for (let i = 0; i < restArgs.length; i += 1) {
     const arg = restArgs[i];
     if (arg === '--json') jsonOut = true;
+    else if (arg === '--plain') continue;
     else if (arg === '--yes' || arg === '-y') yes = true;
     else if (arg === '--restore-all') restoreAll = true;
     else if (arg === '--data-dir') {
       const next = restArgs[++i];
       if (!next || next.startsWith('-')) {
-        console.error('[pkgsteward] --data-dir requires a directory path.');
+        console.error(`[${cliName}] --data-dir requires a directory path.`);
         return 1;
       }
       dataDirArg = next;
     } else if (arg.startsWith('--data-dir=')) {
       const rawVal = arg.slice('--data-dir='.length);
       if (!rawVal.trim()) {
-        console.error('[pkgsteward] --data-dir requires a directory path.');
+        console.error(`[${cliName}] --data-dir requires a directory path.`);
         return 1;
       }
       dataDirArg = rawVal;
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: pkgsteward setup [--yes] [--data-dir <dir>] [--restore-all] [--json]');
+      console.log(`Usage: ${cliName} setup [--yes] [--data-dir <dir>] [--restore-all] [--json]`);
       return 0;
     } else {
-      console.error(`[pkgsteward] Unknown option for setup: ${JSON.stringify(arg)}.`);
+      console.error(`[${cliName}] Unknown option for setup: ${JSON.stringify(arg)}.`);
       return 1;
     }
   }
@@ -295,7 +422,7 @@ async function runSetupCommand(layout, restArgs, caps) {
     });
     if (pluginRun.status !== 0) {
       const errText = (pluginRun.stderr || pluginRun.stdout || 'Plugin setup failed').trim();
-      console.error(`[pkgsteward] ${errText}`);
+      console.error(`[${cliName}] ${errText}`);
       return pluginRun.status ?? 1;
     }
     try {
@@ -331,25 +458,25 @@ async function runSetupCommand(layout, restArgs, caps) {
         rows: [
           `${formatCardTag('DATA', 'docs', caps)} ${payload.dataDir}`,
           `${formatCardTag('PLUG', 'web', caps)} installed: ${pluginsResult?.installed?.join(', ') || 'up to date'}`,
-          formatCommandHint('npx pkgsteward', 'Start PkgSteward on 127.0.0.1', 20, caps),
+          formatCommandHint(cliName, 'Start PkgSteward on 127.0.0.1', 20, caps),
         ],
         caps,
       }),
     );
     console.log('');
   } else {
-    console.log(`[pkgsteward] Runtime data directory ready: ${payload.dataDir}`);
+    console.log(`[${cliName}] Runtime data directory ready: ${payload.dataDir}`);
     if (pluginsResult?.installed?.length) {
-      console.log(`[pkgsteward] Installed default plugins: ${pluginsResult.installed.join(', ')}`);
+      console.log(`[${cliName}] Installed default plugins: ${pluginsResult.installed.join(', ')}`);
     }
-    console.log('[pkgsteward] Run "npx pkgsteward" to start.');
+    console.log(`[${cliName}] Run "${cliName}" to start.`);
   }
   return 0;
 }
 
-function runPluginCommand(layout, restArgs) {
+function runPluginCommand(layout, restArgs, cliName = CLI_NAME_DEFAULT, envOverrides = {}) {
   if (!existsSync(layout.pluginsCli)) {
-    console.error('[pkgsteward] Plugin CLI runtime files were not found in this installation.');
+    console.error(`[${cliName}] Plugin CLI runtime files were not found in this installation.`);
     return 1;
   }
   const hasHarnessFlag = restArgs.some((a) => a === '--harness-dir' || a.startsWith('--harness-dir='));
@@ -363,12 +490,14 @@ function runPluginCommand(layout, restArgs) {
     env: {
       ...process.env,
       PKGSTEWARD_PLUGINS_HARNESS_DIR: process.env.PKGSTEWARD_PLUGINS_HARNESS_DIR || layout.pluginsDir,
+      PKGSTEWARD_CLI_NAME: cliName,
+      ...envOverrides,
     },
     stdio: 'inherit',
     shell: false,
   });
   if (res.error) {
-    console.error(`[pkgsteward] ${res.error.message}`);
+    console.error(`[${cliName}] ${res.error.message}`);
     return 1;
   }
   return res.status ?? 0;
@@ -810,6 +939,7 @@ async function runServices(layout, options, caps, errCaps) {
 }
 
 export async function main(argv = process.argv.slice(2), pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')) {
+  const cliName = resolveCliInvocationName(process.argv[1], process.env);
   const notice = checkNodeRuntimeNotice();
   if (notice && !argv.includes('--json')) {
     console.warn(`[PkgSteward] ${notice}`);
@@ -817,32 +947,76 @@ export async function main(argv = process.argv.slice(2), pkgRoot = resolve(dirna
 
   const parsed = parsePkgStewardCliArgs(argv);
   if (!parsed.ok) {
-    console.error(`[pkgsteward] ${parsed.message}`);
-    return 1;
+    console.error(`[${cliName}] ${parsed.message}`);
+    return parsed.exitCode ?? 2;
   }
 
   const version = readRootVersion(pkgRoot);
   if (parsed.command === 'version') {
-    console.log(version);
+    if (parsed.json) {
+      console.log(
+        JSON.stringify(
+          {
+            name: CLI_NAME_DEFAULT,
+            alias: CLI_ALIAS,
+            version,
+            node: process.versions.node,
+            platform: process.platform,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.log(version);
+    }
     return 0;
   }
 
-  const caps = detectTerminalCapabilities();
-  const errCaps = detectTerminalCapabilities({ stream: process.stderr });
+  const forcePlain = Boolean(parsed.plain || argv.includes('--plain'));
+  const capsEnv = forcePlain ? { ...process.env, PKGSTEWARD_CONSOLE_UI: 'plain' } : process.env;
+  const caps = detectTerminalCapabilities({ env: capsEnv });
+  const errCaps = detectTerminalCapabilities({ stream: process.stderr, env: capsEnv });
 
   if (parsed.command === 'help') {
-    printHelp(version, caps);
+    printHelp(version, caps, cliName);
     return 0;
   }
 
   const layout = resolvePkgStewardLayout(pkgRoot);
+  const childUiEnv = forcePlain ? { PKGSTEWARD_CONSOLE_UI: 'plain' } : {};
 
   if (parsed.command === 'plugin') {
-    return runPluginCommand(layout, parsed.rest);
+    return runPluginCommand(layout, parsed.rest, cliName, childUiEnv);
   }
 
   if (parsed.command === 'setup') {
-    return runSetupCommand(layout, parsed.rest, caps);
+    return runSetupCommand(layout, parsed.rest, caps, cliName, childUiEnv);
+  }
+
+  if (parsed.command === 'doctor') {
+    return runDoctorCommand({ restArgs: parsed.rest, layout, version, cliName, caps });
+  }
+  if (parsed.command === 'inspect') {
+    return runInspectCommand({ restArgs: parsed.rest, version, cliName, caps });
+  }
+  if (parsed.command === 'scan') {
+    return runScanCommand({ restArgs: parsed.rest, version, cliName, caps });
+  }
+  if (parsed.command === 'disk') {
+    return runDiskCommand({ restArgs: parsed.rest, version, cliName, caps });
+  }
+  if (parsed.command === 'clean') {
+    return runCleanCommand({ restArgs: parsed.rest, layout, version, cliName, caps });
+  }
+  if (parsed.command === 'config') {
+    return runConfigCommand({ restArgs: parsed.rest, layout, version, cliName, caps });
+  }
+  if (parsed.command === 'update') {
+    return runUpdateCommand({ restArgs: parsed.rest, layout, version, cliName, caps });
+  }
+  if (parsed.command === 'completion') {
+    return runCompletionCommand({ restArgs: parsed.rest, cliName });
   }
 
   return runServices(layout, parsed, caps, errCaps);

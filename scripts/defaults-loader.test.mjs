@@ -33,7 +33,15 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.server), true);
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.endpoints), true);
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.recovery.bounds), true);
+  assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli), true);
+  assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli.profiles), true);
+  assert.equal(PKGSTEWARD_DEFAULTS.cli.defaultCleanProfile, 'node');
+  assert.equal(PKGSTEWARD_DEFAULTS.cli.defaultDiskProfile, 'all');
+  assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.node.cleanable, true);
+  assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.caches.cleanable, true);
+  assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable, false);
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.packageName, 'pkgsteward');
+  assert.equal(PKGSTEWARD_DEFAULTS.runtime.cliAlias, 'pstw');
   assert.equal(PKGSTEWARD_DEFAULTS.server.webPort, 24680);
   assert.equal(PKGSTEWARD_DEFAULTS.server.apiPort, 24681);
   assert.equal(

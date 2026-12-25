@@ -97,12 +97,13 @@ test('parseSetupArgs and parseYesNoAnswer validate flags and Enter defaults stri
   assert.match(parseSetupArgs(['--data-dir']).message, /--data-dir requires a directory path/);
   assert.equal(parseSetupArgs(['--bogus']).ok, false);
 
-  const parsed = parseSetupArgs(['--yes', '--dry-run', '--data-dir=D:\\Work\\Data', '--restore-all', '--json']);
+  const parsed = parseSetupArgs(['--yes', '--dry-run', '--data-dir=D:\\Work\\Data', '--restore-all', '--plain', '--json']);
   assert.equal(parsed.ok, true);
   assert.equal(parsed.yes, true);
   assert.equal(parsed.dryRun, true);
   assert.equal(parsed.dataDir, 'D:\\Work\\Data');
   assert.equal(parsed.restoreAll, true);
+  assert.equal(parsed.plain, true);
   assert.equal(parsed.json, true);
 });
 

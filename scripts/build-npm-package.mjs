@@ -22,6 +22,7 @@ const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const defaultRootDir = join(scriptsDir, '..');
 
 export const PACKAGE_NAME = PKGSTEWARD_DEFAULTS.runtime.packageName;
+export const CLI_ALIAS = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
 export const DEFAULT_PACK_OUT_REL = join('dist', 'npm-package');
 export const DEFAULT_GITHUB_PACK_OUT_REL = join('dist', 'github-package');
 export const SUPPORTED_PUBLISH_REGISTRIES = Object.freeze(['npm', 'github']);
@@ -107,6 +108,9 @@ const RUNTIME_SCRIPTS = [
   'package-manager.mjs',
   'setup-wizard.mjs',
   'update-check.mjs',
+  'cli-workspace.mjs',
+  'cli-commands.mjs',
+  'cli-clean.mjs',
 ];
 
 const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;
@@ -293,6 +297,7 @@ export function buildPublishedPackageManifest({
     homepage: `${repoUrls.repoWebUrl}#readme`,
     keywords: [
       'pkgsteward',
+      CLI_ALIAS,
       'npm',
       'pnpm',
       'yarn',
@@ -304,6 +309,7 @@ export function buildPublishedPackageManifest({
     ],
     bin: {
       [PACKAGE_NAME]: 'bin/pkgsteward.mjs',
+      [CLI_ALIAS]: 'bin/pstw.mjs',
     },
     os: [...TARGET_OS],
     engines: { ...TARGET_ENGINES },
@@ -392,15 +398,19 @@ export function assembleNpmPackage({
   rmSync(resolvedOut, { recursive: true, force: true });
   mkdirSync(resolvedOut, { recursive: true });
 
-  // 1. CLI entrypoint (LF-normalized + executable mode)
+  // 1. CLI entrypoints (LF-normalized + executable mode)
   mkdirSync(join(resolvedOut, 'bin'), { recursive: true });
-  const binSrc = readFileSync(join(resolvedRoot, 'bin', 'pkgsteward.mjs'), 'utf8').replace(/\r\n/g, '\n');
-  const binDst = join(resolvedOut, 'bin', 'pkgsteward.mjs');
-  writeFileSync(binDst, binSrc, 'utf8');
-  try {
-    chmodSync(binDst, 0o755);
-  } catch {
-    // POSIX permission bits may be a no-op on Windows.
+  for (const binFile of ['pkgsteward.mjs', 'pstw.mjs']) {
+    const srcPath = join(resolvedRoot, 'bin', binFile);
+    if (!existsSync(srcPath)) continue;
+    const binSrc = readFileSync(srcPath, 'utf8').replace(/\r\n/g, '\n');
+    const binDst = join(resolvedOut, 'bin', binFile);
+    writeFileSync(binDst, binSrc, 'utf8');
+    try {
+      chmodSync(binDst, 0o755);
+    } catch {
+      // POSIX permission bits may be a no-op on Windows.
+    }
   }
 
   // 2. Shared runtime helper scripts

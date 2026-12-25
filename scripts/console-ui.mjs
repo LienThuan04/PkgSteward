@@ -105,6 +105,14 @@ const BADGE_RGB = {
   BUILD: [217, 119, 6],
   PROD: [5, 150, 105],
   PLUGINS: [147, 51, 234],
+  CLI: [230, 0, 35],
+  DOCTOR: [5, 150, 105],
+  INSPECT: [8, 145, 178],
+  SCAN: [8, 145, 178],
+  DISK: [217, 119, 6],
+  CONFIG: [109, 40, 217],
+  UPDATE: [14, 116, 144],
+  CLEAN: [234, 88, 12],
   ERROR: [220, 38, 38],
 };
 
@@ -114,6 +122,14 @@ const BADGE_ANSI16 = {
   BUILD: '\x1b[43;30;1m',
   PROD: '\x1b[42;30;1m',
   PLUGINS: '\x1b[45;97;1m',
+  CLI: '\x1b[41;97;1m',
+  DOCTOR: '\x1b[42;30;1m',
+  INSPECT: '\x1b[46;30;1m',
+  SCAN: '\x1b[46;30;1m',
+  DISK: '\x1b[43;30;1m',
+  CONFIG: '\x1b[45;97;1m',
+  UPDATE: '\x1b[46;30;1m',
+  CLEAN: '\x1b[43;30;1m',
   ERROR: '\x1b[41;97;1m',
 };
 
@@ -776,6 +792,191 @@ export function formatCardTag(label, tone, caps) {
 export function formatCommandHint(cmd, description, cmdWidth, caps) {
   const paddedCmd = cmd.padEnd(cmdWidth, ' ');
   return `${paint(paddedCmd, 'white', caps, { bold: true })}  ${paint(description, 'muted', caps)}`;
+}
+
+/**
+ * Formats a non-negative byte count into human-readable binary units (`auto`, `mb`, or `gb`).
+ */
+export function formatBytes(bytes, { unit = 'auto' } = {}) {
+  const n = Number(bytes);
+  const mode = String(unit ?? 'auto').trim().toLowerCase();
+  if (mode === 'mb') {
+    if (!Number.isFinite(n) || n <= 0) return '0.00 MB';
+    const mb = n / (1024 * 1024);
+    const decimals = mb >= 10 ? 1 : 2;
+    return `${mb.toFixed(decimals)} MB`;
+  }
+  if (mode === 'gb') {
+    if (!Number.isFinite(n) || n <= 0) return '0.00 GB';
+    const gb = n / (1024 * 1024 * 1024);
+    return `${gb.toFixed(2)} GB`;
+  }
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  if (n < 1024) return `${Math.round(n)} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = n / 1024;
+  let idx = 0;
+  while (value >= 1024 && idx < units.length - 1) {
+    value /= 1024;
+    idx += 1;
+  }
+  const decimals = value >= 100 ? 0 : idx >= 2 && value < 10 ? 2 : 1;
+  return `${value.toFixed(decimals)} ${units[idx]}`;
+}
+
+/**
+ * Formats an integer/fractional age in days into a compact human-readable label.
+ */
+export function formatAge(ageDays, { unknownLabel = '-' } = {}) {
+  if (ageDays === null || ageDays === undefined) return unknownLabel;
+  const d = Number(ageDays);
+  if (!Number.isFinite(d) || d < 0) return unknownLabel;
+  if (d < 1) return 'today';
+  if (d < 14) return `${Math.floor(d)}d`;
+  if (d < 60) return `${Math.floor(d / 7)}w`;
+  if (d < 365) return `${Math.floor(d / 30)}mo`;
+  return `${(d / 365).toFixed(1)}y`;
+}
+
+/**
+ * Renders a proportional filled/empty progress bar clamped to `[0, 1]`.
+ */
+export function renderBar(ratio, width = 12, caps, { tone = 'brand' } = {}) {
+  const num = Number(ratio);
+  const clamped = Number.isFinite(num) ? Math.min(1, Math.max(0, num)) : 0;
+  const barWidth = Math.max(4, Math.floor(Number(width) || 12));
+  const filledCount = Math.round(barWidth * clamped);
+  const emptyCount = barWidth - filledCount;
+  const useUnicode = Boolean(caps?.unicode);
+  const filledChar = useUnicode ? '█' : '#';
+  const emptyChar = useUnicode ? '░' : '.';
+  return `${paint(filledChar.repeat(filledCount), tone, caps, { bold: true })}${paint(emptyChar.repeat(emptyCount), 'border', caps)}`;
+}
+
+/**
+ * Renders a clean uppercase/accented section header respecting terminal width and charset.
+ */
+export function renderSectionHeader(title, caps, { indent = '  ' } = {}) {
+  const cols = Number.isFinite(caps?.columns) ? caps.columns : 80;
+  const marker = caps?.unicode ? '▸' : '>';
+  const prefixPlain = `${indent}${marker} `;
+  const budget = Math.max(8, cols - prefixPlain.length);
+  const cleanTitle = clipPlain(title, budget, caps);
+  if (!caps || caps.mode === 'plain' || caps.colorLevel === 'none') {
+    return `${prefixPlain}${cleanTitle}`;
+  }
+  return `${indent}${paint(marker, 'brand', caps, { bold: true })} ${paint(cleanTitle, 'white', caps, { bold: true })}`;
+}
+
+/**
+ * Formats an inline status badge (`ok`/`pass`, `warn`, `fail`/`error`, `info`).
+ */
+export function formatStatusBadge(status, label, caps) {
+  const key = String(status ?? '').trim().toLowerCase();
+  const unicode = Boolean(caps?.unicode);
+  let glyph;
+  let tone;
+  if (key === 'ok' || key === 'pass' || key === 'success') {
+    glyph = unicode ? '✔' : '[OK]';
+    tone = 'success';
+  } else if (key === 'warn' || key === 'warning') {
+    glyph = unicode ? '⚠' : '[!]';
+    tone = 'warn';
+  } else if (key === 'fail' || key === 'error') {
+    glyph = unicode ? '✖' : '[ERR]';
+    tone = 'error';
+  } else {
+    glyph = unicode ? '●' : '[*]';
+    tone = 'api';
+  }
+  const cleanLabel = label ? sanitizeForCharset(stripFormatting(label), caps) : '';
+  if (!caps || caps.mode === 'plain' || caps.colorLevel === 'none') {
+    return cleanLabel ? `${glyph} ${cleanLabel}` : glyph;
+  }
+  const styledGlyph = paint(glyph, tone, caps, { bold: true });
+  return cleanLabel ? `${styledGlyph} ${paint(cleanLabel, tone, caps, { bold: true })}` : styledGlyph;
+}
+
+/**
+ * Renders an aligned terminal table whose total width strictly fits within `caps.columns`.
+ */
+export function renderTable({ columns = [], rows = [], caps, indent = '  ', maxWidth } = {}) {
+  if (!Array.isArray(columns) || columns.length === 0) return '';
+  const safeCols = Number.isFinite(caps?.columns) ? caps.columns : 80;
+  const indentWidth = Array.from(String(indent)).length;
+  const budget = Math.min(maxWidth ?? 96, Math.max(20, safeCols - indentWidth));
+  const gap = 2;
+  const gapStr = ' '.repeat(gap);
+  const plainOnly = !caps || caps.mode === 'plain' || caps.colorLevel === 'none';
+
+  const cellText = (val, width) =>
+    plainOnly ? clipPlain(val ?? '', width, caps) : clipStyled(String(val ?? ''), width, caps);
+
+  const rawWidth = (val) =>
+    plainOnly ? visibleWidth(sanitizeForCharset(stripFormatting(val ?? ''), caps)) : visibleWidth(sanitizeForCharset(String(val ?? ''), caps));
+
+  const headerLabels = columns.map((col) => clipPlain(col.label ?? col.key ?? '', 64, caps));
+  const widths = columns.map((col, idx) => {
+    const headerW = visibleWidth(headerLabels[idx]);
+    let dataMax = 0;
+    for (const row of rows) {
+      const w = rawWidth(row?.[col.key] ?? '');
+      if (w > dataMax) dataMax = w;
+    }
+    let w = Math.max(col.minWidth ?? 1, headerW, dataMax);
+    if (typeof col.maxWidth === 'number' && col.maxWidth > 0) {
+      w = Math.min(w, col.maxWidth);
+    }
+    return Math.max(1, w);
+  });
+
+  const totalWidth = () => widths.reduce((sum, w) => sum + w, 0) + gap * (columns.length - 1);
+
+  const shrinkPass = (predicate, floorFn) => {
+    while (totalWidth() > budget) {
+      let bestIdx = -1;
+      let bestExcess = 0;
+      for (let i = 0; i < columns.length; i += 1) {
+        if (!predicate(columns[i])) continue;
+        const floor = floorFn(columns[i]);
+        const excess = widths[i] - floor;
+        if (excess > bestExcess) {
+          bestExcess = excess;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx === -1) break;
+      widths[bestIdx] -= 1;
+    }
+  };
+
+  shrinkPass((col) => Boolean(col.flex), (col) => Math.max(4, col.minWidth ?? 4));
+  shrinkPass(() => true, (col) => Math.max(3, col.minWidth ?? 3));
+  shrinkPass(() => true, () => 2);
+
+  const formatCell = (text, width, align) => {
+    const clipped = cellText(text, width);
+    const pad = ' '.repeat(Math.max(0, width - visibleWidth(clipped)));
+    return align === 'right' ? `${pad}${clipped}` : `${clipped}${pad}`;
+  };
+
+  const headerPlainCells = columns.map((col, i) => formatCell(headerLabels[i], widths[i], col.align));
+  const headerLine = plainOnly
+    ? `${indent}${headerPlainCells.join(gapStr)}`
+    : `${indent}${headerPlainCells.map((cellStr) => paint(cellStr, 'white', caps, { bold: true })).join(gapStr)}`;
+
+  const divLen = Math.min(budget, totalWidth());
+  const divChar = caps?.unicode && caps?.mode !== 'plain' ? '─' : '-';
+  const dividerLine = plainOnly
+    ? `${indent}${divChar.repeat(divLen)}`
+    : `${indent}${paint(divChar.repeat(divLen), 'border', caps)}`;
+
+  const bodyLines = rows.map((row) => {
+    const cells = columns.map((col, i) => formatCell(row?.[col.key] ?? '', widths[i], col.align));
+    return `${indent}${cells.join(gapStr)}`;
+  });
+
+  return [headerLine, dividerLine, ...bodyLines].join('\n');
 }
 
 function readEnvFileSafe(filePath) {

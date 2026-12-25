@@ -9,13 +9,15 @@ Decoupled, zero-dependency plugin store, JSON Schema, bundled extensions, and CL
 
 ## Quick Start
 
-### Via published `npx pkgsteward` CLI
+### Via published `pkgsteward` / `pstw` CLI
+
+Install globally (`npm install -g pkgsteward`) to run with `pstw`, or invoke directly with `npx pkgsteward`:
 
 ```sh
-npx pkgsteward@beta setup --yes
-npx pkgsteward@beta plugin catalog
-npx pkgsteward@beta plugin install nordic-frost-theme
-npx pkgsteward@beta plugin list
+pstw setup --yes
+pstw plugin catalog
+pstw plugin install nordic-frost-theme
+pstw plugin list
 ```
 
 ### Inside the source repository

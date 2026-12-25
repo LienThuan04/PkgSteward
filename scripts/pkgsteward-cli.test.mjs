@@ -14,10 +14,14 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  CLI_ALIAS,
+  CLI_NAME_DEFAULT,
   buildCliHelpText,
   checkNodeRuntimeNotice,
   parsePkgStewardCliArgs,
+  resolveCliInvocationName,
   resolvePkgStewardLayout,
+  suggestClosestCommand,
 } from '../bin/pkgsteward.mjs';
 import {
   FIXED_LOOPBACK_HOST,
@@ -27,6 +31,7 @@ import {
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..');
 const binPath = join(repoRoot, 'bin', 'pkgsteward.mjs');
+const pstwBinPath = join(repoRoot, 'bin', 'pstw.mjs');
 
 function makeTempDir(t, prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -80,6 +85,90 @@ test('parsePkgStewardCliArgs parses subcommands, launch flags, and rejects inval
     const res = parsePkgStewardCliArgs(bad);
     assert.equal(res.ok, false, JSON.stringify(bad));
   }
+
+  assert.equal(CLI_NAME_DEFAULT, 'pkgsteward');
+  assert.equal(CLI_ALIAS, 'pstw');
+  assert.equal(resolveCliInvocationName('pstw', {}), 'pstw');
+  assert.equal(resolveCliInvocationName('C:\\Users\\dev\\AppData\\Roaming\\npm\\pstw.cmd', {}), 'pstw');
+  assert.equal(resolveCliInvocationName('/usr/local/bin/pstw', {}), 'pstw');
+  assert.equal(resolveCliInvocationName('pkgsteward.mjs', {}), 'pkgsteward');
+  assert.equal(resolveCliInvocationName('pkgsteward.mjs', { PKGSTEWARD_CLI_NAME: 'pstw' }), 'pstw');
+
+  assert.equal(suggestClosestCommand('doctr'), 'doctor');
+  assert.equal(suggestClosestCommand('scna'), 'scan');
+  assert.equal(suggestClosestCommand('inspec'), 'inspect');
+  assert.equal(suggestClosestCommand('dsk'), 'disk');
+  assert.equal(suggestClosestCommand('updt'), 'update');
+
+  assert.deepEqual(parsePkgStewardCliArgs(['doctor', '--check-update', '--json']), {
+    ok: true,
+    command: 'doctor',
+    rest: ['--check-update', '--json'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['info', './apps/api']), {
+    ok: true,
+    command: 'inspect',
+    rest: ['./apps/api'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['scan', '--depth', '2']), {
+    ok: true,
+    command: 'scan',
+    rest: ['--depth', '2'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['disk', '--top', '5']), {
+    ok: true,
+    command: 'disk',
+    rest: ['--top', '5'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['clean', '.', '--dry-run']), {
+    ok: true,
+    command: 'clean',
+    rest: ['.', '--dry-run'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['help', 'clean']), {
+    ok: true,
+    command: 'clean',
+    rest: ['--help'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['config', 'path']), {
+    ok: true,
+    command: 'config',
+    rest: ['path'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['update', '--check']), {
+    ok: true,
+    command: 'update',
+    rest: ['--check'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['completion', 'powershell']), {
+    ok: true,
+    command: 'completion',
+    rest: ['powershell'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['help', 'scan']), {
+    ok: true,
+    command: 'scan',
+    rest: ['--help'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['--version', '--json']), {
+    ok: true,
+    command: 'version',
+    json: true,
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['--plain', '--port', '26000']), {
+    ok: true,
+    command: 'start',
+    port: 26000,
+    apiPort: undefined,
+    mode: undefined,
+    noOpen: false,
+    plain: true,
+  });
+
+  const typoCmd = parsePkgStewardCliArgs(['doctr']);
+  assert.equal(typoCmd.ok, false);
+  assert.equal(typoCmd.exitCode, 2);
+  assert.match(typoCmd.message, /Did you mean "doctor"/);
 });
 
 test('checkNodeRuntimeNotice enforces 22.18.0 floor and buildCliHelpText documents CLI flags', () => {
@@ -188,6 +277,103 @@ test('bin/pkgsteward.mjs prints exact root version, help, setup, and delegates p
   assert.equal(setupJson.ok, true);
   assert.equal(resolve(setupJson.dataDir), resolve(dataDir));
   assert.ok(existsSync(join(dataDir, 'plugins', 'wallpaper-engine', 'manifest.json')));
+
+  // New CLI ergonomics & zero-boot subcommands via bin/pkgsteward.mjs
+  const verJsonRun = spawnSync(process.execPath, [binPath, '--version', '--json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(verJsonRun.status, 0, verJsonRun.stderr);
+  const verJson = JSON.parse(verJsonRun.stdout);
+  assert.equal(verJson.name, 'pkgsteward');
+  assert.equal(verJson.alias, 'pstw');
+  assert.equal(verJson.version, rootPkg.version);
+
+  const aliasHelpRun = spawnSync(process.execPath, [binPath, '--help'], {
+    cwd: repoRoot,
+    env: { ...process.env, PKGSTEWARD_CLI_NAME: 'pstw', PKGSTEWARD_CONSOLE_UI: 'plain' },
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(aliasHelpRun.status, 0, aliasHelpRun.stderr);
+  assert.match(aliasHelpRun.stdout, /pstw doctor/);
+  assert.match(aliasHelpRun.stdout, /pstw scan/);
+
+  const scanHelpRun = spawnSync(process.execPath, [binPath, 'scan', '--help'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(scanHelpRun.status, 0, scanHelpRun.stderr);
+  assert.match(scanHelpRun.stdout, /--depth/);
+
+  const inspectSelfRun = spawnSync(process.execPath, [binPath, 'inspect', '.', '--no-size', '--json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(inspectSelfRun.status, 0, inspectSelfRun.stderr);
+  assert.equal(JSON.parse(inspectSelfRun.stdout).name, 'pkgsteward');
+
+  const scanSelfRun = spawnSync(process.execPath, [binPath, 'scan', 'apps', '--depth', '1', '--no-size', '--json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(scanSelfRun.status, 0, scanSelfRun.stderr);
+  const scannedNames = JSON.parse(scanSelfRun.stdout).projects.map((p) => p.name);
+  assert.ok(scannedNames.includes('@pkgsteward/api'));
+  assert.ok(scannedNames.includes('@pkgsteward/web'));
+
+  const diskPluginsRun = spawnSync(process.execPath, [binPath, 'disk', 'apps/plugins', '--depth', '2', '--json'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(diskPluginsRun.status, 0, diskPluginsRun.stderr);
+  assert.equal(JSON.parse(diskPluginsRun.stdout).readOnly, true);
+
+  const cfgPathRun = spawnSync(process.execPath, [binPath, 'config', 'path', '--data-dir', dataDir], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(cfgPathRun.status, 0, cfgPathRun.stderr);
+  assert.equal(resolve(cfgPathRun.stdout.trim()), resolve(dataDir));
+
+  const compRun = spawnSync(process.execPath, [binPath, 'completion', 'powershell'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(compRun.status, 0, compRun.stderr);
+  assert.match(compRun.stdout, /Register-ArgumentCompleter/);
+
+  const badCmdRun = spawnSync(process.execPath, [binPath, 'doctr'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(badCmdRun.status, 2);
+  assert.match(badCmdRun.stderr, /Did you mean "doctor"/);
+
+  const pstwHelpRun = spawnSync(process.execPath, [pstwBinPath, '--help'], {
+    cwd: tmpdir(),
+    env: { ...process.env, PKGSTEWARD_CONSOLE_UI: 'plain' },
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(pstwHelpRun.status, 0, pstwHelpRun.stderr);
+  assert.match(pstwHelpRun.stdout, /pstw clean/);
+
+  const pstwCleanHelpRun = spawnSync(process.execPath, [pstwBinPath, 'clean', '--help'], {
+    cwd: tmpdir(),
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(pstwCleanHelpRun.status, 0, pstwCleanHelpRun.stderr);
+  assert.match(pstwCleanHelpRun.stdout, /--dry-run/);
 });
 
 test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced loopback env', async (t) => {
@@ -200,7 +386,8 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
   mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
-  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs']) {
+  cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
+  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
     cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
   }
   mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
@@ -349,7 +536,8 @@ test('bin/pkgsteward.mjs suppresses routine post-ready stdout in production whil
     mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
-    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs']) {
+    cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
+    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
       cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
     }
     cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
