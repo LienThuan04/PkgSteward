@@ -28,6 +28,7 @@ import {
   suggestClosestToken,
   TOP_LEVEL_COMMANDS,
 } from '../scripts/cli-commands.mjs';
+import { runCleanCommand } from '../scripts/cli-clean.mjs';
 import {
   createLogRingBuffer,
   createSpinner,
@@ -145,6 +146,7 @@ const DIRECT_SUBCOMMANDS = Object.freeze({
   info: 'inspect',
   scan: 'scan',
   disk: 'disk',
+  clean: 'clean',
   config: 'config',
   update: 'update',
   completion: 'completion',
@@ -256,6 +258,7 @@ Instant terminal commands (no web server boot):
   inspect [path]        Inspect package.json, lockfiles, Node compat & size (alias: info)
   scan [path]           Discover Node.js projects cleanly across a workspace
   disk [path]           Measure node_modules & cache bytes (strictly read-only)
+  clean [path]          Preview and safely prune node_modules & framework caches
 
 Extensions & shell tools:
   plugin <command>      Manage bundled or custom plugins (catalog, list, install, doctor)
@@ -267,6 +270,7 @@ Examples:
   ${cliName} inspect .
   ${cliName} scan . --depth 3
   ${cliName} disk . --top 10
+  ${cliName} clean . --older-than 90d --dry-run
   ${cliName} --port 3000 --no-open
 
 Options:
@@ -329,6 +333,7 @@ function printHelp(version, caps, cliName = CLI_NAME_DEFAULT) {
         formatCommandHint(`${cliName} inspect [path]`, 'Project metadata, lockfile & footprint', 23, caps),
         formatCommandHint(`${cliName} scan [path]`, 'Discover Node.js projects cleanly', 23, caps),
         formatCommandHint(`${cliName} disk [path]`, 'Measure node_modules & caches (read-only)', 23, caps),
+        formatCommandHint(`${cliName} clean [path]`, 'Prune node_modules & caches safely (TUI)', 23, caps),
         formatCommandHint(`${cliName} config [show|path]`, 'Show effective config & data directory', 23, caps),
         formatCommandHint(`${cliName} update`, 'Check npm & GitHub Releases for updates', 23, caps),
         formatCommandHint(`${cliName} setup`, 'Interactive first-run setup wizard', 23, caps),
@@ -1000,6 +1005,9 @@ export async function main(argv = process.argv.slice(2), pkgRoot = resolve(dirna
   }
   if (parsed.command === 'disk') {
     return runDiskCommand({ restArgs: parsed.rest, version, cliName, caps });
+  }
+  if (parsed.command === 'clean') {
+    return runCleanCommand({ restArgs: parsed.rest, layout, version, cliName, caps });
   }
   if (parsed.command === 'config') {
     return runConfigCommand({ restArgs: parsed.rest, layout, version, cliName, caps });

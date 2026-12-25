@@ -6,10 +6,10 @@ import {
   readFileSync,
   realpathSync,
 } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  formatAge,
   formatBytes,
   formatCommandHint,
   formatDuration,
@@ -25,6 +25,23 @@ import {
   styleText,
   createSpinner,
 } from './console-ui.mjs';
+import {
+  CLI_DEFAULTS,
+  analyzeTargetSensitivity,
+  computeWorkspaceLastModified,
+  discoverWorkspaceTargets,
+  isExcludedByPatterns,
+  isProtectedTargetPath,
+  measureDirectoryBytesSafe,
+  normalizePathKey,
+  parseDurationDays,
+  parseExcludePatterns,
+  parseSizeThresholdBytes,
+  parseSizeUnit,
+  resolveTargetRules,
+  tryLstat,
+  validateSafeInspectDir,
+} from './cli-workspace.mjs';
 import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 import {
   DEFAULT_API_PORT,
@@ -42,6 +59,8 @@ import {
   parseSemver,
 } from './update-check.mjs';
 
+export { measureDirectoryBytesSafe };
+
 const PROBE_MANAGERS = Object.freeze(['npm', 'pnpm', 'yarn']);
 const LOCKFILE_TO_MANAGER = Object.freeze([
   ['pnpm-lock.yaml', 'pnpm'],
@@ -51,24 +70,14 @@ const LOCKFILE_TO_MANAGER = Object.freeze([
   ['bun.lock', 'bun'],
   ['bun.lockb', 'bun'],
 ]);
-const BUILD_CACHE_DIR_NAMES = new Set([
-  '.next',
-  '.nuxt',
-  '.svelte-kit',
-  '.turbo',
-  '.parcel-cache',
-  '.angular',
-  'coverage',
-  '.nyc_output',
-  '.vite',
-  '.cache',
-  '.astro',
-  '.output',
-  '.nx',
-  '.swc',
-  '.webpack',
-]);
-const BUILD_OUTPUT_DIR_NAMES = new Set(['dist', 'build', 'out']);
+const BUILD_CACHE_DIR_NAMES = new Set(
+  (PKGSTEWARD_DEFAULTS.cli.profiles.caches?.targets ?? []).map((t) => t.name),
+);
+const BUILD_OUTPUT_DIR_NAMES = new Set(
+  (PKGSTEWARD_DEFAULTS.cli.profiles.all?.targets ?? [])
+    .filter((t) => t.kind === 'build_output')
+    .map((t) => t.name),
+);
 const PRUNE_SCAN_DIR_NAMES = new Set([
   'node_modules',
   'dist',
@@ -85,6 +94,7 @@ export const TOP_LEVEL_COMMANDS = Object.freeze([
   'info',
   'scan',
   'disk',
+  'clean',
   'config',
   'update',
   'completion',
@@ -150,145 +160,9 @@ export function suggestClosestToken(input, candidates) {
   return best;
 }
 
-function normalizePathKey(p, platform = process.platform) {
-  const pathMod = platform === 'win32' ? path.win32 : path.posix;
-  const resolved = pathMod.resolve(p);
-  return platform === 'win32' ? resolved.toLowerCase() : resolved;
-}
-
-function isSameOrInsidePath(child, parent, platform = process.platform) {
-  const pathMod = platform === 'win32' ? path.win32 : path.posix;
-  const c = normalizePathKey(child, platform);
-  const p = normalizePathKey(parent, platform);
-  if (c === p) return true;
-  const rel = pathMod.relative(p, c);
-  return rel !== '' && !rel.startsWith('..') && !pathMod.isAbsolute(rel);
-}
-
-function tryLstat(targetPath) {
-  try {
-    return lstatSync(targetPath);
-  } catch (err) {
-    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) return null;
-    throw err;
-  }
-}
-
-function applyPlainFlag(caps, plain) {
+export function applyPlainFlag(caps, plain) {
   if (!plain || !caps) return caps;
   return { ...caps, mode: 'plain', colorLevel: 'none', hyperlinks: false };
-}
-
-function resolveSafeTmpRoot() {
-  try {
-    return path.resolve(realpathSync(tmpdir()));
-  } catch {
-    return path.resolve(tmpdir());
-  }
-}
-
-function isProtectedTargetPath(
-  resolvedPath,
-  { platform = process.platform, homeDir = homedir(), env = process.env, tmpRoot = resolveSafeTmpRoot() } = {},
-) {
-  const pp = PKGSTEWARD_DEFAULTS.protectedPaths;
-  const pathMod = platform === 'win32' ? path.win32 : path.posix;
-  const { root } = pathMod.parse(resolvedPath);
-  if (normalizePathKey(resolvedPath, platform) === normalizePathKey(root, platform)) {
-    return `Refusing filesystem root "${resolvedPath}". Choose a project folder or workspace directory.`;
-  }
-
-  const insideTempWorkspace =
-    Boolean(tmpRoot) &&
-    isSameOrInsidePath(resolvedPath, tmpRoot, platform) &&
-    normalizePathKey(resolvedPath, platform) !== normalizePathKey(tmpRoot, platform);
-
-  if (platform === 'win32') {
-    const segs = resolvedPath.slice(root.length).split(path.win32.sep).filter(Boolean);
-    const firstSeg = segs[0] ?? '';
-    if (new Set(pp.win32DriveLevelSubtrees).has(firstSeg.toLowerCase())) {
-      return `Protected system folder "${resolvedPath}" is not allowed.`;
-    }
-    if (segs.length === 1 && new Set(pp.win32DriveLevelSelfNames).has(firstSeg.toLowerCase())) {
-      return `Protected user-profile root "${resolvedPath}" is not allowed.`;
-    }
-    for (const key of pp.win32SystemEnvKeys) {
-      const rootVal = env[key];
-      if (rootVal && path.win32.isAbsolute(rootVal) && isSameOrInsidePath(resolvedPath, rootVal, 'win32')) {
-        return `Protected system folder "${resolvedPath}" is not allowed.`;
-      }
-    }
-    if (homeDir && path.win32.isAbsolute(homeDir)) {
-      const usersRoot = path.win32.dirname(homeDir);
-      if (normalizePathKey(resolvedPath, 'win32') === normalizePathKey(usersRoot, 'win32')) {
-        return `Protected user-profile root "${resolvedPath}" is not allowed.`;
-      }
-      for (const sysProf of pp.win32SystemProfileDirs) {
-        if (isSameOrInsidePath(resolvedPath, path.win32.join(usersRoot, sysProf), 'win32')) {
-          return `Protected system profile "${resolvedPath}" is not allowed.`;
-        }
-      }
-      for (const sens of pp.win32SensitiveProfileDirs) {
-        if (isSameOrInsidePath(resolvedPath, path.win32.join(homeDir, sens), 'win32')) {
-          return `Sensitive folder "${resolvedPath}" is not allowed.`;
-        }
-      }
-      if (!insideTempWorkspace && isSameOrInsidePath(resolvedPath, path.win32.join(homeDir, 'AppData'), 'win32')) {
-        return `Protected AppData folder "${resolvedPath}" is not allowed.`;
-      }
-    }
-  } else {
-    for (const subtree of pp.posixProtectedSubtrees) {
-      if (isSameOrInsidePath(resolvedPath, subtree, platform)) {
-        return `Protected system folder "${resolvedPath}" is not allowed.`;
-      }
-    }
-    for (const exact of pp.posixExactProtectedRoots) {
-      if (normalizePathKey(resolvedPath, platform) === normalizePathKey(exact, platform)) {
-        return `Protected system folder "${resolvedPath}" is not allowed.`;
-      }
-    }
-    if (homeDir && path.posix.isAbsolute(homeDir)) {
-      const homeParent = path.posix.dirname(homeDir);
-      if (normalizePathKey(resolvedPath, platform) === normalizePathKey(homeParent, platform)) {
-        return `Protected user-profile root "${resolvedPath}" is not allowed.`;
-      }
-      for (const sens of pp.win32SensitiveProfileDirs) {
-        if (isSameOrInsidePath(resolvedPath, path.posix.join(homeDir, sens), platform)) {
-          return `Sensitive folder "${resolvedPath}" is not allowed.`;
-        }
-      }
-    }
-  }
-
-  return null;
-}
-
-function validateSafeInspectDir(rawPath, { cwd = process.cwd(), platform = process.platform, homeDir = homedir(), env = process.env } = {}) {
-  const candidate = path.resolve(cwd, rawPath || '.');
-  let st;
-  try {
-    st = lstatSync(candidate);
-  } catch (err) {
-    return { ok: false, exitCode: 1, message: `Path does not exist: "${candidate}" (${err?.code || err?.message})` };
-  }
-  if (st.isSymbolicLink()) {
-    return { ok: false, exitCode: 1, message: `Refusing symlinked root path: "${candidate}". Pass the real folder path.` };
-  }
-  if (!st.isDirectory()) {
-    return { ok: false, exitCode: 1, message: `Path is not a directory: "${candidate}"` };
-  }
-  let realTarget;
-  try {
-    realTarget = path.resolve(realpathSync(candidate));
-  } catch {
-    return { ok: false, exitCode: 1, message: `Cannot resolve real path for "${candidate}".` };
-  }
-  const protErr = isProtectedTargetPath(realTarget, { platform, homeDir, env });
-  if (protErr) {
-    return { ok: false, exitCode: 2, message: protErr };
-  }
-  return { ok: true, dir: realTarget };
 }
 
 function readRegularJson(filePath) {
@@ -451,62 +325,6 @@ export function checkNodeEngineCompat(activeVersion, rawSpec) {
 }
 
 /**
- * Safely measures unique apparent file bytes inside a directory without following symlinks
- * and without double-counting hardlinked files (same dev:ino).
- */
-export function measureDirectoryBytesSafe(targetDir) {
-  let rootSt;
-  try {
-    rootSt = lstatSync(targetDir);
-  } catch {
-    return { bytes: 0, files: 0, skipped: true };
-  }
-  if (rootSt.isSymbolicLink() || !rootSt.isDirectory()) {
-    return { bytes: 0, files: 0, skipped: true };
-  }
-
-  let bytes = 0;
-  let files = 0;
-  const seenInodes = new Set();
-  const stack = [targetDir];
-
-  while (stack.length > 0) {
-    const dir = stack.pop();
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (entry.isSymbolicLink()) continue;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        stack.push(full);
-        continue;
-      }
-      if (!entry.isFile()) continue;
-      let st;
-      try {
-        st = lstatSync(full);
-      } catch {
-        continue;
-      }
-      if (st.isSymbolicLink() || !st.isFile()) continue;
-      if (st.ino > 0) {
-        const key = `${st.dev}:${st.ino}`;
-        if (seenInodes.has(key)) continue;
-        seenInodes.add(key);
-      }
-      bytes += st.size;
-      files += 1;
-    }
-  }
-
-  return { bytes, files, skipped: false };
-}
-
-/**
  * Probes installed package managers from the closed allowlist (`npm`, `pnpm`, `yarn`) safely.
  */
 export function detectPackageManagers({ platform = process.platform, env = process.env } = {}) {
@@ -599,7 +417,10 @@ function parseWorkspacePatterns(projectDir, pkgJson) {
   }
 }
 
-function inspectProjectDir(projectDir, { includeSize = true, activeNode = process.versions.node } = {}) {
+function inspectProjectDir(
+  projectDir,
+  { includeSize = true, includeAge = true, activeNode = process.versions.node, nowMs = Date.now() } = {},
+) {
   const pkgPath = path.join(projectDir, 'package.json');
   const pkg = readRegularJson(pkgPath);
   if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) {
@@ -697,6 +518,8 @@ function inspectProjectDir(projectDir, { includeSize = true, activeNode = proces
     }
   }
 
+  const ageInfo = includeAge ? computeWorkspaceLastModified(projectDir, { nowMs }) : null;
+
   return {
     name: typeof pkg.name === 'string' && pkg.name.trim() ? pkg.name.trim() : path.basename(projectDir),
     version: typeof pkg.version === 'string' && pkg.version.trim() ? pkg.version.trim() : null,
@@ -725,6 +548,9 @@ function inspectProjectDir(projectDir, { includeSize = true, activeNode = proces
       total: totalDeps,
     },
     scripts,
+    lastModifiedMs: ageInfo?.lastModifiedMs ?? null,
+    lastModifiedIso: ageInfo?.lastModifiedIso ?? null,
+    ageDays: ageInfo?.ageDays ?? null,
     disk: includeSize
       ? {
           nodeModulesBytes,
@@ -738,10 +564,25 @@ function inspectProjectDir(projectDir, { includeSize = true, activeNode = proces
   };
 }
 
-function parseCommonFlags(argv, { knownFlags = [], valueFlags = [], maxPositionals = 1 } = {}) {
+export function parseCommonFlags(
+  argv,
+  {
+    knownFlags = [],
+    valueFlags = [],
+    multiValueFlags = [],
+    aliases = {},
+    maxPositionals = 1,
+  } = {},
+) {
   const positionals = [];
   const parsed = { json: false, plain: false, help: false };
-  const allFlagNames = [...new Set(['--json', '--plain', '--help', '-h', ...knownFlags, ...valueFlags])];
+  const singleValueSet = new Set(valueFlags);
+  const multiValueSet = new Set(multiValueFlags);
+  const allFlagNames = [
+    ...new Set(['--json', '--plain', '--help', '-h', ...knownFlags, ...valueFlags, ...multiValueFlags]),
+  ];
+
+  const resolveFlagName = (rawFlag) => aliases[rawFlag] ?? rawFlag;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -757,16 +598,19 @@ function parseCommonFlags(argv, { knownFlags = [], valueFlags = [], maxPositiona
       parsed.help = true;
       continue;
     }
-    if (knownFlags.includes(arg)) {
-      parsed[arg] = true;
-      continue;
-    }
 
     const eqIdx = arg.indexOf('=');
     if (eqIdx > 0) {
-      const flagName = arg.slice(0, eqIdx);
+      const flagName = resolveFlagName(arg.slice(0, eqIdx));
       const flagVal = arg.slice(eqIdx + 1);
-      if (valueFlags.includes(flagName)) {
+      if (multiValueSet.has(flagName)) {
+        if (!flagVal.trim()) {
+          return { ok: false, exitCode: 2, message: `${flagName} requires a non-empty value.` };
+        }
+        (parsed[flagName] ??= []).push(flagVal);
+        continue;
+      }
+      if (singleValueSet.has(flagName)) {
         if (!flagVal.trim()) {
           return { ok: false, exitCode: 2, message: `${flagName} requires a non-empty value.` };
         }
@@ -775,18 +619,28 @@ function parseCommonFlags(argv, { knownFlags = [], valueFlags = [], maxPositiona
       }
     }
 
-    if (valueFlags.includes(arg)) {
+    const resolved = resolveFlagName(arg);
+    if (knownFlags.includes(resolved)) {
+      parsed[resolved] = true;
+      continue;
+    }
+
+    if (multiValueSet.has(resolved) || singleValueSet.has(resolved)) {
       const next = argv[i + 1];
       if (next === undefined || next.startsWith('-')) {
-        return { ok: false, exitCode: 2, message: `${arg} requires a value.` };
+        return { ok: false, exitCode: 2, message: `${resolved} requires a value.` };
       }
-      parsed[arg] = next;
+      if (multiValueSet.has(resolved)) {
+        (parsed[resolved] ??= []).push(next);
+      } else {
+        parsed[resolved] = next;
+      }
       i += 1;
       continue;
     }
 
     if (arg.startsWith('-')) {
-      const suggestion = suggestClosestToken(arg.split('=')[0], allFlagNames);
+      const suggestion = suggestClosestToken(resolveFlagName(arg.split('=')[0]), allFlagNames);
       const hint = suggestion ? ` Did you mean "${suggestion}"?` : '';
       return { ok: false, exitCode: 2, message: `Unknown option ${JSON.stringify(arg)}.${hint}` };
     }
@@ -800,7 +654,7 @@ function parseCommonFlags(argv, { knownFlags = [], valueFlags = [], maxPositiona
   return { ok: true, positionals, flags: parsed };
 }
 
-function parseBoundedIntOption(raw, label, min, max, fallback) {
+export function parseBoundedIntOption(raw, label, min, max, fallback) {
   if (raw === undefined) return { ok: true, value: fallback };
   const clean = String(raw).trim();
   const n = Number(clean);
@@ -810,7 +664,7 @@ function parseBoundedIntOption(raw, label, min, max, fallback) {
   return { ok: true, value: n };
 }
 
-function emitBanner(badge, subtitle, version, meta, caps, stdout) {
+export function emitBanner(badge, subtitle, version, meta, caps, stdout) {
   if (caps.mode !== 'branded') return;
   stdout.write('\n');
   stdout.write(
@@ -1126,10 +980,11 @@ export function runInspectCommand({
   cwd = process.cwd(),
   stdout = process.stdout,
   stderr = process.stderr,
+  deps = {},
 } = {}) {
   const parsed = parseCommonFlags(restArgs, {
-    knownFlags: ['--no-size'],
-    valueFlags: [],
+    knownFlags: ['--no-size', '--no-age', '--no-stats'],
+    valueFlags: ['--size-unit'],
     maxPositionals: 1,
   });
   if (!parsed.ok) {
@@ -1140,19 +995,33 @@ export function runInspectCommand({
     stdout.write(
       `Usage: ${cliName} inspect [path] [options]\n` +
         `Alias: ${cliName} info [path] [options]\n\n` +
-        'Inspect package metadata, lockfile, Node compatibility, dependencies, and disk footprint.\n\n' +
+        'Inspect package metadata, lockfile, Node compatibility, workspace activity, and disk footprint.\n\n' +
         'Options:\n' +
-        '  --no-size           Skip node_modules and cache byte measurement\n' +
-        '  --plain             Force plain text output without ANSI styling\n' +
-        '  --json              Output machine-readable JSON\n' +
-        '  -h, --help          Show this help message\n',
+        '  --no-size             Skip node_modules and cache byte measurement\n' +
+        '  --no-age              Skip last workspace activity time lookup\n' +
+        '  --no-stats            Skip both byte measurement and workspace age\n' +
+        '  --size-unit <unit>    Display sizes in "auto" (default), "mb", or "gb"\n' +
+        '  --plain               Force plain text output without ANSI styling\n' +
+        '  --json                Output machine-readable JSON\n' +
+        '  -h, --help            Show this help message\n',
     );
     return 0;
   }
 
   caps = applyPlainFlag(caps, parsed.flags.plain);
+  const sizeUnitRes = parseSizeUnit(parsed.flags['--size-unit']);
+  if (!sizeUnitRes.ok) {
+    stderr.write(`[${cliName}] ${sizeUnitRes.message}\n`);
+    return sizeUnitRes.exitCode;
+  }
+  const includeSize = !parsed.flags['--no-size'] && !parsed.flags['--no-stats'];
+  const includeAge = !parsed.flags['--no-age'] && !parsed.flags['--no-stats'];
 
-  const targetRes = validateSafeInspectDir(parsed.positionals[0] || '.', { cwd, env });
+  const targetRes = validateSafeInspectDir(parsed.positionals[0] || '.', {
+    cwd,
+    env,
+    ...(deps.homeDir ? { homeDir: deps.homeDir } : {}),
+  });
   if (!targetRes.ok) {
     stderr.write(`[${cliName}] ${targetRes.message}\n`);
     return targetRes.exitCode;
@@ -1171,17 +1040,26 @@ export function runInspectCommand({
 
   let report;
   try {
-    report = inspectProjectDir(targetRes.dir, { includeSize: !parsed.flags['--no-size'] });
+    report = inspectProjectDir(targetRes.dir, {
+      includeSize,
+      includeAge,
+      ...(deps.nowMs !== undefined ? { nowMs: deps.nowMs } : {}),
+    });
   } catch (err) {
     stderr.write(`[${cliName}] ${err instanceof Error ? err.message : String(err)}\n`);
     return 1;
   }
 
-  const payload = { ok: true, ...report };
+  const payload = { ok: true, sizeUnit: sizeUnitRes.value, ...report };
   if (parsed.flags.json) {
     stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
     return 0;
   }
+
+  const fmtSize = (b) => formatBytes(b, { unit: sizeUnitRes.value });
+  const ageText = report.ageDays !== null
+    ? `${formatAge(report.ageDays)} (${report.lastModifiedIso.slice(0, 10)})`
+    : 'unknown';
 
   if (caps.mode === 'branded') {
     emitBanner('INSPECT', 'Project Metadata & Dependency Snapshot', version, report.path, caps, stdout);
@@ -1193,18 +1071,19 @@ export function runInspectCommand({
       : `no constraint declared (running v${report.nodeRequirements.activeNode})`;
 
     const rows = [
-      `${styleText('Package:   ', 'muted', caps)} ${styleText(report.name, 'white', caps, { bold: true })} ${styleText(`${verLabel} · ${visLabel} · ${report.type}`, 'subtle', caps)}`,
-      `${styleText('Manager:   ', 'muted', caps)} ${report.packageManager ?? `${report.inferredManager} (inferred)`}`,
-      `${styleText('Lockfile:  ', 'muted', caps)} ${lockLabel}`,
-      `${styleText('Workspace: ', 'muted', caps)} ${report.isMonorepo ? `monorepo (${report.workspacePatterns.join(', ')})` : 'single package'}`,
-      `${styleText('Node reqs: ', 'muted', caps)} ${compatLine}`,
-      `${styleText('Packages:  ', 'muted', caps)} ${report.dependencies.total} (${report.dependencies.dependencies} prod, ${report.dependencies.devDependencies} dev, ${report.dependencies.peerDependencies} peer)`,
-      `${styleText('Scripts:   ', 'muted', caps)} ${report.scripts.length > 0 ? report.scripts.slice(0, 8).join(', ') + (report.scripts.length > 8 ? ` (+${report.scripts.length - 8} more)` : '') : 'none'}`,
+      `${styleText('Package:     ', 'muted', caps)} ${styleText(report.name, 'white', caps, { bold: true })} ${styleText(`${verLabel} · ${visLabel} · ${report.type}`, 'subtle', caps)}`,
+      `${styleText('Manager:     ', 'muted', caps)} ${report.packageManager ?? `${report.inferredManager} (inferred)`}`,
+      `${styleText('Lockfile:    ', 'muted', caps)} ${lockLabel}`,
+      `${styleText('Workspace:   ', 'muted', caps)} ${report.isMonorepo ? `monorepo (${report.workspacePatterns.join(', ')})` : 'single package'}`,
+      ...(includeAge ? [`${styleText('Last active: ', 'muted', caps)} ${ageText}`] : []),
+      `${styleText('Node reqs:   ', 'muted', caps)} ${compatLine}`,
+      `${styleText('Packages:    ', 'muted', caps)} ${report.dependencies.total} (${report.dependencies.dependencies} prod, ${report.dependencies.devDependencies} dev, ${report.dependencies.peerDependencies} peer)`,
+      `${styleText('Scripts:     ', 'muted', caps)} ${report.scripts.length > 0 ? report.scripts.slice(0, 8).join(', ') + (report.scripts.length > 8 ? ` (+${report.scripts.length - 8} more)` : '') : 'none'}`,
     ];
 
     if (report.disk) {
       rows.push(
-        `${styleText('Footprint: ', 'muted', caps)} ${styleText(formatBytes(report.disk.totalReclaimableBytes), 'warn', caps, { bold: true })} (node_modules ${formatBytes(report.disk.nodeModulesBytes)} · caches ${formatBytes(report.disk.buildCacheBytes)} · outputs ${formatBytes(report.disk.buildOutputBytes)})`,
+        `${styleText('Footprint:   ', 'muted', caps)} ${styleText(fmtSize(report.disk.totalReclaimableBytes), 'warn', caps, { bold: true })} (node_modules ${fmtSize(report.disk.nodeModulesBytes)} · caches ${fmtSize(report.disk.buildCacheBytes)} · outputs ${fmtSize(report.disk.buildOutputBytes)})`,
       );
     }
     for (const w of report.warnings) {
@@ -1227,9 +1106,10 @@ export function runInspectCommand({
     stdout.write(`${report.name} (${report.version ?? 'unversioned'}) — ${report.path}\n`);
     stdout.write(`  Manager:   ${report.packageManager ?? `${report.inferredManager} (inferred)`}\n`);
     stdout.write(`  Lockfile:  ${report.lockfiles.join(', ') || 'none'}\n`);
+    if (includeAge) stdout.write(`  Active:    ${ageText}\n`);
     stdout.write(`  Packages:  ${report.dependencies.total} (${report.dependencies.dependencies} prod, ${report.dependencies.devDependencies} dev)\n`);
     if (report.disk) {
-      stdout.write(`  Footprint: ${formatBytes(report.disk.totalReclaimableBytes)} (node_modules ${formatBytes(report.disk.nodeModulesBytes)})\n`);
+      stdout.write(`  Footprint: ${fmtSize(report.disk.totalReclaimableBytes)} (node_modules ${fmtSize(report.disk.nodeModulesBytes)})\n`);
     }
     for (const w of report.warnings) stdout.write(`  Warning:   ${w}\n`);
   }
@@ -1249,10 +1129,19 @@ export function runScanCommand({
   cwd = process.cwd(),
   stdout = process.stdout,
   stderr = process.stderr,
+  deps = {},
 } = {}) {
   const parsed = parseCommonFlags(restArgs, {
-    knownFlags: ['--no-size'],
-    valueFlags: ['--depth', '--sort', '--limit'],
+    knownFlags: ['--no-size', '--no-age', '--no-stats', '--full', '--include-sensitive', '--json-stream', '--hide-errors'],
+    valueFlags: ['--depth', '--sort', '--limit', '--older-than', '--min-size', '--size-unit', '--directory'],
+    multiValueFlags: ['--exclude'],
+    aliases: {
+      '-d': '--directory',
+      '-f': '--full',
+      '-s': '--sort',
+      '-E': '--exclude',
+      '-e': '--hide-errors',
+    },
     maxPositionals: 1,
   });
   if (!parsed.ok) {
@@ -1264,68 +1153,149 @@ export function runScanCommand({
       `Usage: ${cliName} scan [path] [options]\n\n` +
         'Discover Node.js projects inside a workspace directory (symlink-safe, read-only).\n\n' +
         'Options:\n' +
-        '  --depth <n>         Maximum recursion depth below root (0-20, default: 4)\n' +
-        '  --sort <size|name>  Sort projects by node_modules size or name (default: size)\n' +
-        '  --limit <n>         Max projects shown (0-500, default: 50; 0 = unlimited)\n' +
-        '  --no-size           Skip node_modules byte counting for faster scan\n' +
-        '  --plain             Force plain text output without ANSI styling\n' +
-        '  --json              Output machine-readable JSON\n' +
-        '  -h, --help          Show this help message\n',
+        '  -d, --directory <dir>    Target root directory (alternative to positional [path])\n' +
+        '  -f, --full               Start scanning from your home directory ($HOME)\n' +
+        '  -E, --exclude <dirs>     Exclude directory names or paths (comma-separated or repeatable)\n' +
+        `  --depth <n>              Maximum recursion depth below root (0-${CLI_DEFAULTS.maxScanDepth}, default: ${CLI_DEFAULTS.defaultScanDepth})\n` +
+        '  -s, --sort <key>         Sort by "size", "age", "name", or "path" (default: size)\n' +
+        '  --older-than <dur>       Show projects untouched for >= duration (e.g. 30d, 4w, 6m, 1y)\n' +
+        '  --min-size <size>        Show projects with node_modules >= threshold (e.g. 50MB, 1GB)\n' +
+        '  --size-unit <unit>       Display bytes in "auto" (default), "mb", or "gb"\n' +
+        `  --limit <n>              Max projects shown (0-${CLI_DEFAULTS.maxScanLimit}, default: ${CLI_DEFAULTS.defaultScanLimit}; 0 = unlimited)\n` +
+        '  --include-sensitive      Include hidden home or application directories\n' +
+        '  -e, --hide-errors        Suppress unreadable-folder notes in summary output\n' +
+        '  --no-size                Skip node_modules byte counting\n' +
+        '  --no-age                 Skip workspace last-modified calculation\n' +
+        '  --no-stats               Skip both size and age calculation\n' +
+        '  --json-stream            Stream one NDJSON line per discovered project\n' +
+        '  --plain                  Force plain text output without ANSI styling\n' +
+        '  --json                   Output machine-readable JSON\n' +
+        '  -h, --help               Show this help message\n',
     );
     return 0;
   }
 
   caps = applyPlainFlag(caps, parsed.flags.plain);
+  if (parsed.flags.json && parsed.flags['--json-stream']) {
+    stderr.write(`[${cliName}] Cannot combine "--json" with "--json-stream".\n`);
+    return 2;
+  }
+  if (parsed.flags['--directory'] && parsed.positionals[0]) {
+    stderr.write(`[${cliName}] Cannot combine positional [path] with "--directory".\n`);
+    return 2;
+  }
 
-  const depthRes = parseBoundedIntOption(parsed.flags['--depth'], '--depth', 0, 20, 4);
+  const depthRes = parseBoundedIntOption(parsed.flags['--depth'], '--depth', 0, CLI_DEFAULTS.maxScanDepth, CLI_DEFAULTS.defaultScanDepth);
   if (!depthRes.ok) {
     stderr.write(`[${cliName}] ${depthRes.message}\n`);
     return depthRes.exitCode;
   }
-  const limitRes = parseBoundedIntOption(parsed.flags['--limit'], '--limit', 0, 500, 50);
+  const limitRes = parseBoundedIntOption(parsed.flags['--limit'], '--limit', 0, CLI_DEFAULTS.maxScanLimit, CLI_DEFAULTS.defaultScanLimit);
   if (!limitRes.ok) {
     stderr.write(`[${cliName}] ${limitRes.message}\n`);
     return limitRes.exitCode;
   }
-  const noSize = Boolean(parsed.flags['--no-size']);
-  const sortRaw = parsed.flags['--sort'] ? String(parsed.flags['--sort']).trim().toLowerCase() : (noSize ? 'name' : 'size');
-  if (sortRaw !== 'size' && sortRaw !== 'name') {
-    stderr.write(`[${cliName}] --sort must be "size" or "name" (got ${JSON.stringify(parsed.flags['--sort'])}).\n`);
+  const olderRes = parseDurationDays(parsed.flags['--older-than']);
+  if (!olderRes.ok) {
+    stderr.write(`[${cliName}] ${olderRes.message}\n`);
+    return olderRes.exitCode;
+  }
+  const minSizeRes = parseSizeThresholdBytes(parsed.flags['--min-size']);
+  if (!minSizeRes.ok) {
+    stderr.write(`[${cliName}] ${minSizeRes.message}\n`);
+    return minSizeRes.exitCode;
+  }
+  const sizeUnitRes = parseSizeUnit(parsed.flags['--size-unit']);
+  if (!sizeUnitRes.ok) {
+    stderr.write(`[${cliName}] ${sizeUnitRes.message}\n`);
+    return sizeUnitRes.exitCode;
+  }
+  const excludeRes = parseExcludePatterns(parsed.flags['--exclude']);
+  if (!excludeRes.ok) {
+    stderr.write(`[${cliName}] ${excludeRes.message}\n`);
+    return excludeRes.exitCode;
+  }
+
+  const noSize = Boolean(parsed.flags['--no-size'] || parsed.flags['--no-stats']);
+  const noAge = Boolean(parsed.flags['--no-age'] || parsed.flags['--no-stats']);
+  if (noSize && minSizeRes.value !== null) {
+    stderr.write(`[${cliName}] Cannot combine "--min-size" with "--no-size" or "--no-stats".\n`);
+    return 2;
+  }
+  if (noAge && olderRes.value !== null) {
+    stderr.write(`[${cliName}] Cannot combine "--older-than" with "--no-age" or "--no-stats".\n`);
+    return 2;
+  }
+  const includeSensitive = Boolean(parsed.flags['--include-sensitive']);
+  const hideErrors = Boolean(parsed.flags['--hide-errors']);
+  const jsonStream = Boolean(parsed.flags['--json-stream']);
+  const sortRaw = parsed.flags['--sort']
+    ? String(parsed.flags['--sort']).trim().toLowerCase()
+    : noSize
+      ? (noAge ? 'name' : 'age')
+      : 'size';
+  if (!['size', 'age', 'name', 'path'].includes(sortRaw)) {
+    stderr.write(`[${cliName}] --sort must be "size", "age", "name", or "path" (got ${JSON.stringify(parsed.flags['--sort'])}).\n`);
     return 2;
   }
 
-  const targetRes = validateSafeInspectDir(parsed.positionals[0] || '.', { cwd, env });
+  const rawRoot = parsed.flags['--directory'] ?? parsed.positionals[0];
+  const targetRes = validateSafeInspectDir(rawRoot, {
+    cwd,
+    env,
+    ...(deps.homeDir ? { homeDir: deps.homeDir } : {}),
+    useHome: Boolean(parsed.flags['--full']),
+  });
   if (!targetRes.ok) {
     stderr.write(`[${cliName}] ${targetRes.message}\n`);
     return targetRes.exitCode;
   }
 
   const startedAt = Date.now();
-  const spinner = !parsed.flags.json && caps.mode === 'branded' && stdout.isTTY ? createSpinner(stdout, caps) : null;
+  const spinner = !parsed.flags.json && !jsonStream && caps.mode === 'branded' && stdout.isTTY ? createSpinner(stdout, caps) : null;
   spinner?.start(`Scanning ${targetRes.dir}...`);
 
+  const ignoredScanSet = new Set((CLI_DEFAULTS.defaultIgnoredScanDirs ?? []).map((n) => n.toLowerCase()));
   const visitedKeys = new Set();
   const projects = [];
   const errors = [];
   let visitedDirs = 0;
   let skippedCount = 0;
+  let skippedSensitive = 0;
+  let skippedFiltered = 0;
+  let streamedCount = 0;
   const stack = [{ dir: targetRes.dir, depth: 0 }];
+  const nowMs = deps.nowMs ?? Date.now();
+  const effectiveHome = deps.homeDir;
 
   while (stack.length > 0) {
     const { dir, depth } = stack.pop();
     let real;
     try {
       real = path.resolve(realpathSync(dir));
-    } catch {
+    } catch (err) {
       skippedCount += 1;
+      errors.push({ path: dir, code: err?.code ?? 'ERR_REALPATH', message: err?.message ?? String(err) });
       continue;
     }
     const key = normalizePathKey(real);
     if (visitedKeys.has(key)) continue;
     visitedKeys.add(key);
 
-    if (depth > 0 && isProtectedTargetPath(real, { env }) !== null) {
+    if (depth > 0 && isProtectedTargetPath(real, { env, ...(effectiveHome ? { homeDir: effectiveHome } : {}) }) !== null) {
       skippedCount += 1;
+      continue;
+    }
+
+    const relFromRoot = (path.relative(targetRes.dir, real) || '.').replaceAll('\\', '/');
+    if (depth > 0 && isExcludedByPatterns(path.basename(real), relFromRoot, excludeRes.patterns)) {
+      skippedFiltered += 1;
+      continue;
+    }
+
+    const sens = analyzeTargetSensitivity(real, { env, ...(effectiveHome ? { homeDir: effectiveHome } : {}) });
+    if (depth > 0 && sens.isSensitive && !includeSensitive) {
+      skippedSensitive += 1;
       continue;
     }
 
@@ -1333,16 +1303,33 @@ export function runScanCommand({
     let entries;
     try {
       entries = readdirSync(real, { withFileTypes: true });
-    } catch {
+    } catch (err) {
       skippedCount += 1;
+      errors.push({ path: real, code: err?.code ?? 'ERR_READDIR', message: err?.message ?? String(err) });
       continue;
     }
 
     const hasPkg = entries.some((e) => !e.isSymbolicLink() && e.isFile() && e.name === 'package.json');
     if (hasPkg) {
       try {
-        const info = inspectProjectDir(real, { includeSize: !noSize });
-        projects.push(info);
+        const info = inspectProjectDir(real, { includeSize: !noSize, includeAge: !noAge, nowMs });
+        const enriched = {
+          ...info,
+          relativePath: relFromRoot,
+          isSensitive: sens.isSensitive,
+          sensitivityReason: sens.reason,
+        };
+        const sizeOk = minSizeRes.value === null || (!noSize && (enriched.disk?.nodeModulesBytes ?? 0) >= minSizeRes.value);
+        const ageOk = olderRes.value === null || (enriched.ageDays !== null && enriched.ageDays >= olderRes.value);
+        if (sizeOk && ageOk) {
+          projects.push(enriched);
+          if (jsonStream && (limitRes.value === 0 || streamedCount < limitRes.value)) {
+            streamedCount += 1;
+            stdout.write(`${JSON.stringify({ type: 'project', project: enriched })}\n`);
+          }
+        } else {
+          skippedFiltered += 1;
+        }
       } catch (err) {
         errors.push({ path: real, message: err instanceof Error ? err.message : String(err) });
       }
@@ -1352,8 +1339,17 @@ export function runScanCommand({
 
     for (const entry of entries) {
       if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
-      if (entry.name.startsWith('.') || PRUNE_SCAN_DIR_NAMES.has(entry.name.toLowerCase())) continue;
-      if (BUILD_CACHE_DIR_NAMES.has(entry.name)) continue;
+      const lower = entry.name.toLowerCase();
+      if (
+        PRUNE_SCAN_DIR_NAMES.has(lower) ||
+        ignoredScanSet.has(lower) ||
+        BUILD_CACHE_DIR_NAMES.has(entry.name)
+      ) {
+        continue;
+      }
+      if (entry.name.startsWith('.') && !includeSensitive) {
+        continue;
+      }
       stack.push({ dir: path.join(real, entry.name), depth: depth + 1 });
     }
   }
@@ -1365,6 +1361,11 @@ export function runScanCommand({
     if (sortRaw === 'size' && !noSize) {
       const diff = (b.disk?.nodeModulesBytes ?? 0) - (a.disk?.nodeModulesBytes ?? 0);
       if (diff !== 0) return diff;
+    } else if (sortRaw === 'age' && !noAge) {
+      const diff = (b.ageDays ?? -1) - (a.ageDays ?? -1);
+      if (diff !== 0) return diff;
+    } else if (sortRaw === 'path') {
+      return a.relativePath.localeCompare(b.relativePath, 'en');
     }
     return a.name.localeCompare(b.name, 'en');
   });
@@ -1376,20 +1377,33 @@ export function runScanCommand({
     : projects.reduce((sum, p) => sum + (p.disk?.nodeModulesBytes ?? 0), 0);
   const totalWarnings = projects.reduce((sum, p) => sum + p.warnings.length, 0);
 
-  const payload = {
+  const summaryPayload = {
     ok: true,
     root: targetRes.dir,
     depth: depthRes.value,
     sort: sortRaw,
+    sizeUnit: sizeUnitRes.value,
     totalProjects,
     shownProjects: shown.length,
     visitedDirs,
     skippedCount,
+    skippedSensitive,
+    skippedFiltered,
     totalNodeModulesBytes,
     totalWarnings,
     elapsedMs,
+    errorCount: errors.length,
+  };
+
+  if (jsonStream) {
+    stdout.write(`${JSON.stringify({ type: 'summary', ...summaryPayload, errors: hideErrors ? [] : errors })}\n`);
+    return 0;
+  }
+
+  const payload = {
+    ...summaryPayload,
     projects: shown,
-    errors,
+    errors: hideErrors ? [] : errors,
   };
 
   if (parsed.flags.json) {
@@ -1397,34 +1411,49 @@ export function runScanCommand({
     return 0;
   }
 
+  const fmtSize = (b) => formatBytes(b, { unit: sizeUnitRes.value });
+  const nameWithFlag = (p) => {
+    const sensPrefix = p.isSensitive ? (caps.unicode ? '⚠ ' : '[!] ') : '';
+    return `${sensPrefix}${p.isMonorepo ? `${p.name} *` : p.name}`;
+  };
+
   if (caps.mode === 'branded') {
     emitBanner('SCAN', 'Workspace Discovery Snapshot', version, `${targetRes.dir} (depth ${depthRes.value})`, caps, stdout);
     if (shown.length > 0) {
+      const columns = [
+        { key: 'name', label: 'Project', minWidth: 12, maxWidth: 24 },
+        { key: 'pm', label: 'PM', minWidth: 5, maxWidth: 8 },
+        ...(noAge ? [] : [{ key: 'age', label: 'Age', align: 'right', minWidth: 4, maxWidth: 7 }]),
+        { key: 'deps', label: 'Deps', align: 'right', minWidth: 4, maxWidth: 6 },
+        { key: 'size', label: 'node_modules', align: 'right', minWidth: 9, maxWidth: 12 },
+        { key: 'rel', label: 'Path', flex: true, minWidth: 10 },
+      ];
       const table = renderTable({
-        columns: [
-          { key: 'name', label: 'Project', minWidth: 12, maxWidth: 24 },
-          { key: 'pm', label: 'PM', minWidth: 6, maxWidth: 10 },
-          { key: 'lock', label: 'Lock', minWidth: 4, maxWidth: 18 },
-          { key: 'deps', label: 'Deps', align: 'right', minWidth: 4, maxWidth: 6 },
-          { key: 'size', label: 'node_modules', align: 'right', minWidth: 9, maxWidth: 12 },
-          { key: 'rel', label: 'Path', flex: true, minWidth: 10 },
-        ],
-        rows: shown.map((p) => {
-          const rel = path.relative(targetRes.dir, p.path) || '.';
-          return {
-            name: p.isMonorepo ? `${p.name} *` : p.name,
-            pm: p.inferredManager,
-            lock: p.lockfiles[0] ?? 'none',
-            deps: String(p.dependencies.total),
-            size: noSize ? '-' : formatBytes(p.disk?.nodeModulesBytes ?? 0),
-            rel: rel.replaceAll('\\', '/'),
-          };
-        }),
+        columns,
+        rows: shown.map((p) => ({
+          name: nameWithFlag(p),
+          pm: p.inferredManager,
+          ...(noAge ? {} : { age: formatAge(p.ageDays) }),
+          deps: String(p.dependencies.total),
+          size: noSize ? '-' : fmtSize(p.disk?.nodeModulesBytes ?? 0),
+          rel: p.relativePath,
+        })),
         caps,
       });
       stdout.write(`${renderSectionHeader(`Discovered Projects (${shown.length}/${totalProjects})`, caps)}\n\n`);
       stdout.write(`${table}\n\n`);
     }
+
+    const cardRows = [
+      `${styleText('Projects:     ', 'muted', caps)} ${totalProjects} found (${visitedDirs} directories visited)`,
+      ...(totalNodeModulesBytes !== null
+        ? [`${styleText('node_modules: ', 'muted', caps)} ${styleText(fmtSize(totalNodeModulesBytes), 'warn', caps, { bold: true })}`]
+        : []),
+      `${styleText('Warnings:     ', 'muted', caps)} ${totalWarnings}${skippedSensitive > 0 ? ` · ${skippedSensitive} sensitive skipped` : ''}`,
+      ...(!hideErrors && errors.length > 0
+        ? [`${formatStatusBadge('warn', `${errors.length} unreadable path(s) skipped`, caps)}`]
+        : []),
+    ];
 
     stdout.write(
       `${renderCard({
@@ -1433,14 +1462,8 @@ export function runScanCommand({
         tone: totalProjects > 0 ? 'success' : 'warn',
         prefixFirst: '  ',
         prefixRest: '  ',
-        rows: [
-          `${styleText('Projects:     ', 'muted', caps)} ${totalProjects} found (${visitedDirs} directories visited)`,
-          ...(totalNodeModulesBytes !== null
-            ? [`${styleText('node_modules: ', 'muted', caps)} ${styleText(formatBytes(totalNodeModulesBytes), 'warn', caps, { bold: true })}`]
-            : []),
-          `${styleText('Warnings:     ', 'muted', caps)} ${totalWarnings}`,
-        ],
-        footer: `Run "${cliName}" for lockfile insights & safe cleanup`,
+        rows: cardRows,
+        footer: `Run "${cliName} clean" to prune interactively or "${cliName}" for UI`,
         caps,
       })}\n\n`,
     );
@@ -1452,20 +1475,25 @@ export function runScanCommand({
           columns: [
             { key: 'name', label: 'Project', minWidth: 10, maxWidth: 24 },
             { key: 'pm', label: 'PM', minWidth: 4, maxWidth: 8 },
+            ...(noAge ? [] : [{ key: 'age', label: 'Age', align: 'right', minWidth: 4, maxWidth: 6 }]),
             { key: 'deps', label: 'Deps', align: 'right', minWidth: 4, maxWidth: 6 },
             { key: 'size', label: 'Size', align: 'right', minWidth: 8, maxWidth: 12 },
             { key: 'rel', label: 'Path', flex: true, minWidth: 10 },
           ],
           rows: shown.map((p) => ({
-            name: p.name,
+            name: nameWithFlag(p),
             pm: p.inferredManager,
+            ...(noAge ? {} : { age: formatAge(p.ageDays) }),
             deps: String(p.dependencies.total),
-            size: noSize ? '-' : formatBytes(p.disk?.nodeModulesBytes ?? 0),
-            rel: (path.relative(targetRes.dir, p.path) || '.').replaceAll('\\', '/'),
+            size: noSize ? '-' : fmtSize(p.disk?.nodeModulesBytes ?? 0),
+            rel: p.relativePath,
           })),
           caps,
         })}\n`,
       );
+    }
+    if (!hideErrors && errors.length > 0) {
+      stdout.write(`Note: skipped ${errors.length} unreadable folder(s).\n`);
     }
   }
 
@@ -1484,10 +1512,22 @@ export function runDiskCommand({
   cwd = process.cwd(),
   stdout = process.stdout,
   stderr = process.stderr,
+  deps = {},
 } = {}) {
   const parsed = parseCommonFlags(restArgs, {
-    knownFlags: [],
-    valueFlags: ['--depth', '--top'],
+    knownFlags: ['--no-size', '--no-age', '--no-stats', '--full', '--include-sensitive', '--json-stream', '--hide-errors'],
+    valueFlags: ['--depth', '--top', '--sort', '--older-than', '--min-size', '--size-unit', '--profile', '--directory'],
+    multiValueFlags: ['--exclude', '--target'],
+    aliases: {
+      '-d': '--directory',
+      '-f': '--full',
+      '-s': '--sort',
+      '-p': '--profile',
+      '-t': '--target',
+      '--targets': '--target',
+      '-E': '--exclude',
+      '-e': '--hide-errors',
+    },
     maxPositionals: 1,
   });
   if (!parsed.ok) {
@@ -1499,121 +1539,245 @@ export function runDiskCommand({
       `Usage: ${cliName} disk [path] [options]\n\n` +
         'Measure reclaimable node_modules, framework caches, and build outputs (read-only).\n\n' +
         'Options:\n' +
-        '  --depth <n>         Maximum recursion depth below root (0-20, default: 4)\n' +
-        '  --top <n>           Number of largest folders to show (1-200, default: 15)\n' +
-        '  --plain             Force plain text output without ANSI styling\n' +
-        '  --json              Output machine-readable JSON\n' +
-        '  -h, --help          Show this help message\n',
+        '  -d, --directory <dir>    Target root directory (alternative to positional [path])\n' +
+        '  -f, --full               Start scanning from your home directory ($HOME)\n' +
+        '  -p, --profile <name>     Target profile: "all" (default), "node", "caches", or "list"\n' +
+        '  -t, --target <names>     Custom folder names (comma-separated, e.g. node_modules,.next)\n' +
+        '  -E, --exclude <dirs>     Exclude directory names or paths (comma-separated or repeatable)\n' +
+        `  --depth <n>              Maximum recursion depth below root (0-${CLI_DEFAULTS.maxScanDepth}, default: ${CLI_DEFAULTS.defaultScanDepth})\n` +
+        `  --top <n>                Number of largest folders to show (1-${CLI_DEFAULTS.maxDiskTop}, default: ${CLI_DEFAULTS.defaultDiskTop})\n` +
+        '  -s, --sort <key>         Sort by "size", "age", or "path" (default: size)\n' +
+        '  --older-than <dur>       Show artifacts whose workspace was untouched >= duration\n' +
+        '  --min-size <size>        Show artifacts >= size threshold (e.g. 50MB, 1GB)\n' +
+        '  --size-unit <unit>       Display bytes in "auto" (default), "mb", or "gb"\n' +
+        '  --include-sensitive      Include hidden home or application directories\n' +
+        '  -e, --hide-errors        Suppress unreadable-folder notes in summary output\n' +
+        '  --no-size                Skip directory byte counting\n' +
+        '  --no-age                 Skip workspace last-modified calculation\n' +
+        '  --no-stats               Skip both size and age calculation\n' +
+        '  --json-stream            Stream one NDJSON line per discovered target\n' +
+        '  --plain                  Force plain text output without ANSI styling\n' +
+        '  --json                   Output machine-readable JSON\n' +
+        '  -h, --help               Show this help message\n',
     );
     return 0;
   }
 
   caps = applyPlainFlag(caps, parsed.flags.plain);
+  if (parsed.flags.json && parsed.flags['--json-stream']) {
+    stderr.write(`[${cliName}] Cannot combine "--json" with "--json-stream".\n`);
+    return 2;
+  }
+  if (parsed.flags['--directory'] && parsed.positionals[0]) {
+    stderr.write(`[${cliName}] Cannot combine positional [path] with "--directory".\n`);
+    return 2;
+  }
 
-  const depthRes = parseBoundedIntOption(parsed.flags['--depth'], '--depth', 0, 20, 4);
+  const ruleRes = resolveTargetRules({
+    profileRaw: parsed.flags['--profile'],
+    targetRaw: parsed.flags['--target'],
+    mode: 'disk',
+  });
+  if (!ruleRes.ok) {
+    stderr.write(`[${cliName}] ${ruleRes.message}\n`);
+    return ruleRes.exitCode;
+  }
+  if (ruleRes.listProfiles) {
+    const entries = Object.entries(ruleRes.profiles).map(([name, prof]) => ({
+      name,
+      cleanable: Boolean(prof.cleanable),
+      targetCount: prof.includesProfiles
+        ? resolveTargetRules({ profileRaw: name, mode: 'disk' }).rules.length
+        : (prof.targets ?? []).length,
+      description: prof.description,
+    }));
+    if (parsed.flags.json) {
+      stdout.write(`${JSON.stringify({ ok: true, profiles: entries }, null, 2)}\n`);
+      return 0;
+    }
+    if (caps.mode === 'branded') {
+      emitBanner('DISK', 'Available Target Profiles', version, `Use "--profile <name>" or "-p <name>"`, caps, stdout);
+      stdout.write(
+        `${renderTable({
+          columns: [
+            { key: 'name', label: 'Profile', minWidth: 8, maxWidth: 12 },
+            { key: 'cleanable', label: 'Clean CLI', minWidth: 9, maxWidth: 11 },
+            { key: 'targets', label: 'Targets', align: 'right', minWidth: 7, maxWidth: 8 },
+            { key: 'description', label: 'Description', flex: true, minWidth: 18 },
+          ],
+          rows: entries.map((e) => ({
+            name: e.name,
+            cleanable: e.cleanable ? 'yes' : 'read-only',
+            targets: String(e.targetCount),
+            description: e.description,
+          })),
+          caps,
+        })}\n\n`,
+      );
+    } else {
+      stdout.write('Available profiles:\n');
+      for (const e of entries) {
+        stdout.write(`  ${e.name.padEnd(8, ' ')} (${e.targetCount} targets, ${e.cleanable ? 'cleanable' : 'read-only'}) - ${e.description}\n`);
+      }
+    }
+    return 0;
+  }
+
+  const depthRes = parseBoundedIntOption(parsed.flags['--depth'], '--depth', 0, CLI_DEFAULTS.maxScanDepth, CLI_DEFAULTS.defaultScanDepth);
   if (!depthRes.ok) {
     stderr.write(`[${cliName}] ${depthRes.message}\n`);
     return depthRes.exitCode;
   }
-  const topRes = parseBoundedIntOption(parsed.flags['--top'], '--top', 1, 200, 15);
+  const topRes = parseBoundedIntOption(parsed.flags['--top'], '--top', 1, CLI_DEFAULTS.maxDiskTop, CLI_DEFAULTS.defaultDiskTop);
   if (!topRes.ok) {
     stderr.write(`[${cliName}] ${topRes.message}\n`);
     return topRes.exitCode;
   }
+  const olderRes = parseDurationDays(parsed.flags['--older-than']);
+  if (!olderRes.ok) {
+    stderr.write(`[${cliName}] ${olderRes.message}\n`);
+    return olderRes.exitCode;
+  }
+  const minSizeRes = parseSizeThresholdBytes(parsed.flags['--min-size']);
+  if (!minSizeRes.ok) {
+    stderr.write(`[${cliName}] ${minSizeRes.message}\n`);
+    return minSizeRes.exitCode;
+  }
+  const sizeUnitRes = parseSizeUnit(parsed.flags['--size-unit']);
+  if (!sizeUnitRes.ok) {
+    stderr.write(`[${cliName}] ${sizeUnitRes.message}\n`);
+    return sizeUnitRes.exitCode;
+  }
+  const excludeRes = parseExcludePatterns(parsed.flags['--exclude']);
+  if (!excludeRes.ok) {
+    stderr.write(`[${cliName}] ${excludeRes.message}\n`);
+    return excludeRes.exitCode;
+  }
 
-  const targetRes = validateSafeInspectDir(parsed.positionals[0] || '.', { cwd, env });
+  const noSize = Boolean(parsed.flags['--no-size'] || parsed.flags['--no-stats']);
+  const noAge = Boolean(parsed.flags['--no-age'] || parsed.flags['--no-stats']);
+  if (noSize && minSizeRes.value !== null) {
+    stderr.write(`[${cliName}] Cannot combine "--min-size" with "--no-size" or "--no-stats".\n`);
+    return 2;
+  }
+  if (noAge && olderRes.value !== null) {
+    stderr.write(`[${cliName}] Cannot combine "--older-than" with "--no-age" or "--no-stats".\n`);
+    return 2;
+  }
+  const includeSensitive = Boolean(parsed.flags['--include-sensitive']);
+  const hideErrors = Boolean(parsed.flags['--hide-errors']);
+  const jsonStream = Boolean(parsed.flags['--json-stream']);
+  const sortRaw = parsed.flags['--sort']
+    ? String(parsed.flags['--sort']).trim().toLowerCase()
+    : noSize
+      ? (noAge ? 'path' : 'age')
+      : 'size';
+  if (!['size', 'age', 'path'].includes(sortRaw)) {
+    stderr.write(`[${cliName}] --sort must be "size", "age", or "path" (got ${JSON.stringify(parsed.flags['--sort'])}).\n`);
+    return 2;
+  }
+
+  const rawRoot = parsed.flags['--directory'] ?? parsed.positionals[0];
+  const targetRes = validateSafeInspectDir(rawRoot, {
+    cwd,
+    env,
+    ...(deps.homeDir ? { homeDir: deps.homeDir } : {}),
+    useHome: Boolean(parsed.flags['--full']),
+  });
   if (!targetRes.ok) {
     stderr.write(`[${cliName}] ${targetRes.message}\n`);
     return targetRes.exitCode;
   }
 
-  const startedAt = Date.now();
-  const spinner = !parsed.flags.json && caps.mode === 'branded' && stdout.isTTY ? createSpinner(stdout, caps) : null;
+  const spinner = !parsed.flags.json && !jsonStream && caps.mode === 'branded' && stdout.isTTY ? createSpinner(stdout, caps) : null;
   spinner?.start(`Measuring reclaimable footprint under ${targetRes.dir}...`);
 
-  const visitedDirs = new Set();
-  const targets = [];
-  const stack = [{ dir: targetRes.dir, depth: 0 }];
+  const discovered = discoverWorkspaceTargets({
+    rootDir: targetRes.dir,
+    depth: depthRes.value,
+    rules: ruleRes.rules,
+    excludes: excludeRes.patterns,
+    includeSensitive,
+    includeSize: !noSize,
+    includeAge: !noAge,
+    olderThanDays: olderRes.value,
+    minSizeBytes: minSizeRes.value,
+    env,
+    ...(deps.homeDir ? { homeDir: deps.homeDir } : {}),
+    ...(deps.nowMs !== undefined ? { nowMs: deps.nowMs } : {}),
+    onTarget: jsonStream
+      ? (item) => stdout.write(`${JSON.stringify({ type: 'target', target: item })}\n`)
+      : undefined,
+  });
 
-  while (stack.length > 0) {
-    const { dir, depth } = stack.pop();
-    let real;
-    try {
-      real = path.resolve(realpathSync(dir));
-    } catch {
-      continue;
+  spinner?.stop();
+  const { targets, errors, elapsedMs, skippedSensitive, skippedFiltered } = discovered;
+
+  targets.sort((a, b) => {
+    if (sortRaw === 'size' && !noSize) {
+      const diff = (b.bytes ?? 0) - (a.bytes ?? 0);
+      if (diff !== 0) return diff;
+    } else if (sortRaw === 'age' && !noAge) {
+      const diff = (b.ageDays ?? -1) - (a.ageDays ?? -1);
+      if (diff !== 0) return diff;
+      const sizeDiff = (b.bytes ?? 0) - (a.bytes ?? 0);
+      if (sizeDiff !== 0) return sizeDiff;
     }
-    const key = normalizePathKey(real);
-    if (visitedDirs.has(key)) continue;
-    visitedDirs.add(key);
+    return a.relativePath.localeCompare(b.relativePath, 'en');
+  });
 
-    if (depth > 0 && isProtectedTargetPath(real, { env }) !== null) continue;
-
-    let entries;
-    try {
-      entries = readdirSync(real, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-
-    const hasSiblingPkg = entries.some((e) => !e.isSymbolicLink() && e.isFile() && e.name === 'package.json');
-
-    for (const entry of entries) {
-      if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
-      const full = path.join(real, entry.name);
-      let kind = null;
-      if (entry.name === 'node_modules') kind = 'node_modules';
-      else if (BUILD_CACHE_DIR_NAMES.has(entry.name)) kind = 'build_cache';
-      else if (BUILD_OUTPUT_DIR_NAMES.has(entry.name) && hasSiblingPkg) kind = 'build_output';
-
-      if (kind) {
-        const measured = measureDirectoryBytesSafe(full);
-        if (!measured.skipped) {
-          targets.push({
-            kind,
-            name: entry.name,
-            bytes: measured.bytes,
-            files: measured.files,
-            path: full,
-          });
-        }
-        continue;
-      }
-
-      if (depth < depthRes.value && !entry.name.startsWith('.')) {
-        stack.push({ dir: full, depth: depth + 1 });
-      }
+  const shown = targets.slice(0, topRes.value);
+  const summary = {
+    nodeModulesBytes: noSize ? null : 0,
+    buildCacheBytes: noSize ? null : 0,
+    buildOutputBytes: noSize ? null : 0,
+    customTargetBytes: noSize ? null : 0,
+    totalBytes: noSize ? null : 0,
+    targetCount: targets.length,
+    skippedSensitive,
+    skippedFiltered,
+    errorCount: errors.length,
+  };
+  if (!noSize) {
+    for (const t of targets) {
+      const b = t.bytes ?? 0;
+      summary.totalBytes += b;
+      if (t.kind === 'node_modules') summary.nodeModulesBytes += b;
+      else if (t.kind === 'build_cache') summary.buildCacheBytes += b;
+      else if (t.kind === 'build_output') summary.buildOutputBytes += b;
+      else summary.customTargetBytes += b;
     }
   }
 
-  spinner?.stop();
-  const elapsedMs = Date.now() - startedAt;
-
-  targets.sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path, 'en'));
-  const shown = targets.slice(0, topRes.value);
-  const summary = {
-    nodeModulesBytes: 0,
-    buildCacheBytes: 0,
-    buildOutputBytes: 0,
-    totalBytes: 0,
-    targetCount: targets.length,
-  };
-  for (const t of targets) {
-    summary.totalBytes += t.bytes;
-    if (t.kind === 'node_modules') summary.nodeModulesBytes += t.bytes;
-    else if (t.kind === 'build_cache') summary.buildCacheBytes += t.bytes;
-    else summary.buildOutputBytes += t.bytes;
+  if (jsonStream) {
+    stdout.write(
+      `${JSON.stringify({
+        type: 'summary',
+        ok: true,
+        readOnly: true,
+        root: targetRes.dir,
+        profile: ruleRes.profileLabel,
+        elapsedMs,
+        summary,
+        errors: hideErrors ? [] : errors,
+      })}\n`,
+    );
+    return 0;
   }
 
   const payload = {
     ok: true,
     readOnly: true,
     root: targetRes.dir,
+    profile: ruleRes.profileLabel,
     depth: depthRes.value,
     top: topRes.value,
+    sort: sortRaw,
+    sizeUnit: sizeUnitRes.value,
     elapsedMs,
     summary,
     targets: shown,
+    errors: hideErrors ? [] : errors,
   };
 
   if (parsed.flags.json) {
@@ -1622,28 +1786,45 @@ export function runDiskCommand({
   }
 
   const maxBytes = shown[0]?.bytes > 0 ? shown[0].bytes : 1;
+  const fmtSize = (b) => (noSize || b === null ? '-' : formatBytes(b, { unit: sizeUnitRes.value }));
 
   if (caps.mode === 'branded') {
-    emitBanner('DISK', 'Reclaimable Disk Footprint (Read-Only)', version, targetRes.dir, caps, stdout);
+    emitBanner('DISK', 'Reclaimable Disk Footprint (Read-Only)', version, `${targetRes.dir} (${ruleRes.profileLabel})`, caps, stdout);
     if (shown.length > 0) {
+      const columns = [
+        { key: 'kind', label: 'Kind', minWidth: 11, maxWidth: 13 },
+        ...(noAge ? [] : [{ key: 'age', label: 'Age', align: 'right', minWidth: 4, maxWidth: 7 }]),
+        { key: 'size', label: 'Size', align: 'right', minWidth: 9, maxWidth: 11 },
+        ...(noSize ? [] : [{ key: 'bar', label: 'Share', minWidth: 10, maxWidth: 12 }]),
+        { key: 'rel', label: 'Path', flex: true, minWidth: 12 },
+      ];
       const table = renderTable({
-        columns: [
-          { key: 'kind', label: 'Kind', minWidth: 11, maxWidth: 13 },
-          { key: 'size', label: 'Size', align: 'right', minWidth: 9, maxWidth: 11 },
-          { key: 'bar', label: 'Share', minWidth: 10, maxWidth: 12 },
-          { key: 'rel', label: 'Path', flex: true, minWidth: 12 },
-        ],
+        columns,
         rows: shown.map((t) => ({
-          kind: t.kind,
-          size: formatBytes(t.bytes),
-          bar: renderBar(t.bytes / maxBytes, 10, caps, { tone: t.kind === 'node_modules' ? 'brand' : 'warn' }),
-          rel: (path.relative(targetRes.dir, t.path) || t.name).replaceAll('\\', '/'),
+          kind: t.isSensitive ? `⚠ ${t.kind}` : t.kind,
+          ...(noAge ? {} : { age: formatAge(t.ageDays) }),
+          size: fmtSize(t.bytes),
+          ...(noSize ? {} : { bar: renderBar((t.bytes ?? 0) / maxBytes, 10, caps, { tone: t.kind === 'node_modules' ? 'brand' : 'warn' }) }),
+          rel: t.relativePath,
         })),
         caps,
       });
       stdout.write(`${renderSectionHeader(`Top ${shown.length} of ${targets.length} Reclaimable Targets`, caps)}\n\n`);
       stdout.write(`${table}\n\n`);
     }
+
+    const cardRows = [
+      `${styleText('Targets:      ', 'muted', caps)} ${summary.targetCount} matched (${ruleRes.profileLabel}${skippedSensitive > 0 ? ` · ${skippedSensitive} sensitive skipped` : ''})`,
+      ...(!noSize
+        ? [
+            `${styleText('Total:        ', 'muted', caps)} ${styleText(fmtSize(summary.totalBytes), 'white', caps, { bold: true })}`,
+            `${styleText('node_modules: ', 'muted', caps)} ${fmtSize(summary.nodeModulesBytes)} · caches ${fmtSize(summary.buildCacheBytes)} · outputs ${fmtSize(summary.buildOutputBytes)}`,
+          ]
+        : []),
+      ...(!hideErrors && errors.length > 0
+        ? [`${formatStatusBadge('warn', `${errors.length} unreadable path(s) skipped`, caps)}`]
+        : []),
+    ];
 
     stdout.write(
       `${renderCard({
@@ -1652,34 +1833,36 @@ export function runDiskCommand({
         tone: targets.length > 0 ? 'warn' : 'success',
         prefixFirst: '  ',
         prefixRest: '  ',
-        rows: [
-          `${styleText('Total:        ', 'muted', caps)} ${styleText(formatBytes(summary.totalBytes), 'white', caps, { bold: true })} across ${summary.targetCount} target(s)`,
-          `${styleText('node_modules: ', 'muted', caps)} ${formatBytes(summary.nodeModulesBytes)}`,
-          `${styleText('build_cache:  ', 'muted', caps)} ${formatBytes(summary.buildCacheBytes)}`,
-          `${styleText('build_output: ', 'muted', caps)} ${formatBytes(summary.buildOutputBytes)}`,
-        ],
-        footer: `Read-only report · Run "${cliName}" to clean safely with preview & confirm`,
+        rows: cardRows,
+        footer: `Read-only · Run "${cliName} clean" to select & prune safely`,
         caps,
       })}\n\n`,
     );
   } else {
-    stdout.write(`PkgSteward Disk (read-only): ${targetRes.dir} — Total ${formatBytes(summary.totalBytes)}\n`);
+    stdout.write(
+      `PkgSteward Disk (read-only): ${targetRes.dir} — ${summary.targetCount} target(s)${noSize ? '' : `, Total ${fmtSize(summary.totalBytes)}`}\n`,
+    );
     if (shown.length > 0) {
       stdout.write(
         `${renderTable({
           columns: [
             { key: 'kind', label: 'Kind', minWidth: 11, maxWidth: 13 },
+            ...(noAge ? [] : [{ key: 'age', label: 'Age', align: 'right', minWidth: 4, maxWidth: 7 }]),
             { key: 'size', label: 'Size', align: 'right', minWidth: 9, maxWidth: 11 },
             { key: 'rel', label: 'Path', flex: true, minWidth: 12 },
           ],
           rows: shown.map((t) => ({
-            kind: t.kind,
-            size: formatBytes(t.bytes),
-            rel: (path.relative(targetRes.dir, t.path) || t.name).replaceAll('\\', '/'),
+            kind: t.isSensitive ? `[!] ${t.kind}` : t.kind,
+            ...(noAge ? {} : { age: formatAge(t.ageDays) }),
+            size: fmtSize(t.bytes),
+            rel: t.relativePath,
           })),
           caps,
         })}\n`,
       );
+    }
+    if (!hideErrors && errors.length > 0) {
+      stdout.write(`Note: skipped ${errors.length} unreadable folder(s).\n`);
     }
   }
 
@@ -2082,6 +2265,40 @@ export function runCompletionCommand({
   const pluginSub = PLUGIN_SUBCOMMANDS.join(' ');
   const configSub = CONFIG_SUBCOMMANDS.join(' ');
   const shells = COMPLETION_SHELLS.join(' ');
+  const commonFlags = [
+    '--json',
+    '--json-stream',
+    '--plain',
+    '--help',
+    '--directory',
+    '--full',
+    '--profile',
+    '--target',
+    '--exclude',
+    '--depth',
+    '--top',
+    '--sort',
+    '--limit',
+    '--older-than',
+    '--min-size',
+    '--size-unit',
+    '--no-size',
+    '--no-age',
+    '--no-stats',
+    '--include-sensitive',
+    '--allow-sensitive',
+    '--dry-run',
+    '--yes',
+    '--no-tui',
+    '--hide-errors',
+    '--check-update',
+    '--data-dir',
+    '--port',
+    '--api-port',
+    '--no-open',
+    '--mode',
+  ];
+  const commonFlagsStr = commonFlags.join(' ');
   const primary = PKGSTEWARD_DEFAULTS.runtime.packageName;
   const alias = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
 
@@ -2093,7 +2310,7 @@ export function runCompletionCommand({
         `  param($wordToComplete, $commandAst, $cursorPosition)\n` +
         `  $tokens = $commandAst.CommandElements | ForEach-Object { $_.Extent.Text }\n` +
         `  $top = @(${psList(TOP_LEVEL_COMMANDS)})\n` +
-        `  $flags = @('--port', '--api-port', '--no-open', '--mode', '--plain', '--json', '--version', '--help')\n` +
+        `  $flags = @(${psList(commonFlags)})\n` +
         `  if ($tokens.Count -ge 2 -and $tokens[1] -eq 'plugin') {\n` +
         `    $candidates = @(${psList(PLUGIN_SUBCOMMANDS)})\n` +
         `  } elseif ($tokens.Count -ge 2 -and $tokens[1] -eq 'config') {\n` +
@@ -2134,7 +2351,7 @@ export function runCompletionCommand({
         `    plugin) COMPREPLY=( $(compgen -W "${pluginSub}" -- "$cur") ) ;;\n` +
         `    config) COMPREPLY=( $(compgen -W "${configSub}" -- "$cur") ) ;;\n` +
         `    completion) COMPREPLY=( $(compgen -W "${shells}" -- "$cur") ) ;;\n` +
-        `    *) COMPREPLY=( $(compgen -W "--json --plain --help --no-size --depth --top --sort --limit --check-update --data-dir --port --api-port --no-open --mode" -- "$cur") ) ;;\n` +
+        `    *) COMPREPLY=( $(compgen -W "${commonFlagsStr}" -- "$cur") ) ;;\n` +
         `  esac\n` +
         `}\n` +
         `complete -F _pkgsteward_completions ${primary} ${alias}\n`,
@@ -2155,7 +2372,7 @@ export function runCompletionCommand({
       `    plugin) compadd -- ${pluginSub} ;;\n` +
       `    config) compadd -- ${configSub} ;;\n` +
       `    completion) compadd -- ${shells} ;;\n` +
-      `    *) compadd -- --json --plain --help --port --api-port --no-open --mode ;;\n` +
+      `    *) compadd -- ${commonFlagsStr} ;;\n` +
       `  esac\n` +
       `}\n` +
       `compdef _pkgsteward ${primary} ${alias}\n`,

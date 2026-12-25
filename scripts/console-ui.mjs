@@ -112,6 +112,7 @@ const BADGE_RGB = {
   DISK: [217, 119, 6],
   CONFIG: [109, 40, 217],
   UPDATE: [14, 116, 144],
+  CLEAN: [234, 88, 12],
   ERROR: [220, 38, 38],
 };
 
@@ -128,6 +129,7 @@ const BADGE_ANSI16 = {
   DISK: '\x1b[43;30;1m',
   CONFIG: '\x1b[45;97;1m',
   UPDATE: '\x1b[46;30;1m',
+  CLEAN: '\x1b[43;30;1m',
   ERROR: '\x1b[41;97;1m',
 };
 
@@ -793,10 +795,22 @@ export function formatCommandHint(cmd, description, cmdWidth, caps) {
 }
 
 /**
- * Formats a non-negative byte count into human-readable binary units (`0 B`, `14.2 KB`, `86.4 MB`, `1.24 GB`).
+ * Formats a non-negative byte count into human-readable binary units (`auto`, `mb`, or `gb`).
  */
-export function formatBytes(bytes) {
+export function formatBytes(bytes, { unit = 'auto' } = {}) {
   const n = Number(bytes);
+  const mode = String(unit ?? 'auto').trim().toLowerCase();
+  if (mode === 'mb') {
+    if (!Number.isFinite(n) || n <= 0) return '0.00 MB';
+    const mb = n / (1024 * 1024);
+    const decimals = mb >= 10 ? 1 : 2;
+    return `${mb.toFixed(decimals)} MB`;
+  }
+  if (mode === 'gb') {
+    if (!Number.isFinite(n) || n <= 0) return '0.00 GB';
+    const gb = n / (1024 * 1024 * 1024);
+    return `${gb.toFixed(2)} GB`;
+  }
   if (!Number.isFinite(n) || n <= 0) return '0 B';
   if (n < 1024) return `${Math.round(n)} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
@@ -808,6 +822,20 @@ export function formatBytes(bytes) {
   }
   const decimals = value >= 100 ? 0 : idx >= 2 && value < 10 ? 2 : 1;
   return `${value.toFixed(decimals)} ${units[idx]}`;
+}
+
+/**
+ * Formats an integer/fractional age in days into a compact human-readable label.
+ */
+export function formatAge(ageDays, { unknownLabel = '-' } = {}) {
+  if (ageDays === null || ageDays === undefined) return unknownLabel;
+  const d = Number(ageDays);
+  if (!Number.isFinite(d) || d < 0) return unknownLabel;
+  if (d < 1) return 'today';
+  if (d < 14) return `${Math.floor(d)}d`;
+  if (d < 60) return `${Math.floor(d / 7)}w`;
+  if (d < 365) return `${Math.floor(d / 30)}mo`;
+  return `${(d / 365).toFixed(1)}y`;
 }
 
 /**

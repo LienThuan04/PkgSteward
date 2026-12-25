@@ -9,6 +9,7 @@ import {
   createLogRingBuffer,
   createSpinner,
   detectTerminalCapabilities,
+  formatAge,
   formatBytes,
   formatDuration,
   formatServicePrefix,
@@ -614,6 +615,24 @@ test('formatBytes, renderBar, renderSectionHeader, formatStatusBadge, and render
   assert.equal(formatBytes(1.24 * 1024 * 1024 * 1024), '1.24 GB');
   assert.equal(formatBytes(2.1 * 1024 ** 4), '2.10 TB');
 
+  // Explicit --size-unit support
+  assert.equal(formatBytes(0, { unit: 'mb' }), '0.00 MB');
+  assert.equal(formatBytes(512 * 1024, { unit: 'mb' }), '0.50 MB');
+  assert.equal(formatBytes(142.5 * 1024 * 1024, { unit: 'mb' }), '142.5 MB');
+  assert.equal(formatBytes(0, { unit: 'gb' }), '0.00 GB');
+  assert.equal(formatBytes(150 * 1024 * 1024, { unit: 'gb' }), '0.15 GB');
+  assert.equal(formatBytes(1.5 * 1024 ** 3, { unit: 'gb' }), '1.50 GB');
+
+  // Compact workspace age formatter
+  assert.equal(formatAge(null), '-');
+  assert.equal(formatAge(undefined, { unknownLabel: 'unknown' }), 'unknown');
+  assert.equal(formatAge(0), 'today');
+  assert.equal(formatAge(0.8), 'today');
+  assert.equal(formatAge(5), '5d');
+  assert.equal(formatAge(21), '3w');
+  assert.equal(formatAge(95), '3mo');
+  assert.equal(formatAge(420), '1.2y');
+
   const truecolorCaps = detectTerminalCapabilities({
     stream: { isTTY: true, columns: 92 },
     env: { WT_SESSION: '1' },
@@ -646,6 +665,10 @@ test('formatBytes, renderBar, renderSectionHeader, formatStatusBadge, and render
 
   const secUni = renderSectionHeader('Inspect & Diagnostics', truecolorCaps);
   assert.ok(stripFormatting(secUni).includes('Inspect & Diagnostics'));
+  const cleanBanner = stripFormatting(
+    renderHeroBanner({ modeBadge: 'CLEAN', subtitle: 'Safe Cleanup', version: '0.6.0-beta.2', caps: truecolorCaps }),
+  );
+  assert.match(cleanBanner, /CLEAN/);
   const secAsc = renderSectionHeader('Inspect & Diagnostics · Quick', asciiNoColorCaps);
   assert.doesNotMatch(secAsc, /[^\x00-\x7F]/);
   assert.doesNotMatch(secAsc, /\x1b/);

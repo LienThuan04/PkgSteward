@@ -278,5 +278,112 @@
       "LIST_ORIGIN_CORS",
       "EXPORT_SWAGGER_API_JSON"
     ]
+  },
+  "cli": {
+    "defaultScanDepth": 4,
+    "maxScanDepth": 20,
+    "defaultScanLimit": 50,
+    "maxScanLimit": 500,
+    "defaultDiskTop": 15,
+    "defaultCleanTop": 100,
+    "maxDiskTop": 200,
+    "maxCustomTargets": 25,
+    "maxExcludePatterns": 50,
+    "maxAgeSampleFiles": 2000,
+    "maxOlderThanDays": 36500,
+    "defaultDiskProfile": "all",
+    "defaultCleanProfile": "node",
+    "defaultSizeUnit": "auto",
+    "ageIgnoredDirs": [
+      "node_modules",
+      ".git",
+      "dist",
+      "build",
+      "out",
+      "coverage",
+      ".next",
+      ".nuxt",
+      ".turbo",
+      ".vite",
+      ".svelte-kit",
+      ".cache",
+      ".parcel-cache",
+      ".angular",
+      ".astro",
+      ".output",
+      ".nx",
+      ".swc",
+      ".webpack",
+      ".nyc_output"
+    ],
+    "defaultIgnoredScanDirs": [
+      ".git",
+      ".hg",
+      ".svn",
+      ".nvm",
+      ".fnm",
+      ".volta",
+      ".asdf",
+      ".mise",
+      ".pnpm-store",
+      ".yarn",
+      ".npm",
+      "$RECYCLE.BIN",
+      "System Volume Information"
+    ],
+    "sensitiveHomeDirs": [
+      ".config",
+      ".local/share",
+      ".cache",
+      ".vscode",
+      ".vscode-insiders",
+      ".cursor",
+      ".gemini",
+      ".claude",
+      ".codex",
+      "Library"
+    ],
+    "profiles": {
+      "node": {
+        "description": "Node.js dependency directories (node_modules).",
+        "cleanable": true,
+        "targets": [
+          { "name": "node_modules", "kind": "node_modules" }
+        ]
+      },
+      "caches": {
+        "description": "Framework caches and test coverage folders verified by project markers.",
+        "cleanable": true,
+        "targets": [
+          { "name": ".next", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".nuxt", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".svelte-kit", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".turbo", "kind": "build_cache", "nextTo": ["turbo.json", "turbo.jsonc", "package.json"] },
+          { "name": ".parcel-cache", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".angular", "kind": "build_cache", "nextTo": ["angular.json", "package.json"] },
+          { "name": ".vite", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".astro", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".output", "kind": "build_cache", "nextTo": ["package.json", "nuxt.config.ts", "nuxt.config.js", "nitro.config.ts"] },
+          { "name": ".nx", "kind": "build_cache", "nextTo": ["nx.json", "package.json"] },
+          { "name": ".swc", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".webpack", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".cache", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": "coverage", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".nyc_output", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".docusaurus", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": "storybook-static", "kind": "build_cache", "nextTo": [".storybook", "package.json"] }
+        ]
+      },
+      "all": {
+        "description": "Includes node, caches, and project build output folders (dist, build, out).",
+        "cleanable": false,
+        "includesProfiles": ["node", "caches"],
+        "targets": [
+          { "name": "dist", "kind": "build_output", "nextTo": ["package.json"] },
+          { "name": "build", "kind": "build_output", "nextTo": ["package.json"] },
+          { "name": "out", "kind": "build_output", "nextTo": ["package.json"] }
+        ]
+      }
+    }
   }
 }

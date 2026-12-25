@@ -22,6 +22,11 @@ describe('pkgsteward-defaults', () => {
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.shortcuts)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.protectedPaths)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.legacySettings)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli.profiles)).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.cli.profiles.node.cleanable).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.cli.profiles.caches.cleanable).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable).toBe(false);
 
     expect(PKGSTEWARD_DEFAULTS.runtime.packageName).toBe('pkgsteward');
     expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum).toBe('22.18.0');

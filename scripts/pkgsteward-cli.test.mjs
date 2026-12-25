@@ -31,6 +31,7 @@ import {
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..');
 const binPath = join(repoRoot, 'bin', 'pkgsteward.mjs');
+const pstwBinPath = join(repoRoot, 'bin', 'pstw.mjs');
 
 function makeTempDir(t, prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -118,6 +119,16 @@ test('parsePkgStewardCliArgs parses subcommands, launch flags, and rejects inval
     ok: true,
     command: 'disk',
     rest: ['--top', '5'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['clean', '.', '--dry-run']), {
+    ok: true,
+    command: 'clean',
+    rest: ['.', '--dry-run'],
+  });
+  assert.deepEqual(parsePkgStewardCliArgs(['help', 'clean']), {
+    ok: true,
+    command: 'clean',
+    rest: ['--help'],
   });
   assert.deepEqual(parsePkgStewardCliArgs(['config', 'path']), {
     ok: true,
@@ -346,6 +357,23 @@ test('bin/pkgsteward.mjs prints exact root version, help, setup, and delegates p
   });
   assert.equal(badCmdRun.status, 2);
   assert.match(badCmdRun.stderr, /Did you mean "doctor"/);
+
+  const pstwHelpRun = spawnSync(process.execPath, [pstwBinPath, '--help'], {
+    cwd: tmpdir(),
+    env: { ...process.env, PKGSTEWARD_CONSOLE_UI: 'plain' },
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(pstwHelpRun.status, 0, pstwHelpRun.stderr);
+  assert.match(pstwHelpRun.stdout, /pstw clean/);
+
+  const pstwCleanHelpRun = spawnSync(process.execPath, [pstwBinPath, 'clean', '--help'], {
+    cwd: tmpdir(),
+    encoding: 'utf8',
+    shell: false,
+  });
+  assert.equal(pstwCleanHelpRun.status, 0, pstwCleanHelpRun.stderr);
+  assert.match(pstwCleanHelpRun.stdout, /--dry-run/);
 });
 
 test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced loopback env', async (t) => {
@@ -358,7 +386,8 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
   mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
-  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-commands.mjs']) {
+  cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
+  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
     cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
   }
   mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
@@ -507,7 +536,8 @@ test('bin/pkgsteward.mjs suppresses routine post-ready stdout in production whil
     mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
-    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-commands.mjs']) {
+    cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
+    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
       cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
     }
     cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));

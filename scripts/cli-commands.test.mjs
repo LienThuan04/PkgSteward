@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -582,6 +583,14 @@ test('runConfigCommand, runUpdateCommand, and runCompletionCommand behave cleanl
     2,
   );
   assert.match(badShellErr.read(), /Did you mean "powershell"/);
+  assert.match(
+    (() => {
+      const s = makeCaptureStream();
+      runCompletionCommand({ restArgs: ['bash'], cliName: 'pstw', stdout: s.stream, stderr: cfgErr.stream });
+      return s.read();
+    })(),
+    /--older-than/,
+  );
 
   // Relative PKGSTEWARD_DATA_DIR in non-git packaged layout returns clean exit 2 (no uncaught throw)
   const relErr = makeCaptureStream();
@@ -633,4 +642,217 @@ test('runConfigCommand, runUpdateCommand, and runCompletionCommand behave cleanl
   );
   assert.doesNotMatch(updPlainDisabledOut.read(), /\x1b/);
   assert.match(updPlainDisabledOut.read(), /Disabled by PKGSTEWARD_NO_UPDATE_CHECK/);
+});
+
+test('inspect, scan, and disk support age filtering, min-size, exclude, profiles, size units, --full, and --json-stream NDJSON', (t) => {
+  const base = makeTempDir(t, 'pkgsteward-adv-cli-');
+  const fakeHome = join(base, 'Home');
+  const ws = join(fakeHome, 'Projects');
+  const staleDir = join(ws, 'old-service');
+  const freshDir = join(ws, 'new-web');
+  const exclDir = join(ws, 'temp-skip', 'demo');
+
+  mkdirSync(join(staleDir, 'src'), { recursive: true });
+  mkdirSync(join(staleDir, 'node_modules', 'pkg'), { recursive: true });
+  mkdirSync(join(staleDir, '.next'), { recursive: true });
+  mkdirSync(join(freshDir, 'src'), { recursive: true });
+  mkdirSync(join(freshDir, 'node_modules', 'pkg'), { recursive: true });
+  mkdirSync(join(exclDir, 'node_modules', 'pkg'), { recursive: true });
+
+  writeFileSync(join(staleDir, 'package.json'), JSON.stringify({ name: 'old-service', dependencies: { a: '1.0.0' } }));
+  writeFileSync(join(staleDir, 'src', 'index.js'), 'export const old = true;');
+  writeFileSync(join(staleDir, 'node_modules', 'pkg', 'big.bin'), 'x'.repeat(10 * 1024));
+  writeFileSync(join(staleDir, '.next', 'cache.bin'), 'y'.repeat(3072));
+
+  writeFileSync(join(freshDir, 'package.json'), JSON.stringify({ name: 'new-web', dependencies: {} }));
+  writeFileSync(join(freshDir, 'src', 'index.js'), 'export const fresh = true;');
+  writeFileSync(join(freshDir, 'node_modules', 'pkg', 'small.bin'), 'z'.repeat(1024));
+
+  writeFileSync(join(exclDir, 'package.json'), JSON.stringify({ name: 'excluded-app' }));
+  writeFileSync(join(exclDir, 'node_modules', 'pkg', 'ex.bin'), 'e'.repeat(20 * 1024));
+
+  const nowMs = Date.now();
+  const past = new Date(nowMs - 95 * 86_400_000);
+  utimesSync(join(staleDir, 'package.json'), past, past);
+  utimesSync(join(staleDir, 'src', 'index.js'), past, past);
+
+  const plainCaps = detectTerminalCapabilities({ stream: { isTTY: false }, env: {} });
+  const err = makeCaptureStream();
+
+  // inspect: --size-unit mb + ageDays
+  const inspOut = makeCaptureStream();
+  assert.equal(
+    runInspectCommand({
+      restArgs: [staleDir, '--size-unit', 'mb'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: inspOut.stream,
+      stderr: err.stream,
+      deps: { nowMs },
+    }),
+    0,
+  );
+  assert.match(inspOut.read(), /Active:\s+3mo/);
+  assert.match(inspOut.read(), /0\.01 MB/);
+
+  // inspect: --no-stats disables both size & age in JSON
+  const inspNoStats = makeCaptureStream();
+  assert.equal(
+    runInspectCommand({
+      restArgs: [staleDir, '--no-stats', '--json'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: inspNoStats.stream,
+      stderr: err.stream,
+      deps: { nowMs },
+    }),
+    0,
+  );
+  const parsedNoStats = JSON.parse(inspNoStats.read());
+  assert.equal(parsedNoStats.disk, null);
+  assert.equal(parsedNoStats.ageDays, null);
+
+  // scan: --full + --exclude + --older-than + --min-size + --json-stream NDJSON
+  const scanStreamOut = makeCaptureStream();
+  assert.equal(
+    runScanCommand({
+      restArgs: ['-f', '-E', 'temp-skip', '--older-than', '30d', '--min-size', '5KB', '--sort', 'age', '--json-stream'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: scanStreamOut.stream,
+      stderr: err.stream,
+      deps: { homeDir: fakeHome, nowMs },
+    }),
+    0,
+    err.read(),
+  );
+  const scanLines = scanStreamOut.read().trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(scanLines.length, 2);
+  assert.equal(scanLines[0].type, 'project');
+  assert.equal(scanLines[0].project.name, 'old-service');
+  assert.ok(scanLines[0].project.ageDays >= 94);
+  assert.equal(scanLines[1].type, 'summary');
+  assert.equal(scanLines[1].totalProjects, 1);
+
+  // disk: --profile list
+  const profOut = makeCaptureStream();
+  assert.equal(
+    runDiskCommand({
+      restArgs: ['--profile', 'list', '--json'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: profOut.stream,
+      stderr: err.stream,
+    }),
+    0,
+  );
+  const profJson = JSON.parse(profOut.read());
+  assert.ok(profJson.profiles.some((p) => p.name === 'node' && p.cleanable === true));
+  assert.ok(profJson.profiles.some((p) => p.name === 'all' && p.cleanable === false));
+
+  // disk: --profile caches + --json-stream NDJSON
+  const diskStreamOut = makeCaptureStream();
+  assert.equal(
+    runDiskCommand({
+      restArgs: ['-d', ws, '-p', 'caches', '-E', 'temp-skip', '--json-stream'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: diskStreamOut.stream,
+      stderr: err.stream,
+      deps: { homeDir: fakeHome, nowMs },
+    }),
+    0,
+    err.read(),
+  );
+  const diskLines = diskStreamOut.read().trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(diskLines.length, 2);
+  assert.equal(diskLines[0].type, 'target');
+  assert.equal(diskLines[0].target.name, '.next');
+  assert.equal(diskLines[1].type, 'summary');
+  assert.equal(diskLines[1].summary.buildCacheBytes, 3072);
+
+  // scan: --full + --include-sensitive surfaces sensitive dot-dir projects cleanly
+  const sensDir = join(fakeHome, '.vscode', 'extensions', 'ext-demo');
+  mkdirSync(join(sensDir, 'node_modules', 'dep'), { recursive: true });
+  writeFileSync(join(sensDir, 'package.json'), JSON.stringify({ name: 'vscode-ext-demo' }));
+  writeFileSync(join(sensDir, 'node_modules', 'dep', 'a.js'), 'x'.repeat(1024));
+
+  const scanSensOut = makeCaptureStream();
+  assert.equal(
+    runScanCommand({
+      restArgs: ['-f', '--include-sensitive', '--depth', '5', '--json'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: scanSensOut.stream,
+      stderr: err.stream,
+      deps: { homeDir: fakeHome, nowMs },
+    }),
+    0,
+  );
+  const sensHit = JSON.parse(scanSensOut.read()).projects.find((p) => p.name === 'vscode-ext-demo');
+  assert.ok(sensHit);
+  assert.equal(sensHit.isSensitive, true);
+
+  // Validation error exit codes (2)
+  assert.equal(
+    runScanCommand({
+      restArgs: [ws, '--json', '--json-stream'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: makeCaptureStream().stream,
+      stderr: makeCaptureStream().stream,
+    }),
+    2,
+  );
+  assert.equal(
+    runDiskCommand({
+      restArgs: [ws, '--directory', ws],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: makeCaptureStream().stream,
+      stderr: makeCaptureStream().stream,
+    }),
+    2,
+  );
+  assert.equal(
+    runDiskCommand({
+      restArgs: [ws, '--size-unit', 'invalid'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: makeCaptureStream().stream,
+      stderr: makeCaptureStream().stream,
+    }),
+    2,
+  );
+  assert.equal(
+    runScanCommand({
+      restArgs: [ws, '--min-size', '1MB', '--no-size'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: makeCaptureStream().stream,
+      stderr: makeCaptureStream().stream,
+    }),
+    2,
+  );
+  assert.equal(
+    runDiskCommand({
+      restArgs: [ws, '--older-than', '30d', '--no-age'],
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: plainCaps,
+      stdout: makeCaptureStream().stream,
+      stderr: makeCaptureStream().stream,
+    }),
+    2,
+  );
 });

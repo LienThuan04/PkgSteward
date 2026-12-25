@@ -80,7 +80,7 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
   assert.equal('publishConfig' in manifest, false);
   assert.deepEqual(manifest.bin, {
     pkgsteward: 'bin/pkgsteward.mjs',
-    pstw: 'bin/pkgsteward.mjs',
+    pstw: 'bin/pstw.mjs',
   });
   assert.equal(manifest.keywords.includes('pstw'), true);
   assert.deepEqual(manifest.os, TARGET_OS);
@@ -115,7 +115,7 @@ test('buildPublishedPackageManifest derives scoped mirror manifest for GitHub Pa
   assert.equal(manifest.name, '@acmeowner/pkgsteward');
   assert.deepEqual(manifest.bin, {
     pkgsteward: 'bin/pkgsteward.mjs',
-    pstw: 'bin/pkgsteward.mjs',
+    pstw: 'bin/pstw.mjs',
   });
   assert.equal(manifest.keywords.includes('pstw'), true);
   assert.deepEqual(manifest.publishConfig, { registry: 'https://npm.pkg.github.com' });
@@ -306,6 +306,7 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n');
   writeFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
   writeFileSync(join(repo, 'bin', 'pkgsteward.mjs'), '#!/usr/bin/env node\nconsole.log("ok");\n');
+  writeFileSync(join(repo, 'bin', 'pstw.mjs'), '#!/usr/bin/env node\nconsole.log("pstw");\n');
   for (const s of [
     'defaults-loader.mjs',
     'console-ui.mjs',
@@ -313,7 +314,9 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
     'package-manager.mjs',
     'setup-wizard.mjs',
     'update-check.mjs',
+    'cli-workspace.mjs',
     'cli-commands.mjs',
+    'cli-clean.mjs',
   ]) {
     writeFileSync(join(repo, 'scripts', s), `export const ok = true; // ${s}\n`);
   }
@@ -357,7 +360,10 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   assert.equal(existsSync(join(outDir, 'scripts', 'defaults-loader.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'setup-wizard.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'update-check.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'bin', 'pstw.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli-workspace.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'cli-commands.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli-clean.mjs')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'config', 'pkgsteward.defaults.json')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.js.map')), false);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.d.ts')), false);
