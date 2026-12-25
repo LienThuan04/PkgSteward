@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Upcoming cross-platform work (Linux and macOS compatibility).
+- **Short CLI Alias (`pstw`) & Instant Terminal Commands:** Added `pstw` alongside `pkgsteward` in the published package `bin` configuration (via `pkgsteward.defaults.json`), plus fast standalone terminal commands that run without booting the web server: `doctor` (`--check-update`), `inspect` / `info`, `scan`, `disk` (read-only), `config` (`show` / `path`), `update`, and `completion` (`powershell`, `pwsh`, `bash`, `zsh`), all supporting `--json` and `--plain`.
+- **Console UI & CLI Polish:** Added invocation-aware CLI help cards (`pstw` vs `pkgsteward`), typo command/flag suggestions with standard exit codes (`0`/`1`/`2`), aligned terminal tables (`renderTable`), ratio bars (`renderBar`), status badges, and byte formatting across Unicode, narrow, and ASCII consoles.
+- **Maintenance:** Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root, plugin, and contributor documentation.
 
 ## [0.6.0-beta.2] - 2026-12-22
 
