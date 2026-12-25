@@ -74,7 +74,7 @@ export function resolveCliInvocationName(argv1 = process.argv[1], env = process.
   if (override === CLI_ALIAS || override === CLI_NAME_DEFAULT) {
     return override;
   }
-  const base = basename(String(argv1 ?? '')).toLowerCase();
+  const base = basename(String(argv1 ?? '').replaceAll('\\', '/')).toLowerCase();
   const stem = base.replace(/\.(?:mjs|cjs|js|cmd|bat|ps1|exe)$/i, '');
   return stem === CLI_ALIAS ? CLI_ALIAS : CLI_NAME_DEFAULT;
 }
