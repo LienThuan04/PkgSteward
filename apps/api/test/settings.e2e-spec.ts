@@ -36,6 +36,7 @@ import type {
   ISettingsExportResponse,
   ISettingsPreviewResponse,
   ISettingsSnapshot,
+  IUpdateApplyPreviewResponse,
   IUpdateStatusResponse,
 } from '@/settings/interfaces/settings.types';
 import {
@@ -1105,15 +1106,19 @@ describe('SettingsModule (e2e)', () => {
     expect(Object.prototype.hasOwnProperty.call(saved, 'server')).toBe(false);
   });
 
-  it('keeps update checks disabled by default, supports manual refresh and opt-in toggle via preferences with Cache-Control: no-store', async () => {
+  it('enables update checks by default with 24h cache, supports manual refresh, opt-out, and self-update preview/validation with Cache-Control: no-store', async () => {
     const initialStatus = await request(app.getHttpServer())
       .get('/api/v1/settings/update-status')
       .expect(200);
     expect(initialStatus.headers['cache-control']).toBe('no-store');
     const initialBody =
       initialStatus.body as IApiResponse<IUpdateStatusResponse>;
-    expect(initialBody.data?.status).toBe('disabled');
-    expect(initialBody.data?.enabled).toBe(false);
+    expect(initialBody.data?.status).toBe('update-available');
+    expect(initialBody.data?.enabled).toBe(true);
+    expect(initialBody.data?.latestVersion).toBe('0.9.0-beta.1');
+    expect(initialBody.data?.installMode).toBe('dev');
+    expect(initialBody.data?.canSelfUpdate).toBe(false);
+    expect(initialBody.data?.selfUpdateUnavailableReason).toBe('dev_mode');
 
     const refreshed = await request(app.getHttpServer())
       .post('/api/v1/settings/update-status/refresh')
@@ -1123,27 +1128,47 @@ describe('SettingsModule (e2e)', () => {
     expect(refreshedBody.data?.status).toBe('update-available');
     expect(refreshedBody.data?.latestVersion).toBe('0.9.0-beta.1');
     expect(refreshedBody.data?.upgradeCommand).toBe('npx pkgsteward@beta');
-    expect(refreshedBody.data?.enabled).toBe(false);
+    expect(refreshedBody.data?.fromCache).toBe(false);
 
-    const optInRes = await request(app.getHttpServer())
-      .patch('/api/v1/settings/preferences')
-      .send({ behavior: { checkForUpdates: true } })
+    const previewRes = await request(app.getHttpServer())
+      .post('/api/v1/settings/update-status/apply/preview')
       .expect(200);
-    const optInBody = optInRes.body as IApiResponse<ISettingsSnapshot>;
-    expect(optInBody.data?.document.behavior.checkForUpdates).toBe(true);
+    expect(previewRes.headers['cache-control']).toBe('no-store');
+    const previewBody =
+      previewRes.body as IApiResponse<IUpdateApplyPreviewResponse>;
+    expect(previewBody.data?.targetVersion).toBe('0.9.0-beta.1');
+    expect(previewBody.data?.installMode).toBe('dev');
+    expect(previewBody.data?.canExecute).toBe(false);
+    expect(previewBody.data?.unavailableReason).toBe('dev_mode');
+    expect(previewBody.data?.previewId).toBeNull();
 
-    const enabledStatus = await request(app.getHttpServer())
+    await request(app.getHttpServer())
+      .post('/api/v1/settings/update-status/apply')
+      .send({
+        previewId: '00000000-0000-4000-8000-000000000000',
+        confirm: true,
+      })
+      .expect(404);
+
+    const optOutRes = await request(app.getHttpServer())
+      .patch('/api/v1/settings/preferences')
+      .send({ behavior: { checkForUpdates: false } })
+      .expect(200);
+    const optOutBody = optOutRes.body as IApiResponse<ISettingsSnapshot>;
+    expect(optOutBody.data?.document.behavior.checkForUpdates).toBe(false);
+
+    const disabledStatus = await request(app.getHttpServer())
       .get('/api/v1/settings/update-status')
       .expect(200);
-    const enabledBody =
-      enabledStatus.body as IApiResponse<IUpdateStatusResponse>;
-    expect(enabledBody.data?.status).toBe('update-available');
-    expect(enabledBody.data?.enabled).toBe(true);
-    expect(enabledBody.data?.fromCache).toBe(true);
+    const disabledBody =
+      disabledStatus.body as IApiResponse<IUpdateStatusResponse>;
+    expect(disabledBody.data?.status).toBe('disabled');
+    expect(disabledBody.data?.enabled).toBe(false);
+    expect(disabledBody.data?.latestVersion).toBe('0.9.0-beta.1');
 
     await request(app.getHttpServer())
       .patch('/api/v1/settings/preferences')
-      .send({ behavior: { checkForUpdates: false } })
+      .send({ behavior: { checkForUpdates: true } })
       .expect(200);
   });
 });

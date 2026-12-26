@@ -8,11 +8,14 @@ import { LocaleSwitcher } from "@/components/i18n/locale-switcher"
 import { BrandWordmark, Logo } from "@/components/layout/logo"
 import { NavLinks } from "@/components/layout/nav-links"
 import { SettingsNavButton } from "@/components/layout/settings-nav-button"
+import { UpdateNavButton } from "@/components/layout/update-nav-button"
 import { useSettingsActions, useSettingsLayout } from "@/components/settings/settings-provider"
+import { useUpdateStatusOptional } from "@/components/settings/update-status-provider"
 import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { ModeToggle } from "@/components/theme/mode-toggle"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { shouldShowProactiveUpdateButton } from "@/lib/settings/update-status"
 import { cn } from "@/lib/utils"
 
 /** Thanh điều hướng dọc kiểu ứng dụng desktop (có thu gọn). */
@@ -20,6 +23,8 @@ export function SidebarNav() {
   const t = useTranslations("nav")
   const { sidebarCollapsed: collapsed } = useSettingsLayout()
   const { updatePreferences } = useSettingsActions()
+  const updateCtx = useUpdateStatusOptional()
+  const hasUpdate = shouldShowProactiveUpdateButton(updateCtx?.updateStatus)
 
   return (
     <aside
@@ -103,12 +108,24 @@ export function SidebarNav() {
         <NavLinks orientation="vertical" collapsed={collapsed} showIcons />
       </nav>
 
+      {!collapsed && hasUpdate && (
+        <div className="border-t border-border px-2.5 pt-2.5">
+          <UpdateNavButton
+            variant="pill"
+            tooltipSide="right"
+            className="w-full justify-center"
+          />
+        </div>
+      )}
+
       <div
         className={cn(
-          "flex items-center gap-1 border-t border-border p-2.5",
+          "flex items-center gap-1 p-2.5",
+          (collapsed || !hasUpdate) && "border-t border-border",
           collapsed ? "flex-col" : "justify-between"
         )}
       >
+        {collapsed && <UpdateNavButton variant="compact" tooltipSide="right" />}
         <LocaleSwitcher tooltipSide={collapsed ? "right" : "top"} />
         <ModeToggle tooltipSide={collapsed ? "right" : "top"} />
         <SettingsNavButton tooltipSide={collapsed ? "right" : "top"} />

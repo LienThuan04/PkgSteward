@@ -124,7 +124,7 @@ pkgsteward [command] [options]
 | `clean [path]` | Preview and prune regenerable `node_modules` / framework caches safely with interactive TUI (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`), `--dry-run`, `--yes`, `--no-tui`, and audit log |
 | `config [show\|path]` | Display effective configuration precedence or print `PKGSTEWARD_DATA_DIR` (`--data-dir <dir>`) |
 | `update [--check]` | Query npm registry & GitHub Releases for newer PkgSteward versions |
-| `setup [options]` | Interactive first-run wizard for data folder, plugins, and update-check opt-in (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
+| `setup [options]` | Interactive first-run wizard for data folder, plugins, and update-check preference (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
 | `plugin <command>` | Run plugin CLI (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Emit tab-completion script registering both `pkgsteward` and `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Custom UI loopback port (`1024`–`65535`; fails fast if already occupied) |
@@ -149,7 +149,7 @@ Optional environment variables:
 | `NPM_COMMAND_TIMEOUT_MS` | *(none)* | Optional timeout for npm/pnpm commands in milliseconds (minimum `1000`) |
 | `PKGSTEWARD_DATA_DIR` | OS user data dir | Stores `settings.json`, logs, cache, and plugins (defaults to `%LOCALAPPDATA%\PkgSteward` on Windows, or `PkgStewardLog` when `portable.flag` / `PORTABLE_EXECUTABLE_DIR` is used) |
 | `PKGSTEWARD_NO_BROWSER` | *(unset)* | Set to `1` to skip automatic browser launch on startup |
-| `PKGSTEWARD_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable startup update checks even when opted in |
+| `PKGSTEWARD_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable startup and workspace update checks completely |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Set to `branded` or `plain` (`CI`, non-TTY, and `NO_COLOR` auto-switch to `plain`) |
 | `PKGSTEWARD_VERBOSE` | *(unset)* | Set to `1` to stream full raw startup and runtime logs (production stays quiet after ready except errors) |
 
@@ -163,7 +163,7 @@ Runtime settings, third-party registry endpoints, recovery/audit limits, shortcu
 > [!WARNING]
 > **Trust project commands before running them:** Project installs, updates, scripts, and global package changes invoke your system `npm` / `pnpm` / `Yarn` executables without a sandbox and may execute lifecycle scripts or `.npmrc` plugins under your OS user permissions.
 
-- **Network activity:** Filesystem scanning, dependency manifest reading, disk measurement (`pstw scan`, `pstw inspect`, `pstw disk`), and cleanup work **100% offline**. Outbound HTTPS requests (to npm/Yarn registries or GitHub) occur **only** when you explicitly check outdated versions, security advisories, global package versions, run `pstw update` / `pstw doctor --check-update`, or install remote plugins. Startup update checks against GitHub/npm are **disabled unless opted in**.
+- **Network activity:** Filesystem scanning, dependency manifest reading, disk measurement (`pstw scan`, `pstw inspect`, `pstw disk`), and cleanup work **100% offline**. Project-level outdated/advisory checks, global package lookups, and remote plugin installs make outbound HTTPS requests only when invoked. Release update checks against `registry.npmjs.org` and `api.github.com` are **enabled by default with 24-hour local caching** (non-blocking, manual **Check now** / **Restart to update** inside Settings and main header when available), and can be turned off anytime in **Settings → Updates & About**, during `pstw setup`, or by setting `PKGSTEWARD_NO_UPDATE_CHECK=1` (`CI=true` also disables them).
 
 ## Documentation & contributing
 

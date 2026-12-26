@@ -22,6 +22,8 @@ export const settingsPaths = {
   pluginsWallpaperMedia: "/settings/plugins/wallpaper-media",
   updateStatus: "/settings/update-status",
   updateStatusRefresh: "/settings/update-status/refresh",
+  updateStatusApplyPreview: "/settings/update-status/apply/preview",
+  updateStatusApply: "/settings/update-status/apply",
 } as const
 
 export function pluginSandboxDocumentPath(pluginId: string): string {

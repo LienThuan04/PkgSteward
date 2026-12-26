@@ -1,6 +1,8 @@
 import type {
   ExternalEndpointsSettings,
+  SelfUpdateUnavailableReason,
   UpdateCheckState,
+  UpdateInstallMode,
   UpdateStatusResponse,
 } from "./types.ts"
 
@@ -92,4 +94,68 @@ export function shouldShowUpgradeCommand(
       typeof status.upgradeCommand === "string" &&
       status.upgradeCommand.trim().length > 0,
   )
+}
+
+export function shouldShowProactiveUpdateButton(
+  status: Pick<UpdateStatusResponse, "updateAvailable" | "latestVersion"> | null | undefined,
+): boolean {
+  return Boolean(
+    status?.updateAvailable &&
+      typeof status.latestVersion === "string" &&
+      status.latestVersion.trim().length > 0,
+  )
+}
+
+export type SelfUpdateUnavailableTranslationKey =
+  | "busy"
+  | "upToDate"
+  | "devMode"
+  | "notLauncherManaged"
+  | "githubOnly"
+  | "disabledByEnv"
+  | "generic"
+
+export function resolveSelfUpdateUnavailableKey(
+  reason: SelfUpdateUnavailableReason | null | undefined,
+  activeOperationsBusy = false,
+): SelfUpdateUnavailableTranslationKey {
+  if (activeOperationsBusy) return "busy"
+  switch (reason) {
+    case "up_to_date":
+      return "upToDate"
+    case "dev_mode":
+      return "devMode"
+    case "not_launcher_managed":
+      return "notLauncherManaged"
+    case "github_only":
+      return "githubOnly"
+    case "disabled_by_env":
+      return "disabledByEnv"
+    default:
+      return "generic"
+  }
+}
+
+export function resolveInstallModeKey(
+  mode: UpdateInstallMode | null | undefined,
+): "global" | "npx" | "dev" {
+  if (mode === "npx") return "npx"
+  if (mode === "dev") return "dev"
+  return "global"
+}
+
+export type RestartPollOutcome = "complete" | "disconnected" | "waiting"
+
+export function evaluateRestartPollResult(
+  probe: { ok: boolean; currentVersion?: string | null },
+  targetVersion: string,
+  sawDisconnect: boolean,
+): RestartPollOutcome {
+  if (!probe.ok) {
+    return "disconnected"
+  }
+  if (probe.currentVersion === targetVersion || sawDisconnect) {
+    return "complete"
+  }
+  return "waiting"
 }

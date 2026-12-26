@@ -47,10 +47,14 @@
     }
   },
   "updateCheck": {
+    "defaultEnabled": true,
     "cacheTtlMs": 86400000,
     "timeoutMs": 2500,
     "maxResponseBytes": 262144,
     "preferPrereleaseChannelForPrereleaseVersion": true,
+    "restartExitCode": 75,
+    "selfUpdateTimeoutMs": 180000,
+    "controlFilePrefix": "restart-request",
     "bounds": {
       "cacheTtlMs": { "min": 60000, "max": 604800000 },
       "timeoutMs": { "min": 500, "max": 15000 },
@@ -65,7 +69,15 @@
       "githubRepoSlug": "PKGSTEWARD_UPDATE_CHECK_GITHUB_REPO",
       "packageName": "PKGSTEWARD_UPDATE_CHECK_PACKAGE_NAME",
       "cacheTtlMs": "PKGSTEWARD_UPDATE_CHECK_CACHE_TTL_MS",
-      "timeoutMs": "PKGSTEWARD_UPDATE_CHECK_TIMEOUT_MS"
+      "timeoutMs": "PKGSTEWARD_UPDATE_CHECK_TIMEOUT_MS",
+      "launcherManaged": "PKGSTEWARD_LAUNCHER_MANAGED",
+      "installMode": "PKGSTEWARD_INSTALL_MODE",
+      "controlFile": "PKGSTEWARD_LAUNCHER_CONTROL_FILE",
+      "controlToken": "PKGSTEWARD_LAUNCHER_TOKEN",
+      "launcherWebPort": "PKGSTEWARD_LAUNCHER_WEB_PORT",
+      "launcherApiPort": "PKGSTEWARD_LAUNCHER_API_PORT",
+      "selfUpdatePrefix": "PKGSTEWARD_SELF_UPDATE_PREFIX",
+      "selfUpdateRegistry": "PKGSTEWARD_SELF_UPDATE_REGISTRY"
     }
   },
   "recovery": {

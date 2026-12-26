@@ -330,7 +330,12 @@ export function resolveUpdateCheckConfig({
 
   const meta = readPackageMetadata(pkgRoot, githubHost);
   const disabledByEnv = isTruthyFlag(env[UPDATE_CHECK_ENV_KEYS.disabled]) || isTruthyFlag(env.CI);
-  const enabled = !disabledByEnv && overrides?.behavior?.checkForUpdates === true;
+  const defaultEnabled = PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled === true;
+  const configuredEnabled =
+    typeof overrides?.behavior?.checkForUpdates === 'boolean'
+      ? overrides.behavior.checkForUpdates
+      : defaultEnabled;
+  const enabled = !disabledByEnv && configuredEnabled;
 
   const envSlugRaw = nonBlankString(env[UPDATE_CHECK_ENV_KEYS.githubRepoSlug]);
   const githubRepoSlug = envSlugRaw ? parseGitHubRepoSlug(envSlugRaw, githubHost) : meta.githubRepoSlug;

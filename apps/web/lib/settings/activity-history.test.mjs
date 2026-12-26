@@ -51,6 +51,7 @@ test("resolveAuditRecoveryAction maps recycled deletes, node_modules reinstalls,
   assert.equal(isNonUndoableOperation("global-packages.remove"), true)
   assert.equal(isNonUndoableOperation("global-packages.repair"), true)
   assert.equal(isNonUndoableOperation("global-packages.cancel"), true)
+  assert.equal(isNonUndoableOperation("settings.self-update"), true)
   assert.equal(isNonUndoableOperation("package-managers.cancel"), false)
   assert.equal(isNonUndoableOperation("settings.preferences"), false)
   assert.equal(isNonUndoableOperation("settings.undo"), false)

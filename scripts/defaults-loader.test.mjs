@@ -42,6 +42,11 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable, false);
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.packageName, 'pkgsteward');
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.cliAlias, 'pstw');
+  assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled, true);
+  assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode, 75);
+  assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.selfUpdateTimeoutMs, 180000);
+  assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.controlFilePrefix, 'restart-request');
+  assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.envKeys.launcherManaged, 'PKGSTEWARD_LAUNCHER_MANAGED');
   assert.equal(PKGSTEWARD_DEFAULTS.server.webPort, 24680);
   assert.equal(PKGSTEWARD_DEFAULTS.server.apiPort, 24681);
   assert.equal(

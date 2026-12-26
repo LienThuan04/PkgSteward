@@ -9,8 +9,17 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import * as semver from 'semver';
+import {
+  ConflictException,
+  NotFoundException,
+  ValidationException,
+} from '@/common/exceptions/app.exception';
+import {
+  TtlPreviewStore,
+  type IExpiringEntry,
+} from '@/common/stores/ttl-preview.store';
 import {
   EXTERNAL_ENDPOINTS,
   type IEndpointsSettings,
@@ -24,13 +33,25 @@ import {
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { UPDATE_CACHE_FILE_NAME } from '@/core/app-paths/app-paths.util';
 import type {
+  IUpdateApplyExecuteResponse,
+  IUpdateApplyPreviewResponse,
   IUpdateStatusResponse,
+  SelfUpdateUnavailableReason,
   UpdateCheckChannel,
   UpdateCheckSource,
+  UpdateInstallMode,
 } from '@/settings/interfaces/settings.types';
 
 export const UPDATE_CHECK_FETCH = Symbol('UPDATE_CHECK_FETCH');
 export const UPDATE_CHECK_ENV = Symbol('UPDATE_CHECK_ENV');
+export const UPDATE_RESTART_EXIT_HOOK = Symbol('UPDATE_RESTART_EXIT_HOOK');
+
+const APPLY_PREVIEW_TTL_MS = 10 * 60 * 1000;
+const MAX_APPLY_PREVIEWS = 20;
+const PACKAGE_NAME_REGEX =
+  /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+const STRICT_SEMVER_REGEX =
+  /^\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?$/;
 
 interface ICachedUpdateRecord {
   schemaVersion: 1;
@@ -53,9 +74,39 @@ interface IGitHubReleaseEntry {
   html_url?: unknown;
 }
 
+interface IStoredSelfUpdatePreview extends IExpiringEntry {
+  previewId: string;
+  currentVersion: string;
+  targetVersion: string;
+  packageName: string;
+  source: UpdateCheckSource;
+  channel: UpdateCheckChannel;
+  installMode: 'global' | 'npx';
+  command: string;
+  webPort: number;
+  apiPort: number;
+  controlFilePath: string;
+  controlToken: string;
+}
+
+interface IRuntimeSelfUpdateCapability {
+  installMode: UpdateInstallMode;
+  launcherManaged: boolean;
+  canSelfUpdate: boolean;
+  unavailableReason: SelfUpdateUnavailableReason | null;
+  controlFilePath: string | null;
+  controlToken: string | null;
+  webPort: number | null;
+  apiPort: number | null;
+}
+
 @Injectable()
 export class UpdateStatusService {
   private inFlightRefresh: Promise<IUpdateStatusResponse> | null = null;
+  private restartScheduled = false;
+  private readonly applyPreviews =
+    new TtlPreviewStore<IStoredSelfUpdatePreview>(MAX_APPLY_PREVIEWS);
+  private readonly restartExitHook: (code: number) => void;
 
   constructor(
     private readonly appPaths: AppPathsService,
@@ -67,7 +118,16 @@ export class UpdateStatusService {
     private readonly envOverride?: Readonly<
       Record<string, string | undefined>
     > | null,
-  ) {}
+    @Optional()
+    @Inject(UPDATE_RESTART_EXIT_HOOK)
+    exitHook?: ((code: number) => void) | null,
+  ) {
+    this.restartExitHook =
+      exitHook ??
+      ((code: number) => {
+        setTimeout(() => process.exit(code), 250).unref();
+      });
+  }
 
   async getStatus({
     currentVersion,
@@ -130,7 +190,7 @@ export class UpdateStatusService {
     try {
       config = resolveUpdateCheckConfig(env, meta, undefined, liveEndpoints);
     } catch (error) {
-      return {
+      return this.withRuntimeCapability(env, {
         status: 'error',
         enabled: false,
         disabledByEnv: false,
@@ -144,7 +204,7 @@ export class UpdateStatusService {
         checkedAt: null,
         fromCache: false,
         error: error instanceof Error ? error.message : String(error),
-      };
+      });
     }
 
     const cachePath = join(this.appPaths.cacheDir, UPDATE_CACHE_FILE_NAME);
@@ -154,7 +214,7 @@ export class UpdateStatusService {
     try {
       cachedInfo = this.readCacheSafe(cachePath, nowMs, config.cacheTtlMs);
     } catch (error) {
-      return {
+      return this.withRuntimeCapability(env, {
         status: 'error',
         enabled: !config.disabledByEnv && enabledBySettings,
         disabledByEnv: config.disabledByEnv,
@@ -168,7 +228,7 @@ export class UpdateStatusService {
         checkedAt: null,
         fromCache: false,
         error: error instanceof Error ? error.message : String(error),
-      };
+      });
     }
 
     const cachedValidForCurrent =
@@ -179,7 +239,7 @@ export class UpdateStatusService {
         : null;
 
     if (config.disabledByEnv) {
-      return {
+      return this.withRuntimeCapability(env, {
         status: 'disabled',
         enabled: false,
         disabledByEnv: true,
@@ -193,50 +253,58 @@ export class UpdateStatusService {
         checkedAt: null,
         fromCache: false,
         error: null,
-      };
+      });
     }
 
     if (!enabledBySettings && !forceRefresh) {
       const preserved = cachedValidForCurrent?.record;
-      return {
-        status: 'disabled',
-        enabled: false,
-        disabledByEnv: false,
-        currentVersion,
-        latestVersion: preserved?.latestVersion ?? null,
-        updateAvailable: Boolean(preserved?.updateAvailable),
-        source: preserved?.source ?? null,
-        channel: preserved?.channel ?? null,
-        releaseUrl: preserved
-          ? this.sanitizeAllowedUrl(preserved.releaseUrl, config.allowedHosts)
-          : null,
-        upgradeCommand: preserved?.upgradeCommand ?? null,
-        checkedAt: preserved?.checkedAt ?? null,
-        fromCache: Boolean(preserved),
-        error: null,
-      };
+      return this.withRuntimeCapability(
+        env,
+        {
+          status: 'disabled',
+          enabled: false,
+          disabledByEnv: false,
+          currentVersion,
+          latestVersion: preserved?.latestVersion ?? null,
+          updateAvailable: Boolean(preserved?.updateAvailable),
+          source: preserved?.source ?? null,
+          channel: preserved?.channel ?? null,
+          releaseUrl: preserved
+            ? this.sanitizeAllowedUrl(preserved.releaseUrl, config.allowedHosts)
+            : null,
+          upgradeCommand: preserved?.upgradeCommand ?? null,
+          checkedAt: preserved?.checkedAt ?? null,
+          fromCache: Boolean(preserved),
+          error: null,
+        },
+        config.packageName,
+      );
     }
 
     if (!forceRefresh && cachedValidForCurrent?.fresh) {
       const rec = cachedValidForCurrent.record;
-      return {
-        status: rec.updateAvailable ? 'update-available' : 'up-to-date',
-        enabled: enabledBySettings,
-        disabledByEnv: false,
-        currentVersion,
-        latestVersion: rec.latestVersion ?? null,
-        updateAvailable: Boolean(rec.updateAvailable),
-        source: rec.source ?? null,
-        channel: rec.channel ?? null,
-        releaseUrl: this.sanitizeAllowedUrl(
-          rec.releaseUrl,
-          config.allowedHosts,
-        ),
-        upgradeCommand: rec.upgradeCommand ?? null,
-        checkedAt: rec.checkedAt ?? null,
-        fromCache: true,
-        error: null,
-      };
+      return this.withRuntimeCapability(
+        env,
+        {
+          status: rec.updateAvailable ? 'update-available' : 'up-to-date',
+          enabled: enabledBySettings,
+          disabledByEnv: false,
+          currentVersion,
+          latestVersion: rec.latestVersion ?? null,
+          updateAvailable: Boolean(rec.updateAvailable),
+          source: rec.source ?? null,
+          channel: rec.channel ?? null,
+          releaseUrl: this.sanitizeAllowedUrl(
+            rec.releaseUrl,
+            config.allowedHosts,
+          ),
+          upgradeCommand: rec.upgradeCommand ?? null,
+          checkedAt: rec.checkedAt ?? null,
+          fromCache: true,
+          error: null,
+        },
+        config.packageName,
+      );
     }
 
     try {
@@ -307,7 +375,7 @@ export class UpdateStatusService {
       });
 
       if (!picked.latestVersion && (npmError || githubError)) {
-        return {
+        return this.withRuntimeCapability(env, {
           status: 'error',
           enabled: enabledBySettings,
           disabledByEnv: false,
@@ -321,7 +389,7 @@ export class UpdateStatusService {
           checkedAt: new Date(nowMs).toISOString(),
           fromCache: false,
           error: githubError || npmError,
-        };
+        });
       }
 
       const checkedAt = new Date(nowMs).toISOString();
@@ -334,23 +402,27 @@ export class UpdateStatusService {
         ...picked,
       });
 
-      return {
-        status: picked.updateAvailable ? 'update-available' : 'up-to-date',
-        enabled: enabledBySettings,
-        disabledByEnv: false,
-        currentVersion,
-        latestVersion: picked.latestVersion,
-        updateAvailable: picked.updateAvailable,
-        source: picked.source,
-        channel: picked.channel,
-        releaseUrl: picked.releaseUrl,
-        upgradeCommand: picked.upgradeCommand,
-        checkedAt,
-        fromCache: false,
-        error: null,
-      };
+      return this.withRuntimeCapability(
+        env,
+        {
+          status: picked.updateAvailable ? 'update-available' : 'up-to-date',
+          enabled: enabledBySettings,
+          disabledByEnv: false,
+          currentVersion,
+          latestVersion: picked.latestVersion,
+          updateAvailable: picked.updateAvailable,
+          source: picked.source,
+          channel: picked.channel,
+          releaseUrl: picked.releaseUrl,
+          upgradeCommand: picked.upgradeCommand,
+          checkedAt,
+          fromCache: false,
+          error: null,
+        },
+        config.packageName,
+      );
     } catch (error) {
-      return {
+      return this.withRuntimeCapability(env, {
         status: 'error',
         enabled: enabledBySettings,
         disabledByEnv: false,
@@ -364,7 +436,424 @@ export class UpdateStatusService {
         checkedAt: new Date(nowMs).toISOString(),
         fromCache: false,
         error: error instanceof Error ? error.message : String(error),
-      };
+      });
+    }
+  }
+
+  async previewSelfUpdate({
+    currentVersion,
+    enabledBySettings,
+    liveEndpoints,
+    activeOperationsBusy,
+  }: {
+    currentVersion: string;
+    enabledBySettings: boolean;
+    liveEndpoints?: Partial<IEndpointsSettings>;
+    activeOperationsBusy: boolean;
+  }): Promise<IUpdateApplyPreviewResponse> {
+    if (this.restartScheduled) {
+      throw new ConflictException('A self-update restart is already scheduled');
+    }
+
+    let status = await this.getStatus({
+      currentVersion,
+      enabledBySettings,
+      liveEndpoints,
+    });
+    if (!status.disabledByEnv && !status.updateAvailable && !status.checkedAt) {
+      status = await this.refreshStatus({
+        currentVersion,
+        enabledBySettings,
+        liveEndpoints,
+      });
+    }
+
+    if (
+      !status.updateAvailable ||
+      !status.latestVersion ||
+      !status.source ||
+      !status.channel
+    ) {
+      throw new ConflictException(
+        'No newer release is currently available to apply',
+      );
+    }
+
+    const env = this.envOverride ?? process.env;
+    const meta = this.readPackageMeta(liveEndpoints?.githubOrigin);
+    let packageName = meta.packageName;
+    try {
+      const config = resolveUpdateCheckConfig(
+        env,
+        meta,
+        undefined,
+        liveEndpoints,
+      );
+      packageName = config.packageName;
+    } catch {
+      // Keep fallback packageName from manifest.
+    }
+
+    const cap = this.resolveRuntimeCapability(
+      env,
+      true,
+      status.source,
+      status.disabledByEnv,
+    );
+    const command =
+      cap.installMode === 'global'
+        ? `npm install -g ${packageName}@${status.latestVersion}`
+        : cap.installMode === 'npx'
+          ? `npx --yes --prefer-online ${packageName}@${status.latestVersion}`
+          : (status.upgradeCommand ??
+            `npx ${packageName}@${status.latestVersion}`);
+
+    const cleanTarget = semver.valid(status.latestVersion, { loose: true });
+    const cleanCurrent = semver.valid(currentVersion, { loose: true });
+    const versionValid = Boolean(
+      cleanTarget &&
+      STRICT_SEMVER_REGEX.test(status.latestVersion) &&
+      (!cleanCurrent || semver.gt(cleanTarget, cleanCurrent)),
+    );
+    const packageValid =
+      packageName.length > 0 &&
+      packageName.length <= 214 &&
+      PACKAGE_NAME_REGEX.test(packageName);
+
+    const canExecute = Boolean(
+      cap.canSelfUpdate &&
+      !activeOperationsBusy &&
+      versionValid &&
+      packageValid &&
+      cap.controlFilePath &&
+      cap.controlToken &&
+      cap.webPort !== null &&
+      cap.apiPort !== null &&
+      (cap.installMode === 'global' || cap.installMode === 'npx'),
+    );
+
+    let previewId: string | null = null;
+    let expiresAt: string | null = null;
+
+    if (
+      canExecute &&
+      cap.controlFilePath &&
+      cap.controlToken &&
+      cap.webPort !== null &&
+      cap.apiPort !== null &&
+      (cap.installMode === 'global' || cap.installMode === 'npx')
+    ) {
+      previewId = randomUUID();
+      const expiresAtMs = Date.now() + APPLY_PREVIEW_TTL_MS;
+      expiresAt = new Date(expiresAtMs).toISOString();
+      this.applyPreviews.set(previewId, {
+        previewId,
+        currentVersion,
+        targetVersion: status.latestVersion,
+        packageName,
+        source: status.source,
+        channel: status.channel,
+        installMode: cap.installMode,
+        command,
+        webPort: cap.webPort,
+        apiPort: cap.apiPort,
+        controlFilePath: cap.controlFilePath,
+        controlToken: cap.controlToken,
+        expiresAtMs,
+      });
+    }
+
+    return {
+      previewId,
+      expiresAt,
+      currentVersion,
+      targetVersion: status.latestVersion,
+      packageName,
+      source: status.source,
+      channel: status.channel,
+      installMode: cap.installMode,
+      canExecute,
+      unavailableReason: cap.unavailableReason,
+      releaseUrl: status.releaseUrl,
+      command,
+      risk: {
+        level: 'medium',
+        codes: ['APP_SELF_UPDATE', 'SERVER_RESTART'],
+      },
+      activeOperationsBusy,
+    };
+  }
+
+  async executeSelfUpdate({
+    previewId,
+    confirm,
+    assertGateIdle,
+    writeAudit,
+  }: {
+    previewId: string;
+    confirm: boolean;
+    assertGateIdle: () => void;
+    writeAudit: (
+      operationId: string,
+      targets: string[],
+      task: () => Promise<void>,
+    ) => Promise<void>;
+  }): Promise<IUpdateApplyExecuteResponse> {
+    if (confirm !== true) {
+      throw new ValidationException(
+        'Self-update execution requires confirm: true',
+      );
+    }
+
+    const preview = this.applyPreviews.peekExpired(previewId);
+    if (preview === 'missing') {
+      throw new NotFoundException('Update preview', previewId);
+    }
+    if (preview === 'expired') {
+      throw new ValidationException(
+        'Update preview expired; generate a new preview',
+      );
+    }
+    if (this.restartScheduled) {
+      throw new ConflictException('A self-update restart is already scheduled');
+    }
+
+    assertGateIdle();
+
+    const env = this.envOverride ?? process.env;
+    let disabledByEnv = false;
+    try {
+      disabledByEnv = resolveUpdateCheckConfig(
+        env,
+        this.readPackageMeta(),
+      ).disabledByEnv;
+    } catch {
+      // Ignore invalid config override when re-checking disabledByEnv.
+    }
+    const cap = this.resolveRuntimeCapability(
+      env,
+      true,
+      preview.source,
+      disabledByEnv,
+    );
+    if (
+      !cap.canSelfUpdate ||
+      !cap.controlFilePath ||
+      !cap.controlToken ||
+      cap.controlFilePath !== preview.controlFilePath ||
+      cap.controlToken !== preview.controlToken
+    ) {
+      throw new ConflictException(
+        'Self-update execution is unavailable in the current runtime mode',
+      );
+    }
+
+    this.applyPreviews.delete(previewId);
+    this.restartScheduled = true;
+    const operationId = randomUUID();
+    const spec = `${preview.packageName}@${preview.targetVersion}`;
+
+    let controlFileWritten = false;
+    try {
+      await writeAudit(operationId, [spec], () => {
+        this.writeRestartControlFileAtomic(preview);
+        controlFileWritten = true;
+        return Promise.resolve();
+      });
+    } catch (error) {
+      if (!controlFileWritten) {
+        this.restartScheduled = false;
+      }
+      throw error;
+    }
+
+    this.restartExitHook(PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode);
+
+    return {
+      status: 'restarting',
+      currentVersion: preview.currentVersion,
+      targetVersion: preview.targetVersion,
+      installMode: preview.installMode,
+      command: preview.command,
+      scheduledAt: new Date().toISOString(),
+    };
+  }
+
+  private withRuntimeCapability(
+    env: Readonly<Record<string, string | undefined>>,
+    base: Omit<
+      IUpdateStatusResponse,
+      'installMode' | 'canSelfUpdate' | 'selfUpdateUnavailableReason'
+    >,
+    packageName?: string,
+  ): IUpdateStatusResponse {
+    const cap = this.resolveRuntimeCapability(
+      env,
+      base.updateAvailable,
+      base.source,
+      base.disabledByEnv,
+    );
+    let upgradeCommand = base.upgradeCommand;
+    if (base.updateAvailable && base.latestVersion && !base.disabledByEnv) {
+      if (cap.installMode === 'global') {
+        const pkgName = packageName ?? this.readPackageMeta().packageName;
+        upgradeCommand = `npm install -g ${pkgName}@${base.latestVersion}`;
+      } else if (cap.installMode === 'npx') {
+        const pkgName = packageName ?? this.readPackageMeta().packageName;
+        upgradeCommand = `npx --yes --prefer-online ${pkgName}@${base.latestVersion}`;
+      }
+    }
+    return {
+      ...base,
+      upgradeCommand,
+      installMode: cap.installMode,
+      canSelfUpdate: cap.canSelfUpdate,
+      selfUpdateUnavailableReason: cap.unavailableReason,
+    };
+  }
+
+  private resolveRuntimeCapability(
+    env: Readonly<Record<string, string | undefined>>,
+    updateAvailable: boolean,
+    source: UpdateCheckSource | null,
+    disabledByEnv: boolean,
+  ): IRuntimeSelfUpdateCapability {
+    const envKeys = PKGSTEWARD_DEFAULTS.updateCheck.envKeys;
+    const launcherManagedFlag = env[envKeys.launcherManaged]?.trim() === '1';
+    const rawInstallMode = env[envKeys.installMode]?.trim();
+    const installMode: UpdateInstallMode =
+      launcherManagedFlag &&
+      (rawInstallMode === 'global' ||
+        rawInstallMode === 'npx' ||
+        rawInstallMode === 'dev')
+        ? rawInstallMode
+        : this.appPaths.sourceCheckoutDir
+          ? 'dev'
+          : 'global';
+
+    const controlFileRaw = env[envKeys.controlFile]?.trim() ?? '';
+    const controlTokenRaw = env[envKeys.controlToken]?.trim() ?? '';
+    const controlFilePath = controlFileRaw ? resolve(controlFileRaw) : null;
+    const controlToken = controlTokenRaw || null;
+
+    const webPortRaw = Number(env[envKeys.launcherWebPort]);
+    const apiPortRaw = Number(env[envKeys.launcherApiPort]);
+    const validPorts =
+      Number.isInteger(webPortRaw) &&
+      webPortRaw >= PKGSTEWARD_DEFAULTS.server.minPort &&
+      webPortRaw <= PKGSTEWARD_DEFAULTS.server.maxPort &&
+      Number.isInteger(apiPortRaw) &&
+      apiPortRaw >= PKGSTEWARD_DEFAULTS.server.minPort &&
+      apiPortRaw <= PKGSTEWARD_DEFAULTS.server.maxPort;
+
+    const launcherManaged = Boolean(
+      launcherManagedFlag &&
+      controlFilePath &&
+      controlToken &&
+      validPorts &&
+      (installMode === 'global' || installMode === 'npx'),
+    );
+
+    let unavailableReason: SelfUpdateUnavailableReason | null;
+    if (disabledByEnv) {
+      unavailableReason = 'disabled_by_env';
+    } else if (!updateAvailable) {
+      unavailableReason = 'up_to_date';
+    } else if (installMode === 'dev') {
+      unavailableReason = 'dev_mode';
+    } else if (source !== 'npm') {
+      unavailableReason = 'github_only';
+    } else if (!launcherManaged) {
+      unavailableReason = 'not_launcher_managed';
+    } else {
+      unavailableReason = null;
+    }
+
+    return {
+      installMode,
+      launcherManaged,
+      canSelfUpdate: unavailableReason === null,
+      unavailableReason,
+      controlFilePath,
+      controlToken,
+      webPort: validPorts ? webPortRaw : null,
+      apiPort: validPorts ? apiPortRaw : null,
+    };
+  }
+
+  private writeRestartControlFileAtomic(
+    preview: IStoredSelfUpdatePreview,
+  ): void {
+    const parentDir = dirname(preview.controlFilePath);
+    let parentExisted = false;
+    try {
+      const parentStat = lstatSync(parentDir);
+      if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
+        throw new ValidationException(
+          'Refusing symlinked or invalid restart control directory',
+        );
+      }
+      parentExisted = true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        throw err;
+      }
+    }
+    if (!parentExisted) {
+      mkdirSync(parentDir, { recursive: true });
+    }
+    const postParentStat = lstatSync(parentDir);
+    if (postParentStat.isSymbolicLink() || !postParentStat.isDirectory()) {
+      throw new ValidationException(
+        'Refusing symlinked restart control directory',
+      );
+    }
+
+    try {
+      const st = lstatSync(preview.controlFilePath);
+      if (st.isSymbolicLink() || !st.isFile()) {
+        throw new ValidationException(
+          'Refusing symlinked restart control file',
+        );
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        throw err;
+      }
+    }
+
+    const payload = JSON.stringify(
+      {
+        token: preview.controlToken,
+        action: 'self-update',
+        installMode: preview.installMode,
+        packageName: preview.packageName,
+        currentVersion: preview.currentVersion,
+        targetVersion: preview.targetVersion,
+        channel: preview.channel,
+        webPort: preview.webPort,
+        apiPort: preview.apiPort,
+        requestedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    );
+
+    const tempPath = `${preview.controlFilePath}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(tempPath, `${payload}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+        flag: 'wx',
+      });
+      renameSync(tempPath, preview.controlFilePath);
+    } catch (error) {
+      try {
+        rmSync(tempPath, { force: true });
+      } catch {
+        // Ignore cleanup failure.
+      }
+      throw error;
     }
   }
 
@@ -382,12 +871,16 @@ export class UpdateStatusService {
         // Fallback to EXTERNAL_ENDPOINTS.githubHost when override is invalid.
       }
     }
-    const candidates = [
-      ...(this.appPaths.sourceCheckoutDir
-        ? [join(this.appPaths.sourceCheckoutDir, 'package.json')]
-        : []),
-      join(this.appPaths.appInstallDir, 'package.json'),
-    ];
+    const candidateDirs = Array.from(
+      new Set(
+        [
+          this.appPaths.sourceCheckoutDir,
+          this.appPaths.appInstallDir,
+          this.appPaths.appRootDir,
+        ].filter((dir): dir is string => Boolean(dir)),
+      ),
+    );
+    const candidates = candidateDirs.map((dir) => join(dir, 'package.json'));
     let packageName: string = PKGSTEWARD_DEFAULTS.runtime.packageName;
     let repository: unknown = null;
 
@@ -396,7 +889,9 @@ export class UpdateStatusService {
       try {
         const st = lstatSync(filePath);
         if (st.isSymbolicLink() || !st.isFile()) continue;
-        const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as {
+        const parsed = JSON.parse(
+          readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''),
+        ) as {
           name?: unknown;
           repository?: unknown;
         };

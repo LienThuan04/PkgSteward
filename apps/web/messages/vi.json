@@ -351,7 +351,9 @@
     "designSystem": "Design system",
     "settings": "Cài đặt",
     "collapseSidebar": "Thu gọn thanh bên",
-    "expandSidebar": "Mở rộng thanh bên"
+    "expandSidebar": "Mở rộng thanh bên",
+    "updateAvailableShort": "Cập nhật v{version}",
+    "updateAvailableLabel": "Đã có bản cập nhật mới v{version} — nhấn để xem và khởi động lại"
   },
   "theme": {
     "label": "Giao diện",
@@ -2376,8 +2378,10 @@
         "title": "Phiên bản & Cập nhật",
         "description": "Kiểm tra và theo dõi bản phát hành PkgSteward mới qua npm hoặc GitHub Releases.",
         "autoCheckLabel": "Kiểm tra phiên bản PkgSteward mới khi khởi động",
-        "autoCheckDesc": "Mặc định tắt. Khi bật, ứng dụng kiểm tra bản phát hành qua npm hoặc GitHub Releases (bộ nhớ đệm 24 giờ, không chặn khởi động).",
+        "autoCheckDesc": "Mặc định bật (bộ nhớ đệm 24 giờ, không chặn khởi động). Có thể tắt tại đây, qua trình thiết lập hoặc tuỳ chọn môi trường khởi động.",
         "checkNow": "Kiểm tra ngay",
+        "restartToUpdate": "Khởi động lại để cập nhật",
+        "reviewUpdate": "Xem bản cập nhật",
         "checking": "Đang kiểm tra...",
         "checkFailed": "Không thể kiểm tra cập nhật lúc này.",
         "currentVersionLabel": "Phiên bản hiện tại",
@@ -2420,6 +2424,39 @@
         "appInstallDir": "Thư mục cài đặt API",
         "sourceCheckoutDir": "Thư mục mã nguồn repo",
         "runtimeEnv": "Nền tảng hệ điều hành"
+      }
+    },
+    "updateDialog": {
+      "title": "Cập nhật PkgSteward",
+      "description": "Xem thông tin bản phát hành mới và khởi động lại dịch vụ an toàn để áp dụng.",
+      "versionTransitionLabel": "Phiên bản",
+      "installModeLabel": "Chế độ chạy",
+      "commandLabel": "Lệnh cập nhật",
+      "loadingPreview": "Đang chuẩn bị thông tin cập nhật...",
+      "retryPreview": "Thử tải lại xem trước",
+      "restartConfirmHint": "PkgSteward sẽ ghi nhật ký kiểm toán, dừng máy chủ hiện tại, cài bản mới và tự khởi động lại trên cùng cổng kết nối.",
+      "checkAgain": "Kiểm tra lại",
+      "restartToUpdate": "Khởi động lại để cập nhật",
+      "restartingCta": "Đang khởi động lại...",
+      "reloadPageCta": "Kiểm tra & tải lại trang",
+      "restartCompleteToast": "Đã cập nhật lên PkgSteward v{version}.",
+      "overlayUpdatingTitle": "Đang cập nhật lên v{version} và khởi động lại...",
+      "overlayUpdatingDesc": "Trình khởi chạy đang áp dụng bản mới và mở lại dịch vụ cục bộ. Trang này sẽ tự tải lại ngay khi máy chủ sẵn sàng.",
+      "overlayTimeoutTitle": "Máy chủ mất nhiều thời gian để khởi động lại",
+      "overlayTimeoutDesc": "Hãy kiểm tra cửa sổ dòng lệnh hoặc chạy thủ công lệnh bên dưới nếu tiến trình chưa tự bật lại.",
+      "installModes": {
+        "global": "Cài global CLI",
+        "npx": "Chạy trực tiếp qua npx",
+        "dev": "Mã nguồn phát triển (dev)"
+      },
+      "unavailableReasons": {
+        "busy": "Đang có thao tác quét, đo dung lượng hoặc chạy lệnh khác đang hoạt động. Hãy chờ xong rồi thử lại.",
+        "upToDate": "Phiên bản hiện tại đã mới nhất.",
+        "devMode": "Bạn đang chạy ở chế độ mã nguồn dev nên nút tự khởi động lại cập nhật được tắt để tránh ảnh hưởng thay đổi cục bộ. Hãy dùng lệnh hoặc ghi chú phát hành để cập nhật thủ công.",
+        "notLauncherManaged": "Máy chủ này được khởi chạy trực tiếp nên không có trình giám sát ngoài để tự cài và khởi động lại. Hãy dừng tiến trình hiện tại rồi chạy lệnh bên trên.",
+        "githubOnly": "Bản phát hành mới hiện chỉ mới có trên GitHub Releases và chưa đồng bộ xong lên npm registry. Hãy mở ghi chú phát hành hoặc thử kiểm tra lại sau ít phút.",
+        "disabledByEnv": "Kiểm tra cập nhật đang bị vô hiệu hoá qua tuỳ chọn môi trường khởi động.",
+        "generic": "Không thể tự khởi động lại cập nhật trong chế độ hiện tại. Hãy chạy lệnh bên trên."
       }
     },
     "plugins": {
@@ -2634,6 +2671,7 @@
         "settings_update": "Cập nhật cài đặt",
         "settings_import": "Nhập cài đặt",
         "settings_reset": "Khôi phục mặc định cài đặt",
+        "settings_self-update": "Tự cập nhật & khởi động lại",
         "file-ops_delete": "Dọn dẹp / xoá tệp",
         "npm-runner_run": "Chạy lệnh package manager",
         "npm-runner_recovery-clear": "Xoá trạng thái khôi phục runner",

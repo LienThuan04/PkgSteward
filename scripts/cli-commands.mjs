@@ -2012,7 +2012,11 @@ export function runConfigCommand({
       source: bh.locale ? 'settings.json' : 'default',
     },
     checkForUpdates: {
-      value: updateDisabledByEnv ? false : bh.checkForUpdates === true,
+      value: updateDisabledByEnv
+        ? false
+        : typeof bh.checkForUpdates === 'boolean'
+          ? bh.checkForUpdates
+          : PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled === true,
       source: updateDisabledByEnv
         ? 'env:disabled'
         : typeof bh.checkForUpdates === 'boolean'

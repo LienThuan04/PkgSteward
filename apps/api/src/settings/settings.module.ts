@@ -15,6 +15,7 @@ import { createSettingsFs, SETTINGS_FS } from '@/settings/storage/settings-fs';
 import {
   UPDATE_CHECK_ENV,
   UPDATE_CHECK_FETCH,
+  UPDATE_RESTART_EXIT_HOOK,
   UpdateStatusService,
 } from '@/settings/update-status/update-status.service';
 
@@ -37,6 +38,7 @@ import {
         globalThis.fetch(...args)) as typeof fetch,
     },
     { provide: UPDATE_CHECK_ENV, useValue: null },
+    { provide: UPDATE_RESTART_EXIT_HOOK, useValue: null },
     UpdateStatusService,
     SettingsService,
     { provide: PLUGIN_SETTINGS_STORE, useExisting: SettingsService },

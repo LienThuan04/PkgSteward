@@ -15,7 +15,7 @@ function isTargetInsideNestedDialog(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
   return Boolean(
     target.closest(
-      '[data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"], [data-slot="shortcut-recorder-dialog"]'
+      '[data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"], [data-slot="shortcut-recorder-dialog"], [data-slot="update-restart-dialog"], [data-update-restarting-overlay="true"]'
     )
   )
 }

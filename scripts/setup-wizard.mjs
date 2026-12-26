@@ -894,7 +894,10 @@ export async function runSetupWizard({
     typeof existing.data.runtime?.scanRootPaths === 'string' && existing.data.runtime.scanRootPaths.trim()
       ? existing.data.runtime.scanRootPaths.trim()
       : '*';
-  let checkForUpdates = existing.data.behavior?.checkForUpdates === true;
+  let checkForUpdates =
+    typeof existing.data.behavior?.checkForUpdates === 'boolean'
+      ? existing.data.behavior.checkForUpdates
+      : PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled === true;
   let customDataDirChosen = Boolean(parsed.dataDir);
   let writeApiEnv = false;
 
@@ -1026,19 +1029,20 @@ export async function runSetupWizard({
         }
       }
 
-      // 5. Opt-in update check (OFF by default, calls npm registry / GitHub Releases API)
+      // 5. Startup update check (configurable default in pkgsteward.defaults.json, 24h cache)
+      const updateBadge = checkForUpdates ? '[Y/n]' : '[y/N]';
       for (;;) {
         const ans = parseYesNoAnswer(
           await prompter.ask(
-            'Enable startup update check? (Disabled by default; makes HTTPS requests to npm registry / GitHub Releases when enabled, 24h cache) [y/N]: ',
+            `Enable startup update check? (Checks npm registry / GitHub Releases, 24h cache) ${updateBadge}: `,
           ),
-          false,
+          checkForUpdates,
         );
         if (ans !== null) {
           checkForUpdates = ans;
           break;
         }
-        stdout.write('Please answer y or n (Enter for No).\n');
+        stdout.write(`Please answer y or n (Enter for ${checkForUpdates ? 'Yes' : 'No'}).\n`);
       }
 
       // 6. Summary & confirmation

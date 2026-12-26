@@ -499,6 +499,13 @@ export type UpdateCheckState =
 
 export type UpdateCheckSource = "npm" | "github"
 export type UpdateCheckChannel = "latest" | "beta" | "prerelease"
+export type UpdateInstallMode = "global" | "npx" | "dev"
+export type SelfUpdateUnavailableReason =
+  | "up_to_date"
+  | "dev_mode"
+  | "not_launcher_managed"
+  | "github_only"
+  | "disabled_by_env"
 
 export interface UpdateStatusResponse {
   status: UpdateCheckState
@@ -514,4 +521,36 @@ export interface UpdateStatusResponse {
   checkedAt: string | null
   fromCache: boolean
   error: string | null
+  installMode: UpdateInstallMode
+  canSelfUpdate: boolean
+  selfUpdateUnavailableReason: SelfUpdateUnavailableReason | null
+}
+
+export interface UpdateApplyPreviewResponse {
+  previewId: string | null
+  expiresAt: string | null
+  currentVersion: string
+  targetVersion: string
+  packageName: string
+  source: UpdateCheckSource
+  channel: UpdateCheckChannel
+  installMode: UpdateInstallMode
+  canExecute: boolean
+  unavailableReason: SelfUpdateUnavailableReason | null
+  releaseUrl: string | null
+  command: string
+  risk: {
+    level: "medium"
+    codes: string[]
+  }
+  activeOperationsBusy: boolean
+}
+
+export interface UpdateApplyExecuteResponse {
+  status: "restarting"
+  currentVersion: string
+  targetVersion: string
+  installMode: "global" | "npx"
+  command: string
+  scheduledAt: string
 }

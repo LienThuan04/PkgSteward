@@ -7,6 +7,7 @@ import { BrandWordmark, Logo } from "@/components/layout/logo"
 import { MobileNav } from "@/components/layout/mobile-nav"
 import { NavLinks } from "@/components/layout/nav-links"
 import { SettingsNavButton } from "@/components/layout/settings-nav-button"
+import { UpdateNavButton } from "@/components/layout/update-nav-button"
 import { ModeToggle } from "@/components/theme/mode-toggle"
 
 /** Primary nav: sticky, cao 64px, viền dưới hairline, logo + wordmark hai màu bên trái. */
@@ -31,6 +32,7 @@ export async function TopNav() {
           <NavLinks />
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <UpdateNavButton variant="pill" tooltipSide="bottom" />
           <LocaleSwitcher />
           <ModeToggle />
           <SettingsNavButton />

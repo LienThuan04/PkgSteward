@@ -17,6 +17,8 @@ import type {
   SettingsPreviewResponse,
   SettingsResetScope,
   SettingsSnapshot,
+  UpdateApplyExecuteResponse,
+  UpdateApplyPreviewResponse,
   UpdateStatusResponse,
 } from "@/lib/settings/types"
 
@@ -222,6 +224,27 @@ export function refreshUpdateStatus(signal?: AbortSignal): Promise<ApiResponse<U
   return apiFetchEnvelope<UpdateStatusResponse>(
     settingsPaths.updateStatusRefresh,
     { method: "POST", signal },
+    null
+  )
+}
+
+export function previewUpdateApply(
+  signal?: AbortSignal
+): Promise<ApiResponse<UpdateApplyPreviewResponse>> {
+  return apiFetchEnvelope<UpdateApplyPreviewResponse>(
+    settingsPaths.updateStatusApplyPreview,
+    { method: "POST", signal },
+    null
+  )
+}
+
+export function executeUpdateApply(
+  input: { previewId: string; confirm: boolean },
+  signal?: AbortSignal
+): Promise<ApiResponse<UpdateApplyExecuteResponse>> {
+  return apiFetchEnvelope<UpdateApplyExecuteResponse>(
+    settingsPaths.updateStatusApply,
+    { ...jsonInit("POST", input), signal },
     null
   )
 }

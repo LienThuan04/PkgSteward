@@ -22,12 +22,13 @@ test("ServerTab places unified Updates first, preserves read-only Running server
   assert.ok(updatesIdx < runningIdx && runningIdx < pathsIdx, "Expected updates -> running -> systemPaths card order")
 
   const updatesBlock = src.slice(updatesIdx, runningIdx)
-  assert.match(src, /behavior\.checkForUpdates/)
+  assert.match(updatesBlock, /behavior\.checkForUpdates|autoCheckSetting/)
   assert.match(updatesBlock, /<Checkbox\b/)
   assert.match(updatesBlock, /autoCheckSetting/)
   assert.match(updatesBlock, /handleToggleAutoCheck/)
   assert.match(updatesBlock, /updates\.autoCheckLabel/)
   assert.match(updatesBlock, /handleCheckNow/)
+  assert.match(updatesBlock, /updates\.restartToUpdate/)
 
   const runningBlock = src.slice(runningIdx, pathsIdx)
   assert.doesNotMatch(runningBlock, /<Checkbox\b/)
@@ -104,9 +105,14 @@ test("vi.json and en.json have the unified Updates & About keys and zero removed
     "settings.server.updates.autoCheckDesc",
     "settings.server.updates.startupEnvDisabled",
     "settings.server.updates.checkNow",
+    "settings.server.updates.restartToUpdate",
     "settings.server.updates.states.disabled",
     "settings.server.updates.states.up-to-date",
     "settings.server.updates.states.update-available",
+    "settings.updateDialog.title",
+    "settings.updateDialog.restartToUpdate",
+    "settings.updateDialog.checkAgain",
+    "nav.updateAvailableShort",
   ]
 
   for (const locale of ["vi", "en"]) {

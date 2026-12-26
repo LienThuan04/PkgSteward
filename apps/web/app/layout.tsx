@@ -18,6 +18,8 @@ import { AppShell } from "@/components/layout/app-shell"
 import { TopNav } from "@/components/layout/top-nav"
 import { PluginThemeSlot } from "@/components/settings/plugin-theme-slot"
 import { SettingsProvider } from "@/components/settings/settings-provider"
+import { UpdateRestartDialog } from "@/components/settings/update-restart-dialog"
+import { UpdateStatusProvider } from "@/components/settings/update-status-provider"
 import { WallpaperStage } from "@/components/settings/wallpaper-stage"
 import { ShortcutsProvider } from "@/components/shortcuts/shortcuts-provider"
 import { ThemeProvider } from "@/components/theme/theme-provider"
@@ -103,27 +105,30 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <ThemeProvider>
             <TooltipProvider>
               <SettingsProvider initialAppearance={initialAppearance} initialLocale={locale}>
-                <PluginThemeSlot />
-                <WallpaperStage />
-                <NavigationContinuityProvider>
-                  <NpmRunnerProvider>
-                    <ShortcutsProvider>
-                      <a
-                        href="#main-content"
-                        className="sr-only z-50 rounded-md bg-background px-4 py-2 text-button text-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-ring"
-                      >
-                        {t("skipToContent")}
-                      </a>
-                      <div className="relative z-10 flex min-h-full flex-1 flex-col">
-                        <AppShell topNav={<TopNav />} dock={<NativeSessionStatus />}>
-                          {children}
-                        </AppShell>
-                      </div>
-                      <SettingsWindowModal />
-                    </ShortcutsProvider>
-                    <Toaster />
-                  </NpmRunnerProvider>
-                </NavigationContinuityProvider>
+                <UpdateStatusProvider>
+                  <PluginThemeSlot />
+                  <WallpaperStage />
+                  <NavigationContinuityProvider>
+                    <NpmRunnerProvider>
+                      <ShortcutsProvider>
+                        <a
+                          href="#main-content"
+                          className="sr-only z-50 rounded-md bg-background px-4 py-2 text-button text-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-ring"
+                        >
+                          {t("skipToContent")}
+                        </a>
+                        <div className="relative z-10 flex min-h-full flex-1 flex-col">
+                          <AppShell topNav={<TopNav />} dock={<NativeSessionStatus />}>
+                            {children}
+                          </AppShell>
+                        </div>
+                        <SettingsWindowModal />
+                        <UpdateRestartDialog />
+                      </ShortcutsProvider>
+                      <Toaster />
+                    </NpmRunnerProvider>
+                  </NavigationContinuityProvider>
+                </UpdateStatusProvider>
               </SettingsProvider>
             </TooltipProvider>
           </ThemeProvider>

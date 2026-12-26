@@ -50,7 +50,11 @@ export function resolveAuditRecoveryAction(entry: AuditEntryLike): AuditRecovery
 
 /** Returns true for operations belonging to permanently non-undoable Tier 4 domains. */
 export function isNonUndoableOperation(operation: string): boolean {
-  return operation.startsWith("npm-runner.") || operation.startsWith("global-packages.")
+  return (
+    operation === "settings.self-update" ||
+    operation.startsWith("npm-runner.") ||
+    operation.startsWith("global-packages.")
+  )
 }
 
 /** Matches an audit log entry against a client-side Activity History category filter. */

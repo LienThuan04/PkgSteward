@@ -40,6 +40,7 @@ import {
   type IDriveDetector,
 } from '@/platform/interfaces/drive-detector.interface';
 import { SettingsHistoryStore } from '@/settings/history/settings-history.store';
+import type { ExecuteSelfUpdateDto } from '@/settings/dto/settings.dto';
 import type {
   IPluginSettingsStore,
   PluginsOverrides,
@@ -50,6 +51,8 @@ import type {
   ISettingsPreviewResponse,
   ISettingsRisk,
   ISettingsSnapshot,
+  IUpdateApplyExecuteResponse,
+  IUpdateApplyPreviewResponse,
   IUpdateStatusResponse,
   SettingsResetScope,
 } from '@/settings/interfaces/settings.types';
@@ -185,6 +188,49 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
       currentVersion: this.resolveAppVersion(),
       enabledBySettings: document.behavior.checkForUpdates,
       liveEndpoints: this.runtimeConfig.getEndpointsSettings(),
+    });
+  }
+
+  async previewSelfUpdate(): Promise<IUpdateApplyPreviewResponse> {
+    const { document } = await this.store.readCurrentState();
+    return this.getUpdateStatusService().previewSelfUpdate({
+      currentVersion: this.resolveAppVersion(),
+      enabledBySettings: document.behavior.checkForUpdates,
+      liveEndpoints: this.runtimeConfig.getEndpointsSettings(),
+      activeOperationsBusy: this.gate.isBusy() || this.gate.hasActiveReaders(),
+    });
+  }
+
+  async executeSelfUpdate(
+    dto: ExecuteSelfUpdateDto,
+  ): Promise<IUpdateApplyExecuteResponse> {
+    return this.getUpdateStatusService().executeSelfUpdate({
+      previewId: dto.previewId,
+      confirm: dto.confirm,
+      assertGateIdle: () => {
+        this.gate.assertIdle();
+        if (this.gate.hasActiveReaders()) {
+          throw new ConflictException(
+            'Cannot restart to apply update while a scan, disk measurement, file preview, or project analysis is running',
+          );
+        }
+      },
+      writeAudit: (operationId, targets, task) =>
+        this.withMutationGate(() =>
+          this.runAuditedMutation(
+            {
+              operation: 'settings.self-update',
+              operationId,
+              targets,
+              method: 'self-update',
+              risk: {
+                level: 'medium',
+                codes: ['APP_SELF_UPDATE', 'SERVER_RESTART'],
+              },
+            },
+            task,
+          ),
+        ),
     });
   }
 
