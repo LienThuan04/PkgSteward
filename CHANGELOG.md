@@ -6,13 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- **Proactive Update Indicator & Safe Restart-to-Update:** Enabled release update checks by default with 24-hour local caching (`updateCheck.defaultEnabled: true`, opt-out preserved via **Settings**, `pstw setup`, and `PKGSTEWARD_NO_UPDATE_CHECK=1` / `CI`), added a proactive update indicator beside Settings across top-bar, sidebar, and mobile layouts, and added a Preview → Confirm → Audit Log (`settings.self-update`) **Restart to update** dialog with manual **Check now** / **Check again** controls and safe launcher-assisted upgrades for global CLI and `npx` launches (`dev` and GitHub-only builds show read-only guidance and copyable commands).
-- **Short CLI Alias (`pstw`) & Dual Bin Entrypoints:** Added `pstw` alongside `pkgsteward` with dedicated `bin/pstw.mjs` and `bin/pkgsteward.mjs` wrappers in the published `bin` configuration (centralized via `pkgsteward.defaults.json`).
-- **Instant Terminal Commands & Developer Workspace Filters:** Added fast standalone commands without booting the web server — `doctor` (`--check-update`), `inspect` / `info`, `scan`, `disk` (read-only), `clean` (interactive cleanup), `config` (`show` / `path`), `update`, and `completion` (`powershell`, `pwsh`, `bash`, `zsh`) — with workspace activity age tracking (`--older-than`), `--min-size`, `--profile` (`node`, `caches`, `all`, `list`), `--target`, `--exclude`, `--full`, `--sort` (`size`/`age`/`name`/`path`), `--size-unit` (`auto`/`mb`/`gb`), sensitive home/app folder protection (`--include-sensitive`), `--json`, `--json-stream` (NDJSON), and `--plain`.
-- **Interactive Terminal Cleanup (`pstw clean`):** Added a safe keyboard-driven terminal selector (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`, `Ctrl+C`) with automatic `[y/N]` fallback, `--dry-run` preview, non-TTY `--yes` confirmation gate, TOCTOU symlink/junction checks right before deletion, and `cli.clean` intent/result entries written directly to `dangerous-operations.jsonl`.
-- **Console UI & CLI Polish:** Added invocation-aware help cards (`pstw` vs `pkgsteward`), typo suggestions with exit codes (`0`/`1`/`2`), aligned terminal tables (`renderTable`), ratio bars (`renderBar`), compact age & unit formatters (`formatAge`, `formatBytes`), and status badges across Unicode, narrow, and ASCII consoles.
-- **Maintenance:** Refreshed `THIRD_PARTY_NOTICES.md` and synchronized root, plugin, and contributor documentation.
-- **Security:** Updated transitive devDependency `postcss-selector-parser` from `7.1.7` to `7.2.1` in `apps/web/pnpm-lock.yaml` (GHSA-67xj-gfww-g738 / CVE-2026-144684) and removed unused `cssesc`.
+## [0.6.0-beta.3] - 2026-12-26
+
+Beta release introducing the short `pstw` CLI alias with standalone workspace terminal commands and interactive cleanup TUI, default-on release update checks with proactive UI notifications and safe Restart-to-update, and dependency security maintenance.
+
+### Changed since `v0.6.0-beta.2`
+
+- **Proactive Update Indicator & Safe Restart-to-Update (#475, #476):** Enabled release update checks by default with 24-hour local caching (`updateCheck.defaultEnabled: true`, opt-out preserved via **Settings**, `pstw setup`, and `PKGSTEWARD_NO_UPDATE_CHECK=1` / `CI`), added a proactive update indicator beside Settings across top-bar, sidebar, and mobile layouts, and added a Preview → Confirm → Audit Log (`settings.self-update`) **Restart to update** dialog with manual **Check now** / **Check again** controls and safe launcher-assisted upgrades for global CLI and `npx` launches (`dev` and GitHub-only builds show read-only guidance and copyable commands).
+- **Short CLI Alias (`pstw`) & Dual Bin Entrypoints (#473, #474):** Added `pstw` alongside `pkgsteward` with dedicated `bin/pstw.mjs` and `bin/pkgsteward.mjs` wrappers in the published `bin` configuration (centralized via `pkgsteward.defaults.json`).
+- **Instant Terminal Commands & Developer Workspace Filters (#473, #474):** Added fast standalone commands without booting the web server — `doctor` (`--check-update`), `inspect` / `info`, `scan`, `disk` (read-only), `clean` (interactive cleanup), `config` (`show` / `path`), `update`, and `completion` (`powershell`, `pwsh`, `bash`, `zsh`) — with workspace activity age tracking (`--older-than`), `--min-size`, `--profile` (`node`, `caches`, `all`, `list`), `--target`, `--exclude`, `--full`, `--sort` (`size`/`age`/`name`/`path`), `--size-unit` (`auto`/`mb`/`gb`), sensitive home/app folder protection (`--include-sensitive`), `--json`, `--json-stream` (NDJSON), and `--plain`.
+- **Interactive Terminal Cleanup (`pstw clean`) (#473, #474):** Added a safe keyboard-driven terminal selector (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`, `Ctrl+C`) with automatic `[y/N]` fallback, `--dry-run` preview, non-TTY `--yes` confirmation gate, TOCTOU symlink/junction checks right before deletion, and `cli.clean` intent/result entries written directly to `dangerous-operations.jsonl`.
+- **Console UI & CLI Polish (#473, #474):** Added invocation-aware help cards (`pstw` vs `pkgsteward`), typo suggestions with exit codes (`0`/`1`/`2`), aligned terminal tables (`renderTable`), ratio bars (`renderBar`), compact age & unit formatters (`formatAge`, `formatBytes`), and status badges across Unicode, narrow, and ASCII consoles.
+- **Maintenance (#466, #467, #472, #474):** Updated minor/patch dependencies across API and Web workspaces, aligned Dependabot rules, refreshed `THIRD_PARTY_NOTICES.md`, and synchronized root, plugin, and contributor documentation.
+- **Security (#474):** Updated transitive devDependency `postcss-selector-parser` from `7.1.7` to `7.2.1` in `apps/web/pnpm-lock.yaml` (GHSA-67xj-gfww-g738 / CVE-2026-144684) and removed unused `cssesc`.
 
 ## [0.6.0-beta.2] - 2026-12-22
 
@@ -118,7 +124,8 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 
 - Initial alpha release with Host/Origin safety foundation, `ScannerModule`, `DiskUsageModule`, and `FileOpsModule` (`node_modules` and build-cache cleanup).
 
-[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.2...HEAD
+[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.3...HEAD
+[0.6.0-beta.3]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.2...v0.6.0-beta.3
 [0.6.0-beta.2]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.1...v0.6.0-beta.2
 [0.6.0-beta.1]: https://github.com/LienThuan04/PkgSteward/compare/v0.5.0-alpha...v0.6.0-beta.1
 [0.5.0-alpha]: https://github.com/LienThuan04/PkgSteward/compare/v0.4.0-alpha...v0.5.0-alpha
