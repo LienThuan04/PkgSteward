@@ -12,6 +12,7 @@ import { DangerousOperation } from '@/common/decorators/metadata';
 import { RejectPrototypePollutionGuard } from '@/common/guards/reject-prototype-pollution.guard';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
 import {
+  ExecuteSelfUpdateDto,
   ExecuteSettingsDto,
   ImportSettingsPreviewDto,
   PreviewSettingsDto,
@@ -23,6 +24,8 @@ import type {
   ISettingsExportResponse,
   ISettingsPreviewResponse,
   ISettingsSnapshot,
+  IUpdateApplyExecuteResponse,
+  IUpdateApplyPreviewResponse,
   IUpdateStatusResponse,
 } from '@/settings/interfaces/settings.types';
 import { SettingsService } from '@/settings/settings.service';
@@ -49,7 +52,7 @@ export class SettingsController {
   @Get('update-status')
   @ApiOperation({
     summary:
-      'Get cached or opt-in release update status for this PkgSteward installation',
+      'Get cached or default-on release update status for this PkgSteward installation',
   })
   async getUpdateStatus(): Promise<IApiResponse<IUpdateStatusResponse>> {
     return {
@@ -70,6 +73,39 @@ export class SettingsController {
       statusCode: 200,
       message: 'Update status refreshed successfully',
       data: await this.settingsService.refreshUpdateStatus(),
+    };
+  }
+
+  @Post('update-status/apply/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Preview applying an available PkgSteward self-update and restarting services',
+  })
+  async previewSelfUpdate(): Promise<
+    IApiResponse<IUpdateApplyPreviewResponse>
+  > {
+    return {
+      statusCode: 200,
+      message: 'Self-update preview generated successfully',
+      data: await this.settingsService.previewSelfUpdate(),
+    };
+  }
+
+  @Post('update-status/apply')
+  @HttpCode(202)
+  @DangerousOperation('Apply verified PkgSteward self-update and restart')
+  @ApiOperation({
+    summary:
+      'Apply a previewed PkgSteward self-update and schedule a controlled restart',
+  })
+  async executeSelfUpdate(
+    @Body() dto: ExecuteSelfUpdateDto,
+  ): Promise<IApiResponse<IUpdateApplyExecuteResponse>> {
+    return {
+      statusCode: 202,
+      message: 'Self-update scheduled; restarting PkgSteward services',
+      data: await this.settingsService.executeSelfUpdate(dto),
     };
   }
 

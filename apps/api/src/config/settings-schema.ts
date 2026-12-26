@@ -329,7 +329,7 @@ export const DEFAULT_BEHAVIOR_SETTINGS: Readonly<IBehaviorSettings> =
     dateFormat: 'relative',
     showDesignSystemInNav: false,
     advancedMode: false,
-    checkForUpdates: false,
+    checkForUpdates: PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled,
   });
 
 export const DEFAULT_PLUGINS_SETTINGS: Readonly<IPluginsSettings> =

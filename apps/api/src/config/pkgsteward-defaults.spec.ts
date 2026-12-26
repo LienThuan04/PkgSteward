@@ -30,6 +30,15 @@ describe('pkgsteward-defaults', () => {
 
     expect(PKGSTEWARD_DEFAULTS.runtime.packageName).toBe('pkgsteward');
     expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum).toBe('22.18.0');
+    expect(PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode).toBe(75);
+    expect(PKGSTEWARD_DEFAULTS.updateCheck.selfUpdateTimeoutMs).toBe(180000);
+    expect(PKGSTEWARD_DEFAULTS.updateCheck.controlFilePrefix).toBe(
+      'restart-request',
+    );
+    expect(PKGSTEWARD_DEFAULTS.updateCheck.envKeys.launcherManaged).toBe(
+      'PKGSTEWARD_LAUNCHER_MANAGED',
+    );
     expect(PKGSTEWARD_DEFAULTS.server.loopbackHost).toBe('127.0.0.1');
     expect(PKGSTEWARD_DEFAULTS.server.webPort).toBe(24680);
     expect(PKGSTEWARD_DEFAULTS.server.apiPort).toBe(24681);

@@ -105,3 +105,11 @@ export class SettingsHistoryStepDto {
   @Matches(/^[a-f0-9]{64}$/i)
   expectedCurrentHash!: string;
 }
+
+export class ExecuteSelfUpdateDto {
+  @IsUUID()
+  previewId!: string;
+
+  @IsBoolean()
+  confirm!: boolean;
+}

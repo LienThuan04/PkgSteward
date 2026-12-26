@@ -42,7 +42,7 @@ describe('settings.schema', () => {
     expect(doc.behavior.scrollToTopOnPageChange).toBe(true);
     expect(doc.behavior.showDesignSystemInNav).toBe(false);
     expect(doc.behavior.advancedMode).toBe(false);
-    expect(doc.behavior.checkForUpdates).toBe(false);
+    expect(doc.behavior.checkForUpdates).toBe(true);
     expect(doc.shortcuts).toEqual({ enabled: true, bindings: {} });
     expect(doc.endpoints).toEqual({
       npmRegistryOrigin: 'https://registry.npmjs.org',
