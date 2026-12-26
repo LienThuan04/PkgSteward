@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -51,6 +52,11 @@ import {
   sanitizeChildOutputLine,
 } from '../scripts/console-ui.mjs';
 import { stopProcessTree } from '../scripts/package-manager.mjs';
+import {
+  detectInstallMode,
+  executeSelfUpdateAndRespawn,
+  readAndConsumeRestartRequest,
+} from '../scripts/self-update.mjs';
 import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/update-check.mjs';
 
 export const CLI_NAME_DEFAULT = PKGSTEWARD_DEFAULTS.runtime.packageName;
@@ -563,7 +569,13 @@ async function resolveCliRuntimeDataDir(layout) {
   }
 }
 
-async function runServices(layout, options, caps, errCaps) {
+async function runServices(
+  layout,
+  options,
+  caps,
+  errCaps,
+  cliName = resolveCliInvocationName(process.argv[1], process.env),
+) {
   const startupTimeoutMs = Number(process.env.PKGSTEWARD_STARTUP_TIMEOUT_MS ?? 120_000);
   if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1 || startupTimeoutMs > 2_147_483_647) {
     console.error('[pkgsteward] PKGSTEWARD_STARTUP_TIMEOUT_MS must be an integer from 1 to 2147483647.');
@@ -654,6 +666,18 @@ async function runServices(layout, options, caps, errCaps) {
     baseEnv.FORCE_COLOR = '1';
   }
 
+  const updateEnvKeys = PKGSTEWARD_DEFAULTS.updateCheck.envKeys;
+  const restartExitCode = PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode;
+  const installMode = detectInstallMode(layout);
+  const launcherToken = randomUUID();
+  const controlFile = runtimeDataDir
+    ? join(
+        runtimeDataDir,
+        'cache',
+        `${PKGSTEWARD_DEFAULTS.updateCheck.controlFilePrefix}-${process.pid}-${randomUUID()}.json`,
+      )
+    : null;
+
   const steps = [
     {
       id: 'api',
@@ -672,6 +696,16 @@ async function runServices(layout, options, caps, errCaps) {
         VERSION: PKGSTEWARD_DEFAULTS.server.apiVersion,
         MODE: mode,
         NODE_ENV: mode,
+        [updateEnvKeys.installMode]: installMode,
+        ...(controlFile
+          ? {
+              [updateEnvKeys.launcherManaged]: '1',
+              [updateEnvKeys.controlFile]: controlFile,
+              [updateEnvKeys.controlToken]: launcherToken,
+              [updateEnvKeys.launcherWebPort]: String(portPlan.webPort),
+              [updateEnvKeys.launcherApiPort]: String(portPlan.apiPort),
+            }
+          : {}),
       },
     },
     {
@@ -691,7 +725,7 @@ async function runServices(layout, options, caps, errCaps) {
     },
   ];
 
-  return new Promise((resolveExit) => {
+  const bootOutcome = await new Promise((resolveBoot) => {
     const bootStart = performance.now();
     const startTimes = new Map();
     const running = new Set();
@@ -702,6 +736,7 @@ async function runServices(layout, options, caps, errCaps) {
     let stoppingPrinted = false;
     let browserOpened = false;
     let dashboardPrinted = false;
+    let pendingRestartRequest = null;
     let streamingLive = verboseLogs || (mode === 'development' && !compactBoot);
     let webUrl;
     let apiUrl;
@@ -710,6 +745,14 @@ async function runServices(layout, options, caps, errCaps) {
     const cleanupSignals = () => {
       for (const [sig, fn] of signalHandlers) process.off(sig, fn);
       signalHandlers.clear();
+    };
+    const cleanupControlFile = () => {
+      if (!controlFile) return;
+      try {
+        rmSync(controlFile, { force: true });
+      } catch {
+        // Best-effort cleanup of single-use restart request file.
+      }
     };
 
     const stopAll = () => {
@@ -880,6 +923,39 @@ async function runServices(layout, options, caps, errCaps) {
         outRl.close();
         errRl.close();
         running.delete(child);
+        if (
+          spec.id === 'api' &&
+          !stoppedByUser &&
+          exitCode === undefined &&
+          code === restartExitCode &&
+          controlFile
+        ) {
+          const consumed = readAndConsumeRestartRequest({
+            controlFilePath: controlFile,
+            expectedToken: launcherToken,
+          });
+          if (consumed.ok) {
+            pendingRestartRequest = consumed.request;
+            stoppedByUser = true;
+            exitCode = 0;
+            spinner?.stop();
+            if (caps.mode === 'branded') {
+              console.log('');
+              console.log(
+                renderShutdownLine(
+                  'info',
+                  `Stopping PkgSteward services to apply v${consumed.request.targetVersion}...`,
+                  caps,
+                ),
+              );
+            } else {
+              console.log(
+                `[pkgsteward] Stopping services to apply update v${consumed.request.targetVersion}...`,
+              );
+            }
+            stopAll();
+          }
+        }
         if (exitCode === undefined) {
           exitCode = stoppedByUser ? 0 : (code || 1);
           spinner?.stop();
@@ -901,10 +977,11 @@ async function runServices(layout, options, caps, errCaps) {
         if (running.size === 0) {
           spinner?.stop();
           cleanupSignals();
-          if (caps.mode === 'branded' && stoppedByUser && exitCode === 0) {
+          cleanupControlFile();
+          if (caps.mode === 'branded' && stoppedByUser && exitCode === 0 && !pendingRestartRequest) {
             console.log(renderShutdownLine('success', 'All services stopped cleanly — local ports released.', caps));
           }
-          resolveExit(exitCode);
+          resolveBoot({ exitCode, restartRequest: pendingRestartRequest });
         }
       };
 
@@ -922,6 +999,8 @@ async function runServices(layout, options, caps, errCaps) {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'SIGHUP']) {
       const handler = () => {
         stoppedByUser = true;
+        pendingRestartRequest = null;
+        exitCode = 0;
         spinner?.stop();
         if (caps.mode === 'branded' && !stoppingPrinted) {
           stoppingPrinted = true;
@@ -936,6 +1015,16 @@ async function runServices(layout, options, caps, errCaps) {
 
     startStep(0);
   });
+
+  if (bootOutcome?.restartRequest) {
+    return executeSelfUpdateAndRespawn({
+      request: bootOutcome.restartRequest,
+      layout,
+      caps,
+      cliName,
+    });
+  }
+  return bootOutcome?.exitCode ?? 1;
 }
 
 export async function main(argv = process.argv.slice(2), pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')) {
@@ -1019,7 +1108,7 @@ export async function main(argv = process.argv.slice(2), pkgRoot = resolve(dirna
     return runCompletionCommand({ restArgs: parsed.rest, cliName });
   }
 
-  return runServices(layout, parsed, caps, errCaps);
+  return runServices(layout, parsed, caps, errCaps, cliName);
 }
 
 function normalizeEntryPath(p) {

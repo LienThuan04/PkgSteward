@@ -73,7 +73,7 @@ test('parseGitHubRepoSlug, parseSemver, and compareSemver handle prerelease prec
   }
 });
 
-test('checkForUpdates is opt-in by default and honors PKGSTEWARD_NO_UPDATE_CHECK / CI with zero fetch calls', async (t) => {
+test('checkForUpdates is enabled by default with 24h cache, allows explicit false opt-out, and honors PKGSTEWARD_NO_UPDATE_CHECK / CI', async (t) => {
   const pkgRoot = makeFakePkgRoot(t, '0.5.0-alpha');
   const dataDir = makeTempDir(t, 'pkgsteward-upd-data-');
   let fetchCalls = 0;
@@ -82,11 +82,27 @@ test('checkForUpdates is opt-in by default and honors PKGSTEWARD_NO_UPDATE_CHECK
     throw new Error('should not fetch');
   };
 
-  // No settings.json yet -> default OFF -> disabled
-  const disabledDefault = await checkForUpdates({ pkgRoot, dataDir, env: {}, fetchImpl: fetchSpy });
-  assert.equal(disabledDefault.status, 'disabled');
-  assert.equal(disabledDefault.enabled, false);
-  assert.equal(disabledDefault.updateAvailable, false);
+  // No settings.json yet -> default ON (enabled: true)
+  const enabledDefault = await checkForUpdates({
+    pkgRoot,
+    dataDir,
+    env: {},
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ latest: '0.5.0-alpha' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+  });
+  assert.equal(enabledDefault.status, 'up-to-date');
+  assert.equal(enabledDefault.enabled, true);
+  assert.equal(enabledDefault.disabledByEnv, false);
+
+  // Explicit opt-out in settings.json disables automatic network checks
+  writeFileSync(join(dataDir, 'settings.json'), JSON.stringify({ schemaVersion: 1, behavior: { checkForUpdates: false } }));
+  const optedOut = await checkForUpdates({ pkgRoot, dataDir, env: {}, fetchImpl: fetchSpy });
+  assert.equal(optedOut.status, 'disabled');
+  assert.equal(optedOut.enabled, false);
+  assert.equal(optedOut.updateAvailable, false);
   assert.equal(fetchCalls, 0);
 
   // Enabled in settings.json, but disabled by PKGSTEWARD_NO_UPDATE_CHECK=1

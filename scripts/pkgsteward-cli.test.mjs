@@ -387,7 +387,7 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
   cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
+  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'self-update.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
     cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
   }
   mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
@@ -431,7 +431,11 @@ writeFileSync(${JSON.stringify(apiCapturePath)}, JSON.stringify({
   frontendPort: process.env.FRONTEND_PORT,
   origins: process.env.LIST_ORIGIN_CORS,
   mode: process.env.MODE,
-  pluginsHarnessDir: process.env.PKGSTEWARD_PLUGINS_HARNESS_DIR ?? null
+  pluginsHarnessDir: process.env.PKGSTEWARD_PLUGINS_HARNESS_DIR ?? null,
+  launcherManaged: process.env.PKGSTEWARD_LAUNCHER_MANAGED ?? null,
+  installMode: process.env.PKGSTEWARD_INSTALL_MODE ?? null,
+  hasControlFile: Boolean(process.env.PKGSTEWARD_LAUNCHER_CONTROL_FILE),
+  hasLauncherToken: Boolean(process.env.PKGSTEWARD_LAUNCHER_TOKEN)
 }));
 console.log('Application is running on: http://127.0.0.1:' + process.env.PORT + '/api/v1');
 setInterval(() => {}, 1000);
@@ -449,7 +453,8 @@ writeFileSync(${JSON.stringify(webCapturePath)}, JSON.stringify({
   host: process.env.HOST,
   port: process.env.PORT,
   apiBaseUrl: process.env.API_BASE_URL,
-  nodeEnv: process.env.NODE_ENV
+  nodeEnv: process.env.NODE_ENV,
+  hasLauncherToken: Boolean(process.env.PKGSTEWARD_LAUNCHER_TOKEN)
 }));
 console.log('Local: http://127.0.0.1:' + process.env.PORT);
 console.log('Ready in 120ms');
@@ -514,12 +519,17 @@ setTimeout(() => process.exit(0), 150);
   assert.equal(apiEnv.origins, `http://localhost:${webPort},http://127.0.0.1:${webPort},http://[::1]:${webPort}`);
   assert.equal(apiEnv.mode, 'production');
   assert.equal(apiEnv.pluginsHarnessDir, null);
+  assert.equal(apiEnv.launcherManaged, '1');
+  assert.equal(apiEnv.installMode, 'global');
+  assert.equal(apiEnv.hasControlFile, true);
+  assert.equal(apiEnv.hasLauncherToken, true);
 
   assert.deepEqual(webEnv.argv, ['start', '-p', String(webPort), '-H', FIXED_LOOPBACK_HOST]);
   assert.equal(webEnv.host, FIXED_LOOPBACK_HOST);
   assert.equal(webEnv.port, String(webPort));
   assert.equal(webEnv.apiBaseUrl, `http://${FIXED_LOOPBACK_HOST}:${apiPort}/api/v1`);
   assert.equal(webEnv.nodeEnv, 'production');
+  assert.equal(webEnv.hasLauncherToken, false);
   assert.match(stdout, new RegExp(`Ready: http://127\\.0\\.0\\.1:${webPort}`));
   assert.match(stdout, /Update available: v0\.6\.0-beta\.1 -> v0\.6\.0-beta\.2/);
   assert.match(stdout, /npx pkgsteward@beta/);
@@ -537,7 +547,7 @@ test('bin/pkgsteward.mjs suppresses routine post-ready stdout in production whil
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
     cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
+    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'self-update.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
       cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
     }
     cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
@@ -719,5 +729,127 @@ process.stdout.write = function (chunk, ...args) {
     assert.equal(res.status, 0, `${label}: ${res.stderr}`);
     assert.match(res.stdout, /LOG \[HTTP\]/, label);
     assert.match(res.stdout, /Running next\.config\.ts/, label);
+  }
+});
+
+test('bin/pkgsteward.mjs handles exit code 75 control requests securely and rejects tampered tokens', async (t) => {
+  const createRestartFixture = (name, mode) => {
+    const fixture = makeTempDir(t, `pkgsteward-r75-${name}-`);
+    mkdirSync(join(fixture, 'bin'), { recursive: true });
+    mkdirSync(join(fixture, 'scripts'), { recursive: true });
+    mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
+    mkdirSync(join(fixture, 'web', '.next'), { recursive: true });
+    mkdirSync(join(fixture, 'plugins', 'lib'), { recursive: true });
+    mkdirSync(join(fixture, 'node_modules', 'next', 'dist', 'bin'), { recursive: true });
+
+    cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
+    cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
+    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'self-update.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
+      cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
+    }
+    cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
+    cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));
+    cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'manifest-validator.mjs'), join(fixture, 'plugins', 'lib', 'manifest-validator.mjs'));
+    writeFileSync(join(fixture, 'package.json'), JSON.stringify({ name: 'pkgsteward', version: '0.6.0-beta.2' }));
+    writeFileSync(join(fixture, 'web', '.next', 'BUILD_ID'), 'stub-build');
+
+    writeFileSync(
+      join(fixture, 'api', 'dist', 'main.js'),
+      `'use strict';
+const { mkdirSync, writeFileSync } = require('node:fs');
+const { dirname } = require('node:path');
+console.log('Application is running on: http://127.0.0.1:' + process.env.PORT + '/api/v1');
+setTimeout(() => {
+  const ctrl = process.env.PKGSTEWARD_LAUNCHER_CONTROL_FILE;
+  mkdirSync(dirname(ctrl), { recursive: true });
+  writeFileSync(ctrl, JSON.stringify({
+    token: ${mode === 'valid' ? 'process.env.PKGSTEWARD_LAUNCHER_TOKEN' : "'tampered-token'"},
+    action: 'self-update',
+    installMode: process.env.PKGSTEWARD_INSTALL_MODE || 'global',
+    packageName: 'pkgsteward',
+    currentVersion: '0.6.0-beta.2',
+    targetVersion: '0.6.0-beta.3',
+    channel: 'beta',
+    webPort: Number(process.env.PKGSTEWARD_LAUNCHER_WEB_PORT),
+    apiPort: Number(process.env.PKGSTEWARD_LAUNCHER_API_PORT),
+  }));
+  process.exit(75);
+}, 120);
+`,
+    );
+
+    writeFileSync(
+      join(fixture, 'node_modules', 'next', 'dist', 'bin', 'next'),
+      `'use strict';
+console.log('Local: http://127.0.0.1:' + process.env.PORT);
+console.log('Ready in 10ms');
+setInterval(() => {}, 1000);
+`,
+    );
+    return fixture;
+  };
+
+  const findPair = async () => {
+    for (let base = 44600; base < 45200; base += 2) {
+      const a = await probePortAvailable(base);
+      const b = await probePortAvailable(base + 1);
+      if (a.available && b.available) return { webPort: base, apiPort: base + 1 };
+    }
+    throw new Error('Expected free loopback port pair');
+  };
+
+  // Valid token stops web cleanly without crash banner and enters self-update path (blocked before network by untrusted registry check)
+  {
+    const fixture = createRestartFixture('valid', 'valid');
+    const dataDir = makeTempDir(t, 'pkgsteward-r75-data-v-');
+    const { webPort, apiPort } = await findPair();
+    const res = spawnSync(
+      process.execPath,
+      [join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(webPort), '--api-port', String(apiPort), '--no-open'],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'plain',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+          PKGSTEWARD_SELF_UPDATE_REGISTRY: 'https://untrusted.invalid.test',
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(res.status, 1, res.stderr);
+    assert.match(res.stdout, /Stopping services to apply update v0\.6\.0-beta\.3/);
+    assert.doesNotMatch(res.stderr, /Backend service stopped \(exit code 75\)/);
+    assert.match(res.stderr, /Untrusted registry host/);
+    assert.equal(existsSync(join(dataDir, 'cache')), true);
+  }
+
+  // Tampered token rejects exit 75 as an unexpected stop and unlinks control file
+  {
+    const fixture = createRestartFixture('tamper', 'tampered');
+    const dataDir = makeTempDir(t, 'pkgsteward-r75-data-t-');
+    const { webPort, apiPort } = await findPair();
+    const res = spawnSync(
+      process.execPath,
+      [join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(webPort), '--api-port', String(apiPort), '--no-open'],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'plain',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(res.status, 75, res.stderr);
+    assert.match(res.stderr, /Backend service stopped \(exit code 75\)/);
+    assert.doesNotMatch(res.stdout, /Stopping services to apply update/);
   }
 });

@@ -108,6 +108,7 @@ const RUNTIME_SCRIPTS = [
   'package-manager.mjs',
   'setup-wizard.mjs',
   'update-check.mjs',
+  'self-update.mjs',
   'cli-workspace.mjs',
   'cli-commands.mjs',
   'cli-clean.mjs',

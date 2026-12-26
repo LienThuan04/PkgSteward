@@ -249,7 +249,7 @@ test('resolveSetupDefaultDataDir and scan-root/data-dir validators work across w
   }
 });
 
-test('interactive Enter defaults preserve existing settings.json keys, never write PKGSTEWARD_DATA_DIR, and keep update check OFF', async (t) => {
+test('interactive Enter defaults preserve existing settings.json keys, never write PKGSTEWARD_DATA_DIR, and enable update check by default', async (t) => {
   const pkgRoot = makeFakeWorkspace(t);
   const dataDir = makeTempDir(t, 'pkgsteward-wiz-data-enter-');
   const settingsPath = join(dataDir, 'settings.json');
@@ -270,7 +270,7 @@ test('interactive Enter defaults preserve existing settings.json keys, never wri
   // 3: custom dataDir y/N (Enter -> no)
   // 4: wallpaper-engine Y/n (Enter -> yes)
   // 5: nordic-frost-theme y/N (Enter -> no)
-  // 6: checkForUpdates y/N (Enter -> no)
+  // 6: checkForUpdates Y/n (Enter -> yes, defaultEnabled)
   // 7: apply setup Y/n (Enter -> yes)
   const io = makeMockIo(['', '', '', '', '', '', ''], { isTTY: true });
 
@@ -292,7 +292,7 @@ test('interactive Enter defaults preserve existing settings.json keys, never wri
   assert.equal(result.exitCode, 0);
   assert.equal(result.locale, 'vi');
   assert.equal(result.scanRootPaths, '*');
-  assert.equal(result.checkForUpdates, false);
+  assert.equal(result.checkForUpdates, true);
   assert.deepEqual(result.selectedPlugins, ['wallpaper-engine']);
   assert.deepEqual(pluginCalls, [{ command: 'setup', dataDir: resolve(dataDir), restoreAll: false }]);
 
@@ -303,11 +303,11 @@ test('interactive Enter defaults preserve existing settings.json keys, never wri
   assert.deepEqual(saved.shortcuts, { enabled: true, bindings: { 'nav.projects': 'alt+p' } });
   assert.equal(saved.runtime.scanRootPaths, '*');
   assert.equal(saved.behavior.locale, 'vi');
-  assert.equal(saved.behavior.checkForUpdates, false);
+  assert.equal(saved.behavior.checkForUpdates, true);
   assert.equal(saved.behavior.showDesignSystemInNav, false);
 });
 
-test('interactive custom choices support re-prompting on denylisted root, opt-in theme/update check, and .env hint without polluting settings.json', async (t) => {
+test('interactive custom choices support re-prompting on denylisted root, opt-out update check, and .env hint without polluting settings.json', async (t) => {
   const pkgRoot = makeFakeWorkspace(t);
   const initialDataDir = makeTempDir(t, 'pkgsteward-wiz-data-orig-');
   const customDataDir = join(makeTempDir(t, 'pkgsteward-wiz-custom-base-'), 'MyData');
@@ -328,7 +328,7 @@ test('interactive custom choices support re-prompting on denylisted root, opt-in
       'y', // write PKGSTEWARD_DATA_DIR to apps/api/.env? yes
       'n', // disable wallpaper-engine
       'y', // install nordic-frost-theme
-      'y', // enable opt-in checkForUpdates
+      'n', // opt out of startup checkForUpdates
       'y', // confirm apply
     ],
     { isTTY: true },
@@ -354,7 +354,7 @@ test('interactive custom choices support re-prompting on denylisted root, opt-in
   assert.equal(result.exitCode, 0);
   assert.equal(result.locale, 'en');
   assert.equal(result.scanRootPaths, scanTarget);
-  assert.equal(result.checkForUpdates, true);
+  assert.equal(result.checkForUpdates, false);
   assert.equal(resolve(result.dataDir), resolve(customDataDir));
   assert.match(io.getStdout(), /not allowed|protected|try again/i);
 
@@ -362,7 +362,7 @@ test('interactive custom choices support re-prompting on denylisted root, opt-in
   assert.equal('PKGSTEWARD_DATA_DIR' in saved, false);
   assert.equal(saved.runtime.scanRootPaths, scanTarget);
   assert.equal(saved.behavior.locale, 'en');
-  assert.equal(saved.behavior.checkForUpdates, true);
+  assert.equal(saved.behavior.checkForUpdates, false);
   assert.deepEqual(saved.plugins.removedPreinstalled, ['wallpaper-engine']);
 
   const apiEnvContent = readFileSync(join(pkgRoot, 'apps', 'api', '.env'), 'utf8');
@@ -408,7 +408,7 @@ test('setup wizard handles --dry-run (zero writes) and non-TTY / CI / --yes with
   });
   assert.equal(ciRes.ok, true);
   assert.equal(ciRes.nonInteractive, true);
-  assert.equal(ciRes.checkForUpdates, false);
+  assert.equal(ciRes.checkForUpdates, true);
   const parsedOut = JSON.parse(ciIo.getStdout());
   assert.equal(parsedOut.ok, true);
 

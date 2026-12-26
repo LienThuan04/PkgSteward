@@ -124,7 +124,7 @@ pkgsteward [lệnh] [tùy chọn]
 | `clean [path]` | Xem trước và dọn dẹp `node_modules` / cache tái tạo được bằng TUI tương tác (`↑/↓`/`j/k`, `Space`, `a`, `/`, `s`, `o`, `Enter`, `q`), hỗ trợ `--dry-run`, `--yes`, `--no-tui` và luôn ghi nhật ký kiểm toán |
 | `config [show\|path]` | Xem cấu hình hiệu lực theo thứ tự ưu tiên hoặc in đường dẫn `PKGSTEWARD_DATA_DIR` (`--data-dir <dir>`) |
 | `update [--check]` | Kiểm tra bản phát hành mới nhất trên npm registry & GitHub Releases |
-| `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
+| `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và tùy chọn kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
 | `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Xuất script tự hoàn thiện phím Tab cho cả `pkgsteward` và `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Chỉ định cổng giao diện (`1024`–`65535`; báo lỗi ngay nếu cổng đang bị chiếm) |
@@ -149,7 +149,7 @@ Các biến môi trường tùy chọn:
 | `NPM_COMMAND_TIMEOUT_MS` | *(trống)* | Giới hạn thời gian chạy lệnh npm/pnpm tính bằng mili giây (tối thiểu `1000`) |
 | `PKGSTEWARD_DATA_DIR` | Thư mục dữ liệu OS | Nơi lưu `settings.json`, nhật ký, bộ nhớ đệm và plugin (mặc định `%LOCALAPPDATA%\PkgSteward` trên Windows, hoặc `PkgStewardLog` khi dùng `portable.flag` / `PORTABLE_EXECUTABLE_DIR`) |
 | `PKGSTEWARD_NO_BROWSER` | *(trống)* | Đặt thành `1` để tắt tự mở trình duyệt khi khởi động |
-| `PKGSTEWARD_NO_UPDATE_CHECK` | *(trống)* | Đặt thành `1` để tắt kiểm tra cập nhật lúc khởi động kể cả khi đã bật opt-in |
+| `PKGSTEWARD_NO_UPDATE_CHECK` | *(trống)* | Đặt thành `1` để tắt hoàn toàn kiểm tra cập nhật lúc khởi động và trên giao diện |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Đặt `branded` hoặc `plain` (`CI`, non-TTY và `NO_COLOR` tự động dùng `plain`) |
 | `PKGSTEWARD_VERBOSE` | *(trống)* | Đặt `1` để hiển thị toàn bộ log khởi động và log chạy thô (mặc định production chỉ in khi có lỗi) |
 
@@ -163,7 +163,7 @@ Mọi thiết lập quét, nguồn registry ngoài, giới hạn khôi phục/ki
 > [!WARNING]
 > **Chỉ chạy lệnh trên các dự án bạn tin cậy:** Thao tác cài/cập nhật/chạy script dự án và quản lý gói global gọi trực tiếp `npm` / `pnpm` / `Yarn` trên máy với quyền người dùng hiện tại mà không có sandbox; script vòng đời và `.npmrc` có thể truy cập mạng hoặc tệp bên ngoài dự án.
 
-- **Hoạt động mạng:** Quét thư mục dự án, đọc manifest, đo dung lượng (`pstw scan`, `pstw inspect`, `pstw disk`) và dọn dẹp chạy **100% ngoại tuyến**. Kết nối HTTPS tới npm/Yarn registry hoặc GitHub chỉ phát sinh **khi bạn chủ động yêu cầu** kiểm tra phiên bản mới (`pstw update`, `pstw doctor --check-update`), kiểm tra lỗ hổng bảo mật, danh sách gói global hoặc cài plugin từ xa. Cơ chế kiểm tra cập nhật PkgSteward lúc khởi động chỉ chạy khi bạn bật tùy chọn cho phép.
+- **Hoạt động mạng:** Quét thư mục dự án, đọc manifest, đo dung lượng (`pstw scan`, `pstw inspect`, `pstw disk`) và dọn dẹp chạy **100% ngoại tuyến**. Kiểm tra bản mới/lỗ hổng dự án, danh sách gói global và cài plugin từ xa chỉ gọi HTTPS khi bạn thao tác. Kiểm tra phiên bản PkgSteward mới tới `registry.npmjs.org` và `api.github.com` được **bật mặc định kèm bộ nhớ đệm cục bộ 24 giờ** (không chặn khởi động; hiển thị chỉ báo ngay trên giao diện và hỗ trợ **Kiểm tra ngay** / **Khởi động lại để cập nhật**), và có thể tắt bất kỳ lúc nào trong **Cài đặt → Phiên bản & Cập nhật**, qua `pstw setup` hoặc biến `PKGSTEWARD_NO_UPDATE_CHECK=1` (`CI=true` cũng tự tắt).
 
 ## Tài liệu & đóng góp
 
