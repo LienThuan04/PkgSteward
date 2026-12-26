@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   ForbiddenException,
   InternalServerException,
@@ -512,24 +515,38 @@ describe('PathGuard.checkMany', () => {
   });
 
   it('reloads scan roots on PathGuardService without ever loosening the denylist', async () => {
-    const win = process.platform === 'win32';
-    const installDir = win ? 'D:\\TEST\\install' : '/test/install';
-    const dataDir = win ? 'D:\\TEST\\data' : '/test/data';
-    const service = new PathGuardService(
-      new ConfigService({
-        SCAN_ROOT_PATHS: win ? 'D:\\Projects' : '/projects',
-      }),
-      {
-        appInstallDir: installDir,
-        sourceCheckoutDir: null,
-        dataDir,
-      } as AppPathsService,
-      { listFixedDrives: jest.fn() },
+    const sandbox = mkdtempSync(
+      join(tmpdir(), 'pkgsteward-path-guard-reload-'),
     );
+    try {
+      const installDir = join(sandbox, 'install');
+      const dataDir = join(sandbox, 'data');
+      const initialRoot = join(sandbox, 'projects');
+      const reloadedRoot = join(sandbox, 'work');
+      mkdirSync(installDir, { recursive: true });
+      mkdirSync(dataDir, { recursive: true });
+      mkdirSync(initialRoot, { recursive: true });
+      mkdirSync(reloadedRoot, { recursive: true });
 
-    service.reloadScanRoots(win ? 'E:\\Work' : '/work');
-    expect(await service.isInsideProtectedTree(dataDir)).toBe(true);
-    expect(await service.isInsideProtectedTree(installDir)).toBe(true);
+      const service = new PathGuardService(
+        new ConfigService({
+          SCAN_ROOT_PATHS: initialRoot,
+        }),
+        {
+          appInstallDir: installDir,
+          sourceCheckoutDir: null,
+          dataDir,
+        } as AppPathsService,
+        { listFixedDrives: jest.fn() },
+      );
+
+      service.reloadScanRoots(reloadedRoot);
+      expect(await service.isInsideProtectedTree(dataDir)).toBe(true);
+      expect(await service.isInsideProtectedTree(installDir)).toBe(true);
+      expect(await service.isInsideProtectedTree(reloadedRoot)).toBe(false);
+    } finally {
+      rmSync(sandbox, { recursive: true, force: true });
+    }
   });
 });
 
