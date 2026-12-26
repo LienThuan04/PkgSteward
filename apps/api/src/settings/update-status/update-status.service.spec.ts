@@ -492,6 +492,16 @@ describe('UpdateStatusService', () => {
       );
 
       // Now verify dangling symlink control file is refused when OS supports symlinks
+      const npmDataDir = join(bomDir, 'data-npm');
+      const npmCacheDir = join(npmDataDir, 'cache');
+      mkdirSync(npmCacheDir, { recursive: true });
+      const npmControlFilePath = join(npmCacheDir, 'ctrl.json');
+      const packagedNpmPaths = {
+        ...packagedBomPaths,
+        dataDir: npmDataDir,
+        cacheDir: npmCacheDir,
+      } as AppPathsService;
+
       const npmFetch = jest.fn(() =>
         Promise.resolve(
           new Response(JSON.stringify({ beta: '0.6.0-beta.3' }), {
@@ -500,12 +510,12 @@ describe('UpdateStatusService', () => {
         ),
       );
       const svcNpm = new UpdateStatusService(
-        packagedBomPaths,
+        packagedNpmPaths,
         npmFetch,
         {
           PKGSTEWARD_LAUNCHER_MANAGED: '1',
           PKGSTEWARD_INSTALL_MODE: 'npx',
-          PKGSTEWARD_LAUNCHER_CONTROL_FILE: controlFilePath,
+          PKGSTEWARD_LAUNCHER_CONTROL_FILE: npmControlFilePath,
           PKGSTEWARD_LAUNCHER_TOKEN: 'tok',
           PKGSTEWARD_LAUNCHER_WEB_PORT: '24690',
           PKGSTEWARD_LAUNCHER_API_PORT: '24691',
@@ -517,9 +527,15 @@ describe('UpdateStatusService', () => {
         enabledBySettings: true,
         activeOperationsBusy: false,
       });
+      expect(preview.canExecute).toBe(true);
+      expect(preview.previewId).toBeTruthy();
+
       let danglingCreated = false;
       try {
-        symlinkSync(join(bomDir, 'non-existent-target.json'), controlFilePath);
+        symlinkSync(
+          join(bomDir, 'non-existent-target.json'),
+          npmControlFilePath,
+        );
         danglingCreated = true;
       } catch {
         // Unprivileged Windows host may disallow symlinks.

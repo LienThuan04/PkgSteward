@@ -100,29 +100,52 @@ test('validators enforce strict package names, SemVer, and trusted registries', 
 });
 
 test('resolveBundledNpmCli and buildSelfUpdateInvocation construct non-shell args cleanly', (t) => {
+  // 1. Native host filesystem test (exercises real lstatSync on Linux, macOS, and Windows)
   const root = makeTempDir(t, 'pkgsteward-npmcli-');
-  const winNode = join(root, 'win', 'node.exe');
-  const winNpmCli = join(root, 'win', 'node_modules', 'npm', 'bin', 'npm-cli.js');
-  mkdirSync(join(root, 'win', 'node_modules', 'npm', 'bin'), { recursive: true });
-  writeFileSync(winNpmCli, '');
+  const hostNode = join(root, 'host', process.platform === 'win32' ? 'node.exe' : 'node');
+  const hostNpmCli = join(root, 'host', 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  mkdirSync(join(root, 'host', 'node_modules', 'npm', 'bin'), { recursive: true });
+  writeFileSync(hostNpmCli, '');
 
-  const resolvedWin = resolveBundledNpmCli(winNode, 'npm', 'win32');
+  const resolvedHost = resolveBundledNpmCli(hostNode, 'npm');
+  assert.equal(resolvedHost.command, hostNode);
+  assert.deepEqual(resolvedHost.prefixArgs, [hostNpmCli]);
+  assert.equal(resolvedHost.usesNodeScript, true);
+
+  // 2. Cross-platform win32 simulation (works identically on Linux/macOS/Windows CI runners)
+  const winNode = 'C:\\node\\node.exe';
+  const winNpmCli = 'C:\\node\\node_modules\\npm\\bin\\npm-cli.js';
+  const winPkgRoot = 'C:\\prefix\\node_modules\\pkgsteward';
+  const pathNpxCli = 'C:\\volta-node\\node_modules\\npm\\bin\\npx-cli.js';
+  const execNpmCli = 'C:\\alt-npm\\node_modules\\npm\\bin\\npm-cli.js';
+  const virtualFiles = new Set([winNpmCli, pathNpxCli, execNpmCli].map((p) => p.toLowerCase()));
+  const existsWin = (candidate) => virtualFiles.has(candidate.toLowerCase());
+
+  const resolvedWin = resolveBundledNpmCli(winNode, 'npm', 'win32', existsWin, {});
   assert.equal(resolvedWin.command, winNode);
   assert.deepEqual(resolvedWin.prefixArgs, [winNpmCli]);
   assert.equal(resolvedWin.usesNodeScript, true);
 
-  const pkgRoot = join(root, 'prefix', 'node_modules', 'pkgsteward');
-  mkdirSync(pkgRoot, { recursive: true });
+  const resolvedExecPath = resolveBundledNpmCli(
+    'C:\\missing-node\\node.exe',
+    'npm',
+    'win32',
+    existsWin,
+    { npm_execpath: execNpmCli },
+  );
+  assert.deepEqual(resolvedExecPath.prefixArgs, [execNpmCli]);
+
   const invGlobal = buildSelfUpdateInvocation({
     installMode: 'global',
     packageName: 'pkgsteward',
     targetVersion: '0.6.0-beta.3',
-    pkgRoot,
+    pkgRoot: winPkgRoot,
     webPort: 24690,
     apiPort: 24691,
     env: {},
     platform: 'win32',
     nodeExecPath: winNode,
+    exists: existsWin,
   });
   assert.equal(invGlobal.command, winNode);
   assert.deepEqual(invGlobal.args, [
@@ -130,32 +153,32 @@ test('resolveBundledNpmCli and buildSelfUpdateInvocation construct non-shell arg
     'install',
     '-g',
     '--prefix',
-    join(root, 'prefix'),
+    'C:\\prefix',
     'pkgsteward@0.6.0-beta.3',
   ]);
-  assert.equal(invGlobal.respawnCandidates[0], join(root, 'prefix', 'node_modules', 'pkgsteward', 'bin', 'pkgsteward.mjs'));
+  assert.equal(
+    invGlobal.respawnCandidates[0],
+    'C:\\prefix\\node_modules\\pkgsteward\\bin\\pkgsteward.mjs',
+  );
   assert.deepEqual(invGlobal.respawnArgs, ['--port', '24690', '--api-port', '24691', '--no-open']);
 
-  // Windows npm_execpath / PATH resolution runs via node.exe (never shell .cmd)
-  const pathNpmBin = join(root, 'volta-node', 'node_modules', 'npm', 'bin');
-  const pathNpxCli = join(pathNpmBin, 'npx-cli.js');
-  mkdirSync(pathNpmBin, { recursive: true });
-  writeFileSync(pathNpxCli, '');
+  // Windows PATH resolution runs via node.exe (never shell .cmd)
   const invWinPathNpx = buildSelfUpdateInvocation({
     installMode: 'npx',
     packageName: '@lienthuan04/pkgsteward',
     targetVersion: '0.6.0-beta.3',
-    pkgRoot,
+    pkgRoot: winPkgRoot,
     webPort: 24680,
     apiPort: 24681,
     env: {
-      PATH: join(root, 'volta-node'),
+      PATH: 'C:\\volta-node',
       PKGSTEWARD_SELF_UPDATE_REGISTRY: 'http://127.0.0.1:4873',
     },
     platform: 'win32',
-    nodeExecPath: join(root, 'missing-node', 'node.exe'),
+    nodeExecPath: 'C:\\missing-node\\node.exe',
+    exists: existsWin,
   });
-  assert.equal(invWinPathNpx.command, join(root, 'missing-node', 'node.exe'));
+  assert.equal(invWinPathNpx.command, 'C:\\missing-node\\node.exe');
   assert.deepEqual(invWinPathNpx.args, [
     pathNpxCli,
     '--yes',
@@ -179,7 +202,7 @@ test('resolveBundledNpmCli and buildSelfUpdateInvocation construct non-shell arg
         installMode: 'npx',
         packageName: 'pkgsteward',
         targetVersion: '0.6.0-beta.3',
-        pkgRoot,
+        pkgRoot: winPkgRoot,
         webPort: 24680,
         apiPort: 24681,
         env: {},
@@ -195,7 +218,7 @@ test('resolveBundledNpmCli and buildSelfUpdateInvocation construct non-shell arg
     installMode: 'npx',
     packageName: 'pkgsteward',
     targetVersion: '0.6.0-beta.3',
-    pkgRoot,
+    pkgRoot: '/opt/prefix/node_modules/pkgsteward',
     webPort: 24680,
     apiPort: 24681,
     env: { PKGSTEWARD_SELF_UPDATE_REGISTRY: 'http://127.0.0.1:4873' },
