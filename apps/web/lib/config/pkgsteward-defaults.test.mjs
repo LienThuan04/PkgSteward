@@ -5,6 +5,7 @@ import { DEFAULT_API_BASE_URL, PKGSTEWARD_DEFAULTS } from "./pkgsteward-defaults
 import { DEFAULT_FRONTEND_HOST, DEFAULT_FRONTEND_PORT, MAX_PORT_PROBE_ATTEMPTS } from "./server-address.mjs"
 import { MAX_SHORTCUT_COMBO_LENGTH, getReservedShortcutReason, normalizeShortcutCombo } from "../shortcuts/shortcut-keys.ts"
 import { SHORTCUT_DEFINITIONS, DEFAULT_SHORTCUTS_SETTINGS } from "../shortcuts/shortcut-registry.ts"
+import { DEFAULT_BEHAVIOR } from "../settings/appearance-prefs.ts"
 import {
   MAX_BACKUP_JSON_BYTES,
   MAX_TIMEOUT_MS,
@@ -29,6 +30,7 @@ test("frontend SSOT constants match apps/api/src/config/pkgsteward.defaults.json
     `http://${rawDefaults.server.loopbackHost}:${rawDefaults.server.apiPort}/${rawDefaults.server.apiPrefix}/v${rawDefaults.server.apiVersion}`
   )
   assert.equal(SUPPORTED_NODE_MINIMUM, rawDefaults.runtime.supportedNodeMinimum)
+  assert.equal(DEFAULT_BEHAVIOR.checkForUpdates, rawDefaults.updateCheck.defaultEnabled)
   assert.equal(MAX_SHORTCUT_COMBO_LENGTH, rawDefaults.shortcuts.maxComboLength)
   assert.equal(DEFAULT_SHORTCUTS_SETTINGS.enabled, rawDefaults.shortcuts.enabled)
 

@@ -351,7 +351,9 @@
     "designSystem": "Design system",
     "settings": "Settings",
     "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "updateAvailableShort": "Update v{version}",
+    "updateAvailableLabel": "Update v{version} available — click to review and restart"
   },
   "theme": {
     "label": "Appearance",
@@ -2366,8 +2368,10 @@
         "title": "Version & Updates",
         "description": "Check for and review new PkgSteward releases via npm or GitHub Releases.",
         "autoCheckLabel": "Check for PkgSteward updates on startup",
-        "autoCheckDesc": "Off by default. When enabled, checks npm or GitHub Releases non-blockingly (24h cache).",
+        "autoCheckDesc": "On by default (24h cache, non-blocking). Disable anytime here, via setup, or via startup environment settings.",
         "checkNow": "Check now",
+        "restartToUpdate": "Restart to update",
+        "reviewUpdate": "Review update",
         "checking": "Checking...",
         "checkFailed": "Could not check for updates right now.",
         "currentVersionLabel": "Current version",
@@ -2410,6 +2414,39 @@
         "appInstallDir": "API install directory",
         "sourceCheckoutDir": "Repository checkout directory",
         "runtimeEnv": "Operating system platform"
+      }
+    },
+    "updateDialog": {
+      "title": "PkgSteward Update",
+      "description": "Review release details and safely restart local services to apply the update.",
+      "versionTransitionLabel": "Version",
+      "installModeLabel": "Runtime mode",
+      "commandLabel": "Update command",
+      "loadingPreview": "Preparing update preview...",
+      "retryPreview": "Retry preview",
+      "restartConfirmHint": "PkgSteward will record an audit entry, stop running services, apply the new version, and restart automatically on the same ports.",
+      "checkAgain": "Check again",
+      "restartToUpdate": "Restart to update",
+      "restartingCta": "Restarting...",
+      "reloadPageCta": "Check & reload page",
+      "restartCompleteToast": "Updated to PkgSteward v{version}.",
+      "overlayUpdatingTitle": "Updating to v{version} and restarting...",
+      "overlayUpdatingDesc": "The launcher is applying the update and restarting local services. This page will reload automatically once ready.",
+      "overlayTimeoutTitle": "Services are taking longer than expected to come back",
+      "overlayTimeoutDesc": "Check your terminal window or run the command below manually if the launcher has not restarted yet.",
+      "installModes": {
+        "global": "Global CLI install",
+        "npx": "On-demand npx launch",
+        "dev": "Development checkout"
+      },
+      "unavailableReasons": {
+        "busy": "Another scan, disk measurement, or command task is currently running. Wait until it finishes and try again.",
+        "upToDate": "The current installation is already up to date.",
+        "devMode": "Automatic restart-to-update is disabled while running from a development source checkout to protect local work. Use the command above or release notes to update manually.",
+        "notLauncherManaged": "This instance was started directly without the outer CLI launcher, so automatic restart-to-update is unavailable. Stop the process and run the command above.",
+        "githubOnly": "This release is currently published on GitHub Releases only and is not yet available on the npm registry. Open Release notes or check again shortly.",
+        "disabledByEnv": "Update checks are disabled via startup environment settings.",
+        "generic": "Automatic restart-to-update is unavailable in this environment. Run the command above manually."
       }
     },
     "plugins": {
@@ -2624,6 +2661,7 @@
         "settings_update": "Settings update",
         "settings_import": "Settings import",
         "settings_reset": "Settings reset",
+        "settings_self-update": "Self-update & restart",
         "file-ops_delete": "File cleanup / delete",
         "npm-runner_run": "Package manager command run",
         "npm-runner_recovery-clear": "Clear runner recovery hold",

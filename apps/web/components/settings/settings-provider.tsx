@@ -66,7 +66,7 @@ export interface SettingsActionsValue {
   refreshSettings: (options?: { silent?: boolean }) => Promise<SettingsSnapshot | null>
   setSettingsOpen: (open: boolean) => void
   openSettings: (options?: { tab?: SettingsCategoryId }) => void
-  closeSettings: () => void
+  closeSettings: (options?: { force?: boolean }) => void
   acquireModalBusy: () => () => void
   isModalDismissBlocked: () => boolean
 }
@@ -77,7 +77,7 @@ export interface SettingsModalValue {
   clearRequestedTab: () => void
   setSettingsOpen: (open: boolean) => void
   openSettings: (options?: { tab?: SettingsCategoryId }) => void
-  closeSettings: () => void
+  closeSettings: (options?: { force?: boolean }) => void
   isModalDismissBlocked: () => boolean
 }
 
@@ -401,12 +401,15 @@ export function SettingsProvider({
     [setSettingsOpen]
   )
 
-  const closeSettings = useCallback(() => {
-    if (isModalDismissBlocked()) return
-    setSettingsOpenState(false)
-    setRequestedTab(null)
-    void getCoordinator().flush()
-  }, [getCoordinator, isModalDismissBlocked])
+  const closeSettings = useCallback(
+    (options?: { force?: boolean }) => {
+      if (options?.force !== true && isModalDismissBlocked()) return
+      setSettingsOpenState(false)
+      setRequestedTab(null)
+      void getCoordinator().flush()
+    },
+    [getCoordinator, isModalDismissBlocked]
+  )
 
   const actionsValue = useMemo<SettingsActionsValue>(
     () => ({

@@ -8,6 +8,7 @@ import { BrandWordmark, Logo } from "@/components/layout/logo"
 import { MobileNav } from "@/components/layout/mobile-nav"
 import { SettingsNavButton } from "@/components/layout/settings-nav-button"
 import { SidebarNav } from "@/components/layout/sidebar-nav"
+import { UpdateNavButton } from "@/components/layout/update-nav-button"
 import { useSettingsLayout } from "@/components/settings/settings-provider"
 import { ModeToggle } from "@/components/theme/mode-toggle"
 
@@ -50,6 +51,7 @@ export function AppShell({
             <BrandWordmark label={t("brand")} className="truncate" />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <UpdateNavButton variant="compact" tooltipSide="bottom" />
             <LocaleSwitcher />
             <ModeToggle />
             <SettingsNavButton />

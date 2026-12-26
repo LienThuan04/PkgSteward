@@ -32,6 +32,7 @@ const OPERATION_LABEL_KEYS = {
   "settings.update": "operations.settings_update",
   "settings.import": "operations.settings_import",
   "settings.reset": "operations.settings_reset",
+  "settings.self-update": "operations.settings_self-update",
   "file-ops.delete": "operations.file-ops_delete",
   "npm-runner.run": "operations.npm-runner_run",
   "npm-runner.recovery-clear": "operations.npm-runner_recovery-clear",

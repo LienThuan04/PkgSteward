@@ -3,9 +3,13 @@ import assert from "node:assert/strict"
 
 import {
   deriveTrustedReleaseHosts,
+  evaluateRestartPollResult,
   isSafeExternalReleaseUrl,
+  resolveInstallModeKey,
+  resolveSelfUpdateUnavailableKey,
   resolveUpdateBadgeVariant,
   resolveUpdateErrorKey,
+  shouldShowProactiveUpdateButton,
   shouldShowUpgradeCommand,
 } from "./update-status.ts"
 
@@ -94,4 +98,42 @@ test("resolveUpdateErrorKey classifies raw errors into localized message keys", 
   assert.equal(resolveUpdateErrorKey("allowedHosts list invalid"), "config")
   assert.equal(resolveUpdateErrorKey("Something unexpected"), "generic")
   assert.equal(resolveUpdateErrorKey(null), "generic")
+})
+
+test("proactive button visibility, install modes, unavailable keys, and restart poll evaluator behave cleanly", () => {
+  assert.equal(
+    shouldShowProactiveUpdateButton({ updateAvailable: true, latestVersion: "0.6.0-beta.3" }),
+    true,
+  )
+  assert.equal(
+    shouldShowProactiveUpdateButton({ updateAvailable: false, latestVersion: "0.6.0-beta.2" }),
+    false,
+  )
+  assert.equal(shouldShowProactiveUpdateButton(null), false)
+
+  assert.equal(resolveInstallModeKey("global"), "global")
+  assert.equal(resolveInstallModeKey("npx"), "npx")
+  assert.equal(resolveInstallModeKey("dev"), "dev")
+
+  assert.equal(resolveSelfUpdateUnavailableKey("dev_mode", true), "busy")
+  assert.equal(resolveSelfUpdateUnavailableKey("dev_mode", false), "devMode")
+  assert.equal(resolveSelfUpdateUnavailableKey("github_only", false), "githubOnly")
+  assert.equal(resolveSelfUpdateUnavailableKey("not_launcher_managed", false), "notLauncherManaged")
+  assert.equal(resolveSelfUpdateUnavailableKey("disabled_by_env", false), "disabledByEnv")
+  assert.equal(resolveSelfUpdateUnavailableKey("up_to_date", false), "upToDate")
+  assert.equal(resolveSelfUpdateUnavailableKey(null, false), "generic")
+
+  assert.equal(evaluateRestartPollResult({ ok: false }, "0.6.0-beta.3", false), "disconnected")
+  assert.equal(
+    evaluateRestartPollResult({ ok: true, currentVersion: "0.6.0-beta.2" }, "0.6.0-beta.3", false),
+    "waiting",
+  )
+  assert.equal(
+    evaluateRestartPollResult({ ok: true, currentVersion: "0.6.0-beta.2" }, "0.6.0-beta.3", true),
+    "complete",
+  )
+  assert.equal(
+    evaluateRestartPollResult({ ok: true, currentVersion: "0.6.0-beta.3" }, "0.6.0-beta.3", false),
+    "complete",
+  )
 })

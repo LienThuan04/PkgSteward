@@ -15,6 +15,8 @@ import type {
   SettingsPreviewResponse,
   SettingsResetScope,
   SettingsSnapshot,
+  UpdateApplyExecuteResponse,
+  UpdateApplyPreviewResponse,
   UpdateStatusResponse,
 } from "@/lib/settings/types"
 
@@ -277,12 +279,19 @@ export function buildBrowserPluginAssetUrl(pluginId: string, assetPath: string):
   return `/api${pluginAssetPath(pluginId, assetPath)}`
 }
 
-export async function getBrowserUpdateStatus(signal?: AbortSignal): Promise<UpdateStatusResponse> {
+export async function getBrowserUpdateStatus(
+  signal?: AbortSignal,
+  timeoutMs: number | null = 10_000
+): Promise<UpdateStatusResponse> {
   return unwrapApiData(
-    await requestApi<UpdateStatusResponse>(`/api${settingsPaths.updateStatus}`, {
-      method: "GET",
-      signal,
-    })
+    await requestApi<UpdateStatusResponse>(
+      `/api${settingsPaths.updateStatus}`,
+      {
+        method: "GET",
+        signal,
+      },
+      timeoutMs
+    )
   )
 }
 
@@ -296,5 +305,33 @@ export async function refreshBrowserUpdateStatus(signal?: AbortSignal): Promise<
       },
       null
     )
+  )
+}
+
+export async function previewBrowserUpdateApply(
+  signal?: AbortSignal
+): Promise<UpdateApplyPreviewResponse> {
+  return unwrapApiData(
+    await requestApi<UpdateApplyPreviewResponse>(
+      `/api${settingsPaths.updateStatusApplyPreview}`,
+      {
+        method: "POST",
+        signal,
+      },
+      null
+    )
+  )
+}
+
+export async function executeBrowserUpdateApply(
+  input: { previewId: string; confirm: boolean },
+  signal?: AbortSignal
+): Promise<UpdateApplyExecuteResponse> {
+  return mutate<UpdateApplyExecuteResponse>(
+    settingsPaths.updateStatusApply,
+    "POST",
+    input,
+    signal,
+    null
   )
 }

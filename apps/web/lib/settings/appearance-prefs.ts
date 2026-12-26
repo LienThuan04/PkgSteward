@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from "../config/pkgsteward-defaults.ts"
 import type {
   AppearanceSettings,
   BehaviorSettings,
@@ -193,7 +194,7 @@ export const DEFAULT_BEHAVIOR: Readonly<BehaviorSettings> = {
   dateFormat: "relative",
   showDesignSystemInNav: false,
   advancedMode: false,
-  checkForUpdates: false,
+  checkForUpdates: PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled,
 }
 
 function pickEnum<T extends string | number>(value: unknown, allowed: readonly T[], fallback: T): T {

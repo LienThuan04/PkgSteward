@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback } from "react"
 import {
   AlertCircleIcon,
   ArrowUpCircleIcon,
@@ -13,14 +13,13 @@ import {
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
-import { useSettingsActions, useSettingsBehavior } from "@/components/settings/settings-provider"
+import { useSettingsBehavior } from "@/components/settings/settings-provider"
+import { useUpdateStatus } from "@/components/settings/update-status-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useDateFormat } from "@/hooks/use-date-format"
-import { getBrowserUpdateStatus, refreshBrowserUpdateStatus } from "@/lib/api/settings/settings-browser"
-import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
 import type { SettingsSnapshot, UpdateStatusResponse } from "@/lib/settings/types"
 import {
   deriveTrustedReleaseHosts,
@@ -45,36 +44,20 @@ function StatusStateIcon({ status }: { status: UpdateStatusResponse["status"] | 
 
 export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
   const t = useTranslations("settings.server")
-  const tSettings = useTranslations("settings")
   const behavior = useSettingsBehavior()
-  const { updatePreferences } = useSettingsActions()
   const { formatTimestamp } = useDateFormat()
+  const {
+    updateStatus,
+    loadingStatus,
+    refreshingStatus,
+    savingAutoCheck,
+    checkNow,
+    toggleAutoCheck,
+    openUpdateDialog,
+  } = useUpdateStatus()
   const running = snapshot.runningServer
   const paths = snapshot.systemPaths
   const autoCheckSetting = behavior.checkForUpdates
-  const historyHash = snapshot.history?.currentHash
-  const syncKey = `${autoCheckSetting}:${historyHash ?? ""}`
-
-  const [updateStatus, setUpdateStatus] = useState<UpdateStatusResponse | null>(null)
-  const [resolvedAutoCheck, setResolvedAutoCheck] = useState<boolean | null>(null)
-  const [refreshingStatus, setRefreshingStatus] = useState(false)
-  const [savingAutoCheck, setSavingAutoCheck] = useState(false)
-  const loadingStatus = resolvedAutoCheck !== autoCheckSetting
-  const mountedRef = useRef(true)
-  const togglingAutoCheckRef = useRef(false)
-  const lastFetchedKeyRef = useRef<string | null>(null)
-  const reqIdRef = useRef(0)
-  const refreshSeqRef = useRef(0)
-  const activeAbortRef = useRef<AbortController | null>(null)
-
-  useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-      activeAbortRef.current?.abort()
-      lastFetchedKeyRef.current = null
-    }
-  }, [])
 
   const copyValue = async (val: string, successMessage: string) => {
     try {
@@ -85,85 +68,16 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
     }
   }
 
-  const loadUpdateStatus = useCallback(async (forAutoCheck: boolean, fetchKey: string) => {
-    activeAbortRef.current?.abort()
-    const controller = new AbortController()
-    activeAbortRef.current = controller
-    const reqId = ++reqIdRef.current
-    lastFetchedKeyRef.current = fetchKey
-
-    try {
-      const res = await getBrowserUpdateStatus(controller.signal)
-      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
-        setUpdateStatus(res)
-        setResolvedAutoCheck(forAutoCheck)
-      }
-    } catch {
-      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
-        setUpdateStatus((prev) => prev)
-        setResolvedAutoCheck(forAutoCheck)
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    if (togglingAutoCheckRef.current) return
-    if (lastFetchedKeyRef.current === syncKey) return
-    void loadUpdateStatus(autoCheckSetting, syncKey)
-  }, [autoCheckSetting, loadUpdateStatus, syncKey])
-
   const handleToggleAutoCheck = useCallback(
     async (next: boolean) => {
-      togglingAutoCheckRef.current = true
-      setSavingAutoCheck(true)
-      try {
-        const saved = await updatePreferences({ behavior: { checkForUpdates: next } })
-        if (mountedRef.current && saved) {
-          const committed = saved.document.behavior.checkForUpdates
-          const nextKey = `${committed}:${saved.history?.currentHash ?? ""}`
-          void loadUpdateStatus(committed, nextKey)
-        }
-      } finally {
-        togglingAutoCheckRef.current = false
-        if (mountedRef.current) {
-          setSavingAutoCheck(false)
-        }
-      }
+      await toggleAutoCheck(next)
     },
-    [loadUpdateStatus, updatePreferences],
+    [toggleAutoCheck],
   )
 
   const handleCheckNow = useCallback(async () => {
-    activeAbortRef.current?.abort()
-    const controller = new AbortController()
-    activeAbortRef.current = controller
-    const reqId = ++reqIdRef.current
-    const myRefreshId = ++refreshSeqRef.current
-    setRefreshingStatus(true)
-    try {
-      const next = await refreshBrowserUpdateStatus(controller.signal)
-      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
-        setUpdateStatus(next)
-        setResolvedAutoCheck(autoCheckSetting)
-        lastFetchedKeyRef.current = syncKey
-        if (next.status === "error" && next.error) {
-          toast.error(
-            t("updates.errorPrefix", {
-              reason: t(`updates.errors.${resolveUpdateErrorKey(next.error)}`),
-            }),
-          )
-        }
-      }
-    } catch (err) {
-      if (!controller.signal.aborted && mountedRef.current && reqId === reqIdRef.current) {
-        toast.error(tSettings(resolveSettingsErrorKey(err, "refreshFailed")))
-      }
-    } finally {
-      if (mountedRef.current && myRefreshId === refreshSeqRef.current) {
-        setRefreshingStatus(false)
-      }
-    }
-  }, [autoCheckSetting, syncKey, t, tSettings])
+    await checkNow()
+  }, [checkNow])
 
   const pathRows: [string, string][] = [
     [t("paths.settingsFilePath"), paths.settingsFilePath],
@@ -193,19 +107,35 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
             <CardTitle>{t("updates.title")}</CardTitle>
             <CardDescription>{t("updates.description")}</CardDescription>
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={refreshingStatus || savingAutoCheck || Boolean(updateStatus?.disabledByEnv)}
-            onClick={() => void handleCheckNow()}
-          >
-            <RefreshCwIcon
-              className={refreshingStatus ? "size-3.5 motion-safe:animate-spin" : "size-3.5"}
-              aria-hidden
-            />
-            <span>{refreshingStatus ? t("updates.checking") : t("updates.checkNow")}</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {updateStatus?.updateAvailable && (
+              <Button
+                type="button"
+                variant={updateStatus.canSelfUpdate ? "default" : "secondary"}
+                size="sm"
+                data-settings-restart-update="true"
+                onClick={() => openUpdateDialog()}
+              >
+                <ArrowUpCircleIcon className="size-3.5" aria-hidden />
+                <span>
+                  {updateStatus.canSelfUpdate ? t("updates.restartToUpdate") : t("updates.reviewUpdate")}
+                </span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={refreshingStatus || savingAutoCheck || Boolean(updateStatus?.disabledByEnv)}
+              onClick={() => void handleCheckNow()}
+            >
+              <RefreshCwIcon
+                className={refreshingStatus ? "size-3.5 motion-safe:animate-spin" : "size-3.5"}
+                aria-hidden
+              />
+              <span>{refreshingStatus ? t("updates.checking") : t("updates.checkNow")}</span>
+            </Button>
+          </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <label
