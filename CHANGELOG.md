@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- **Production Encapsulation & Lean Documentation (#481):** Simplified production CLI and Settings output to expose a single clean local workspace URL without internal service splits or ports (retaining full diagnostics in `development` and `PKGSTEWARD_VERBOSE=1`), softened user-facing error phrasing across UI copy, and streamlined package documentation to decouple it from internal endpoint and port layout.
+- **Production Encapsulation & Lean Documentation (#481):** Simplified production CLI and Settings output to expose a single clean local workspace URL without internal service splits or ports (retaining full diagnostics in `development` and `PKGSTEWARD_VERBOSE=1`), softened user-facing error phrasing across UI copy, streamlined package documentation to decouple it from internal endpoint and port layout, and unified README brand assets to universal dual-mode Steel Slate (`#717680`) and Steward Crimson (`#E60023`) for guaranteed contrast across GitHub Light, Dark, Dimmed, and npm regardless of OS theme.
 - **Brand Identity — Steward Cradle (Palette 1) (#479):** Redesigned the PkgSteward mark as a borderless 45-degree checkmark cradle and notched parcel jewel in Obsidian Ink (`#0F1014`), Steward Crimson (`#E60023`), and Pure White (`#FFFFFF`), synced across `.github/assets/`, adaptive README headers, Web UI icons/tokens/Design System (`apple-icon.png` keeps an opaque canvas as required by iOS), and the borderless `26×22` CLI terminal emblem.
 
 ## [0.6.0-beta.3] - 2026-12-26
