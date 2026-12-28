@@ -126,10 +126,10 @@ test('visibleWidth accurately strips SGR ANSI and OSC-8 hyperlink sequences', ()
   assert.equal(visibleWidth(osc8St), 4);
 });
 
-test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo.tsx colors across modes', () => {
-  assert.equal(EMBLEM_PIXELS.length, 24);
+test('30x26 half-block pixel emblem renders 13 uniform 30-col rows matching logo.tsx colors across modes', () => {
+  assert.equal(EMBLEM_PIXELS.length, 26);
   for (const [idx, row] of EMBLEM_PIXELS.entries()) {
-    assert.equal(row.length, 25, `EMBLEM_PIXELS row ${idx} pixel width`);
+    assert.equal(row.length, 30, `EMBLEM_PIXELS row ${idx} pixel width`);
     assert.match(row, /^[.KRW]+$/, `EMBLEM_PIXELS row ${idx} palette keys`);
     assert.doesNotMatch(row, /[▓▒]/);
   }
@@ -140,13 +140,13 @@ test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo
     platform: 'win32',
   });
   const tcRows = renderEmblem(truecolorCaps);
-  assert.equal(tcRows.length, 12);
+  assert.equal(tcRows.length, 13);
   for (const [idx, row] of tcRows.entries()) {
-    assert.equal(visibleWidth(row), 25, `truecolor emblem row ${idx} width`);
+    assert.equal(visibleWidth(row), 30, `truecolor emblem row ${idx} width`);
     assert.doesNotMatch(row, /[▓▒]/);
   }
   const joinedTc = tcRows.join('\n');
-  assert.ok(joinedTc.includes('15;16;20'), 'must use logo.tsx / default.css #0f1014 obsidian RGB');
+  assert.ok(joinedTc.includes('30;31;38'), 'must use logo.tsx / default.css #1e1f26 obsidian RGB');
   assert.ok(joinedTc.includes('230;0;35'), 'must use logo.tsx / default.css #e60023 crimson RGB');
   assert.ok(joinedTc.includes('255;255;255'), 'must use logo.tsx white cradle RGB');
 
@@ -157,9 +157,9 @@ test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo
   });
   assert.equal(ansi16Caps.colorLevel, 'ansi16');
   const ansiRows = renderEmblem(ansi16Caps);
-  assert.equal(ansiRows.length, 12);
+  assert.equal(ansiRows.length, 13);
   for (const [idx, row] of ansiRows.entries()) {
-    assert.equal(visibleWidth(row), 25, `ansi16 emblem row ${idx} width`);
+    assert.equal(visibleWidth(row), 30, `ansi16 emblem row ${idx} width`);
   }
 
   const monoUnicodeCaps = detectTerminalCapabilities({
@@ -168,9 +168,9 @@ test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo
     platform: 'linux',
   });
   const monoRows = renderEmblem(monoUnicodeCaps);
-  assert.equal(monoRows.length, 12);
+  assert.equal(monoRows.length, 13);
   for (const [idx, row] of monoRows.entries()) {
-    assert.equal(visibleWidth(row), 25, `mono unicode emblem row ${idx} width`);
+    assert.equal(visibleWidth(row), 30, `mono unicode emblem row ${idx} width`);
     assert.doesNotMatch(row, /\x1b/);
   }
   assert.match(monoRows.join(''), /[█▀▄]/);
@@ -181,9 +181,9 @@ test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo
     platform: 'win32',
   });
   const asciiRows = renderEmblem(asciiCaps);
-  assert.equal(asciiRows.length, 12);
+  assert.equal(asciiRows.length, 13);
   for (const [idx, row] of asciiRows.entries()) {
-    assert.equal(visibleWidth(row), 25, `ASCII emblem row ${idx} width`);
+    assert.equal(visibleWidth(row), 30, `ASCII emblem row ${idx} width`);
     assert.doesNotMatch(row, /[^\x00-\x7F]/);
   }
   assert.match(asciiRows.join(''), /[@#:]/);
@@ -211,45 +211,45 @@ test('hyperlink wraps only valid http/https URLs when terminal supports OSC-8', 
   assert.equal(hyperlink('not-a-url', 'raw', supported), 'raw');
 });
 
-test('renderHeroBanner adapts between 12-row wide Unicode (>=76), wide ASCII (>=80), and narrow compact modes', () => {
-  const wide76Caps = detectTerminalCapabilities({
-    stream: { isTTY: true, columns: 76 },
+test('renderHeroBanner adapts between 13-row wide Unicode (>=80), wide ASCII (>=85), and narrow compact modes', () => {
+  const wide80Caps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 80 },
     env: { WT_SESSION: '1' },
     platform: 'win32',
   });
-  const wide76Banner = renderHeroBanner({
+  const wide80Banner = renderHeroBanner({
     modeBadge: 'DEV',
     subtitle: 'Local Package & Workspace Steward',
     version: '1.0.0',
     meta: 'Node v24.1.0 · pnpm 11 · Sequential Boot',
-    caps: wide76Caps,
+    caps: wide80Caps,
   });
-  const wide76Lines = wide76Banner.split('\n');
-  assert.equal(wide76Lines.length, 12);
-  for (const [idx, line] of wide76Lines.entries()) {
-    assert.ok(visibleWidth(line) <= 76, `Wide 76 hero row ${idx} overflowed: ${visibleWidth(line)}`);
+  const wide80Lines = wide80Banner.split('\n');
+  assert.equal(wide80Lines.length, 13);
+  for (const [idx, line] of wide80Lines.entries()) {
+    assert.ok(visibleWidth(line) <= 80, `Wide 80 hero row ${idx} overflowed: ${visibleWidth(line)}`);
     if (idx < 4 || idx > 8) {
-      assert.equal(visibleWidth(line), 27, `Row ${idx} outside right block must be indent + 25 cols`);
+      assert.equal(visibleWidth(line), 32, `Row ${idx} outside right block must be indent + 30 cols`);
     }
   }
-  assert.ok(stripFormatting(wide76Lines[7]).includes('Local Package & Workspace Steward'));
-  assert.ok(stripFormatting(wide76Lines[8]).includes('DEV'));
+  assert.ok(stripFormatting(wide80Lines[7]).includes('Local Package & Workspace Steward'));
+  assert.ok(stripFormatting(wide80Lines[8]).includes('DEV'));
 
-  const narrow75Caps = detectTerminalCapabilities({
-    stream: { isTTY: true, columns: 75 },
+  const narrow79Caps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 79 },
     env: { WT_SESSION: '1' },
     platform: 'win32',
   });
-  const narrow75Lines = renderHeroBanner({
+  const narrow79Lines = renderHeroBanner({
     modeBadge: 'DEV',
     subtitle: 'Workspace',
     version: '1.0.0',
     meta: 'Node v24',
-    caps: narrow75Caps,
+    caps: narrow79Caps,
   }).split('\n');
-  assert.equal(narrow75Lines.length, 2);
-  for (const line of narrow75Lines) {
-    assert.ok(visibleWidth(line) <= 75, `Narrow 75 hero overflowed: ${visibleWidth(line)}`);
+  assert.equal(narrow79Lines.length, 2);
+  for (const line of narrow79Lines) {
+    assert.ok(visibleWidth(line) <= 79, `Narrow 79 hero overflowed: ${visibleWidth(line)}`);
   }
 
   const narrow60Caps = detectTerminalCapabilities({
@@ -273,8 +273,8 @@ test('renderHeroBanner adapts between 12-row wide Unicode (>=76), wide ASCII (>=
   assert.ok(plainNarrow.includes('PkgSteward'));
   assert.ok(plainNarrow.includes('SETUP'));
 
-  const ascii80Caps = detectTerminalCapabilities({
-    stream: { isTTY: true, columns: 80 },
+  const ascii85Caps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 85 },
     env: { PKGSTEWARD_CONSOLE_UI: 'branded', NO_COLOR: '1' },
     platform: 'win32',
   });
@@ -283,32 +283,32 @@ test('renderHeroBanner adapts between 12-row wide Unicode (>=76), wide ASCII (>=
     subtitle: 'Production Build',
     version: '1.0.0',
     meta: 'Node v24 · pnpm 11',
-    caps: ascii80Caps,
+    caps: ascii85Caps,
   });
   const asciiLines = asciiBanner.split('\n');
-  assert.equal(asciiLines.length, 12);
+  assert.equal(asciiLines.length, 13);
   assert.doesNotMatch(asciiBanner, /[^\x00-\x7F]/);
   for (const [idx, line] of asciiLines.entries()) {
-    assert.ok(visibleWidth(line) <= 80, `ASCII 80 hero row ${idx} overflowed: ${visibleWidth(line)}`);
+    assert.ok(visibleWidth(line) <= 85, `ASCII 85 hero row ${idx} overflowed: ${visibleWidth(line)}`);
   }
   assert.ok(asciiBanner.includes('PKG STEWARD'));
   assert.ok(asciiBanner.includes('[BUILD]'));
 
-  const ascii79Caps = detectTerminalCapabilities({
-    stream: { isTTY: true, columns: 79 },
+  const ascii84Caps = detectTerminalCapabilities({
+    stream: { isTTY: true, columns: 84 },
     env: { PKGSTEWARD_CONSOLE_UI: 'branded', NO_COLOR: '1' },
     platform: 'win32',
   });
-  const ascii79Lines = renderHeroBanner({
+  const ascii84Lines = renderHeroBanner({
     modeBadge: 'BUILD',
     subtitle: 'Production Build',
     version: '1.0.0',
     meta: 'Node v24',
-    caps: ascii79Caps,
+    caps: ascii84Caps,
   }).split('\n');
-  assert.equal(ascii79Lines.length, 2);
-  for (const line of ascii79Lines) {
-    assert.ok(visibleWidth(line) <= 79);
+  assert.equal(ascii84Lines.length, 2);
+  for (const line of ascii84Lines) {
+    assert.ok(visibleWidth(line) <= 84);
   }
 });
 

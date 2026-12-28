@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- **Brand Identity — Steward Cradle (Palette 1) (#479):** Redesigned the PkgSteward mark to a 45-degree checkmark cradle and notched parcel jewel in Obsidian Ink (`#0F1014`), Steward Crimson (`#E60023`), and Pure White (`#FFFFFF`), synced across `.github/assets/`, `apps/web` icons/tokens/Design System, and the CLI `25×24` terminal emblem.
+- **Brand Identity — Steward Cradle (Palette 1) (#479):** Redesigned the PkgSteward mark to a 45-degree checkmark cradle and notched parcel jewel in Obsidian Ink (`#0F1014`), Steward Crimson (`#E60023`), and Pure White (`#FFFFFF`), synced across `.github/assets/`, `apps/web` icons/tokens/Design System, and the CLI `30×26` terminal emblem.
 
 ## [0.6.0-beta.3] - 2026-12-26
 
