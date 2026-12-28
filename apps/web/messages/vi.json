@@ -1153,7 +1153,7 @@
     "tocLabel": "Mục lục",
     "brand": {
       "title": "Thương hiệu",
-      "description": "Logo PkgSteward kết hợp viên ngọc kiện hàng có rãnh niêm phong màu đỏ Crimson cùng đôi cánh đỡ vát 45° dáng dấu kiểm màu trắng trên nền Obsidian bo góc, dùng token ngữ nghĩa để đồng bộ hoàn toàn với icon ứng dụng và favicon.",
+      "description": "Logo PkgSteward kết hợp viên ngọc kiện hàng có rãnh niêm phong màu đỏ Crimson cùng đôi cánh đỡ vát 45° dáng dấu kiểm, dùng token ngữ nghĩa để hiển thị rõ nét trên cả nền sáng và tối.",
       "logo": {
         "title": "Logo",
         "description": "Cùng hình với icon ứng dụng trên tab trình duyệt. Thanh điều hướng dùng cỡ 32px."

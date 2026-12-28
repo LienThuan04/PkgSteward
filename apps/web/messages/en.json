@@ -1143,7 +1143,7 @@
     "tocLabel": "On this page",
     "brand": {
       "title": "Brand",
-      "description": "The PkgSteward mark pairs a notched crimson parcel jewel with an asymmetric 45-degree white checkmark cradle on a rounded obsidian tile, using semantic logo tokens so it matches the app icon and favicon.",
+      "description": "The PkgSteward mark pairs a notched crimson parcel jewel with an asymmetric 45-degree checkmark cradle using semantic logo tokens so it adapts cleanly across light and dark modes.",
       "logo": {
         "title": "Logo",
         "description": "Same shape as the app icon in the browser tab. The navigation bar uses the 32px size."
