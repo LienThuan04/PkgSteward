@@ -14,42 +14,38 @@ const CSI_DESTRUCTIVE_PATTERN = /\x1b\[\??[0-9;]*[HfABCDEFGJKsu]/g;
 const BOOT_DIAGNOSTIC_PATTERN = /\berror TS\d+|\bFound [1-9]\d* error|\[Nest\].*\bERROR\b|\bDefault port \d+ is in use\b|\bEADDRINUSE\b|\bEACCES\b|\bENOENT\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bRangeError\b|\bUnhandledPromiseRejection\b|Failed to compile|\bELIFECYCLE\b/;
 
 /**
- * 30x26 half-block pixel emblem (13 terminal rows, 30 columns),
- * matching `apps/web/components/layout/logo.tsx` and `apps/web/app/icon.svg`.
+ * 26x22 borderless half-block pixel emblem (11 terminal rows, 26 columns),
+ * matching the Steward Cradle mark in `apps/web/components/layout/logo.tsx`.
  */
 export const EMBLEM_PIXELS = [
-  '....KKKKKKKKKKKKKKKKKKKKKK....',
-  '..KKKKKKKKKKKKKKKKKKKKKKKKKK..',
-  '.KKKKKKKKKKKKKKKKKKKKKKKKKKKK.',
-  'KKKKKKKKKKKKKKRRRKKKKKKKKKKKKK',
-  'KKKKKKKKKKKKKRRRRRKKKKKKKKKKKK',
-  'KKKKKKKKKKKKKKRRRRRKKKKKKKKKKK',
-  'KKKKKKKKKKRRKKKRRRRRKKKKKKKKKK',
-  'KKKKKKKKKRRRRKKKRRRRRKKKKKKKKK',
-  'KKKKKKKKKRRRRRKKRRRRRKKKKKKKKK',
-  'KKKKKKKKKKRRRRRRRRRRKKKKKKKKKK',
-  'KKKKKKKKKKKRRRRRRRRKKKKKKKKKKK',
-  'KKKKKKKKKKKKRRRRRRKKKKKWWWKKKK',
-  'KKKKKWWWKKKKKRRRRKKKKWWWWWKKKK',
-  'KKKKWWWWWKKKKKRRKKKKWWWWWWKKKK',
-  'KKKKWWWWWWKKKKKKKKKWWWWWWKKKKK',
-  'KKKKKWWWWWWKKKKKKKWWWWWWKKKKKK',
-  'KKKKKKWWWWWWKKKKKWWWWWWKKKKKKK',
-  'KKKKKKKWWWWWKKKKWWWWWWKKKKKKKK',
-  'KKKKKKKKWWWKKKKWWWWWWKKKKKKKKK',
-  'KKKKKKKKKKKKKKWWWWWWKKKKKKKKKK',
-  'KKKKKKKKKKKKKWWWWWWKKKKKKKKKKK',
-  'KKKKKKKKKKKKKKWWWWKKKKKKKKKKKK',
-  'KKKKKKKKKKKKKKKWWKKKKKKKKKKKKK',
-  '.KKKKKKKKKKKKKKKKKKKKKKKKKKKK.',
-  '..KKKKKKKKKKKKKKKKKKKKKKKKKK..',
-  '....KKKKKKKKKKKKKKKKKKKKKK....',
+  '..........RRRR............',
+  '.........RRRRRR...........',
+  '..........RRRRRR..........',
+  '......RR...RRRRRR.........',
+  '.....RRRR...RRRRRR........',
+  '.....RRRRR..RRRRRR........',
+  '.....RRRRRR.RRRRRR........',
+  '......RRRRRRRRRRR.........',
+  '.......RRRRRRRRR..........',
+  '........RRRRRRR......WWW..',
+  '..WWW....RRRRR.....WWWWW..',
+  '.WWWWW....RRR.....WWWWWW..',
+  '.WWWWWW..........WWWWWWW..',
+  '.WWWWWWW........WWWWWWW...',
+  '..WWWWWWW......WWWWWWW....',
+  '...WWWWWWW....WWWWWWW.....',
+  '....WWWWWW...WWWWWWW......',
+  '.....WWWW...WWWWWWW.......',
+  '...........WWWWWWW........',
+  '..........WWWWWWW.........',
+  '...........WWWWW..........',
+  '............WWW...........',
 ];
 
-// Synced to `apps/web/styles/themes/default.css` (:root.dark --logo-surface: #1e1f26, --logo-core: #e60023, --logo-cradle: #ffffff).
-const RGB = { R: [230, 0, 35], W: [255, 255, 255], K: [30, 31, 38] };
-const FG16 = { R: 31, W: 97, K: 30 };
-const BG16 = { R: 41, W: 107, K: 40 };
+// Synced to `apps/web/styles/themes/default.css` (--logo-core: #e60023, --logo-cradle: #ffffff).
+const RGB = { R: [230, 0, 35], W: [255, 255, 255] };
+const FG16 = { R: 31, W: 97 };
+const BG16 = { R: 41, W: 107 };
 
 const code = (px, isBg, level) =>
   level === 'truecolor'
@@ -77,7 +73,7 @@ function cell(t, b, caps) {
 }
 
 /**
- * Renders the 30x26 half-block PkgSteward emblem (13 lines, each exact 30 visible columns).
+ * Renders the 26x22 borderless half-block PkgSteward emblem (11 lines, each exact 26 visible columns).
  */
 export function renderEmblem(caps) {
   return Array.from({ length: EMBLEM_PIXELS.length / 2 }, (_, row) => {
@@ -469,7 +465,7 @@ export function createLogRingBuffer({ maxLines = 200, maxBytes = 64 * 1024 } = {
 
 /**
  * Renders the Style C Hero Banner:
- * 13-line 30-col pixel-art emblem + 5-line vertically centered block wordmark (`>=80` Unicode / `>=85` ASCII),
+ * 11-line 26-col borderless pixel-art emblem + 5-line vertically centered block wordmark (`>=76` Unicode / `>=82` ASCII),
  * or compact 2-line header when terminal width is narrow.
  */
 export function renderHeroBanner({
@@ -480,7 +476,7 @@ export function renderHeroBanner({
   caps,
 }) {
   const emblemWidth = EMBLEM_PIXELS[0].length;
-  const wideThreshold = caps.unicode ? 80 : 85;
+  const wideThreshold = caps.unicode ? 76 : 82;
   if (caps.columns < wideThreshold) {
     const mark = caps.unicode ? paint('◆', 'brand', caps, { bold: true }) : paint('*', 'brand', caps, { bold: true });
     const brandName = `${paint('Pkg', 'brand', caps, { bold: true })}${paint('Steward', 'white', caps, { bold: true })}`;
@@ -531,7 +527,7 @@ export function renderHeroBanner({
  * Renders the Crimson-to-Slate brand fade divider line.
  */
 export function renderDivider(caps) {
-  const width = Math.min(77, Math.max(20, caps.columns - 4));
+  const width = Math.min(73, Math.max(20, caps.columns - 4));
   const accentLen = Math.min(18, Math.floor(width * 0.25));
   const restLen = Math.max(1, width - accentLen);
   if (!caps.unicode) {
