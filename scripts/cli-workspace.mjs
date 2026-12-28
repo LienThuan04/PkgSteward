@@ -52,6 +52,28 @@ export function normalizePathKey(p, platform = process.platform) {
 }
 
 /**
+ * Returns both raw and realpath-canonical home directory forms so comparisons stay accurate
+ * when OS temp roots reside behind symlinks (e.g. macOS `/var` -> `/private/var`).
+ */
+function resolveHomeCandidates(homeDir, platform = process.platform) {
+  if (!homeDir) return [];
+  const normalized = stripTrailingSlashes(homeDir, platform);
+  if (!normalized) return [];
+  const candidates = [normalized];
+  if (platform === process.platform) {
+    try {
+      const canonical = stripTrailingSlashes(realpathSync(normalized), platform);
+      if (canonical && normalizePathKey(canonical, platform) !== normalizePathKey(normalized, platform)) {
+        candidates.push(canonical);
+      }
+    } catch {
+      // Synthetic test paths may not exist on disk.
+    }
+  }
+  return candidates;
+}
+
+/**
  * Returns true if `child` equals or resides strictly inside `parent`.
  */
 export function isSameOrInsidePath(child, parent, platform = process.platform) {
@@ -124,15 +146,18 @@ export function isProtectedTargetPath(
     return `Refusing filesystem root "${normalizedTarget}". Choose a project folder or workspace directory.`;
   }
 
-  const normalizedHome = homeDir ? stripTrailingSlashes(homeDir, platform) : '';
+  const homeCandidates = resolveHomeCandidates(homeDir, platform);
   const insideTempWorkspace =
     Boolean(tmpRoot) &&
     isSameOrInsidePath(normalizedTarget, tmpRoot, platform) &&
     normalizePathKey(normalizedTarget, platform) !== normalizePathKey(tmpRoot, platform);
   const homeIsParentOfTemp =
-    Boolean(normalizedHome && tmpRoot) &&
-    isSameOrInsidePath(tmpRoot, normalizedHome, platform) &&
-    normalizePathKey(tmpRoot, platform) !== normalizePathKey(normalizedHome, platform);
+    Boolean(tmpRoot) &&
+    homeCandidates.some(
+      (h) =>
+        isSameOrInsidePath(tmpRoot, h, platform) &&
+        normalizePathKey(tmpRoot, platform) !== normalizePathKey(h, platform),
+    );
 
   if (platform === 'win32') {
     const rest = normalizedTarget.slice(root.length);
@@ -150,7 +175,8 @@ export function isProtectedTargetPath(
         return `Protected system folder "${normalizedTarget}" is not allowed.`;
       }
     }
-    if (normalizedHome && path.win32.isAbsolute(normalizedHome)) {
+    for (const normalizedHome of homeCandidates) {
+      if (!path.win32.isAbsolute(normalizedHome)) continue;
       const usersRoot = path.win32.dirname(normalizedHome);
       if (normalizePathKey(normalizedTarget, 'win32') === normalizePathKey(usersRoot, 'win32')) {
         return `Protected user-profile root "${normalizedTarget}" is not allowed.`;
@@ -184,7 +210,8 @@ export function isProtectedTargetPath(
         return `Protected system folder "${normalizedTarget}" is not allowed.`;
       }
     }
-    if (normalizedHome && path.posix.isAbsolute(normalizedHome)) {
+    for (const normalizedHome of homeCandidates) {
+      if (!path.posix.isAbsolute(normalizedHome)) continue;
       const homeParent = path.posix.dirname(normalizedHome);
       if (normalizePathKey(normalizedTarget, platform) === normalizePathKey(homeParent, platform)) {
         return `Protected user-profile root "${normalizedTarget}" is not allowed.`;
@@ -217,19 +244,25 @@ export function analyzeTargetSensitivity(
   const normalizedTarget = stripTrailingSlashes(pathMod.resolve(targetPath), platform);
   const comparableTarget = normalizedTarget.replaceAll('\\', '/').toLowerCase();
 
-  const normalizedHome = homeDir ? stripTrailingSlashes(homeDir, platform) : '';
+  const homeCandidates = resolveHomeCandidates(homeDir, platform);
   const insideTempWorkspace =
     Boolean(tmpRoot) &&
     isSameOrInsidePath(normalizedTarget, tmpRoot, platform) &&
     normalizePathKey(normalizedTarget, platform) !== normalizePathKey(tmpRoot, platform);
   const homeIsParentOfTemp =
-    Boolean(normalizedHome && tmpRoot) &&
-    isSameOrInsidePath(tmpRoot, normalizedHome, platform) &&
-    normalizePathKey(tmpRoot, platform) !== normalizePathKey(normalizedHome, platform);
+    Boolean(tmpRoot) &&
+    homeCandidates.some(
+      (h) =>
+        isSameOrInsidePath(tmpRoot, h, platform) &&
+        normalizePathKey(tmpRoot, platform) !== normalizePathKey(h, platform),
+    );
   const skipRealTempAppData = insideTempWorkspace && homeIsParentOfTemp;
 
-  if (normalizedHome && pathMod.isAbsolute(normalizedHome) && isSameOrInsidePath(normalizedTarget, normalizedHome, platform)) {
-    const rel = pathMod.relative(normalizedHome, normalizedTarget).replaceAll('\\', '/');
+  const matchedHome = homeCandidates.find(
+    (h) => pathMod.isAbsolute(h) && isSameOrInsidePath(normalizedTarget, h, platform),
+  );
+  if (matchedHome) {
+    const rel = pathMod.relative(matchedHome, normalizedTarget).replaceAll('\\', '/');
     const relLower = rel.toLowerCase();
     const parts = rel.split('/').filter(Boolean);
     const partsLower = relLower.split('/').filter(Boolean);
@@ -844,6 +877,15 @@ export function discoverWorkspaceTargets({
     return info;
   };
 
+  let canonicalRootDir = pathMod.resolve(rootDir);
+  if (platform === process.platform) {
+    try {
+      canonicalRootDir = pathMod.resolve(realpathSync(rootDir));
+    } catch {
+      // Keep resolved rootDir if realpath fails; stack traversal records the error.
+    }
+  }
+
   const stack = [{ dir: rootDir, depth: 0 }];
   while (stack.length > 0) {
     const { dir, depth: currentDepth } = stack.pop();
@@ -876,7 +918,7 @@ export function discoverWorkspaceTargets({
     for (const entry of entries) {
       if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
       const full = pathMod.join(realDir, entry.name);
-      const relPosix = (pathMod.relative(rootDir, full) || entry.name).replaceAll('\\', '/');
+      const relPosix = (pathMod.relative(canonicalRootDir, full) || entry.name).replaceAll('\\', '/');
 
       if (isExcludedByPatterns(entry.name, relPosix, excludes, platform)) {
         skippedFiltered += 1;

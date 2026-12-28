@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, stripVTControlCharacters } from 'node:util';
@@ -1133,7 +1133,21 @@ function runPreview() {
   process.stdout.write(`${formatServicePrefix('web', caps)}  GET / 200 in 38ms\n\n`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+function normalizeEntryPath(filePath) {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return resolve(filePath);
+  }
+}
+
+const isMainModule =
+  process.argv[1] !== undefined &&
+  (process.platform === 'win32'
+    ? normalizeEntryPath(process.argv[1]).toLowerCase() === normalizeEntryPath(fileURLToPath(import.meta.url)).toLowerCase()
+    : normalizeEntryPath(process.argv[1]) === normalizeEntryPath(fileURLToPath(import.meta.url)));
+
+if (isMainModule) {
   if (process.argv.includes('--preview')) {
     runPreview();
   } else {

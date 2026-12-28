@@ -3,6 +3,7 @@ import {
   linkSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -311,5 +312,5 @@ test('discoverWorkspaceTargets handles Unicode paths, hardlinks, junctions, mark
 
   // validateSafeInspectDir --full vs positional conflict
   assert.equal(validateSafeInspectDir(ws, { useHome: true, homeDir: fakeHome }).ok, false);
-  assert.equal(validateSafeInspectDir(undefined, { useHome: true, homeDir: fakeHome }).dir, fakeHome);
+  assert.equal(validateSafeInspectDir(undefined, { useHome: true, homeDir: fakeHome }).dir, realpathSync(fakeHome));
 });
