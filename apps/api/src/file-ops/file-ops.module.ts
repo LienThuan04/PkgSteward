@@ -4,7 +4,7 @@ import { DomainEventsModule } from '@/core/events/domain-events.module';
 import { DiskFsModule } from '@/core/fs/disk-fs.module';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import { createFileOpsFs } from '@/file-ops/deletion/file-ops-fs';
-import { WindowsExplorerLauncher } from '@/file-ops/explorer/explorer-launcher';
+import { createExplorerLauncher } from '@/file-ops/explorer/explorer-launcher';
 import { FileOpsController } from '@/file-ops/file-ops.controller';
 import { FileOpsService } from '@/file-ops/file-ops.service';
 import { GitProbe } from '@/file-ops/git/git-probe';
@@ -26,7 +26,7 @@ import { ScannerModule } from '@/scanner';
       provide: EXPLORER_LAUNCHER,
       inject: [{ token: RuntimeConfigService, optional: true }],
       useFactory: (runtimeConfig?: RuntimeConfigService) =>
-        new WindowsExplorerLauncher(
+        createExplorerLauncher(
           process.platform,
           () =>
             runtimeConfig?.getRecoveryConfig().explorerLaunchTimeoutMs ??

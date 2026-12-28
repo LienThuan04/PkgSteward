@@ -3226,16 +3226,50 @@ describe('FileOpsService summary and tree', () => {
     );
     expect(f.openDirectory).toHaveBeenCalledTimes(1);
 
-    // Rejects non-Windows platforms before any filesystem or PathGuard check
-    const linuxFixture = fixture('linux');
+    // Delegates macOS and Linux through PathGuard and lstat, propagating HEADLESS_ENVIRONMENT
+    for (const posixPlatform of ['linux', 'darwin'] as const) {
+      const posixFixture = fixture(posixPlatform);
+      posixFixture.fileLstat.mockResolvedValueOnce(dirStat);
+      await expect(
+        posixFixture.service.openInExplorer('/home/alice/app'),
+      ).resolves.toEqual({
+        opened: true,
+        path: '/home/alice/app',
+      });
+      expect(posixFixture.guard.assertAllowed).toHaveBeenCalledWith(
+        '/home/alice/app',
+      );
+      expect(posixFixture.openDirectory).toHaveBeenCalledWith(
+        '/home/alice/app',
+      );
+    }
+
+    const headlessFixture = fixture('linux');
+    headlessFixture.fileLstat.mockResolvedValueOnce(dirStat);
+    headlessFixture.openDirectory.mockRejectedValueOnce(
+      new AppException(
+        400,
+        'Headless Linux environment',
+        'HEADLESS_ENVIRONMENT',
+      ),
+    );
     await expect(
-      linuxFixture.service.openInExplorer('/tmp/app'),
+      headlessFixture.service.openInExplorer('/home/alice/app'),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'HEADLESS_ENVIRONMENT',
+    });
+
+    // Rejects unsupported platforms before any filesystem or PathGuard check
+    const unsupportedFixture = fixture('freebsd');
+    await expect(
+      unsupportedFixture.service.openInExplorer('/tmp/app'),
     ).rejects.toMatchObject({
       statusCode: 400,
       code: 'UNSUPPORTED_PLATFORM',
     });
-    expect(linuxFixture.guard.assertAllowed).not.toHaveBeenCalled();
-    expect(linuxFixture.openDirectory).not.toHaveBeenCalled();
+    expect(unsupportedFixture.guard.assertAllowed).not.toHaveBeenCalled();
+    expect(unsupportedFixture.openDirectory).not.toHaveBeenCalled();
   });
 
   it('delegates openRecycleBin to the explorer launcher', async () => {

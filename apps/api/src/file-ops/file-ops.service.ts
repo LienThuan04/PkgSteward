@@ -44,7 +44,10 @@ import {
 } from '@/file-ops/assessment/file-ops-risk';
 import { errorCode } from '@/file-ops/assessment/file-ops-targets';
 import { readTreeLevel } from '@/file-ops/tree/file-tree';
-import { WindowsExplorerLauncher } from '@/file-ops/explorer/explorer-launcher';
+import {
+  createExplorerLauncher,
+  isSupportedExplorerPlatform,
+} from '@/file-ops/explorer/explorer-launcher';
 import {
   EXPLORER_LAUNCHER,
   FILE_OPS_FS,
@@ -131,7 +134,7 @@ export class FileOpsService implements OnModuleDestroy {
     private readonly events: DomainEventsService,
     @Optional()
     @Inject(EXPLORER_LAUNCHER)
-    private readonly explorerLauncher: IExplorerLauncher = new WindowsExplorerLauncher(),
+    private readonly explorerLauncher: IExplorerLauncher = createExplorerLauncher(),
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -419,19 +422,20 @@ export class FileOpsService implements OnModuleDestroy {
   }
 
   async openInExplorer(rawPath: string): Promise<IOpenInExplorerResult> {
-    if (this.explorerLauncher.platform !== 'win32') {
+    if (!isSupportedExplorerPlatform(this.explorerLauncher.platform)) {
       throw new AppException(
         400,
-        'Opening folders in File Explorer is only supported on Windows',
+        `Opening folders in the system file manager is not supported on platform "${this.explorerLauncher.platform}"`,
         'UNSUPPORTED_PLATFORM',
       );
     }
 
     const guarded = await this.pathGuard.assertAllowed(rawPath);
+    const explorerPathPlatform = toPathPlatform(this.explorerLauncher.platform);
     if (
       guarded.isSymbolicLink ||
-      toComparable(guarded.realPath, this.platform) !==
-        toComparable(guarded.resolvedPath, this.platform)
+      toComparable(guarded.realPath, explorerPathPlatform) !==
+        toComparable(guarded.resolvedPath, explorerPathPlatform)
     ) {
       throw new ValidationException(
         'Symbolic links and junctions cannot be opened in File Explorer',
