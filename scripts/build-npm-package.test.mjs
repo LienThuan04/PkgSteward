@@ -174,7 +174,7 @@ test('rewriteReadmeForNpm converts relative links to GitHub URLs while preservin
     '[License](LICENSE)',
     '[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)',
     '[Guide](CONTRIBUTING.md#dev)',
-    '<img src=".github/assets/logo.svg" alt="logo">',
+    '<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-wordmark-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-wordmark.svg 1x, .github/assets/logo-wordmark.png 2x"><img src=".github/assets/logo-wordmark.svg" alt="logo"></picture>',
     '[Site](https://example.com)',
     '[Section](#quick-start)',
   ].join('\n');
@@ -189,7 +189,15 @@ test('rewriteReadmeForNpm converts relative links to GitHub URLs while preservin
     /\[!\[License: MIT\]\(https:\/\/img\.shields\.io\/badge\/License-MIT-blue\.svg\)\]\(https:\/\/github\.com\/Acme\/App\/blob\/main\/LICENSE\)/,
   );
   assert.match(out, /\(https:\/\/github\.com\/Acme\/App\/blob\/main\/CONTRIBUTING\.md#dev\)/);
-  assert.match(out, /src="https:\/\/raw\.githubusercontent\.com\/Acme\/App\/main\/\.github\/assets\/logo\.svg"/);
+  assert.match(
+    out,
+    /srcset="https:\/\/raw\.githubusercontent\.com\/Acme\/App\/main\/\.github\/assets\/logo-wordmark-dark\.svg"/,
+  );
+  assert.match(
+    out,
+    /srcset="https:\/\/raw\.githubusercontent\.com\/Acme\/App\/main\/\.github\/assets\/logo-wordmark\.svg 1x, https:\/\/raw\.githubusercontent\.com\/Acme\/App\/main\/\.github\/assets\/logo-wordmark\.png 2x"/,
+  );
+  assert.match(out, /src="https:\/\/raw\.githubusercontent\.com\/Acme\/App\/main\/\.github\/assets\/logo-wordmark\.svg"/);
   assert.match(out, /\(https:\/\/example\.com\)/);
   assert.match(out, /\(#quick-start\)/);
 });
