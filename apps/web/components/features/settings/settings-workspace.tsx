@@ -122,11 +122,13 @@ export function SettingsWorkspace({
   initialSnapshot,
   initialTab = DEFAULT_SETTINGS_CATEGORY,
   variant = "page",
+  workspaceHost = null,
   onClose,
 }: {
   initialSnapshot: SettingsSnapshot | null
   initialTab?: SettingsCategoryId
   variant?: "modal" | "page"
+  workspaceHost?: string | null
   onClose?: () => void
 }) {
   const t = useTranslations("settings")
@@ -644,7 +646,7 @@ export function SettingsWorkspace({
         )
       case "server":
         return activeSnapshot ? (
-          <ServerTab snapshot={activeSnapshot} />
+          <ServerTab snapshot={activeSnapshot} workspaceHost={workspaceHost} />
         ) : loading ? (
           <Skeleton className="h-64 w-full rounded-md" />
         ) : (

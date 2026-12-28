@@ -126,11 +126,11 @@
       "dialogDescription": "PkgSteward will verify that no recorded native console or command processes remain active, invalidate cached project data and clear the journal hold. Only continue after closing any open native console windows from the previous session.",
       "dialogConfirm": "Verify and clear hold",
       "reasons": {
-        "UNRESOLVED_NATIVE_SESSION": "A previous native console session was still recorded as unresolved when the backend started.",
+        "UNRESOLVED_NATIVE_SESSION": "A previous native console session was still recorded as unresolved when PkgSteward started.",
         "CORRUPT_OR_PARTIAL_JOURNAL": "A corrupt or incomplete native console journal marker was found at startup.",
         "UNFINALIZED_JOURNAL": "The previous native console journal closed without final completion checks.",
-        "UNSAFE_JOURNAL": "An unsafe native console journal marker blocked startup until verified and cleared.",
-        "JOURNAL_REMOVAL_FAILED": "The backend could not remove the native console session journal marker after completion.",
+        "UNSAFE_JOURNAL": "An unsafe console session journal was found; PkgSteward held the lock until inspection finished.",
+        "JOURNAL_REMOVAL_FAILED": "PkgSteward could not remove the native console session journal marker after completion.",
         "DEFAULT": "The runner mutation gate is held for recovery verification."
       }
     },
@@ -209,7 +209,11 @@
       "finalizing": "Finishing checks and recording the result",
       "done": "Processing ended"
     },
-    "stopReasons": { "cancel": "User requested stop", "timeout": "Timeout", "shutdown": "Backend shutting down" },
+    "stopReasons": {
+      "cancel": "User requested stop",
+      "timeout": "Timeout",
+      "shutdown": "PkgSteward shutting down"
+    },
     "outcome": {
       "unknown": "Unknown",
       "none": "None",
@@ -222,7 +226,7 @@
       "continues": "Commands continue when you hide the tab or navigate away. Use Stop to request termination.",
       "startUnknown": "It is unclear whether the start request was accepted. Refresh status to check; the app does not resend the command automatically.",
       "cancelUnknown": "The stop request result is unconfirmed. Refresh status before requesting another stop.",
-      "lost": "The backend no longer returns this command. The log tail is retained; this does not establish that processes stopped or the project is unchanged.",
+      "lost": "This command is no longer tracked by PkgSteward. The log tail is retained; this does not establish that processes stopped or the project is unchanged.",
       "pollPaused": "Status or log reading paused after an error. Refresh or retry reading manually.",
       "mayHaveChanged": "The project may have changed even if the command failed or was stopped. Earlier analysis may be stale.",
       "gateHeld": "This command holds the machine-wide mutation lock: scanning, size measurement, analysis, deletion previews and other mutations are blocked. Use Stop or retry process cleanup when available.",
@@ -246,7 +250,7 @@
       "NO_LOCKFILE": "No lockfile is present, so a frozen clean install cannot run.",
       "TOOL_NOT_FOUND": "The installed tool was not found. Set it up outside this app.",
       "TOOL_LAYOUT_UNSUPPORTED": "The tool installation layout is unsupported; the app will not use Corepack or download a tool automatically.",
-      "TOOL_VERSION_MISMATCH": "The installed tool major is unsupported or does not match the project, or the backend Node.js does not meet the tool requirement.",
+      "TOOL_VERSION_MISMATCH": "The installed tool major is unsupported or does not match the project, or the active Node.js runtime does not meet the tool requirement.",
       "CONFIG_UNSUPPORTED": "Project configuration is unsupported. No command is run and no lockfile is converted, deleted or renamed.",
       "SHRINKWRAP_UNSUPPORTED_NPM12": "npm 12 projects with any npm-shrinkwrap.json (even alongside package-lock.json) are unsupported. No command is run and no lockfile is converted, deleted or renamed.",
       "ANCESTOR_CONFIG_ERROR": "A parent folder configuration (.npmrc or workspace config) could not be read or verified safely.",
@@ -272,11 +276,11 @@
       "COMMAND_FAILED": "The command failed. Check its logs and actual exit code.",
       "CANCELLED": "The command was stopped on request.",
       "TIMED_OUT": "The command exceeded its time limit.",
-      "SHUTDOWN": "The backend is shutting down and requested a stop.",
+      "SHUTDOWN": "PkgSteward is shutting down and requested a stop.",
       "TERMINATION_UNCONFIRMED": "Not all processes are confirmed stopped. The mutation lock remains held; process cleanup can be retried.",
       "AUDIT_WRITE_FAILED": "The operation audit could not be written. Success cannot be confirmed.",
       "CACHE_INVALIDATION_FAILED": "Project data could not be updated after the command. Success cannot be confirmed.",
-      "INTERNAL_SERVER_ERROR": "The backend encountered an internal error while handling the command.",
+      "INTERNAL_SERVER_ERROR": "PkgSteward encountered an internal error while handling the command.",
       "START_UNKNOWN": "Command start is unconfirmed. Refresh status; do not resend the command.",
       "CANCEL_UNKNOWN": "The stop result is unconfirmed. Refresh status.",
       "LOST": "The command is no longer tracked. Refresh status to check again.",
@@ -328,7 +332,7 @@
         "NOT_FOUND": "This folder no longer exists on disk.",
         "EXPLORER_LAUNCH_FAILED": "Could not launch File Explorer for this folder.",
         "VALIDATION_ERROR": "This path is not a readable directory.",
-        "BACKEND_UNAVAILABLE": "Could not reach the local backend service.",
+        "BACKEND_UNAVAILABLE": "Could not reach the local PkgSteward service.",
         "fallback": "Could not open this folder in File Explorer."
       }
     }
@@ -508,18 +512,18 @@
     "toasts": {
       "completed": "Scan complete. The project list has been updated.",
       "partial": "The scan timed out before finishing. Results may be incomplete.",
-      "lost": "This scan can no longer be tracked (the backend may have restarted). Previous results are kept.",
+      "lost": "This scan can no longer be tracked (PkgSteward may have restarted). Previous results are kept.",
       "cancelled": "Scan cancelled. Previous results have been kept.",
       "failed": "Scan failed. Previous results have been kept."
     },
     "errors": {
       "title": "Couldn't load projects",
-      "backendUnavailable": "Couldn't connect to the backend on this machine.",
+      "backendUnavailable": "Couldn't connect to PkgSteward on this machine.",
       "rateLimited": "Too many requests. Please wait a moment and try again.",
-      "invalidResponse": "The backend returned invalid data. Please try again.",
+      "invalidResponse": "PkgSteward returned invalid data. Please try again.",
       "generic": "Something went wrong. Please try again.",
       "pollFailed": "Couldn't check scan progress. Retry the check or cancel the scan.",
-      "backendHint": "Make sure the PkgSteward backend is running, then reload this page."
+      "backendHint": "Make sure the local PkgSteward service is running, then reload this page."
     },
     "drift": {
       "title": "{count, plural, one {{formattedCount} project no longer matches the latest scan} other {{formattedCount} projects no longer match the latest scan}}",
@@ -536,7 +540,9 @@
     }
   },
   "projectDetail": {
-    "title": "Project details", "back": "Back to projects", "missingPath": "Choose a project from the list to view its details. The path must have exactly one value.",
+    "title": "Project details",
+    "back": "Back to projects",
+    "missingPath": "Choose a project from the list to view its details. The path must have exactly one value.",
     "drift": {
       "title": "Project changed or missing on disk",
       "pathLabel": "Project path",
@@ -554,7 +560,7 @@
         "removed": "This project is no longer valid or was deleted, so it was removed from the scan cache.",
         "inaccessible": "Could not access or verify this project on disk right now.",
         "error": "Could not re-check the project. Try again or rescan the machine.",
-        "rescanError": "Could not start a new scan. Check the backend and try again."
+        "rescanError": "Could not start a new scan. Make sure PkgSteward is running and try again."
       }
     },
     "tabs": {
@@ -565,7 +571,15 @@
       "filesUnavailableTitle": "Project files unavailable",
       "filesUnavailable": "This project is not in the latest scan results. Return to the project list and scan again before browsing files."
     },
-    "summary": { "title": "Local project information", "noLockfile": "Missing lockfile", "workspaceLockfile": "Workspace root ({lockfile})", "readAt": "Read at", "unknown": "Unknown", "managerUnknown": "Unknown", "managerAmbiguous": "Multiple lockfile families" },
+    "summary": {
+      "title": "Local project information",
+      "noLockfile": "Missing lockfile",
+      "workspaceLockfile": "Workspace root ({lockfile})",
+      "readAt": "Read at",
+      "unknown": "Unknown",
+      "managerUnknown": "Unknown",
+      "managerAmbiguous": "Multiple lockfile families"
+    },
     "kpi": {
       "dependencies": "Dependencies",
       "declaredInManifest": "Declared in package.json",
@@ -620,17 +634,139 @@
     "analysis": {
       "headerStart": "Check updates & advisories",
       "headerRecheck": "Re-check online",
-      "start": "Check packages", "publicRegistryNotice": "Checking sends dependency names and versions to the public npm registry at registry.npmjs.org.", "cancel": "Cancel check", "cancelling": "Requesting cancellation…", "cancelUnknown": "Cancellation is unconfirmed. Check the status before continuing.", "startUnknown": "It is unknown whether the check started. You can explicitly send the request again.", "refresh": "Refresh local data", "refreshing": "Refreshing…", "retryPoll": "Check status again", "follow": "View the project being checked", "otherProject": "Another project is being checked.", "partial": "Results are incomplete. Available findings are retained.", "stale": "Inputs changed or the result is no longer verified. Refresh local data and check again.", "untracked": "Tracking paused after an error. Select Check status again to resume.", "previous": "Showing the previous check while waiting for new results.", "clean": "No vulnerabilities were found across the fully checked lockfile scope.", "checkedAt": "Inputs last verified at", "startedAt": "Started at", "finishedAt": "Finished at", "continues": "Leaving this page only stops tracking. The backend may continue until you cancel or the configured deadline expires.", "historical": "The verification time does not guarantee that files remain unchanged afterwards.", "progress": "Checked {formattedChecked} / {formattedTotal}", "unknownTotal": "unknown total", "progressLabel": "Package check progress",
+      "start": "Check packages",
+      "publicRegistryNotice": "Checking sends dependency names and versions to the public npm registry at registry.npmjs.org.",
+      "cancel": "Cancel check",
+      "cancelling": "Requesting cancellation…",
+      "cancelUnknown": "Cancellation is unconfirmed. Check the status before continuing.",
+      "startUnknown": "It is unknown whether the check started. You can explicitly send the request again.",
+      "refresh": "Refresh local data",
+      "refreshing": "Refreshing…",
+      "retryPoll": "Check status again",
+      "follow": "View the project being checked",
+      "otherProject": "Another project is being checked.",
+      "partial": "Results are incomplete. Available findings are retained.",
+      "stale": "Inputs changed or the result is no longer verified. Refresh local data and check again.",
+      "untracked": "Tracking paused after an error. Select Check status again to resume.",
+      "previous": "Showing the previous check while waiting for new results.",
+      "clean": "No vulnerabilities were found across the fully checked lockfile scope.",
+      "checkedAt": "Inputs last verified at",
+      "startedAt": "Started at",
+      "finishedAt": "Finished at",
+      "continues": "Leaving this page only stops tracking. The check may continue in the background until you cancel or the configured deadline expires.",
+      "historical": "The verification time does not guarantee that files remain unchanged afterwards.",
+      "progress": "Checked {formattedChecked} / {formattedTotal}",
+      "unknownTotal": "unknown total",
+      "progressLabel": "Package check progress",
       "autoRecheckToast": "Update finished — automatically re-checking packages…"
     },
-    "status": { "idle": "No online check started.", "starting": "Starting check…", "running": "Checking…", "completed": "Check finished.", "cancelled": "Check cancelled.", "timed_out": "Check timed out.", "failed": "Check failed.", "lost": "This check can no longer be found. Previous results are retained and unverified." },
-    "phases": { "reading": "Reading inputs", "outdated": "Checking versions", "audit": "Checking vulnerabilities", "validating": "Verifying inputs", "done": "Finished" },
-    "sections": { "pending": "Pending", "running": "Checking", "complete": "Fully checked", "partial": "Partial results", "unavailable": "Check unavailable" },
-    "audit": { "checkedVersions": "{count, plural, one {Checked {formattedCount} version} other {Checked {formattedCount} versions}}", "title": "Vulnerability findings", "empty": "No findings were returned. Only a complete, verified result supports a claim that no vulnerabilities were found.", "count": "{count, plural, one {{formattedCount} finding displayed} other {{formattedCount} findings displayed}}", "severity": "Severity", "affectedVersions": "Affected versions", "range": "Affected version range", "direct": "Declared directly at the root", "transitive": "Not declared directly at the root", "lockfileCoverage": "Checks every npm registry package entry in the selected lockfile, including other workspaces or importers. Direct status uses root declarations only.", "notInstalledState": "Results describe locked versions, rather than what is installed in node_modules.", "checkNowCta": "Check updates & advisories now", "auditFixCta": "Auto-fix (audit fix)", "prepareAuditFix": "Prepare audit fix", "fixUpdate": "Update package", "fixLatest": "Upgrade to latest", "viewDependency": "View in Dependencies", "severities": { "critical": "Critical", "high": "High", "moderate": "Moderate", "low": "Low", "info": "Info", "unknown": "Unknown" } },
-    "diskUsage": { "title": "Reference node_modules size", "unknown": "No cached measurement is available. This does not mean 0.", "cached": "Cached measurement", "empty": "Cached measurement: empty directory (0 bytes).", "measuredAt": "Measured at", "view": "View size" },
+    "status": {
+      "idle": "No online check started.",
+      "starting": "Starting check…",
+      "running": "Checking…",
+      "completed": "Check finished.",
+      "cancelled": "Check cancelled.",
+      "timed_out": "Check timed out.",
+      "failed": "Check failed.",
+      "lost": "This check can no longer be found. Previous results are retained and unverified."
+    },
+    "phases": {
+      "reading": "Reading inputs",
+      "outdated": "Checking versions",
+      "audit": "Checking vulnerabilities",
+      "validating": "Verifying inputs",
+      "done": "Finished"
+    },
+    "sections": {
+      "pending": "Pending",
+      "running": "Checking",
+      "complete": "Fully checked",
+      "partial": "Partial results",
+      "unavailable": "Check unavailable"
+    },
+    "audit": {
+      "checkedVersions": "{count, plural, one {Checked {formattedCount} version} other {Checked {formattedCount} versions}}",
+      "title": "Vulnerability findings",
+      "empty": "No findings were returned. Only a complete, verified result supports a claim that no vulnerabilities were found.",
+      "count": "{count, plural, one {{formattedCount} finding displayed} other {{formattedCount} findings displayed}}",
+      "severity": "Severity",
+      "affectedVersions": "Affected versions",
+      "range": "Affected version range",
+      "direct": "Declared directly at the root",
+      "transitive": "Not declared directly at the root",
+      "lockfileCoverage": "Checks every npm registry package entry in the selected lockfile, including other workspaces or importers. Direct status uses root declarations only.",
+      "notInstalledState": "Results describe locked versions, rather than what is installed in node_modules.",
+      "checkNowCta": "Check updates & advisories now",
+      "auditFixCta": "Auto-fix (audit fix)",
+      "prepareAuditFix": "Prepare audit fix",
+      "fixUpdate": "Update package",
+      "fixLatest": "Upgrade to latest",
+      "viewDependency": "View in Dependencies",
+      "severities": {
+        "critical": "Critical",
+        "high": "High",
+        "moderate": "Moderate",
+        "low": "Low",
+        "info": "Info",
+        "unknown": "Unknown"
+      }
+    },
+    "diskUsage": {
+      "title": "Reference node_modules size",
+      "unknown": "No cached measurement is available. This does not mean 0.",
+      "cached": "Cached measurement",
+      "empty": "Cached measurement: empty directory (0 bytes).",
+      "measuredAt": "Measured at",
+      "view": "View size"
+    },
     "errors": {
-      "INPUT_CHANGED": "Inputs or the scan changed. Refresh local data before checking again.", "PROJECT_NOT_SCANNED": "This project is absent from the latest scan. Return to the list to scan again.", "PROJECT_DIR_MISSING": "The project folder no longer exists on disk. Return to the list to scan again.", "MANIFEST_MISSING": "package.json is missing from this project folder.", "MANIFEST_INVALID_JSON": "package.json contains invalid JSON syntax and cannot be parsed.", "MANIFEST_UNREADABLE": "package.json could not be read due to file permissions or I/O constraints.", "PROJECT_SYMLINK_REPLACED": "This project directory was replaced with a symbolic link or junction, so inspecting it is blocked for safety.", "SHRINKWRAP_UNSUPPORTED_NPM12": "npm 12 projects with npm-shrinkwrap.json (even alongside package-lock.json) are unsupported.", "ANCESTOR_CONFIG_ERROR": "A parent folder configuration (.npmrc or workspace config) could not be read or verified safely.", "DEV_ENGINES_NOT_MANAGED": "package.json declares devEngines, which this app does not manage.", "DEV_ENGINES_UNSUPPORTED": "The devEngines declaration in package.json is unsupported here.", "WORKSPACE_CONFIG_UNSUPPORTED": "The project's workspace configuration is unsupported or invalid.", "CANCELLED": "The check was cancelled.", "TIMED_OUT": "The configured check deadline expired.", "UNREADABLE_INPUT": "Project inputs could not be read.", "INVALID_LOCKFILE": "The lockfile is invalid.", "NO_LOCKFILE": "No local lockfile is available for the vulnerability check.", "UNSUPPORTED_LOCKFILE": "This lockfile format is not supported for vulnerability checks.", "LOCKFILE_MISMATCH": "The lockfile does not match the project declarations.", "UNSUPPORTED_MANAGER": "The package manager declaration is unsupported.", "UNSUPPORTED_SPEC": "This dependency specification cannot be checked online.", "REGISTRY_CONFIG_UNSUPPORTED": "Online checks are disabled because project registry or credential configuration is unsupported. Local information remains available.", "LIMIT_EXCEEDED": "A processing limit was reached. Results may be incomplete.", "REGISTRY_AUTH_REQUIRED": "The registry requires authentication. PkgSteward does not send credentials.", "REGISTRY_RATE_LIMITED": "The registry is limiting requests. You can try again later.", "REGISTRY_UNAVAILABLE": "The npm registry is unavailable. Local information is retained.", "PACKAGE_NOT_FOUND": "The package was not found on the public npm registry.", "DEPRECATED_VERSION": "This package version is deprecated.", "INVALID_REGISTRY_RESPONSE": "The registry returned invalid data.", "INTERNAL_SERVER_ERROR": "An internal error occurred while processing the request.",
-      "ANALYSIS_RUNNING": "Another project is being checked.", "CONFLICT": "Another operation is running or the project state changed. Check the status before trying again.", "SCAN_RUNNING": "A scan is running.", "DISK_USAGE_RUNNING": "A disk measurement is running.", "PREVIEW_RUNNING": "A deletion preview is running.", "OPERATION_RUNNING": "An operation that changes data is running.", "SCAN_CHANGED": "The scan changed.", "TARGET_CHANGED": "The target changed.", "RISK_CHANGED": "The risk changed.", "NOT_FOUND": "The project or check can no longer be found. Return to the project list.", "FORBIDDEN": "This path or request is not allowed.", "VALIDATION_ERROR": "The path or request data is invalid.", "RATE_LIMITED": "Too many requests. Wait a moment before trying again.", "BACKEND_UNAVAILABLE": "The local backend is unavailable.", "SERVICE_UNAVAILABLE": "The service is temporarily unavailable.", "INVALID_RESPONSE": "The backend returned invalid data.", "UNKNOWN": "The request could not be completed. You can explicitly try again."
+      "INPUT_CHANGED": "Inputs or the scan changed. Refresh local data before checking again.",
+      "PROJECT_NOT_SCANNED": "This project is absent from the latest scan. Return to the list to scan again.",
+      "PROJECT_DIR_MISSING": "The project folder no longer exists on disk. Return to the list to scan again.",
+      "MANIFEST_MISSING": "package.json is missing from this project folder.",
+      "MANIFEST_INVALID_JSON": "package.json contains invalid JSON syntax and cannot be parsed.",
+      "MANIFEST_UNREADABLE": "package.json could not be read due to file permissions or I/O constraints.",
+      "PROJECT_SYMLINK_REPLACED": "This project directory was replaced with a symbolic link or junction, so inspecting it is blocked for safety.",
+      "SHRINKWRAP_UNSUPPORTED_NPM12": "npm 12 projects with npm-shrinkwrap.json (even alongside package-lock.json) are unsupported.",
+      "ANCESTOR_CONFIG_ERROR": "A parent folder configuration (.npmrc or workspace config) could not be read or verified safely.",
+      "DEV_ENGINES_NOT_MANAGED": "package.json declares devEngines, which this app does not manage.",
+      "DEV_ENGINES_UNSUPPORTED": "The devEngines declaration in package.json is unsupported here.",
+      "WORKSPACE_CONFIG_UNSUPPORTED": "The project's workspace configuration is unsupported or invalid.",
+      "CANCELLED": "The check was cancelled.",
+      "TIMED_OUT": "The configured check deadline expired.",
+      "UNREADABLE_INPUT": "Project inputs could not be read.",
+      "INVALID_LOCKFILE": "The lockfile is invalid.",
+      "NO_LOCKFILE": "No local lockfile is available for the vulnerability check.",
+      "UNSUPPORTED_LOCKFILE": "This lockfile format is not supported for vulnerability checks.",
+      "LOCKFILE_MISMATCH": "The lockfile does not match the project declarations.",
+      "UNSUPPORTED_MANAGER": "The package manager declaration is unsupported.",
+      "UNSUPPORTED_SPEC": "This dependency specification cannot be checked online.",
+      "REGISTRY_CONFIG_UNSUPPORTED": "Online checks are disabled because project registry or credential configuration is unsupported. Local information remains available.",
+      "LIMIT_EXCEEDED": "A processing limit was reached. Results may be incomplete.",
+      "REGISTRY_AUTH_REQUIRED": "The registry requires authentication. PkgSteward does not send credentials.",
+      "REGISTRY_RATE_LIMITED": "The registry is limiting requests. You can try again later.",
+      "REGISTRY_UNAVAILABLE": "The npm registry is unavailable. Local information is retained.",
+      "PACKAGE_NOT_FOUND": "The package was not found on the public npm registry.",
+      "DEPRECATED_VERSION": "This package version is deprecated.",
+      "INVALID_REGISTRY_RESPONSE": "The registry returned invalid data.",
+      "INTERNAL_SERVER_ERROR": "An internal error occurred while processing the request.",
+      "ANALYSIS_RUNNING": "Another project is being checked.",
+      "CONFLICT": "Another operation is running or the project state changed. Check the status before trying again.",
+      "SCAN_RUNNING": "A scan is running.",
+      "DISK_USAGE_RUNNING": "A disk measurement is running.",
+      "PREVIEW_RUNNING": "A deletion preview is running.",
+      "OPERATION_RUNNING": "An operation that changes data is running.",
+      "SCAN_CHANGED": "The scan changed.",
+      "TARGET_CHANGED": "The target changed.",
+      "RISK_CHANGED": "The risk changed.",
+      "NOT_FOUND": "The project or check can no longer be found. Return to the project list.",
+      "FORBIDDEN": "This path or request is not allowed.",
+      "VALIDATION_ERROR": "The path or request data is invalid.",
+      "RATE_LIMITED": "Too many requests. Wait a moment before trying again.",
+      "BACKEND_UNAVAILABLE": "The local PkgSteward service is unavailable.",
+      "SERVICE_UNAVAILABLE": "The service is temporarily unavailable.",
+      "INVALID_RESPONSE": "PkgSteward returned invalid data.",
+      "UNKNOWN": "The request could not be completed. You can explicitly try again."
     }
   },
   "diskUsage": {
@@ -641,7 +777,11 @@
       "view": "View",
       "hint": "Choose an allowed scan directory. Package view requires a node_modules path. Cancel the current measurement before changing targets."
     },
-    "views": { "directory": "Directory", "packages": "Packages in node_modules", "packagesShort": "Packages" },
+    "views": {
+      "directory": "Directory",
+      "packages": "Packages in node_modules",
+      "packagesShort": "Packages"
+    },
     "actions": {
       "measure": "Measure size",
       "recalculate": "Recalculate displayed result",
@@ -719,12 +859,33 @@
     "results": "Measurement results",
     "previousSnapshot": "Keeping the previous result while waiting for the new measurement.",
     "listLabel": "Sizes by entry",
-    "columns": { "name": "Name", "path": "Path", "size": "Size", "fileCount": "Files", "status": "Status" },
-    "size": { "pending": "Not measured", "value": "{value} {unit}", "lowerBound": "At least {size}" },
+    "columns": {
+      "name": "Name",
+      "path": "Path",
+      "size": "Size",
+      "fileCount": "Files",
+      "status": "Status"
+    },
+    "size": {
+      "pending": "Not measured",
+      "value": "{value} {unit}",
+      "lowerBound": "At least {size}"
+    },
     "fileCount": "{count, plural, one {{formattedCount} file} other {{formattedCount} files}}",
     "aliases": "Aliases: {names}",
-    "kinds": { "file": "File", "directory": "Directory", "link": "Link", "package": "Package" },
-    "rows": { "pending": "Pending", "measuring": "Measuring — partial result", "complete": "Fully measured", "partial": "Partial result", "excluded": "Excluded from measurement" },
+    "kinds": {
+      "file": "File",
+      "directory": "Directory",
+      "link": "Link",
+      "package": "Package"
+    },
+    "rows": {
+      "pending": "Pending",
+      "measuring": "Measuring — partial result",
+      "complete": "Fully measured",
+      "partial": "Partial result",
+      "excluded": "Excluded from measurement"
+    },
     "reasons": {
       "protected": "Protected directory",
       "link_skipped": "Link not followed",
@@ -745,7 +906,11 @@
       "identity_limit": "The file identity tracking limit was reached.",
       "numeric_limit": "The size exceeded the safe numeric limit."
     },
-    "failures": { "NOT_FOUND": "The path no longer exists.", "FORBIDDEN": "The path cannot be accessed.", "INTERNAL_SERVER_ERROR": "The measurement could not finish. Try recalculating." },
+    "failures": {
+      "NOT_FOUND": "The path no longer exists.",
+      "FORBIDDEN": "The path cannot be accessed.",
+      "INTERNAL_SERVER_ERROR": "The measurement could not finish. Try recalculating."
+    },
     "empty": {
       "initial": "Enter a path and select Measure size to begin. Opening or reloading this page does not start a measurement.",
       "listing": "Waiting for the measurement to list one level…",
@@ -754,12 +919,12 @@
     "errors": {
       "conflict": "Another path is being measured. Track that measurement to view or cancel it, then retry your path.",
       "notFound": "The requested path or measurement was not found.",
-      "lost": "Tracking stopped; the backend may have restarted or replaced the measurement. The previous snapshot is preserved. Recalculate to start a new measurement.",
+      "lost": "Tracking stopped; PkgSteward may have restarted or replaced the measurement. The previous snapshot is preserved. Recalculate to start a new measurement.",
       "forbidden": "This path is protected or outside the allowed scan roots.",
       "validation": "Check the path and view. Package view requires a node_modules directory.",
       "rateLimited": "Too many requests. Wait a moment and try again.",
-      "backendUnavailable": "Cannot connect to the backend on this machine.",
-      "invalidResponse": "The backend returned invalid data.",
+      "backendUnavailable": "Cannot connect to PkgSteward on this machine.",
+      "invalidResponse": "PkgSteward returned invalid data.",
       "pollPaused": "Progress checks have stopped. Retry the progress check or cancel the measurement; requests will not retry automatically.",
       "generic": "The request did not succeed. Please try again."
     }
@@ -787,7 +952,7 @@
       "treeRefreshed": "File tree refreshed.",
       "loadFailed": {
         "title": "Could not load the project",
-        "description": "The scan result could not be read from the backend. Check the backend, then reload the page."
+        "description": "The scan result could not be loaded. Make sure PkgSteward is running, then reload the page."
       }
     },
     "filters": {
@@ -864,7 +1029,7 @@
       "previewCancelled": "Measurement stopped. Measured items can still be selected. Nothing has been deleted.",
       "previewFailed": "The preview could not finish. Nothing has been deleted.",
       "executing": "Checking again before deleting…",
-      "unconfirmed": "It is not known whether the delete request reached the backend.",
+      "unconfirmed": "It is not known whether the delete request completed.",
       "deleting": "Deleting…",
       "stopping": "Stopping after the current item…",
       "completed": "Finished.",
@@ -913,7 +1078,7 @@
     },
     "unconfirmed": {
       "title": "The delete request may not have arrived",
-      "description": "The connection to the backend dropped while sending. Sending again is safe: this preview runs only once, so if the backend already received it you get that same operation instead of a second deletion."
+      "description": "The local connection dropped while sending. Sending again is safe: this preview runs only once, so if the request was already received you get that same operation instead of a second deletion."
     },
     "results": {
       "label": "Deletion results",
@@ -966,8 +1131,8 @@
     },
     "errors": {
       "noScan": "There is no scan result yet. Scan your projects, then try again.",
-      "previewLost": "The preview is gone; the backend may have restarted. Preview again to continue. Nothing was deleted from this preview.",
-      "operationLost": "The delete operation can no longer be tracked; the backend may have restarted. It is not known what was deleted. Scan again to check.",
+      "previewLost": "The preview is gone; PkgSteward may have restarted. Preview again to continue. Nothing was deleted from this preview.",
+      "operationLost": "The delete operation can no longer be tracked; PkgSteward may have restarted. It is not known what was deleted. Scan again to check.",
       "conflict": "A scan, measurement or deletion is running, or this preview was already used. Wait for it to finish, then preview again.",
       "scanChanged": "The scan result changed after the preview. Preview again. Nothing was deleted.",
       "riskChanged": "The risk increased after the preview. Preview again. Nothing was deleted.",
@@ -976,20 +1141,20 @@
       "tooLarge": "The selected list is too large. Remove some items and try again.",
       "rateLimited": "Too many requests. Wait a moment, then try again.",
       "forbidden": "This path is protected or outside the allowed scope.",
-      "backendUnavailable": "Could not reach the backend on this machine.",
-      "invalidResponse": "The backend returned invalid data.",
-      "internal": "The backend hit an internal error, so nothing was deleted. Check that the log can be written, then try again.",
+      "backendUnavailable": "Could not reach PkgSteward on this machine.",
+      "invalidResponse": "PkgSteward returned invalid data.",
+      "internal": "PkgSteward hit an internal error, so nothing was deleted. Check that the log can be written, then try again.",
       "projectDirMissing": "The project folder no longer exists on disk. Scan again to update the project list.",
       "manifestMissing": "package.json is missing from the project folder.",
       "manifestInvalidJson": "package.json contains invalid JSON syntax.",
       "manifestUnreadable": "package.json could not be read due to file permissions or I/O constraints.",
       "projectSymlinkReplaced": "A target folder was replaced with a symbolic link or junction, so the operation was blocked for safety.",
       "generic": "The request did not succeed. Please try again.",
-      "pollPaused": "Progress checks are paused; the backend keeps working. Select Retry progress check; the delete command is not sent again."
+      "pollPaused": "Progress checks are paused while work continues in the background. Select Retry progress check; the delete command is not sent again."
     },
     "empty": {
       "noTargets": "No items match the filters.",
-    "stoppedEarly": "Stopped before any item was measured."
+      "stoppedEarly": "Stopped before any item was measured."
     },
     "tree": {
       "loading": "Loading folder…",
@@ -1007,8 +1172,8 @@
       "missingTitle": "No scan result yet",
       "missingDescription": "Scan your project roots first to discover node_modules, orphan folders, and build caches eligible for cleanup.",
       "goScan": "Go to scan",
-      "offlineTitle": "Could not load scan data from backend",
-      "offlineDescription": "Unable to fetch the latest scan result because the local backend did not respond. Make sure the backend is running and retry."
+      "offlineTitle": "Could not load scan data",
+      "offlineDescription": "Unable to fetch the latest scan result because the local PkgSteward service did not respond. Make sure PkgSteward is running and retry."
     },
     "presets": {
       "quickHeading": "Quick presets — 1 click to find & measure",
@@ -1372,7 +1537,11 @@
       "riskDemo": {
         "title": "Confirmation by risk level",
         "description": "Low risk needs only the confirm button; medium needs each risk ticked; high needs the ticks and the exact text typed. Cancel has focus first. Demo: no API calls.",
-        "triggers": { "low": "Try low risk", "medium": "Try medium risk", "high": "Try high risk" },
+        "triggers": {
+          "low": "Try low risk",
+          "medium": "Try medium risk",
+          "high": "Try high risk"
+        },
         "toast": "This is a demo — no files were actually deleted."
       }
     }
@@ -1502,7 +1671,7 @@
       "lifecycle": "Package lifecycle scripts can run across the machine with your user privileges. They are not isolated. npm 12 may handle install scripts of global packages differently; this has not been verified.",
       "consumers": "Other programs and terminals using this package will be affected. All consumers cannot be detected.",
       "partial": "Failure, cancellation or timeout can leave a partial change.",
-      "crash": "After a backend crash, check Task Manager for remaining processes before taking another action.",
+      "crash": "After an unexpected shutdown, check Task Manager for remaining processes before taking another action.",
       "rollback": "There is no automatic rollback.",
       "acknowledge": "I understand these machine-wide risks and the warnings above.",
       "typeText": "Type <code>{text}</code> to confirm (exact match).",
@@ -1546,31 +1715,65 @@
       "noOptions": "No npm 10, 11 or 12 version is available to choose.",
       "listHint": "Change or remove it in the npm version card above."
     },
-    "risk": { "MACHINE_WIDE": "This operation affects the whole machine, not a single project." },
+    "risk": {
+      "MACHINE_WIDE": "This operation affects the whole machine, not a single project."
+    },
     "status": {
-      "idle": "No activity", "starting": "Submitting request", "running": "Running", "stopping": "Stopping",
-      "completed": "Completed", "failed": "Failed", "cancelled": "Cancelled", "cancelledLate": "Cancelled late (exited 0)", "timed_out": "Stopped after timeout",
-      "termination_failed": "Process termination is unconfirmed", "startUnknown": "Request acceptance is unconfirmed",
-      "cancelUnknown": "Stop result is unconfirmed", "lost": "Activity is no longer tracked"
+      "idle": "No activity",
+      "starting": "Submitting request",
+      "running": "Running",
+      "stopping": "Stopping",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "cancelledLate": "Cancelled late (exited 0)",
+      "timed_out": "Stopped after timeout",
+      "termination_failed": "Process termination is unconfirmed",
+      "startUnknown": "Request acceptance is unconfirmed",
+      "cancelUnknown": "Stop result is unconfirmed",
+      "lost": "Activity is no longer tracked"
     },
     "job": {
       "title": "Activity and logs",
-      "kind": { "inventory": "Read inventory", "versions": "Load versions", "preview": "Build preview", "mutation": "Change global package" },
-      "phase": { "preflight": "Checking inputs", "executing": "Executing", "stopping": "Stopping", "finalizing": "Verifying and recording", "done": "Processing ended" },
-      "cancel": "Stop", "retryCleanup": "Retry process cleanup only",
-      "refresh": "Refresh saved data and status", "refreshing": "Refreshing…", "retryPoll": "Retry status and logs",
+      "kind": {
+        "inventory": "Read inventory",
+        "versions": "Load versions",
+        "preview": "Build preview",
+        "mutation": "Change global package"
+      },
+      "phase": {
+        "preflight": "Checking inputs",
+        "executing": "Executing",
+        "stopping": "Stopping",
+        "finalizing": "Verifying and recording",
+        "done": "Processing ended"
+      },
+      "cancel": "Stop",
+      "retryCleanup": "Retry process cleanup only",
+      "refresh": "Refresh saved data and status",
+      "refreshing": "Refreshing…",
+      "retryPoll": "Retry status and logs",
       "continues": "Activity continues when the tab is hidden or you leave this page. Use Stop to request termination.",
       "startUnknown": "It is unclear whether the request was accepted. Refresh status manually; the operation is not resent automatically.",
       "cancelUnknown": "The stop result is unconfirmed. Refresh status before requesting further cleanup.",
-      "lost": "The backend no longer tracks this activity. This does not prove that processes stopped or global packages are unchanged. Check Task Manager and refresh status manually.",
+      "lost": "This activity is no longer tracked (PkgSteward may have restarted). This does not prove that processes stopped or global packages are unchanged. Check Task Manager and refresh status manually.",
       "pollPaused": "Reading status or logs paused after an error. Refresh or retry reading manually.",
       "mayHaveChanged": "Global packages may have changed even if the operation failed or stopped. The inventory may be stale.",
       "gateHeld": "The operation still holds the machine-wide lock. Other operations are blocked. Once stopping finishes, retry process cleanup if offered; it never reruns the package command.",
       "refreshRequired": "The final inventory could not be verified. Refresh inventory after process cleanup; success is unconfirmed.",
-      "exitCode": "Actual exit code", "signal": "Termination signal", "stopReason": "Stop reason",
-      "stopReasons": { "cancel": "User requested stop", "timeout": "Timeout", "shutdown": "Backend shutdown" },
-      "startedAt": "Started at {time}", "finishedAt": "Finished at {time}",
-      "repairDeleted": "Deleted", "repairFailed": "Stopped at", "repairRemaining": "Not deleted"
+      "exitCode": "Actual exit code",
+      "signal": "Termination signal",
+      "stopReason": "Stop reason",
+      "stopReasons": {
+        "cancel": "User requested stop",
+        "timeout": "Timeout",
+        "shutdown": "PkgSteward shutdown"
+      },
+      "startedAt": "Started at {time}",
+      "finishedAt": "Finished at {time}",
+      "repairDeleted": "Deleted",
+      "repairFailed": "Stopped at",
+      "repairRemaining": "Not deleted"
     },
     "errors": {
       "UNKNOWN": "An unknown error occurred. Check status and logs before another action.",
@@ -1581,7 +1784,7 @@
       "LOCKFILE_MISMATCH": "Package manager and lockfile do not match.",
       "TOOL_NOT_FOUND": "The installed package manager was not found. Set it up outside this app.",
       "TOOL_LAYOUT_UNSUPPORTED": "This tool installation layout is unsupported. The app will not download or replace the tool.",
-      "TOOL_VERSION_MISMATCH": "The tool version is unsupported or no longer matches the verified version, or the backend Node.js does not meet the tool requirement. Refresh and preview again.",
+      "TOOL_VERSION_MISMATCH": "The tool version is unsupported or no longer matches the verified version, or the active Node.js runtime does not meet the tool requirement. Refresh and preview again.",
       "CONFIG_UNSUPPORTED": "The configuration cannot be verified safely.",
       "INVALID_PACKAGE_SPEC": "Enter a valid package name and an exact version or registry tag.",
       "SCRIPT_NOT_FOUND": "The requested script was not found.",
@@ -1592,11 +1795,11 @@
       "COMMAND_FAILED": "The command failed. Check logs and the actual exit code.",
       "CANCELLED": "The operation was stopped on request.",
       "TIMED_OUT": "The operation exceeded its time limit.",
-      "SHUTDOWN": "The backend is shutting down and requested a stop.",
+      "SHUTDOWN": "PkgSteward is shutting down and requested a stop.",
       "TERMINATION_UNCONFIRMED": "Some processes may still be running. The machine-wide lock remains held. Retry cleanup when available.",
       "AUDIT_WRITE_FAILED": "The audit record could not be written. Success is unconfirmed.",
       "CACHE_INVALIDATION_FAILED": "Saved data could not be refreshed. Success is unconfirmed.",
-      "INTERNAL_SERVER_ERROR": "The backend encountered an internal error.",
+      "INTERNAL_SERVER_ERROR": "PkgSteward encountered an internal error.",
       "LOCATION_AMBIGUOUS": "The global package or command location cannot be verified unambiguously.",
       "REGISTRY_CONFIG_UNSUPPORTED": "The registry configuration is unsupported for this operation.",
       "LINKED_PACKAGE": "This package is linked or outside a verified layout. It is read-only.",
@@ -1639,8 +1842,8 @@
       "CONFLICT": "A conflicting operation prevents this action. Refresh status and preview again.",
       "SERVICE_UNAVAILABLE": "The global package service is unavailable.",
       "RATE_LIMITED": "Too many requests. Wait before refreshing.",
-      "HTTP_EXCEPTION": "The backend could not complete the request.",
-      "BACKEND_UNAVAILABLE": "The backend is unavailable. Check status before another action.",
+      "HTTP_EXCEPTION": "PkgSteward could not complete the request.",
+      "BACKEND_UNAVAILABLE": "PkgSteward is unavailable. Check status before another action.",
       "INVALID_RESPONSE": "The response is invalid. Refresh status manually."
     },
     "warnings": {
@@ -1801,7 +2004,7 @@
       "LOCKFILE_MISMATCH": "The project's lockfile does not match the selected package manager.",
       "TOOL_NOT_FOUND": "The installed tool was not found.",
       "TOOL_LAYOUT_UNSUPPORTED": "The tool installation layout is not recognized.",
-      "TOOL_VERSION_MISMATCH": "The installed tool version is unsupported or the backend Node.js does not meet the tool requirement. Supported tools are stable npm 10, npm 11, stable npm 12, stable pnpm 10, pnpm 11 and stable pnpm 12; targets must match the installed major.",
+      "TOOL_VERSION_MISMATCH": "The installed tool version is unsupported or the active Node.js runtime does not meet the tool requirement. Supported tools are stable npm 10, npm 11, stable npm 12, stable pnpm 10, pnpm 11 and stable pnpm 12; targets must match the installed major.",
       "CONFIG_UNSUPPORTED": "package.json or the project configuration cannot be edited here. No lockfile is converted, deleted or renamed.",
       "SHRINKWRAP_UNSUPPORTED_NPM12": "npm 12 projects with any npm-shrinkwrap.json (even alongside package-lock.json) cannot be edited here. No lockfile is converted, deleted or renamed.",
       "ANCESTOR_CONFIG_ERROR": "A parent folder configuration (.npmrc or workspace config) could not be read or verified safely.",
@@ -1829,8 +2032,8 @@
       "FORBIDDEN": "The request was blocked.",
       "RATE_LIMITED": "Too many requests; try again later.",
       "SERVICE_UNAVAILABLE": "The service is not available.",
-      "BACKEND_UNAVAILABLE": "The backend could not be reached.",
-      "INVALID_RESPONSE": "The backend returned invalid data.",
+      "BACKEND_UNAVAILABLE": "Could not reach the local PkgSteward service.",
+      "INVALID_RESPONSE": "PkgSteward returned invalid data.",
       "HTTP_EXCEPTION": "The request failed."
     }
   },
@@ -1905,7 +2108,7 @@
     "shortcutToggleHint": "Quick toggle:",
     "shortcutDisabledHint": "Shortcuts are disabled",
     "shortcutUnboundHint": "Quick toggle: Unbound",
-    "apiUnavailableHint": "Backend API is currently unavailable to load or save this section. Start the backend and click Reload.",
+    "apiUnavailableHint": "Local settings service is currently unavailable to load or save this section. Make sure PkgSteward is running and click Reload.",
     "tabs": {
       "appearance": "Appearance",
       "behavior": "General",
@@ -1950,29 +2153,29 @@
       "saveFailed": "Could not save preference.",
       "previewFailed": "Could not build settings preview.",
       "applyFailed": "Could not apply settings changes.",
-      "refreshFailed": "Could not refresh settings from the backend.",
+      "refreshFailed": "Could not refresh settings from the local workspace service.",
       "appliedSuccess": "Settings saved and applied.",
       "undoSuccess": "Undid the last settings change.",
       "redoSuccess": "Redid the settings change."
     },
     "errorCodes": {
-      "BACKEND_UNAVAILABLE": "Could not connect to the local backend service.",
+      "BACKEND_UNAVAILABLE": "Could not connect to the local PkgSteward service.",
       "CONFLICT": "Another operation currently holds the settings lock.",
       "VALIDATION_ERROR": "The submitted settings data is invalid.",
       "FORBIDDEN": "Request rejected by local security policy.",
       "NOT_FOUND": "The requested settings resource or plugin was not found.",
       "RATE_LIMITED": "Too many requests right now. Please wait a moment and try again.",
       "PREVIEW_EXPIRED": "This preview has expired. Create a new preview and try again.",
-      "PREVIEW_NOT_FOUND": "Preview session was not found on the backend. Create a new preview and try again.",
+      "PREVIEW_NOT_FOUND": "Preview session was not found. Create a new preview and try again.",
       "INPUT_CHANGED": "Underlying settings changed externally. Refresh and create a new preview.",
       "NOTHING_TO_UNDO": "There is no settings change available to undo.",
       "NOTHING_TO_REDO": "There is no settings change available to redo.",
       "UNSUPPORTED_PLATFORM": "This action is only supported on Windows.",
       "EXPLORER_LAUNCH_FAILED": "Could not launch Windows File Explorer.",
       "PAYLOAD_TOO_LARGE": "The uploaded file or request exceeds the allowed size limit.",
-      "INVALID_RESPONSE": "The backend returned an invalid response.",
-      "REQUEST_TIMEOUT": "The backend request timed out.",
-      "NETWORK_ERROR": "A local network error occurred while contacting the backend."
+      "INVALID_RESPONSE": "The local service returned an invalid response.",
+      "REQUEST_TIMEOUT": "The local request timed out.",
+      "NETWORK_ERROR": "A local network error occurred while contacting the workspace service."
     },
     "validation": {
       "SCAN_ROOTS_WILDCARD": "\"*\" must stand alone and cannot be mixed with directory paths.",
@@ -2048,11 +2251,11 @@
       },
       "riskReason": {
         "BROAD_SCAN_ROOTS": "Scanning all fixed drives (\"*\") grants path access across every non-protected directory on all fixed drives.",
-        "PLUGINS_LOCAL_ENABLED": "Allowing local plugin discovery reads plugin manifests from disk (no unverified backend code is executed).",
+        "PLUGINS_LOCAL_ENABLED": "Allowing local plugin discovery reads plugin manifests from disk (no unverified code is executed automatically).",
         "EXTERNAL_ENDPOINTS_CHANGED": "Changing external registry, GitHub, or advisory URLs redirects package metadata lookups, plugin downloads, and outgoing security advisory links.",
         "SCAN_SCOPE_CHANGED": "Changing scan root paths or depth clears existing scan and disk-usage caches.",
         "SETTINGS_RESET": "Resets selected settings sections to defaults or startup environment values.",
-        "PLUGIN_INSTALL_REMOTE": "Downloads and verifies a plugin package from a remote URL or registry without executing backend code.",
+        "PLUGIN_INSTALL_REMOTE": "Downloads and verifies a plugin package from a remote URL or registry without executing untrusted server code.",
         "PLUGIN_INSTALL_LOCAL_DIR": "Copies plugin files from the selected local directory into your runtime plugins folder.",
         "PLUGIN_HOST_CAPABILITY": "Plugin declares elevated host capabilities (confirm only for extensions you trust).",
         "PLUGIN_SANDBOX_SCRIPT": "Runs client-side HTML/WebGL scripts inside a network-isolated sandboxed iframe without same-origin access.",
@@ -2357,13 +2560,13 @@
       "defaultShellHint": "Takes effect immediately; you can still override the shell inside individual projects."
     },
     "server": {
-      "runningTitle": "Running server",
-      "runningDescription": "Read-only status of the active local server. The bind address is locked to 127.0.0.1; configure ports via CLI flags or the PORT environment variable.",
+      "runningTitle": "Local workspace",
+      "runningDescription": "Read-only status of your active local workspace. Access is locked to 127.0.0.1; configure the port via --port or the PORT environment variable.",
       "runningAddressLabel": "Address",
       "runningModeLabel": "Mode",
       "runningVersionLabel": "Version",
-      "copyAddress": "Copy server address",
-      "addressCopied": "Copied server address.",
+      "copyAddress": "Copy workspace address",
+      "addressCopied": "Workspace address copied.",
       "updates": {
         "title": "Version & Updates",
         "description": "Check for and review new PkgSteward releases via npm or GitHub Releases.",
@@ -2411,7 +2614,7 @@
         "pluginsDir": "Default plugins directory",
         "auditLogFilePath": "Dangerous operations audit log",
         "cacheDir": "Cache directory",
-        "appInstallDir": "API install directory",
+        "appInstallDir": "App install directory",
         "sourceCheckoutDir": "Repository checkout directory",
         "runtimeEnv": "Operating system platform"
       }
@@ -2620,7 +2823,7 @@
           "auditLogMaxLimit": {
             "label": "Audit log max entries per read",
             "unit": "rows",
-            "description": "Upper limit enforced by the audit-log API for any single query."
+            "description": "Maximum entries stored per audit log view (1 to 1,000)."
           },
           "auditLogTailReadBytes": {
             "label": "Audit log tail read window",
@@ -2730,8 +2933,8 @@
       "checkedAt": "Checked at",
       "supported": "Supported runtime",
       "unsupported": "Below supported minimum",
-      "shellMismatchTitle": "Shell node -v differs from the API runtime",
-      "shellMismatchBody": "The backend runs on Node v{apiVersion}, while your terminal PATH reports Node v{shellVersion}."
+      "shellMismatchTitle": "Shell node -v differs from PkgSteward",
+      "shellMismatchBody": "PkgSteward is running on Node v{apiVersion}, while your terminal PATH reports Node v{shellVersion}."
     },
     "managers": {
       "detected": "Detected",
@@ -2804,7 +3007,7 @@
     },
     "errors": {
       "title": "Could not load Node runtime information",
-      "backendUnavailable": "Could not reach the local backend service.",
+      "backendUnavailable": "Could not reach the local PkgSteward service.",
       "rateLimited": "Too many requests right now. Please wait a moment and try again.",
       "PROJECT_DIR_MISSING": "The project folder no longer exists on disk. Scan projects again to update the list.",
       "MANIFEST_MISSING": "package.json is missing from this project folder.",
