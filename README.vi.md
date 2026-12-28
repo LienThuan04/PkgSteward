@@ -128,7 +128,6 @@ pkgsteward [lệnh] [tùy chọn]
 | `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Xuất script tự hoàn thiện phím Tab cho cả `pkgsteward` và `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Chỉ định cổng giao diện (`1024`–`65535`; báo lỗi ngay nếu cổng đang bị chiếm) |
-| `--api-port <n>` | Chỉ định cổng dịch vụ nền (`1024`–`65535`; mặc định `webPort + 1` hoặc `24681`) |
 | `--no-open` | Khởi chạy không tự mở trình duyệt |
 | `--mode <mode>` | `production` (mặc định khi dùng CLI) hoặc `development` |
 | `--plain` | Xuất văn bản thuần không màu / không ký tự trang trí |

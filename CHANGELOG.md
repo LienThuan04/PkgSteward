@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- **Production Encapsulation & Lean Documentation (#481):** Simplified production CLI and Settings output to expose a single clean local workspace URL without internal service splits or ports (retaining full diagnostics in `development` and `PKGSTEWARD_VERBOSE=1`), softened user-facing error phrasing across UI copy, and streamlined package documentation to decouple it from internal endpoint and port layout.
+
 ## [0.6.0-beta.3] - 2026-12-26
 
 Beta release introducing the short `pstw` CLI alias with standalone workspace terminal commands and interactive cleanup TUI, default-on release update checks with proactive UI notifications and safe Restart-to-update, and dependency security maintenance.

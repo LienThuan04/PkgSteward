@@ -26,8 +26,8 @@ scripts/             Monorepo wrappers, console UI, CLI commands (`cli-workspace
 package.json         Root orchestrator scripts (stays `"private": true`)
 ```
 
-- Backend endpoint reference, environment configuration, and module boundaries: [`apps/api/README.md`](apps/api/README.md)
-- Frontend workspace behavior, theme tokens, i18n, and folder layout: [`apps/web/README.md`](apps/web/README.md)
+- Backend setup, scripts, and safety boundaries: [`apps/api/README.md`](apps/api/README.md)
+- Frontend workspace setup, theme tokens, i18n, and rules: [`apps/web/README.md`](apps/web/README.md)
 - Plugin harness & manifest schema: [`apps/plugins/README.md`](apps/plugins/README.md)
 
 ## Development setup
@@ -46,10 +46,10 @@ cp apps/web/.env.example apps/web/.env.local
 Run both services together or individually:
 
 ```bash
-# Start both backend (127.0.0.1:24681) and web UI (127.0.0.1:24680) in one terminal
+# Start local development workspace in one terminal
 pnpm dev
 
-# Custom frontend port (--port 1024..65535); launcher syncs API_BASE_URL, FRONTEND_PORT, and CORS origins
+# Custom workspace UI port (--port 1024..65535)
 pnpm dev -- --port 24780
 
 # Production build & launch (root `start` opens one browser tab when ready; PKGSTEWARD_NO_BROWSER=1 skips)
@@ -99,7 +99,7 @@ These rules are non-negotiable; reviews will request changes if they are not fol
 
 - One folder per feature (`src/<feature>/`) exposing an `index.ts` public entrypoint, `dto/`, `entities/`, `interfaces/`, `<feature>.controller.ts`, `<feature>.service.ts`, and `<feature>.module.ts`.
 - Cross-feature imports must target `@/<feature>` (`index.ts`) only; ESLint boundary rules forbid cross-feature deep imports and infrastructure-to-feature inversions.
-- DTOs require `class-validator` + `@nestjs/swagger` decorators with clear English messages.
+- DTOs require validation and API schema decorators with clear English messages.
 - Throw `AppException` subclasses from `src/common/exceptions/app.exception.ts`, never bare `Error`.
 - Reuse `src/common/pagination/` for unbounded lists and use the `@/` path alias inside `src/`.
 
@@ -107,7 +107,7 @@ These rules are non-negotiable; reviews will request changes if they are not fol
 
 - Colors, radii, typography, and shadows must use semantic theme tokens only (`bg-primary`, `text-muted-foreground`, etc.). ESLint blocks raw palette classes (`bg-red-500`), hex values in class names, and `dark:` variants. See [`apps/web/README.md`](apps/web/README.md#theme-system).
 - All user-facing strings must use `next-intl` and be added to both `messages/vi.json` (default locale) and `messages/en.json`.
-- Prefer Server Components; keep Client Components focused and route API calls through `lib/api/*` and same-origin Route Handlers.
+- Prefer Server Components; keep Client Components focused and route API calls through `lib/api/*` and same-origin workspace handlers.
 - Next.js 16 has breaking changes; consult `node_modules/next/dist/docs/`.
 
 ### Language
