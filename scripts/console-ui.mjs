@@ -14,40 +14,38 @@ const CSI_DESTRUCTIVE_PATTERN = /\x1b\[\??[0-9;]*[HfABCDEFGJKsu]/g;
 const BOOT_DIAGNOSTIC_PATTERN = /\berror TS\d+|\bFound [1-9]\d* error|\[Nest\].*\bERROR\b|\bDefault port \d+ is in use\b|\bEADDRINUSE\b|\bEACCES\b|\bENOENT\b|\bSyntaxError\b|\bTypeError\b|\bReferenceError\b|\bRangeError\b|\bUnhandledPromiseRejection\b|Failed to compile|\bELIFECYCLE\b/;
 
 /**
- * Half-left + center column (13 chars x 24 rows), mirrored to 25x24 pixels
+ * 25x24 half-block pixel emblem (12 terminal rows, 25 columns),
  * matching `apps/web/components/layout/logo.tsx` and `apps/web/app/icon.svg`.
  */
-const HALF = [
-  '...RRRRRRRRRR',
-  '.RRRRRRRRRRRR',
-  '.RRRRRRRRRRWW',
-  'RRRRRRRRRWWWW',
-  'RRRRRRRWWWWWW',
-  'RRRRRRWWWWWWW',
-  'RRRRRRRWWWWWW',
-  'RKKRRWRRRWWWW',
-  'RKKRRWWWRRRWW',
-  'RKKRRWWWWWRRR',
-  'RKKRRWWWWWWWR',
-  'RKKRRWWWWWWWR',
-  'RKKRRWWWWWWWR',
-  'RKKRRWWWWWWWR',
-  'RKKRRWWWWWWWR',
-  'RKKRRRRWWWWWR',
-  'RKKKRRRRRWWWR',
-  'RRKKKKRRRRRWR',
-  'RRRRKKKKRRRRR',
-  'RRRRRRKKKKRRR',
-  'RRRRRRRRKKKKR',
-  '.RRRRRRRRRKKK',
-  '.RRRRRRRRRRRR',
-  '...RRRRRRRRRR',
+export const EMBLEM_PIXELS = [
+  '...KKKKKKKKKKKKKKKKKKK...',
+  '..KKKKKKKKKKKKKKKKKKKKK..',
+  '.KKKKKKKKKKKKKKKKKKKKKKK.',
+  'KKKKKKKKKKKRRRKKKKKKKKKKK',
+  'KKKKKKKKKKKRRRRKKKKKKKKKK',
+  'KKKKKKKKRRKKRRRRKKKKKKKKK',
+  'KKKKKKKRRRRKKRRRRKKKKKKKK',
+  'KKKKKKKRRRRRRRRRRKKKKKKKK',
+  'KKKKKKKKRRRRRRRRKKKKKKKKK',
+  'KKKKKKKKKRRRRRRKKKKKKKKKK',
+  'KKKKKKKKKKRRRRKKKKKWWKKKK',
+  'KKKKKWWWKKKRRKKKKKWWWWKKK',
+  'KKKKWWWWKKKKKKKKKWWWWWKKK',
+  'KKKKWWWWWKKKKKKKWWWWWKKKK',
+  'KKKKKWWWWWKKKKKWWWWWKKKKK',
+  'KKKKKKWWWWKKKKWWWWWKKKKKK',
+  'KKKKKKKWWWKKKWWWWWKKKKKKK',
+  'KKKKKKKKKKKKWWWWWKKKKKKKK',
+  'KKKKKKKKKKKWWWWWKKKKKKKKK',
+  'KKKKKKKKKKKWWWWKKKKKKKKKK',
+  'KKKKKKKKKKKKWWKKKKKKKKKKK',
+  '.KKKKKKKKKKKKKKKKKKKKKKK.',
+  '..KKKKKKKKKKKKKKKKKKKKK..',
+  '...KKKKKKKKKKKKKKKKKKK...',
 ];
 
-export const EMBLEM_PIXELS = HALF.map((h) => h + [...h].slice(0, -1).reverse().join(''));
-
-// Synced to `apps/web/styles/themes/default.css` (--logo-surface: #d92a2f, --logo-cube: #ffffff, --logo-cradle: #111111).
-const RGB = { R: [217, 42, 47], W: [255, 255, 255], K: [17, 17, 17] };
+// Synced to `apps/web/styles/themes/default.css` (--logo-surface: #0f1014, --logo-core: #e60023, --logo-cradle: #ffffff).
+const RGB = { R: [230, 0, 35], W: [255, 255, 255], K: [15, 16, 20] };
 const FG16 = { R: 31, W: 97, K: 30 };
 const BG16 = { R: 41, W: 107, K: 40 };
 
@@ -60,12 +58,12 @@ function cell(t, b, caps) {
   const top = t === '.' ? null : t;
   const bot = b === '.' ? null : b;
   if (!caps.unicode) {
-    if (t === 'K' || b === 'K') return '@';
+    if (t === 'R' || b === 'R') return t === 'R' && b === 'R' ? '@' : ':';
     if (t === 'W' && b === 'W') return '#';
     return t === 'W' || b === 'W' ? ':' : ' ';
   }
   if (caps.colorLevel === 'none') {
-    const on = (p) => p === 'W' || p === 'K';
+    const on = (p) => p === 'R' || p === 'W';
     return on(t) ? (on(b) ? '█' : '▀') : on(b) ? '▄' : ' ';
   }
   const lv = caps.colorLevel;

@@ -130,7 +130,7 @@ test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo
   assert.equal(EMBLEM_PIXELS.length, 24);
   for (const [idx, row] of EMBLEM_PIXELS.entries()) {
     assert.equal(row.length, 25, `EMBLEM_PIXELS row ${idx} pixel width`);
-    assert.equal(row, [...row].reverse().join(''), `EMBLEM_PIXELS row ${idx} symmetry`);
+    assert.match(row, /^[.KRW]+$/, `EMBLEM_PIXELS row ${idx} palette keys`);
     assert.doesNotMatch(row, /[▓▒]/);
   }
 
@@ -146,9 +146,9 @@ test('25x24 half-block pixel emblem renders 12 uniform 25-col rows matching logo
     assert.doesNotMatch(row, /[▓▒]/);
   }
   const joinedTc = tcRows.join('\n');
-  assert.ok(joinedTc.includes('217;42;47'), 'must use logo.tsx / default.css #d92a2f red RGB');
-  assert.ok(joinedTc.includes('255;255;255'), 'must use logo.tsx white RGB');
-  assert.ok(joinedTc.includes('17;17;17'), 'must use logo.tsx black cradle RGB');
+  assert.ok(joinedTc.includes('15;16;20'), 'must use logo.tsx / default.css #0f1014 obsidian RGB');
+  assert.ok(joinedTc.includes('230;0;35'), 'must use logo.tsx / default.css #e60023 crimson RGB');
+  assert.ok(joinedTc.includes('255;255;255'), 'must use logo.tsx white cradle RGB');
 
   const ansi16Caps = detectTerminalCapabilities({
     stream: { isTTY: true, columns: 100 },
