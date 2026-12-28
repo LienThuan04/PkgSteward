@@ -107,6 +107,32 @@ test('path guards and sensitivity checks handle trailing-slash HOME, AppData, hi
     null,
   );
   assert.notEqual(
+    isProtectedTargetPath('/home/dev/.docker/data', { platform: 'posix', homeDir: '/home/dev/' }),
+    null,
+  );
+  assert.notEqual(
+    isProtectedTargetPath('/home/dev/.local/share/Trash/files/app', {
+      platform: 'posix',
+      homeDir: '/home/dev/',
+    }),
+    null,
+  );
+  assert.equal(
+    isProtectedTargetPath('/opt/homebrew/projects/app', { platform: 'darwin', homeDir: '/Users/dev/' }),
+    null,
+  );
+  assert.equal(
+    isProtectedTargetPath('/var/www/app', { platform: 'linux', homeDir: '/home/dev/' }),
+    null,
+  );
+  assert.equal(
+    isProtectedTargetPath('/private/var/folders/ab/cd/T/work', {
+      platform: 'darwin',
+      homeDir: '/Users/dev/',
+    }),
+    null,
+  );
+  assert.notEqual(
     isProtectedTargetPath('D:\\Users', { platform: 'win32', homeDir: 'C:\\Users\\Dev\\' }),
     null,
   );

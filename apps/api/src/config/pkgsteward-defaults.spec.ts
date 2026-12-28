@@ -21,6 +21,31 @@ describe('pkgsteward-defaults', () => {
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.pluginsHarness)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.shortcuts)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.protectedPaths)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.posixPlatform)).toBe(true);
+    expect(
+      Object.isFrozen(
+        PKGSTEWARD_DEFAULTS.protectedPaths.posixSensitiveProfileDirs,
+      ),
+    ).toBe(true);
+    expect(
+      Object.isFrozen(PKGSTEWARD_DEFAULTS.protectedPaths.posixUserSelfDirs),
+    ).toBe(true);
+    expect(
+      PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees,
+    ).not.toContain('/opt');
+    expect(
+      PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees,
+    ).not.toContain('/var');
+    expect(
+      PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees,
+    ).not.toContain('/private/var');
+    expect(PKGSTEWARD_DEFAULTS.posixPlatform.driveDetectTimeoutMs).toBe(10000);
+    expect(PKGSTEWARD_DEFAULTS.posixPlatform.linuxIgnoredFsTypes).toContain(
+      'overlay',
+    );
+    expect(
+      PKGSTEWARD_DEFAULTS.posixPlatform.darwinIgnoredVolumeNames,
+    ).toContain('Recovery');
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.legacySettings)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli.profiles)).toBe(true);

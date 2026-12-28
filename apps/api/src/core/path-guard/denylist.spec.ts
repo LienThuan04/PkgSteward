@@ -331,22 +331,97 @@ describe('POSIX (CI only)', () => {
   });
   const denyPosix = (p: string) =>
     findDenyMatch(toComparable(p, 'posix'), posix, 'posix');
-  it('blocks POSIX protected system roots and sensitive profile trees while keeping non-system parents scannable', () => {
-    expect(denyPosix('/')).not.toBeNull();
-    expect(denyPosix('/home')).not.toBeNull();
-    expect(denyPosix('/home/alice')).not.toBeNull();
-    expect(denyPosix('/etc')).not.toBeNull();
-    expect(denyPosix('/etc/passwd')).not.toBeNull();
-    expect(denyPosix('/var')).not.toBeNull();
-    expect(denyPosix('/private/var')).not.toBeNull();
-    expect(denyPosix('/var/log/syslog')).not.toBeNull();
-    expect(denyPosix('/home/alice/.ssh/id_rsa')).not.toBeNull();
-    expect(denyPosix('/var/www/app')).toBeNull();
-    expect(denyPosix('/private/var/folders/tmp/app')).toBeNull();
+  const insidePosix = (p: string) =>
+    isInsideProtectedTree(toComparable(p, 'posix'), posix, 'posix');
+
+  it.each([
+    '/bin/sh',
+    '/sbin/init',
+    '/usr/bin/env',
+    '/etc',
+    '/etc/passwd',
+    '/lib/x86_64-linux-gnu/libc.so.6',
+    '/lib64/ld-linux-x86-64.so.2',
+    '/boot/vmlinuz',
+    '/dev/null',
+    '/proc/1/cmdline',
+    '/sys/kernel',
+    '/run/docker.sock',
+    '/root',
+    '/root/.ssh',
+    '/snap/core/1',
+    '/var/lib/dpkg',
+    '/var/log/syslog',
+    '/var/run/dbus',
+    '/var/cache/apt',
+    '/var/spool/cron',
+    '/var/db/sudo',
+    '/System/Library/CoreServices',
+    '/Library/Preferences',
+    '/Applications/Safari.app',
+    '/private/etc/hosts',
+    '/private/var/db/dslocal',
+    '/private/var/lib/x',
+    '/private/var/log/system.log',
+    '/private/var/run/syslog.pid',
+    '/private/var/cache/x',
+    '/private/var/spool/x',
+    '/home/alice/Library/Keychains',
+    '/home/alice/.Trash/old-app',
+    '/home/alice/.local/share/Trash/files/app',
+    '/home/alice/.ssh/id_rsa',
+    '/home/alice/.gnupg/secring.gpg',
+    '/home/alice/.aws/credentials',
+    '/home/alice/.kube/config',
+    '/home/alice/.azure/accessTokens.json',
+    '/home/alice/.config/gcloud/credentials.db',
+    '/home/alice/.docker/config.json',
+  ])('blocks protected POSIX subtree %s and its descendants', (p) => {
+    expect(denyPosix(p)).not.toBeNull();
+    expect(insidePosix(p)).toBe(true);
   });
-  it('allows folders inside home and is case-sensitive', () => {
-    expect(denyPosix('/home/alice/code')).toBeNull();
-    expect(denyPosix('/opt/PkgSteward/apps/api')).toBeNull();
+
+  it.each([
+    '/',
+    '/Users',
+    '/home',
+    '/Volumes',
+    '/var',
+    '/private',
+    '/private/var',
+    '/home/alice',
+    '/home/alice/Desktop',
+    '/home/alice/Documents',
+    '/home/alice/Downloads',
+    '/home/alice/Pictures',
+    '/home/alice/Videos',
+    '/home/alice/Music',
+  ])('blocks self-only POSIX directory %s', (p) => {
+    expect(denyPosix(p)).not.toBeNull();
+  });
+
+  it.each([
+    '/var/www/app',
+    '/var/folders/ab/cd/T/work',
+    '/private/var/folders/ab/cd/T/work',
+    '/opt/homebrew/projects/app',
+    '/home/alice/code',
+    '/home/alice/Desktop/my-app',
+    '/home/alice/Documents/workspace',
+    '/Volumes/WorkSSD/projects/app',
+    '/tmp/workspace/app',
+    '/opt/PkgSteward/apps/api',
+  ])(
+    'keeps usable POSIX paths (%s) unblocked and scannable without false pruning',
+    (p) => {
+      expect(denyPosix(p)).toBeNull();
+      expect(insidePosix(p)).toBe(false);
+    },
+  );
+
+  it('keeps PkgSteward install dir subtree blocked and POSIX comparison case-sensitive', () => {
     expect(denyPosix('/opt/pkgsteward/apps/api/src')).not.toBeNull();
+    expect(insidePosix('/opt/pkgsteward/apps/api')).toBe(true);
+    expect(insidePosix('/opt/PkgSteward/apps/api')).toBe(false);
   });
 });

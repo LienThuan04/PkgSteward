@@ -189,7 +189,7 @@ export function isProtectedTargetPath(
       if (normalizePathKey(normalizedTarget, platform) === normalizePathKey(homeParent, platform)) {
         return `Protected user-profile root "${normalizedTarget}" is not allowed.`;
       }
-      for (const sens of pp.win32SensitiveProfileDirs) {
+      for (const sens of pp.posixSensitiveProfileDirs) {
         if (isSameOrInsidePath(normalizedTarget, path.posix.join(normalizedHome, sens), platform)) {
           return `Sensitive folder "${normalizedTarget}" is not allowed.`;
         }
