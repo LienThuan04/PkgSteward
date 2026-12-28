@@ -138,8 +138,16 @@ jobs:
 
       - run: pnpm typecheck
       - run: pnpm build
-      - run: pnpm test
-      - run: pnpm test:e2e
+
+      - name: Run unit tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm test --runInBand
+
+      - name: Run E2E tests
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm test:e2e --runInBand
 
   frontend-macos:
     name: Frontend on macOS, Node 24
