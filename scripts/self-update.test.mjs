@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import {
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -380,7 +381,7 @@ test('executeSelfUpdateAndRespawn updates global install, strips internal env, a
   assert.equal(syncCalls[0].opts.env.PKGSTEWARD_LAUNCHER_TOKEN, undefined);
   assert.equal(syncCalls[0].opts.env.PKGSTEWARD_CLI_NAME, 'pstw');
   assert.equal(spawnCalls.length, 1);
-  assert.equal(spawnCalls[0].args[0], newBin);
+  assert.equal(spawnCalls[0].args[0], realpathSync(newBin));
   assert.equal(spawnCalls[0].opts.env.PKGSTEWARD_LAUNCHER_MANAGED, undefined);
 
   // Install failure returns non-zero without spawning

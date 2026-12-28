@@ -3,6 +3,7 @@ import {
   linkSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -104,6 +105,32 @@ test('path guards and sensitivity checks handle trailing-slash HOME, AppData, hi
   );
   assert.notEqual(
     isProtectedTargetPath('/etc/nginx', { platform: 'posix', homeDir: '/home/dev/' }),
+    null,
+  );
+  assert.notEqual(
+    isProtectedTargetPath('/home/dev/.docker/data', { platform: 'posix', homeDir: '/home/dev/' }),
+    null,
+  );
+  assert.notEqual(
+    isProtectedTargetPath('/home/dev/.local/share/Trash/files/app', {
+      platform: 'posix',
+      homeDir: '/home/dev/',
+    }),
+    null,
+  );
+  assert.equal(
+    isProtectedTargetPath('/opt/homebrew/projects/app', { platform: 'darwin', homeDir: '/Users/dev/' }),
+    null,
+  );
+  assert.equal(
+    isProtectedTargetPath('/var/www/app', { platform: 'linux', homeDir: '/home/dev/' }),
+    null,
+  );
+  assert.equal(
+    isProtectedTargetPath('/private/var/folders/ab/cd/T/work', {
+      platform: 'darwin',
+      homeDir: '/Users/dev/',
+    }),
     null,
   );
   assert.notEqual(
@@ -285,5 +312,5 @@ test('discoverWorkspaceTargets handles Unicode paths, hardlinks, junctions, mark
 
   // validateSafeInspectDir --full vs positional conflict
   assert.equal(validateSafeInspectDir(ws, { useHome: true, homeDir: fakeHome }).ok, false);
-  assert.equal(validateSafeInspectDir(undefined, { useHome: true, homeDir: fakeHome }).dir, fakeHome);
+  assert.equal(validateSafeInspectDir(undefined, { useHome: true, homeDir: fakeHome }).dir, realpathSync(fakeHome));
 });

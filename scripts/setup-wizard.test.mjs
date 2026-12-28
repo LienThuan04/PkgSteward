@@ -155,6 +155,22 @@ test('resolveSetupDefaultDataDir and scan-root/data-dir validators work across w
     validateScanRootsForSetup('/Users/dev/code', { platform: 'darwin', homeDir: '/Users/dev', env: {} }).ok,
     true,
   );
+  assert.equal(
+    validateScanRootsForSetup('/opt/homebrew/projects', { platform: 'darwin', homeDir: '/Users/dev', env: {} }).ok,
+    true,
+  );
+  assert.equal(
+    validateScanRootsForSetup('/var/www/app', { platform: 'linux', homeDir: '/home/dev', env: {} }).ok,
+    true,
+  );
+  assert.equal(
+    validateScanRootsForSetup('/private/var/folders/ab/T/work', { platform: 'darwin', homeDir: '/Users/dev', env: {} }).ok,
+    true,
+  );
+  assert.equal(
+    validateScanRootsForSetup('/home/dev/Desktop/my-app', { platform: 'linux', homeDir: '/home/dev', env: {} }).ok,
+    true,
+  );
 
   // Rejected scan roots
   for (const [raw, platform, homeDir] of [
@@ -170,11 +186,40 @@ test('resolveSetupDefaultDataDir and scan-root/data-dir validators work across w
     ['/var', 'linux', '/home/dev'],
     ['/private/var', 'darwin', '/Users/dev'],
     ['/', 'linux', '/home/dev'],
+    ['/Users', 'darwin', '/Users/dev'],
+    ['/Volumes', 'darwin', '/Users/dev'],
+    ['/root', 'linux', '/home/dev'],
+    ['/run', 'linux', '/home/dev'],
+    ['/snap', 'linux', '/home/dev'],
+    ['/Applications', 'darwin', '/Users/dev'],
     ['/Users/dev/.ssh', 'darwin', '/Users/dev'],
+    ['/home/dev/.docker', 'linux', '/home/dev'],
+    ['/home/dev/.config/gcloud', 'linux', '/home/dev'],
+    ['/home/dev/.config', 'linux', '/home/dev'],
+    ['/home/dev/.local/share/Trash', 'linux', '/home/dev'],
+    ['/home/dev/.local/share', 'linux', '/home/dev'],
+    ['/Users/dev/.Trash', 'darwin', '/Users/dev'],
+    ['/home/dev/Desktop', 'linux', '/home/dev'],
   ]) {
     const res = validateScanRootsForSetup(raw, { platform, homeDir, pkgRoot, env: {} });
     assert.equal(res.ok, false, `Expected rejection for ${raw} on ${platform}`);
   }
+  assert.equal(
+    validateCustomDataDirForSetup('/Users/dev/Library/Application Support/PkgStewardCustom', {
+      platform: 'darwin',
+      homeDir: '/Users/dev',
+      env: {},
+    }).ok,
+    true,
+  );
+  assert.equal(
+    validateCustomDataDirForSetup('/Users/dev/Library/Application Support', {
+      platform: 'darwin',
+      homeDir: '/Users/dev',
+      env: {},
+    }).ok,
+    false,
+  );
 
   assert.equal(
     validateScanRootsForSetup('C:\\Users\\Alice\\Desktop\\my-project', {

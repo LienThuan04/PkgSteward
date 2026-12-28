@@ -1,6 +1,7 @@
 jest.mock('execa', () => ({ execa: jest.fn() }));
 
 import { execa } from 'execa';
+import { PosixRecycleBin } from '@/platform/posix/posix-recycle-bin';
 import { createRecycleBin } from '@/platform/recycle/recycle-bin.factory';
 import { UnsupportedRecycleBin } from '@/platform/recycle/unsupported-recycle-bin';
 import { WindowsRecycleBin } from '@/platform/windows/windows-recycle-bin';
@@ -14,21 +15,23 @@ describe('createRecycleBin', () => {
   });
 
   it.each<NodeJS.Platform>(['linux', 'darwin'])(
-    'selects the unsupported adapter on %s',
+    'selects the PosixRecycleBin adapter on %s without running a command at startup',
     (platform) => {
-      expect(createRecycleBin(platform)).toBeInstanceOf(UnsupportedRecycleBin);
+      expect(createRecycleBin(platform)).toBeInstanceOf(PosixRecycleBin);
       expect(execa).not.toHaveBeenCalled();
     },
   );
 
-  it('passes the actual platform to the unsupported adapter', async () => {
-    await expect(
-      createRecycleBin('linux').recycle('/project', 1),
-    ).resolves.toEqual({
+  it('selects the unsupported adapter on non-Windows non-POSIX platforms', async () => {
+    const bin = createRecycleBin('freebsd');
+    expect(bin).toBeInstanceOf(UnsupportedRecycleBin);
+    expect(execa).not.toHaveBeenCalled();
+
+    await expect(bin.recycle('/project', 1)).resolves.toEqual({
       status: 'failed',
       code: 'RECYCLE_UNAVAILABLE',
       message:
-        'Recycle Bin is only supported on Windows (current platform: linux)',
+        'Recycle Bin is only supported on Windows (current platform: freebsd)',
     });
   });
 });

@@ -1418,3 +1418,188 @@ describe('PathGuard Windows %LOCALAPPDATA%\\Temp E2E safeguard', () => {
     expect(matcher(`${devTemp}\\sub`)).toBe(true);
   });
 });
+
+describe('PathGuard POSIX security & usability matrix', () => {
+  const makePosixGuard = ({
+    homeDir = '/home/alice',
+    scanRoots = ALL,
+    drives = [homeDir],
+    fs = makeFs(),
+  }: {
+    homeDir?: string;
+    scanRoots?: ScanRoots;
+    drives?: string[];
+    fs?: ReturnType<typeof makeFs>;
+  } = {}) =>
+    new PathGuard({
+      platform: 'posix',
+      scanRoots,
+      driveDetector: {
+        listFixedDrives: jest.fn(() => Promise.resolve(drives)),
+      },
+      denylist: buildDenylist({
+        platform: 'posix',
+        env: {},
+        homeDir,
+        appInstallDir: '/opt/pkgsteward/apps/api',
+        sourceCheckoutDir: null,
+        dataDir: `${homeDir}/.local/share/PkgSteward`,
+      }),
+      fs,
+      tempDir: '/tmp',
+    });
+
+  it('rejects symlink escapes targeting /etc/passwd, ~/.ssh, and /private/var/db after realpath resolution', async () => {
+    const fs = makeFs(
+      {
+        '/home/alice/projects/esc-etc': '/etc/passwd',
+        '/home/alice/projects/esc-ssh': '/home/alice/.ssh',
+        '/home/alice/projects/esc-var-db': '/private/var/db/dslocal',
+        '/home/alice/projects/esc-docker': '/home/alice/.docker/config.json',
+        '/home/alice/projects/broken-link': '/etc/missing',
+      },
+      ['/home/alice/projects/broken-link'],
+    );
+    const guard = makePosixGuard({ fs });
+
+    for (const escapePath of [
+      '/home/alice/projects/esc-etc',
+      '/home/alice/projects/esc-ssh',
+      '/home/alice/projects/esc-var-db',
+      '/home/alice/projects/esc-docker',
+    ]) {
+      const result = await guard.check(escapePath);
+      expect(result).toMatchObject({ allowed: false, code: 'DENYLISTED' });
+      expect(result.allowed === false && result.message).toMatch(
+        /after resolving links/,
+      );
+    }
+
+    await expect(
+      guard.check('/home/alice/projects/broken-link'),
+    ).resolves.toMatchObject({
+      allowed: false,
+      code: 'BROKEN_SYMLINK',
+    });
+  });
+
+  it('keeps /opt/homebrew, /var/www, and macOS /var/folders -> /private/var/folders usable', async () => {
+    const fs = makeFs({
+      '/var/folders/ab/cd/T/work/pkg': '/private/var/folders/ab/cd/T/work/pkg',
+      '/var/folders/ab/cd/T/work': '/private/var/folders/ab/cd/T/work',
+      '/var/folders': '/private/var/folders',
+      '/var': '/private/var',
+    });
+    const guard = makePosixGuard({
+      homeDir: '/Users/alice',
+      scanRoots: {
+        kind: 'paths',
+        paths: [
+          '/opt/homebrew/projects',
+          '/var/www',
+          '/var/folders/ab/cd/T/work',
+        ],
+      },
+      fs,
+    });
+
+    await expect(
+      guard.check('/opt/homebrew/projects/app'),
+    ).resolves.toMatchObject({ allowed: true });
+    await expect(guard.check('/var/www/app')).resolves.toMatchObject({
+      allowed: true,
+    });
+    await expect(
+      guard.check('/var/folders/ab/cd/T/work/pkg'),
+    ).resolves.toMatchObject({
+      allowed: true,
+      path: { realPath: '/private/var/folders/ab/cd/T/work/pkg' },
+    });
+    await expect(guard.check('/private/var/db')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+  });
+
+  it('uses $HOME as SCAN_ROOT_PATHS="*" default on POSIX while blocking self-only folders, sensitive dirs, and outside paths', async () => {
+    const guard = makePosixGuard({
+      homeDir: '/home/alice',
+      scanRoots: ALL,
+      drives: ['/home/alice'],
+    });
+
+    await expect(guard.check('/home/alice/code/app')).resolves.toMatchObject({
+      allowed: true,
+    });
+    await expect(
+      guard.check('/home/alice/Desktop/my-app'),
+    ).resolves.toMatchObject({ allowed: true });
+    await expect(guard.check('/home/alice')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(guard.check('/home/alice/Desktop')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(guard.check('/home/alice/.Trash/old')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(
+      guard.check('/home/alice/.local/share/Trash/files/old'),
+    ).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(guard.check('/etc/hosts')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(guard.check('/tmp/outside')).resolves.toMatchObject({
+      allowed: false,
+      code: 'OUTSIDE_ALLOWLIST',
+    });
+  });
+
+  it('does not disable POSIX protected-subtree checks for /tmp when scanRoots is inside /tmp', async () => {
+    const fs = makeFs({
+      '/tmp/work/escape-etc': '/etc/passwd',
+      '/tmp/work/escape-ssh': '/home/alice/.ssh',
+    });
+    const guard = makePosixGuard({
+      scanRoots: { kind: 'paths', paths: ['/tmp/work'] },
+      fs,
+    });
+
+    await expect(guard.check('/tmp/work/app')).resolves.toMatchObject({
+      allowed: true,
+    });
+    await expect(guard.check('/tmp/work/escape-etc')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(guard.check('/tmp/work/escape-ssh')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+  });
+
+  it('prunes protected subtrees in createProtectedTreeMatcher while still walking usable POSIX roots', async () => {
+    const matcher = await makePosixGuard().createProtectedTreeMatcher();
+    expect(matcher('/etc')).toBe(true);
+    expect(matcher('/run/docker.sock')).toBe(true);
+    expect(matcher('/snap/core/12')).toBe(true);
+    expect(matcher('/var/lib/apt')).toBe(true);
+    expect(matcher('/private/var/db')).toBe(true);
+    expect(matcher('/home/alice/.docker')).toBe(true);
+    expect(matcher('/home/alice/.config/gcloud')).toBe(true);
+    expect(matcher('/home/alice/.local/share/Trash')).toBe(true);
+
+    expect(matcher('/home/alice')).toBe(false);
+    expect(matcher('/home/alice/Desktop')).toBe(false);
+    expect(matcher('/var/www')).toBe(false);
+    expect(matcher('/opt/homebrew')).toBe(false);
+    expect(matcher('/private/var/folders/ab/cd/T')).toBe(false);
+  });
+});

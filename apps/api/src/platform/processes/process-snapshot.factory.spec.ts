@@ -1,6 +1,7 @@
 jest.mock('execa', () => ({ execa: jest.fn() }));
 
 import { execa } from 'execa';
+import { PosixProcessSnapshot } from '@/platform/posix/posix-process-snapshot';
 import { createProcessSnapshot } from '@/platform/processes/process-snapshot.factory';
 import { UnsupportedProcessSnapshot } from '@/platform/processes/unsupported-process-snapshot';
 import { WindowsProcessSnapshot } from '@/platform/windows/windows-process-snapshot';
@@ -16,12 +17,19 @@ describe('createProcessSnapshot', () => {
   });
 
   it.each<NodeJS.Platform>(['linux', 'darwin'])(
-    'selects the unsupported adapter on %s',
+    'selects PosixProcessSnapshot on %s without capturing at startup',
     (platform) => {
       expect(createProcessSnapshot(platform)).toBeInstanceOf(
-        UnsupportedProcessSnapshot,
+        PosixProcessSnapshot,
       );
       expect(execa).not.toHaveBeenCalled();
     },
   );
+
+  it('selects UnsupportedProcessSnapshot on other platforms', () => {
+    expect(createProcessSnapshot('freebsd')).toBeInstanceOf(
+      UnsupportedProcessSnapshot,
+    );
+    expect(execa).not.toHaveBeenCalled();
+  });
 });

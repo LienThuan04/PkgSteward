@@ -49,6 +49,8 @@ const WIN32_USER_SELF_DIRS = PKGSTEWARD_DEFAULTS.protectedPaths.win32UserSelfDir
 const WIN32_SYSTEM_ENV_KEYS = PKGSTEWARD_DEFAULTS.protectedPaths.win32SystemEnvKeys;
 const POSIX_PROTECTED_SUBTREES = PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees;
 const POSIX_EXACT_PROTECTED_ROOTS = PKGSTEWARD_DEFAULTS.protectedPaths.posixExactProtectedRoots;
+const POSIX_SENSITIVE_HOME_DIRS = PKGSTEWARD_DEFAULTS.protectedPaths.posixSensitiveProfileDirs;
+const POSIX_USER_SELF_DIRS = PKGSTEWARD_DEFAULTS.protectedPaths.posixUserSelfDirs;
 const IGNORED_LEGACY_SERVER_ENV_KEYS = new Set(PKGSTEWARD_DEFAULTS.legacySettings.ignoredServerEnvKeys);
 const ENDPOINTS_ENV_KEYS = PKGSTEWARD_DEFAULTS.endpoints.envKeys;
 const RECOVERY_FLAT_ENV_TO_FIELD = Object.freeze(
@@ -377,9 +379,27 @@ function checkResolvedProtectedPath(resolved, { platform, homeDir, env = {}, dat
       ) {
         return `Choose a specific project subfolder instead of "${resolved}".`;
       }
-      for (const sens of WIN32_SENSITIVE_HOME_DIRS) {
-        if (isSameOrInside(resolved, pathMod.join(homeDir, sens), platform)) {
+      for (const sens of POSIX_SENSITIVE_HOME_DIRS) {
+        const sensPath = pathMod.join(homeDir, sens);
+        if (allowAppDataChildren && platform === 'darwin' && sens === 'Library') {
+          const appSupportDir = pathMod.join(homeDir, 'Library', 'Application Support');
+          if (
+            isSameOrInside(resolved, appSupportDir, platform) &&
+            normalizeComparable(resolved, platform) !== normalizeComparable(appSupportDir, platform)
+          ) {
+            continue;
+          }
+        }
+        if (isSameOrInside(resolved, sensPath, platform)) {
           return `Sensitive folder "${resolved}" is not allowed.`;
+        }
+        if (!allowAppDataChildren && isSameOrInside(sensPath, resolved, platform)) {
+          return `Path "${resolved}" contains sensitive folder "${sensPath}" and is not allowed.`;
+        }
+      }
+      for (const userSelfDir of POSIX_USER_SELF_DIRS) {
+        if (normalizeComparable(resolved, platform) === normalizeComparable(pathMod.join(homeDir, userSelfDir), platform)) {
+          return `Choose a specific project subfolder inside "${resolved}" instead.`;
         }
       }
     }
@@ -1193,9 +1213,19 @@ export async function runSetupWizard({
   return payload;
 }
 
+function normalizeEntryPath(filePath) {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
+}
+
 const isMainModule =
   process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+  (process.platform === 'win32'
+    ? normalizeEntryPath(process.argv[1]).toLowerCase() === normalizeEntryPath(fileURLToPath(import.meta.url)).toLowerCase()
+    : normalizeEntryPath(process.argv[1]) === normalizeEntryPath(fileURLToPath(import.meta.url)));
 
 if (isMainModule) {
   runSetupWizard()

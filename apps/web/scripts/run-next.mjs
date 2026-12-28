@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 import { createRequire } from "node:module"
 import net from "node:net"
 import { join, resolve as resolvePath } from "node:path"
@@ -464,8 +464,16 @@ function runBrandedNext({ mode, address, shiftedFrom, childEnv, local, base, nex
   })
 }
 
-const entryPath = process.argv[1] ? resolvePath(process.argv[1]) : null
-const scriptFilePath = resolvePath(fileURLToPath(import.meta.url))
+function normalizeEntryPath(filePath) {
+  try {
+    return realpathSync(filePath)
+  } catch {
+    return resolvePath(filePath)
+  }
+}
+
+const entryPath = process.argv[1] ? normalizeEntryPath(process.argv[1]) : null
+const scriptFilePath = normalizeEntryPath(fileURLToPath(import.meta.url))
 const isMainModule = Boolean(
   entryPath &&
   (process.platform === "win32"

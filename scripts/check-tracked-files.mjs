@@ -2,6 +2,7 @@
 // Verifies that tracked repository paths stay within the approved public layout
 // and do not include local environment files, archives, keys, or private notes.
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -167,9 +168,19 @@ export function listTrackedFiles(cwd = repoRoot) {
   return result.stdout.split('\0').filter(Boolean);
 }
 
+function normalizeEntryPath(filePath) {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return resolve(filePath);
+  }
+}
+
 const isMainModule =
   process.argv[1] !== undefined &&
-  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+  (process.platform === 'win32'
+    ? normalizeEntryPath(process.argv[1]).toLowerCase() === normalizeEntryPath(fileURLToPath(import.meta.url)).toLowerCase()
+    : normalizeEntryPath(process.argv[1]) === normalizeEntryPath(fileURLToPath(import.meta.url)));
 
 if (isMainModule) {
   try {

@@ -31,6 +31,10 @@ const POSIX_PROTECTED_SUBTREES =
   PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees;
 const POSIX_EXACT_PROTECTED_ROOTS =
   PKGSTEWARD_DEFAULTS.protectedPaths.posixExactProtectedRoots;
+const POSIX_SENSITIVE_PROFILE_DIRS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.posixSensitiveProfileDirs;
+const POSIX_USER_SELF_DIRS =
+  PKGSTEWARD_DEFAULTS.protectedPaths.posixUserSelfDirs;
 
 export interface IDenylistSources {
   platform: PathPlatform;
@@ -118,12 +122,15 @@ export const buildDenylist = (sources: IDenylistSources): IDenyEntry[] => {
     }
     if (isFullyQualifiedPath(sources.homeDir, platform)) {
       const posix = pathApi(platform);
-      for (const dir of WIN32_SENSITIVE_PROFILE_DIRS) {
+      for (const dir of POSIX_SENSITIVE_PROFILE_DIRS) {
         add(
           posix.join(sources.homeDir, dir),
           'subtree',
           `sensitive user ${dir} folder`,
         );
+      }
+      for (const dir of POSIX_USER_SELF_DIRS) {
+        add(posix.join(sources.homeDir, dir), 'self', `user ${dir} folder`);
       }
     }
   }
