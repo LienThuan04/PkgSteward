@@ -1143,14 +1143,14 @@
     "tocLabel": "On this page",
     "brand": {
       "title": "Brand",
-      "description": "The PkgSteward mark pairs a floating isometric package cube with a protective cradle on a rounded red badge, using semantic logo tokens so it matches the app icon and favicon.",
+      "description": "The PkgSteward mark pairs a notched crimson parcel jewel with an asymmetric 45-degree checkmark cradle using semantic logo tokens so it adapts cleanly across light and dark modes.",
       "logo": {
         "title": "Logo",
         "description": "Same shape as the app icon in the browser tab. The navigation bar uses the 32px size."
       },
       "lockup": {
         "title": "Logo with name",
-        "description": "The icon sits before the two-tone wordmark, 8px apart: bold red \"Pkg\" paired with theme foreground ink for \"Steward\" so the lockup stays legible in both light and dark modes."
+        "description": "The icon sits before the two-tone wordmark, 8px apart: bold crimson \"Pkg\" paired with theme foreground ink for \"Steward\" so the lockup stays legible in both light and dark modes."
       }
     },
     "colors": {

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- **Brand Identity — Steward Cradle (Palette 1) (#479):** Redesigned the PkgSteward mark as a borderless 45-degree checkmark cradle and notched parcel jewel in Obsidian Ink (`#0F1014`), Steward Crimson (`#E60023`), and Pure White (`#FFFFFF`), synced across `.github/assets/`, adaptive README headers, Web UI icons/tokens/Design System (`apple-icon.png` keeps an opaque canvas as required by iOS), and the borderless `26×22` CLI terminal emblem.
+
 ## [0.6.0-beta.3] - 2026-12-26
 
 Beta release introducing the short `pstw` CLI alias with standalone workspace terminal commands and interactive cleanup TUI, default-on release update checks with proactive UI notifications and safe Restart-to-update, and dependency security maintenance.
