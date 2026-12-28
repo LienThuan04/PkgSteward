@@ -126,11 +126,11 @@
       "dialogDescription": "PkgSteward sẽ kiểm tra chắc chắn không còn tiến trình console hoặc lệnh trước đó đang chạy, đánh dấu dữ liệu dự án cần làm mới và xoá tệp nhật ký giữ khoá. Chỉ tiếp tục sau khi bạn đã đóng mọi cửa sổ console của phiên trước.",
       "dialogConfirm": "Kiểm tra và xoá khoá",
       "reasons": {
-        "UNRESOLVED_NATIVE_SESSION": "Phiên console gốc trước đó vẫn chưa hoàn tất dọn dẹp khi backend khởi động.",
+        "UNRESOLVED_NATIVE_SESSION": "Phiên console gốc trước đó vẫn chưa hoàn tất dọn dẹp khi PkgSteward khởi động.",
         "CORRUPT_OR_PARTIAL_JOURNAL": "Phát hiện tệp nhật ký phiên console bị hỏng hoặc ghi dở khi khởi động.",
         "UNFINALIZED_JOURNAL": "Tệp nhật ký phiên console trước đó đã đóng nhưng chưa hoàn tất bước kết thúc.",
-        "UNSAFE_JOURNAL": "Phát hiện tệp nhật ký phiên console không an toàn nên backend tạm giữ khoá cho tới khi kiểm tra xong.",
-        "JOURNAL_REMOVAL_FAILED": "Backend không thể xoá tệp nhật ký phiên console sau khi lệnh kết thúc.",
+        "UNSAFE_JOURNAL": "Phát hiện tệp nhật ký phiên console không an toàn nên PkgSteward tạm giữ khóa cho tới khi kiểm tra xong.",
+        "JOURNAL_REMOVAL_FAILED": "PkgSteward không thể xóa tệp nhật ký phiên console sau khi lệnh kết thúc.",
         "DEFAULT": "Khoá thay đổi toàn máy đang được giữ để kiểm tra khôi phục."
       }
     },
@@ -209,7 +209,11 @@
       "finalizing": "Đang hoàn tất kiểm tra và ghi nhận",
       "done": "Đã kết thúc xử lý"
     },
-    "stopReasons": { "cancel": "Người dùng yêu cầu dừng", "timeout": "Hết thời gian", "shutdown": "Backend đang tắt" },
+    "stopReasons": {
+      "cancel": "Người dùng yêu cầu dừng",
+      "timeout": "Hết thời gian",
+      "shutdown": "PkgSteward đang tắt"
+    },
     "outcome": {
       "unknown": "Chưa biết",
       "none": "Không có",
@@ -222,7 +226,7 @@
       "continues": "Lệnh tiếp tục chạy khi bạn ẩn tab hoặc chuyển trang. Dùng Dừng để yêu cầu kết thúc.",
       "startUnknown": "Chưa biết yêu cầu chạy đã được nhận hay chưa. Làm mới trạng thái để đối chiếu; ứng dụng không tự gửi lại lệnh.",
       "cancelUnknown": "Kết quả yêu cầu dừng chưa được xác nhận. Hãy làm mới trạng thái trước khi yêu cầu dừng lần nữa.",
-      "lost": "Backend không còn trả về lệnh này. Log cuối vẫn được giữ; không thể suy ra tiến trình đã dừng hay dự án chưa thay đổi.",
+      "lost": "PkgSteward không còn theo dõi lệnh này. Log cuối vẫn được giữ; không thể suy ra tiến trình đã dừng hay dự án chưa thay đổi.",
       "pollPaused": "Đã tạm ngừng đọc trạng thái hoặc log do lỗi. Làm mới hoặc thử đọc lại theo yêu cầu.",
       "mayHaveChanged": "Dự án có thể đã thay đổi, kể cả khi lệnh thất bại hoặc bị dừng. Kết quả phân tích cũ có thể không còn phù hợp.",
       "gateHeld": "Lệnh đang giữ khoá thay đổi toàn máy: chặn quét, đo dung lượng, phân tích, xem trước xoá và thao tác thay đổi khác. Dùng Dừng hoặc thử dọn tiến trình lại khi có thể.",
@@ -246,7 +250,7 @@
       "NO_LOCKFILE": "Dự án chưa có lockfile nên không thể chạy cài sạch theo lockfile.",
       "TOOL_NOT_FOUND": "Không tìm thấy công cụ đã cài. Hãy thiết lập công cụ bên ngoài ứng dụng.",
       "TOOL_LAYOUT_UNSUPPORTED": "Không nhận diện được bản cài công cụ; không tự dùng Corepack hay tải công cụ.",
-      "TOOL_VERSION_MISMATCH": "Phiên bản chính của công cụ đã cài chưa được hỗ trợ hoặc không phù hợp với dự án, hoặc Node.js của backend không đáp ứng yêu cầu của công cụ.",
+      "TOOL_VERSION_MISMATCH": "Phiên bản chính của công cụ đã cài chưa được hỗ trợ hoặc không phù hợp với dự án, hoặc Node.js đang chạy không đáp ứng yêu cầu của công cụ.",
       "CONFIG_UNSUPPORTED": "Cấu hình dự án chưa được hỗ trợ. Không chạy lệnh và không chuyển đổi, xóa hay đổi tên lockfile.",
       "SHRINKWRAP_UNSUPPORTED_NPM12": "Dự án npm 12 có bất kỳ npm-shrinkwrap.json nào (kể cả khi có package-lock.json) chưa được hỗ trợ. Không chạy lệnh và không chuyển đổi, xóa hay đổi tên lockfile.",
       "ANCESTOR_CONFIG_ERROR": "Không đọc hoặc xác minh an toàn được cấu hình ở thư mục cha (.npmrc hoặc cấu hình workspace).",
@@ -272,11 +276,11 @@
       "COMMAND_FAILED": "Lệnh thất bại. Xem log và mã thoát thực tế.",
       "CANCELLED": "Lệnh đã được dừng theo yêu cầu.",
       "TIMED_OUT": "Lệnh đã hết thời gian cho phép.",
-      "SHUTDOWN": "Backend đang tắt; đã yêu cầu dừng lệnh.",
+      "SHUTDOWN": "PkgSteward đang tắt; đã yêu cầu dừng lệnh.",
       "TERMINATION_UNCONFIRMED": "Chưa xác nhận mọi tiến trình đã dừng. Khoá thay đổi vẫn được giữ; có thể thử dọn tiến trình lại.",
       "AUDIT_WRITE_FAILED": "Không ghi được nhật ký thao tác. Không thể xác nhận thành công.",
       "CACHE_INVALIDATION_FAILED": "Không cập nhật được dữ liệu dự án sau lệnh. Không thể xác nhận thành công.",
-      "INTERNAL_SERVER_ERROR": "Backend gặp lỗi nội bộ khi xử lý lệnh.",
+      "INTERNAL_SERVER_ERROR": "PkgSteward gặp lỗi nội bộ khi xử lý lệnh.",
       "START_UNKNOWN": "Chưa xác nhận lệnh đã khởi chạy. Hãy làm mới trạng thái; không gửi lại lệnh.",
       "CANCEL_UNKNOWN": "Kết quả dừng chưa được xác nhận. Hãy làm mới trạng thái.",
       "LOST": "Không còn theo dõi được lệnh. Làm mới trạng thái để kiểm tra lại.",
@@ -328,7 +332,7 @@
         "NOT_FOUND": "Thư mục này không còn tồn tại trên đĩa.",
         "EXPLORER_LAUNCH_FAILED": "Không thể khởi chạy File Explorer cho thư mục này.",
         "VALIDATION_ERROR": "Đường dẫn này không phải là thư mục hợp lệ.",
-        "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ Backend cục bộ.",
+        "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ PkgSteward cục bộ.",
         "fallback": "Không thể mở thư mục này trong File Explorer."
       }
     }
@@ -508,18 +512,18 @@
     "toasts": {
       "completed": "Quét hoàn tất. Đã cập nhật danh sách dự án.",
       "partial": "Quét hết thời gian trước khi xong. Kết quả có thể chưa đầy đủ.",
-      "lost": "Không còn theo dõi được lần quét này (backend có thể đã khởi động lại). Kết quả trước đó được giữ lại.",
+      "lost": "Không còn theo dõi được lần quét này (PkgSteward có thể đã khởi động lại). Kết quả trước đó được giữ lại.",
       "cancelled": "Đã huỷ quét. Kết quả trước đó được giữ lại.",
       "failed": "Quét thất bại. Kết quả trước đó được giữ lại."
     },
     "errors": {
       "title": "Không tải được danh sách dự án",
-      "backendUnavailable": "Không kết nối được tới backend trên máy này.",
+      "backendUnavailable": "Không kết nối được tới PkgSteward trên máy này.",
       "rateLimited": "Có quá nhiều yêu cầu. Vui lòng chờ một chút rồi thử lại.",
-      "invalidResponse": "Backend trả về dữ liệu không hợp lệ. Vui lòng thử lại.",
+      "invalidResponse": "PkgSteward trả về dữ liệu không hợp lệ. Vui lòng thử lại.",
       "generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
       "pollFailed": "Chưa kiểm tra được tiến độ quét. Thử kiểm tra lại hoặc huỷ quét.",
-      "backendHint": "Hãy bảo đảm backend PkgSteward đang chạy, rồi tải lại trang."
+      "backendHint": "Hãy bảo đảm dịch vụ PkgSteward cục bộ đang chạy, rồi tải lại trang."
     },
     "drift": {
       "title": "{formattedCount} dự án không còn khớp với lần quét gần nhất",
@@ -556,7 +560,7 @@
         "removed": "Dự án không còn hợp lệ hoặc đã bị xoá nên đã được gỡ khỏi bộ nhớ quét.",
         "inaccessible": "Không thể truy cập hoặc xác minh dự án trên đĩa tại thời điểm này.",
         "error": "Chưa kiểm tra lại được dự án. Hãy thử lại hoặc quét toàn máy.",
-        "rescanError": "Không bắt đầu được lượt quét mới. Kiểm tra backend rồi thử lại."
+        "rescanError": "Không bắt đầu được lượt quét mới. Kiểm tra lại trạng thái PkgSteward rồi thử lại."
       }
     },
     "tabs": {
@@ -567,7 +571,15 @@
       "filesUnavailableTitle": "Chưa duyệt được file dự án",
       "filesUnavailable": "Dự án này chưa có trong kết quả quét gần nhất. Hãy về danh sách dự án và quét lại trước khi duyệt file."
     },
-    "summary": { "title": "Thông tin từ máy này", "noLockfile": "Thiếu lockfile", "workspaceLockfile": "Từ workspace gốc ({lockfile})", "readAt": "Đọc lúc", "unknown": "Chưa xác định", "managerUnknown": "Chưa xác định", "managerAmbiguous": "Có nhiều loại lockfile" },
+    "summary": {
+      "title": "Thông tin từ máy này",
+      "noLockfile": "Thiếu lockfile",
+      "workspaceLockfile": "Từ workspace gốc ({lockfile})",
+      "readAt": "Đọc lúc",
+      "unknown": "Chưa xác định",
+      "managerUnknown": "Chưa xác định",
+      "managerAmbiguous": "Có nhiều loại lockfile"
+    },
     "kpi": {
       "dependencies": "Dependencies",
       "declaredInManifest": "Khai báo trong package.json",
@@ -622,25 +634,139 @@
     "analysis": {
       "headerStart": "Kiểm tra cập nhật & lỗ hổng",
       "headerRecheck": "Kiểm tra lại trực tuyến",
-      "start": "Kiểm tra package", "publicRegistryNotice": "Khi kiểm tra, tên dependency và phiên bản được gửi tới npm registry công khai tại registry.npmjs.org.",
-      "cancel": "Huỷ kiểm tra", "cancelling": "Đang yêu cầu huỷ…", "cancelUnknown": "Chưa xác nhận được việc huỷ. Kiểm tra trạng thái trước khi tiếp tục.", "startUnknown": "Chưa xác nhận được lần kiểm tra đã bắt đầu hay chưa. Bạn có thể chủ động gửi lại yêu cầu.",
-      "refresh": "Đọc lại dữ liệu trên máy", "refreshing": "Đang đọc lại…", "retryPoll": "Kiểm tra lại trạng thái", "follow": "Xem dự án đang được kiểm tra", "otherProject": "Một dự án khác đang được kiểm tra.",
-      "partial": "Kết quả chưa đầy đủ. Các cảnh báo tìm được vẫn được giữ lại.", "stale": "Dữ liệu đầu vào đã thay đổi hoặc kết quả không còn được xác minh. Hãy đọc lại và kiểm tra lại.", "untracked": "Đã tạm dừng theo dõi do lỗi. Chỉ tiếp tục khi bạn kiểm tra lại trạng thái.",
-      "previous": "Đang giữ kết quả của lần kiểm tra trước trong khi chờ kết quả mới.", "clean": "Không tìm thấy lỗ hổng trong toàn bộ phạm vi lockfile đã kiểm tra.", "checkedAt": "Xác minh dữ liệu đầu vào lần cuối lúc", "startedAt": "Bắt đầu lúc", "finishedAt": "Kết thúc lúc", "continues": "Rời trang chỉ dừng theo dõi. Backend có thể tiếp tục cho tới khi bạn huỷ hoặc hết thời gian đã cấu hình.", "historical": "Thời điểm xác minh không bảo đảm dữ liệu trên đĩa vẫn giữ nguyên sau đó.",
-      "progress": "Đã kiểm tra {formattedChecked} / {formattedTotal}", "unknownTotal": "tổng chưa xác định", "progressLabel": "Tiến độ kiểm tra package",
+      "start": "Kiểm tra package",
+      "publicRegistryNotice": "Khi kiểm tra, tên dependency và phiên bản được gửi tới npm registry công khai tại registry.npmjs.org.",
+      "cancel": "Huỷ kiểm tra",
+      "cancelling": "Đang yêu cầu huỷ…",
+      "cancelUnknown": "Chưa xác nhận được việc huỷ. Kiểm tra trạng thái trước khi tiếp tục.",
+      "startUnknown": "Chưa xác nhận được lần kiểm tra đã bắt đầu hay chưa. Bạn có thể chủ động gửi lại yêu cầu.",
+      "refresh": "Đọc lại dữ liệu trên máy",
+      "refreshing": "Đang đọc lại…",
+      "retryPoll": "Kiểm tra lại trạng thái",
+      "follow": "Xem dự án đang được kiểm tra",
+      "otherProject": "Một dự án khác đang được kiểm tra.",
+      "partial": "Kết quả chưa đầy đủ. Các cảnh báo tìm được vẫn được giữ lại.",
+      "stale": "Dữ liệu đầu vào đã thay đổi hoặc kết quả không còn được xác minh. Hãy đọc lại và kiểm tra lại.",
+      "untracked": "Đã tạm dừng theo dõi do lỗi. Chỉ tiếp tục khi bạn kiểm tra lại trạng thái.",
+      "previous": "Đang giữ kết quả của lần kiểm tra trước trong khi chờ kết quả mới.",
+      "clean": "Không tìm thấy lỗ hổng trong toàn bộ phạm vi lockfile đã kiểm tra.",
+      "checkedAt": "Xác minh dữ liệu đầu vào lần cuối lúc",
+      "startedAt": "Bắt đầu lúc",
+      "finishedAt": "Kết thúc lúc",
+      "continues": "Rời trang chỉ dừng theo dõi. Tác vụ kiểm tra vẫn có thể tiếp tục chạy nền cho tới khi bạn hủy hoặc hết thời gian đã cấu hình.",
+      "historical": "Thời điểm xác minh không bảo đảm dữ liệu trên đĩa vẫn giữ nguyên sau đó.",
+      "progress": "Đã kiểm tra {formattedChecked} / {formattedTotal}",
+      "unknownTotal": "tổng chưa xác định",
+      "progressLabel": "Tiến độ kiểm tra package",
       "autoRecheckToast": "Đã cập nhật xong — đang tự động kiểm tra lại package…"
     },
-    "status": { "idle": "Chưa kiểm tra trực tuyến.", "starting": "Đang bắt đầu kiểm tra…", "running": "Đang kiểm tra…", "completed": "Kiểm tra đã kết thúc.", "cancelled": "Đã huỷ kiểm tra.", "timed_out": "Lần kiểm tra đã hết thời gian.", "failed": "Kiểm tra thất bại.", "lost": "Không còn tìm thấy lần kiểm tra này. Kết quả trước được giữ lại và chưa được xác minh." },
-    "phases": { "reading": "Đọc dữ liệu", "outdated": "Kiểm tra phiên bản", "audit": "Kiểm tra lỗ hổng", "validating": "Xác minh dữ liệu đầu vào", "done": "Đã kết thúc" },
-    "sections": { "pending": "Đang chờ", "running": "Đang kiểm tra", "complete": "Đã kiểm tra đầy đủ", "partial": "Kết quả một phần", "unavailable": "Không có kết quả kiểm tra" },
-    "audit": { "checkedVersions": "{count, plural, other {Đã kiểm tra {formattedCount} phiên bản}}", "title": "Cảnh báo lỗ hổng", "empty": "Không có cảnh báo được trả về. Chỉ kết quả đầy đủ và còn được xác minh mới cho phép kết luận không tìm thấy lỗ hổng.", "count": "{count, plural, other {{formattedCount} cảnh báo được hiển thị}}", "severity": "Mức độ", "affectedVersions": "Phiên bản bị ảnh hưởng", "range": "Dải phiên bản bị ảnh hưởng", "direct": "Được khai báo trực tiếp ở gốc", "transitive": "Không được khai báo trực tiếp ở gốc", "lockfileCoverage": "Kiểm tra mọi mục package từ npm registry trong lockfile đã chọn, kể cả workspace hoặc importer khác. Trạng thái trực tiếp chỉ dựa vào khai báo ở gốc.", "notInstalledState": "Kết quả mô tả phiên bản trong lockfile, không mô tả những gì đang được cài trong node_modules.", "checkNowCta": "Kiểm tra cập nhật & lỗ hổng ngay", "auditFixCta": "Tự động sửa (audit fix)", "prepareAuditFix": "Chuẩn bị audit fix", "fixUpdate": "Cập nhật gói", "fixLatest": "Lên mới nhất", "viewDependency": "Xem trong Dependency", "severities": { "critical": "Nghiêm trọng nhất", "high": "Cao", "moderate": "Trung bình", "low": "Thấp", "info": "Thông tin", "unknown": "Chưa xác định" } },
-    "diskUsage": { "title": "Dung lượng node_modules tham khảo", "unknown": "Chưa có số đo được lưu. Giá trị này không phải 0.", "cached": "Số đo đã lưu", "empty": "Số đo đã lưu: thư mục trống (0 byte).", "measuredAt": "Đo lúc", "view": "Xem dung lượng" },
+    "status": {
+      "idle": "Chưa kiểm tra trực tuyến.",
+      "starting": "Đang bắt đầu kiểm tra…",
+      "running": "Đang kiểm tra…",
+      "completed": "Kiểm tra đã kết thúc.",
+      "cancelled": "Đã huỷ kiểm tra.",
+      "timed_out": "Lần kiểm tra đã hết thời gian.",
+      "failed": "Kiểm tra thất bại.",
+      "lost": "Không còn tìm thấy lần kiểm tra này. Kết quả trước được giữ lại và chưa được xác minh."
+    },
+    "phases": {
+      "reading": "Đọc dữ liệu",
+      "outdated": "Kiểm tra phiên bản",
+      "audit": "Kiểm tra lỗ hổng",
+      "validating": "Xác minh dữ liệu đầu vào",
+      "done": "Đã kết thúc"
+    },
+    "sections": {
+      "pending": "Đang chờ",
+      "running": "Đang kiểm tra",
+      "complete": "Đã kiểm tra đầy đủ",
+      "partial": "Kết quả một phần",
+      "unavailable": "Không có kết quả kiểm tra"
+    },
+    "audit": {
+      "checkedVersions": "{count, plural, other {Đã kiểm tra {formattedCount} phiên bản}}",
+      "title": "Cảnh báo lỗ hổng",
+      "empty": "Không có cảnh báo được trả về. Chỉ kết quả đầy đủ và còn được xác minh mới cho phép kết luận không tìm thấy lỗ hổng.",
+      "count": "{count, plural, other {{formattedCount} cảnh báo được hiển thị}}",
+      "severity": "Mức độ",
+      "affectedVersions": "Phiên bản bị ảnh hưởng",
+      "range": "Dải phiên bản bị ảnh hưởng",
+      "direct": "Được khai báo trực tiếp ở gốc",
+      "transitive": "Không được khai báo trực tiếp ở gốc",
+      "lockfileCoverage": "Kiểm tra mọi mục package từ npm registry trong lockfile đã chọn, kể cả workspace hoặc importer khác. Trạng thái trực tiếp chỉ dựa vào khai báo ở gốc.",
+      "notInstalledState": "Kết quả mô tả phiên bản trong lockfile, không mô tả những gì đang được cài trong node_modules.",
+      "checkNowCta": "Kiểm tra cập nhật & lỗ hổng ngay",
+      "auditFixCta": "Tự động sửa (audit fix)",
+      "prepareAuditFix": "Chuẩn bị audit fix",
+      "fixUpdate": "Cập nhật gói",
+      "fixLatest": "Lên mới nhất",
+      "viewDependency": "Xem trong Dependency",
+      "severities": {
+        "critical": "Nghiêm trọng nhất",
+        "high": "Cao",
+        "moderate": "Trung bình",
+        "low": "Thấp",
+        "info": "Thông tin",
+        "unknown": "Chưa xác định"
+      }
+    },
+    "diskUsage": {
+      "title": "Dung lượng node_modules tham khảo",
+      "unknown": "Chưa có số đo được lưu. Giá trị này không phải 0.",
+      "cached": "Số đo đã lưu",
+      "empty": "Số đo đã lưu: thư mục trống (0 byte).",
+      "measuredAt": "Đo lúc",
+      "view": "Xem dung lượng"
+    },
     "errors": {
-      "INPUT_CHANGED": "Dữ liệu đầu vào hoặc lần quét đã thay đổi. Đọc lại dữ liệu trước khi kiểm tra lại.", "PROJECT_NOT_SCANNED": "Dự án không có trong lần quét gần nhất. Về danh sách để quét lại.", "PROJECT_DIR_MISSING": "Thư mục dự án không còn tồn tại trên đĩa. Về danh sách để quét lại.", "MANIFEST_MISSING": "Thiếu tệp package.json trong thư mục dự án này.", "MANIFEST_INVALID_JSON": "package.json chứa cú pháp JSON không hợp lệ nên không thể phân tích.", "MANIFEST_UNREADABLE": "Không đọc được package.json do hạn chế quyền truy cập hoặc lỗi đọc tệp.", "PROJECT_SYMLINK_REPLACED": "Thư mục dự án này đã bị thay bằng liên kết tượng trưng hoặc junction nên việc kiểm tra bị chặn để bảo đảm an toàn.", "SHRINKWRAP_UNSUPPORTED_NPM12": "Dự án npm 12 có npm-shrinkwrap.json (kể cả khi có package-lock.json) chưa được hỗ trợ.", "ANCESTOR_CONFIG_ERROR": "Không đọc hoặc xác minh an toàn được cấu hình ở thư mục cha (.npmrc hoặc cấu hình workspace).", "DEV_ENGINES_NOT_MANAGED": "package.json có khai báo devEngines; ứng dụng không quản lý trường này.", "DEV_ENGINES_UNSUPPORTED": "Khai báo devEngines trong package.json chưa được hỗ trợ tại đây.", "WORKSPACE_CONFIG_UNSUPPORTED": "Cấu hình workspace của dự án không hợp lệ hoặc chưa được hỗ trợ.", "CANCELLED": "Lần kiểm tra đã bị huỷ.", "TIMED_OUT": "Đã hết thời gian kiểm tra được cấu hình.",
-      "UNREADABLE_INPUT": "Không đọc được dữ liệu dự án.", "INVALID_LOCKFILE": "Lockfile không hợp lệ.", "NO_LOCKFILE": "Không có lockfile cục bộ để kiểm tra lỗ hổng.", "UNSUPPORTED_LOCKFILE": "Định dạng lockfile chưa được hỗ trợ để kiểm tra lỗ hổng.", "LOCKFILE_MISMATCH": "Lockfile không khớp với khai báo dự án.", "UNSUPPORTED_MANAGER": "Khai báo trình quản lý gói chưa được hỗ trợ.", "UNSUPPORTED_SPEC": "Không kiểm tra trực tuyến được kiểu khai báo dependency này.",
-      "REGISTRY_CONFIG_UNSUPPORTED": "Kiểm tra trực tuyến bị vô hiệu hoá vì cấu hình registry hoặc thông tin xác thực của dự án chưa được hỗ trợ. Dữ liệu trên máy vẫn xem được.", "LIMIT_EXCEEDED": "Đã chạm giới hạn xử lý. Kết quả có thể chưa đầy đủ.", "REGISTRY_AUTH_REQUIRED": "Registry yêu cầu xác thực. PkgSteward không gửi thông tin xác thực.", "REGISTRY_RATE_LIMITED": "Registry đang giới hạn yêu cầu. Bạn có thể thử lại sau.", "REGISTRY_UNAVAILABLE": "Không kết nối được npm registry. Dữ liệu trên máy vẫn được giữ lại.", "PACKAGE_NOT_FOUND": "Không tìm thấy package trên npm registry công khai.", "DEPRECATED_VERSION": "Phiên bản package này đã được đánh dấu ngừng khuyến nghị.", "INVALID_REGISTRY_RESPONSE": "Registry trả về dữ liệu không hợp lệ.", "INTERNAL_SERVER_ERROR": "Có lỗi nội bộ khi xử lý yêu cầu.",
-      "ANALYSIS_RUNNING": "Một dự án khác đang được kiểm tra.", "CONFLICT": "Một thao tác khác đang chạy hoặc trạng thái dự án đã thay đổi. Thử lại sau khi kiểm tra trạng thái.", "SCAN_RUNNING": "Đang có lần quét chạy.", "DISK_USAGE_RUNNING": "Đang có phép đo dung lượng chạy.", "PREVIEW_RUNNING": "Đang có lần tính trước thao tác xoá chạy.", "OPERATION_RUNNING": "Đang có thao tác thay đổi dữ liệu chạy.", "SCAN_CHANGED": "Lần quét đã thay đổi.", "TARGET_CHANGED": "Mục tiêu đã thay đổi.", "RISK_CHANGED": "Mức rủi ro đã thay đổi.",
-      "NOT_FOUND": "Không còn tìm thấy dự án hoặc lần kiểm tra. Về danh sách để chọn lại.", "FORBIDDEN": "Đường dẫn hoặc yêu cầu này không được phép.", "VALIDATION_ERROR": "Đường dẫn hoặc dữ liệu yêu cầu không hợp lệ.", "RATE_LIMITED": "Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.", "BACKEND_UNAVAILABLE": "Không kết nối được backend trên máy này.", "SERVICE_UNAVAILABLE": "Dịch vụ tạm thời chưa sẵn sàng.", "INVALID_RESPONSE": "Backend trả về dữ liệu không hợp lệ.", "UNKNOWN": "Chưa xử lý được yêu cầu. Bạn có thể chủ động thử lại."
+      "INPUT_CHANGED": "Dữ liệu đầu vào hoặc lần quét đã thay đổi. Đọc lại dữ liệu trước khi kiểm tra lại.",
+      "PROJECT_NOT_SCANNED": "Dự án không có trong lần quét gần nhất. Về danh sách để quét lại.",
+      "PROJECT_DIR_MISSING": "Thư mục dự án không còn tồn tại trên đĩa. Về danh sách để quét lại.",
+      "MANIFEST_MISSING": "Thiếu tệp package.json trong thư mục dự án này.",
+      "MANIFEST_INVALID_JSON": "package.json chứa cú pháp JSON không hợp lệ nên không thể phân tích.",
+      "MANIFEST_UNREADABLE": "Không đọc được package.json do hạn chế quyền truy cập hoặc lỗi đọc tệp.",
+      "PROJECT_SYMLINK_REPLACED": "Thư mục dự án này đã bị thay bằng liên kết tượng trưng hoặc junction nên việc kiểm tra bị chặn để bảo đảm an toàn.",
+      "SHRINKWRAP_UNSUPPORTED_NPM12": "Dự án npm 12 có npm-shrinkwrap.json (kể cả khi có package-lock.json) chưa được hỗ trợ.",
+      "ANCESTOR_CONFIG_ERROR": "Không đọc hoặc xác minh an toàn được cấu hình ở thư mục cha (.npmrc hoặc cấu hình workspace).",
+      "DEV_ENGINES_NOT_MANAGED": "package.json có khai báo devEngines; ứng dụng không quản lý trường này.",
+      "DEV_ENGINES_UNSUPPORTED": "Khai báo devEngines trong package.json chưa được hỗ trợ tại đây.",
+      "WORKSPACE_CONFIG_UNSUPPORTED": "Cấu hình workspace của dự án không hợp lệ hoặc chưa được hỗ trợ.",
+      "CANCELLED": "Lần kiểm tra đã bị huỷ.",
+      "TIMED_OUT": "Đã hết thời gian kiểm tra được cấu hình.",
+      "UNREADABLE_INPUT": "Không đọc được dữ liệu dự án.",
+      "INVALID_LOCKFILE": "Lockfile không hợp lệ.",
+      "NO_LOCKFILE": "Không có lockfile cục bộ để kiểm tra lỗ hổng.",
+      "UNSUPPORTED_LOCKFILE": "Định dạng lockfile chưa được hỗ trợ để kiểm tra lỗ hổng.",
+      "LOCKFILE_MISMATCH": "Lockfile không khớp với khai báo dự án.",
+      "UNSUPPORTED_MANAGER": "Khai báo trình quản lý gói chưa được hỗ trợ.",
+      "UNSUPPORTED_SPEC": "Không kiểm tra trực tuyến được kiểu khai báo dependency này.",
+      "REGISTRY_CONFIG_UNSUPPORTED": "Kiểm tra trực tuyến bị vô hiệu hoá vì cấu hình registry hoặc thông tin xác thực của dự án chưa được hỗ trợ. Dữ liệu trên máy vẫn xem được.",
+      "LIMIT_EXCEEDED": "Đã chạm giới hạn xử lý. Kết quả có thể chưa đầy đủ.",
+      "REGISTRY_AUTH_REQUIRED": "Registry yêu cầu xác thực. PkgSteward không gửi thông tin xác thực.",
+      "REGISTRY_RATE_LIMITED": "Registry đang giới hạn yêu cầu. Bạn có thể thử lại sau.",
+      "REGISTRY_UNAVAILABLE": "Không kết nối được npm registry. Dữ liệu trên máy vẫn được giữ lại.",
+      "PACKAGE_NOT_FOUND": "Không tìm thấy package trên npm registry công khai.",
+      "DEPRECATED_VERSION": "Phiên bản package này đã được đánh dấu ngừng khuyến nghị.",
+      "INVALID_REGISTRY_RESPONSE": "Registry trả về dữ liệu không hợp lệ.",
+      "INTERNAL_SERVER_ERROR": "Có lỗi nội bộ khi xử lý yêu cầu.",
+      "ANALYSIS_RUNNING": "Một dự án khác đang được kiểm tra.",
+      "CONFLICT": "Một thao tác khác đang chạy hoặc trạng thái dự án đã thay đổi. Thử lại sau khi kiểm tra trạng thái.",
+      "SCAN_RUNNING": "Đang có lần quét chạy.",
+      "DISK_USAGE_RUNNING": "Đang có phép đo dung lượng chạy.",
+      "PREVIEW_RUNNING": "Đang có lần tính trước thao tác xoá chạy.",
+      "OPERATION_RUNNING": "Đang có thao tác thay đổi dữ liệu chạy.",
+      "SCAN_CHANGED": "Lần quét đã thay đổi.",
+      "TARGET_CHANGED": "Mục tiêu đã thay đổi.",
+      "RISK_CHANGED": "Mức rủi ro đã thay đổi.",
+      "NOT_FOUND": "Không còn tìm thấy dự án hoặc lần kiểm tra. Về danh sách để chọn lại.",
+      "FORBIDDEN": "Đường dẫn hoặc yêu cầu này không được phép.",
+      "VALIDATION_ERROR": "Đường dẫn hoặc dữ liệu yêu cầu không hợp lệ.",
+      "RATE_LIMITED": "Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.",
+      "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ PkgSteward cục bộ.",
+      "SERVICE_UNAVAILABLE": "Dịch vụ tạm thời chưa sẵn sàng.",
+      "INVALID_RESPONSE": "PkgSteward trả về dữ liệu không hợp lệ.",
+      "UNKNOWN": "Chưa xử lý được yêu cầu. Bạn có thể chủ động thử lại."
     }
   },
   "diskUsage": {
@@ -651,7 +777,11 @@
       "view": "Chế độ xem",
       "hint": "Chọn một thư mục được phép quét. Chế độ thư viện chỉ dùng cho đường dẫn node_modules. Huỷ lần đo hiện tại trước khi đổi mục tiêu."
     },
-    "views": { "directory": "Thư mục", "packages": "Thư viện trong node_modules", "packagesShort": "Thư viện" },
+    "views": {
+      "directory": "Thư mục",
+      "packages": "Thư viện trong node_modules",
+      "packagesShort": "Thư viện"
+    },
     "actions": {
       "measure": "Tính dung lượng",
       "recalculate": "Tính lại kết quả đang xem",
@@ -729,12 +859,33 @@
     "results": "Kết quả đo",
     "previousSnapshot": "Đang giữ kết quả trước trong khi chờ số liệu của lần đo mới.",
     "listLabel": "Dung lượng từng mục",
-    "columns": { "name": "Tên", "path": "Đường dẫn", "size": "Dung lượng", "fileCount": "Số tệp", "status": "Trạng thái" },
-    "size": { "pending": "Chưa có số liệu", "value": "{value} {unit}", "lowerBound": "Tối thiểu {size}" },
+    "columns": {
+      "name": "Tên",
+      "path": "Đường dẫn",
+      "size": "Dung lượng",
+      "fileCount": "Số tệp",
+      "status": "Trạng thái"
+    },
+    "size": {
+      "pending": "Chưa có số liệu",
+      "value": "{value} {unit}",
+      "lowerBound": "Tối thiểu {size}"
+    },
     "fileCount": "{formattedCount} tệp",
     "aliases": "Tên liên kết: {names}",
-    "kinds": { "file": "Tệp", "directory": "Thư mục", "link": "Liên kết", "package": "Thư viện" },
-    "rows": { "pending": "Đang chờ", "measuring": "Đang đo — kết quả một phần", "complete": "Đã đo đầy đủ", "partial": "Kết quả một phần", "excluded": "Đã loại khỏi phép đo" },
+    "kinds": {
+      "file": "Tệp",
+      "directory": "Thư mục",
+      "link": "Liên kết",
+      "package": "Thư viện"
+    },
+    "rows": {
+      "pending": "Đang chờ",
+      "measuring": "Đang đo — kết quả một phần",
+      "complete": "Đã đo đầy đủ",
+      "partial": "Kết quả một phần",
+      "excluded": "Đã loại khỏi phép đo"
+    },
     "reasons": {
       "protected": "Thư mục được bảo vệ",
       "link_skipped": "Không đi theo liên kết",
@@ -755,7 +906,11 @@
       "identity_limit": "Đã đạt giới hạn theo dõi danh tính tệp.",
       "numeric_limit": "Dung lượng vượt giới hạn số an toàn."
     },
-    "failures": { "NOT_FOUND": "Đường dẫn không còn tồn tại.", "FORBIDDEN": "Không thể truy cập đường dẫn này.", "INTERNAL_SERVER_ERROR": "Không hoàn tất được phép đo. Vui lòng thử tính lại." },
+    "failures": {
+      "NOT_FOUND": "Đường dẫn không còn tồn tại.",
+      "FORBIDDEN": "Không thể truy cập đường dẫn này.",
+      "INTERNAL_SERVER_ERROR": "Không hoàn tất được phép đo. Vui lòng thử tính lại."
+    },
     "empty": {
       "initial": "Nhập đường dẫn và bấm Tính dung lượng để bắt đầu. Mở trang hoặc tải lại không tự chạy phép đo.",
       "listing": "Đang chờ danh sách một tầng từ lần đo…",
@@ -764,12 +919,12 @@
     "errors": {
       "conflict": "Một đường dẫn khác đang được đo. Theo dõi lần đo đó để xem hoặc huỷ, rồi thử lại đường dẫn của bạn.",
       "notFound": "Không tìm thấy đường dẫn hoặc lần đo được yêu cầu.",
-      "lost": "Đã dừng theo dõi; backend có thể đã khởi động lại hoặc thay lần đo. Bản kết quả trước được giữ lại. Bấm Tính lại để bắt đầu phép đo mới.",
+      "lost": "Đã dừng theo dõi; PkgSteward có thể đã khởi động lại hoặc thay lần đo. Bản kết quả trước được giữ lại. Bấm Tính lại để bắt đầu phép đo mới.",
       "forbidden": "Đường dẫn bị bảo vệ hoặc nằm ngoài phạm vi được phép quét.",
       "validation": "Kiểm tra đường dẫn và chế độ xem. Chế độ thư viện cần thư mục node_modules.",
       "rateLimited": "Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.",
-      "backendUnavailable": "Không kết nối được tới backend trên máy này.",
-      "invalidResponse": "Backend trả về dữ liệu không hợp lệ.",
+      "backendUnavailable": "Không kết nối được tới PkgSteward trên máy này.",
+      "invalidResponse": "PkgSteward trả về dữ liệu không hợp lệ.",
       "pollPaused": "Đã dừng kiểm tra tiến độ. Bấm Thử kiểm tra lại hoặc Huỷ đo; sẽ không tự gửi lại yêu cầu.",
       "generic": "Yêu cầu chưa thành công. Vui lòng thử lại."
     }
@@ -797,7 +952,7 @@
       "treeRefreshed": "Đã làm mới cây thư mục.",
       "loadFailed": {
         "title": "Không tải được dự án",
-        "description": "Không đọc được kết quả quét từ backend. Kiểm tra backend rồi tải lại trang."
+        "description": "Không tải được kết quả quét cục bộ. Hãy bảo đảm PkgSteward đang chạy rồi tải lại trang."
       }
     },
     "filters": {
@@ -874,7 +1029,7 @@
       "previewCancelled": "Đã dừng đo. Các mục đã đo vẫn chọn được. Chưa có gì bị xoá.",
       "previewFailed": "Không hoàn tất được xem trước. Chưa có gì bị xoá.",
       "executing": "Đang kiểm tra lại trước khi xoá…",
-      "unconfirmed": "Chưa rõ yêu cầu xoá đã tới backend hay chưa.",
+      "unconfirmed": "Chưa rõ yêu cầu xóa đã hoàn tất hay chưa.",
       "deleting": "Đang xoá…",
       "stopping": "Đang dừng sau mục đang xoá…",
       "completed": "Đã xử lý xong.",
@@ -923,7 +1078,7 @@
     },
     "unconfirmed": {
       "title": "Chưa rõ yêu cầu xoá đã được nhận",
-      "description": "Kết nối tới backend bị ngắt trong lúc gửi. Gửi lại an toàn: bản xem trước này chỉ chạy một lần, nên nếu backend đã nhận thì sẽ trả về đúng thao tác đó thay vì xoá thêm lần nữa."
+      "description": "Kết nối cục bộ bị ngắt trong lúc gửi. Gửi lại an toàn: bản xem trước này chỉ chạy một lần, nên nếu yêu cầu đã được xử lý thì hệ thống sẽ trả về đúng thao tác đó thay vì xóa thêm lần nữa."
     },
     "results": {
       "label": "Kết quả xoá",
@@ -976,8 +1131,8 @@
     },
     "errors": {
       "noScan": "Chưa có kết quả quét. Quét dự án trước rồi thử lại.",
-      "previewLost": "Bản xem trước không còn, có thể backend vừa khởi động lại. Xem trước lại để tiếp tục; chưa có gì bị xoá từ bản này.",
-      "operationLost": "Không còn theo dõi được thao tác xoá, có thể backend vừa khởi động lại. Không biết chắc những gì đã bị xoá; quét lại để kiểm tra.",
+      "previewLost": "Bản xem trước không còn, có thể PkgSteward vừa khởi động lại. Xem trước lại để tiếp tục; chưa có gì bị xóa từ bản này.",
+      "operationLost": "Không còn theo dõi được thao tác xóa, có thể PkgSteward vừa khởi động lại. Không biết chắc những gì đã bị xóa; quét lại để kiểm tra.",
       "conflict": "Đang có lần quét, phép đo hoặc thao tác xoá khác chạy, hoặc bản xem trước này đã được dùng. Chờ xong rồi xem trước lại.",
       "scanChanged": "Kết quả quét đã đổi sau khi xem trước. Xem trước lại; chưa có gì bị xoá.",
       "riskChanged": "Rủi ro đã tăng sau khi xem trước. Xem trước lại; chưa có gì bị xoá.",
@@ -986,20 +1141,20 @@
       "tooLarge": "Danh sách đã chọn quá lớn. Bỏ bớt mục rồi thử lại.",
       "rateLimited": "Có quá nhiều yêu cầu. Chờ một chút rồi thử lại.",
       "forbidden": "Đường dẫn bị bảo vệ hoặc nằm ngoài phạm vi được phép.",
-      "backendUnavailable": "Không kết nối được tới backend trên máy này.",
-      "invalidResponse": "Backend trả về dữ liệu không hợp lệ.",
-      "internal": "Backend gặp lỗi nội bộ nên chưa xoá gì. Kiểm tra quyền ghi nhật ký rồi thử lại.",
+      "backendUnavailable": "Không kết nối được tới PkgSteward trên máy này.",
+      "invalidResponse": "PkgSteward trả về dữ liệu không hợp lệ.",
+      "internal": "PkgSteward gặp lỗi nội bộ nên chưa xóa gì. Kiểm tra quyền ghi nhật ký rồi thử lại.",
       "projectDirMissing": "Thư mục dự án không còn tồn tại trên đĩa. Hãy quét lại để cập nhật danh sách dự án.",
       "manifestMissing": "Thiếu tệp package.json trong thư mục dự án.",
       "manifestInvalidJson": "package.json chứa cú pháp JSON không hợp lệ.",
       "manifestUnreadable": "Không đọc được package.json do hạn chế quyền truy cập hoặc lỗi đọc tệp.",
       "projectSymlinkReplaced": "Thư mục đích đã bị thay bằng liên kết tượng trưng hoặc junction nên thao tác bị chặn để bảo đảm an toàn.",
       "generic": "Yêu cầu chưa thành công. Vui lòng thử lại.",
-      "pollPaused": "Đã dừng kiểm tra tiến độ; thao tác trên backend vẫn tiếp tục. Bấm Thử kiểm tra lại, sẽ không gửi lại lệnh xoá."
+      "pollPaused": "Đã dừng kiểm tra tiến độ; tác vụ vẫn tiếp tục chạy nền. Bấm Thử kiểm tra lại, sẽ không gửi lại lệnh xóa."
     },
     "empty": {
       "noTargets": "Không có mục nào khớp bộ lọc.",
-    "stoppedEarly": "Đã dừng trước khi đo xong mục nào."
+      "stoppedEarly": "Đã dừng trước khi đo xong mục nào."
     },
     "tree": {
       "loading": "Đang tải thư mục…",
@@ -1017,8 +1172,8 @@
       "missingTitle": "Chưa có bản quét nào",
       "missingDescription": "Quét các thư mục dự án trước để tìm node_modules, thư mục mồ côi và cache build có thể dọn.",
       "goScan": "Đi tới trang quét",
-      "offlineTitle": "Không tải được dữ liệu quét từ backend",
-      "offlineDescription": "Không thể kiểm tra kết quả quét gần nhất do dịch vụ backend chưa phản hồi. Hãy bảo đảm backend đang chạy rồi thử lại."
+      "offlineTitle": "Không tải được dữ liệu quét cục bộ",
+      "offlineDescription": "Không thể kiểm tra kết quả quét gần nhất do dịch vụ PkgSteward cục bộ chưa phản hồi. Hãy bảo đảm PkgSteward đang chạy rồi thử lại."
     },
     "presets": {
       "quickHeading": "Chọn nhanh — 1 chạm để tìm và đo",
@@ -1382,7 +1537,11 @@
       "riskDemo": {
         "title": "Xác nhận theo mức rủi ro",
         "description": "Mức thấp chỉ cần bấm xác nhận; trung bình phải tick từng rủi ro; cao phải tick và gõ đúng chuỗi. Nút Huỷ được focus sẵn. Bản demo: không gọi API.",
-        "triggers": { "low": "Thử mức thấp", "medium": "Thử mức trung bình", "high": "Thử mức cao" },
+        "triggers": {
+          "low": "Thử mức thấp",
+          "medium": "Thử mức trung bình",
+          "high": "Thử mức cao"
+        },
         "toast": "Đây là bản demo, không có file nào bị xoá thật."
       }
     }
@@ -1512,7 +1671,7 @@
       "lifecycle": "Script vòng đời của gói có thể chạy trên toàn máy với quyền của bạn. Các script không được cô lập. npm 12 có thể xử lý script cài đặt của gói global theo cách khác; điều này chưa được kiểm chứng.",
       "consumers": "Các chương trình và terminal khác đang dùng gói này sẽ bị ảnh hưởng. Không thể phát hiện hết nơi đang sử dụng.",
       "partial": "Lỗi, hủy hoặc hết thời gian có thể để lại thay đổi dở dang.",
-      "crash": "Sau khi backend gặp sự cố, kiểm tra Task Manager để tìm tiến trình còn chạy trước khi thao tác tiếp.",
+      "crash": "Sau khi dịch vụ dừng bất ngờ, kiểm tra Task Manager để tìm tiến trình còn chạy trước khi thao tác tiếp.",
       "rollback": "Không có cơ chế tự động hoàn tác.",
       "acknowledge": "Tôi hiểu các rủi ro trên toàn máy và các cảnh báo ở trên.",
       "typeText": "Nhập <code>{text}</code> để xác nhận (phải khớp chính xác).",
@@ -1556,31 +1715,65 @@
       "noOptions": "Không có phiên bản npm 10, 11 hoặc 12 nào để chọn.",
       "listHint": "Đổi hoặc gỡ ở thẻ Phiên bản npm phía trên."
     },
-    "risk": { "MACHINE_WIDE": "Thao tác này ảnh hưởng toàn máy, không chỉ một dự án." },
+    "risk": {
+      "MACHINE_WIDE": "Thao tác này ảnh hưởng toàn máy, không chỉ một dự án."
+    },
     "status": {
-      "idle": "Chưa có tác vụ", "starting": "Đang gửi yêu cầu", "running": "Đang chạy", "stopping": "Đang dừng",
-      "completed": "Đã hoàn tất", "failed": "Thất bại", "cancelled": "Đã hủy", "cancelledLate": "Đã hủy muộn (lệnh đã thoát 0)", "timed_out": "Đã dừng do hết thời gian",
-      "termination_failed": "Chưa xác nhận đã dừng tiến trình", "startUnknown": "Chưa xác nhận yêu cầu được tiếp nhận",
-      "cancelUnknown": "Chưa xác nhận kết quả dừng", "lost": "Không còn theo dõi được tác vụ"
+      "idle": "Chưa có tác vụ",
+      "starting": "Đang gửi yêu cầu",
+      "running": "Đang chạy",
+      "stopping": "Đang dừng",
+      "completed": "Đã hoàn tất",
+      "failed": "Thất bại",
+      "cancelled": "Đã hủy",
+      "cancelledLate": "Đã hủy muộn (lệnh đã thoát 0)",
+      "timed_out": "Đã dừng do hết thời gian",
+      "termination_failed": "Chưa xác nhận đã dừng tiến trình",
+      "startUnknown": "Chưa xác nhận yêu cầu được tiếp nhận",
+      "cancelUnknown": "Chưa xác nhận kết quả dừng",
+      "lost": "Không còn theo dõi được tác vụ"
     },
     "job": {
       "title": "Tác vụ và nhật ký",
-      "kind": { "inventory": "Đọc danh sách", "versions": "Tải phiên bản", "preview": "Tạo bản xem trước", "mutation": "Thay đổi gói global" },
-      "phase": { "preflight": "Kiểm tra đầu vào", "executing": "Đang thực thi", "stopping": "Đang dừng", "finalizing": "Xác minh và ghi nhận", "done": "Đã kết thúc xử lý" },
-      "cancel": "Dừng", "retryCleanup": "Chỉ thử dọn tiến trình lại",
-      "refresh": "Làm mới dữ liệu đã lưu và trạng thái", "refreshing": "Đang làm mới…", "retryPoll": "Đọc lại trạng thái và nhật ký",
+      "kind": {
+        "inventory": "Đọc danh sách",
+        "versions": "Tải phiên bản",
+        "preview": "Tạo bản xem trước",
+        "mutation": "Thay đổi gói global"
+      },
+      "phase": {
+        "preflight": "Kiểm tra đầu vào",
+        "executing": "Đang thực thi",
+        "stopping": "Đang dừng",
+        "finalizing": "Xác minh và ghi nhận",
+        "done": "Đã kết thúc xử lý"
+      },
+      "cancel": "Dừng",
+      "retryCleanup": "Chỉ thử dọn tiến trình lại",
+      "refresh": "Làm mới dữ liệu đã lưu và trạng thái",
+      "refreshing": "Đang làm mới…",
+      "retryPoll": "Đọc lại trạng thái và nhật ký",
       "continues": "Tác vụ tiếp tục khi bạn ẩn tab hoặc rời trang. Dùng nút Dừng để yêu cầu kết thúc.",
       "startUnknown": "Chưa rõ yêu cầu đã được tiếp nhận hay chưa. Chủ động làm mới trạng thái; ứng dụng không tự gửi lại thao tác.",
       "cancelUnknown": "Chưa xác nhận kết quả yêu cầu dừng. Làm mới trạng thái trước khi yêu cầu dọn tiến trình tiếp.",
-      "lost": "Backend không còn theo dõi tác vụ này. Điều đó không chứng minh tiến trình đã dừng hoặc gói global chưa đổi. Kiểm tra Task Manager và chủ động làm mới trạng thái.",
+      "lost": "Không còn theo dõi được tác vụ này (PkgSteward có thể đã khởi động lại). Điều đó không chứng minh tiến trình đã dừng hoặc gói global chưa đổi. Kiểm tra Task Manager và chủ động làm mới trạng thái.",
       "pollPaused": "Đã tạm dừng đọc trạng thái hoặc nhật ký sau lỗi. Chủ động làm mới hoặc đọc lại.",
       "mayHaveChanged": "Gói global có thể đã thay đổi dù thao tác thất bại hoặc bị dừng. Danh sách có thể đã cũ.",
       "gateHeld": "Tác vụ vẫn giữ khóa toàn máy. Các thao tác khác bị chặn. Sau khi dừng xong, thử dọn tiến trình nếu có nút; thao tác đó không chạy lại lệnh quản lý gói.",
       "refreshRequired": "Chưa xác minh được danh sách cuối cùng. Làm mới danh sách sau khi dọn tiến trình; chưa thể xác nhận thành công.",
-      "exitCode": "Mã thoát thực tế", "signal": "Tín hiệu kết thúc", "stopReason": "Lý do dừng",
-      "stopReasons": { "cancel": "Người dùng yêu cầu dừng", "timeout": "Hết thời gian", "shutdown": "Backend đang tắt" },
-      "startedAt": "Bắt đầu lúc {time}", "finishedAt": "Kết thúc lúc {time}",
-      "repairDeleted": "Đã xoá", "repairFailed": "Dừng tại", "repairRemaining": "Chưa xoá"
+      "exitCode": "Mã thoát thực tế",
+      "signal": "Tín hiệu kết thúc",
+      "stopReason": "Lý do dừng",
+      "stopReasons": {
+        "cancel": "Người dùng yêu cầu dừng",
+        "timeout": "Hết thời gian",
+        "shutdown": "PkgSteward đang tắt"
+      },
+      "startedAt": "Bắt đầu lúc {time}",
+      "finishedAt": "Kết thúc lúc {time}",
+      "repairDeleted": "Đã xoá",
+      "repairFailed": "Dừng tại",
+      "repairRemaining": "Chưa xoá"
     },
     "errors": {
       "UNKNOWN": "Đã xảy ra lỗi chưa xác định. Kiểm tra trạng thái và nhật ký trước khi thao tác tiếp.",
@@ -1591,7 +1784,7 @@
       "LOCKFILE_MISMATCH": "Lockfile không khớp với trình quản lý gói.",
       "TOOL_NOT_FOUND": "Không tìm thấy trình quản lý gói đã cài. Hãy thiết lập bên ngoài ứng dụng.",
       "TOOL_LAYOUT_UNSUPPORTED": "Chưa hỗ trợ cấu trúc cài đặt công cụ này. Ứng dụng không tự tải hoặc thay công cụ.",
-      "TOOL_VERSION_MISMATCH": "Phiên bản công cụ chưa được hỗ trợ hoặc không còn khớp bản đã xác minh, hoặc Node.js của backend không đáp ứng yêu cầu của công cụ. Làm mới và xem trước lại.",
+      "TOOL_VERSION_MISMATCH": "Phiên bản công cụ chưa được hỗ trợ hoặc không còn khớp bản đã xác minh, hoặc Node.js đang chạy không đáp ứng yêu cầu của công cụ. Làm mới và xem trước lại.",
       "CONFIG_UNSUPPORTED": "Không thể xác minh cấu hình một cách an toàn.",
       "INVALID_PACKAGE_SPEC": "Nhập tên gói hợp lệ và phiên bản chính xác hoặc thẻ registry.",
       "SCRIPT_NOT_FOUND": "Không tìm thấy script được yêu cầu.",
@@ -1602,11 +1795,11 @@
       "COMMAND_FAILED": "Lệnh thất bại. Kiểm tra nhật ký và mã thoát thực tế.",
       "CANCELLED": "Đã dừng thao tác theo yêu cầu.",
       "TIMED_OUT": "Thao tác vượt quá thời gian cho phép.",
-      "SHUTDOWN": "Backend đang tắt và đã yêu cầu dừng.",
+      "SHUTDOWN": "PkgSteward đang tắt và đã yêu cầu dừng.",
       "TERMINATION_UNCONFIRMED": "Một số tiến trình có thể còn chạy. Khóa toàn máy vẫn được giữ. Thử dọn tiến trình khi có nút.",
       "AUDIT_WRITE_FAILED": "Không ghi được nhật ký kiểm toán. Chưa xác nhận thành công.",
       "CACHE_INVALIDATION_FAILED": "Không làm mới được dữ liệu đã lưu. Chưa xác nhận thành công.",
-      "INTERNAL_SERVER_ERROR": "Backend gặp lỗi nội bộ.",
+      "INTERNAL_SERVER_ERROR": "PkgSteward gặp lỗi nội bộ.",
       "LOCATION_AMBIGUOUS": "Không thể xác minh rõ ràng vị trí gói global hoặc vị trí lệnh.",
       "REGISTRY_CONFIG_UNSUPPORTED": "Cấu hình registry không được hỗ trợ cho thao tác này.",
       "LINKED_PACKAGE": "Gói là liên kết hoặc nằm ngoài cấu trúc đã xác minh. Chỉ được xem.",
@@ -1649,8 +1842,8 @@
       "CONFLICT": "Thao tác xung đột ngăn hành động này. Làm mới trạng thái và xem trước lại.",
       "SERVICE_UNAVAILABLE": "Dịch vụ gói global không khả dụng.",
       "RATE_LIMITED": "Quá nhiều yêu cầu. Chờ trước khi làm mới.",
-      "HTTP_EXCEPTION": "Backend không hoàn tất được yêu cầu.",
-      "BACKEND_UNAVAILABLE": "Backend không khả dụng. Kiểm tra trạng thái trước khi thao tác tiếp.",
+      "HTTP_EXCEPTION": "PkgSteward không hoàn tất được yêu cầu.",
+      "BACKEND_UNAVAILABLE": "Dịch vụ PkgSteward không khả dụng. Kiểm tra trạng thái trước khi thao tác tiếp.",
       "INVALID_RESPONSE": "Phản hồi không hợp lệ. Chủ động làm mới trạng thái."
     },
     "warnings": {
@@ -1811,7 +2004,7 @@
       "LOCKFILE_MISMATCH": "Lockfile của project không khớp trình quản lý gói đã chọn.",
       "TOOL_NOT_FOUND": "Không tìm thấy công cụ đã cài.",
       "TOOL_LAYOUT_UNSUPPORTED": "Không nhận diện được bản cài của công cụ.",
-      "TOOL_VERSION_MISMATCH": "Phiên bản công cụ đã cài chưa được hỗ trợ hoặc Node.js của backend không đáp ứng yêu cầu của công cụ. Hỗ trợ npm 10 bản ổn định, npm 11, npm 12 bản ổn định, pnpm 10 bản ổn định, pnpm 11 và pnpm 12 bản ổn định; phiên bản đích phải cùng major với công cụ đã cài.",
+      "TOOL_VERSION_MISMATCH": "Phiên bản công cụ đã cài chưa được hỗ trợ hoặc Node.js đang chạy không đáp ứng yêu cầu của công cụ. Hỗ trợ npm 10 bản ổn định, npm 11, npm 12 bản ổn định, pnpm 10 bản ổn định, pnpm 11 và pnpm 12 bản ổn định; phiên bản đích phải cùng major với công cụ đã cài.",
       "CONFIG_UNSUPPORTED": "Không thể sửa package.json hoặc cấu hình project tại đây. Không chuyển đổi, xóa hay đổi tên lockfile.",
       "SHRINKWRAP_UNSUPPORTED_NPM12": "Dự án npm 12 có bất kỳ npm-shrinkwrap.json nào (kể cả khi có package-lock.json) không thể sửa tại đây. Không chuyển đổi, xóa hay đổi tên lockfile.",
       "ANCESTOR_CONFIG_ERROR": "Không đọc hoặc xác minh an toàn được cấu hình ở thư mục cha (.npmrc hoặc cấu hình workspace).",
@@ -1839,8 +2032,8 @@
       "FORBIDDEN": "Yêu cầu bị chặn.",
       "RATE_LIMITED": "Quá nhiều yêu cầu; hãy thử lại sau.",
       "SERVICE_UNAVAILABLE": "Dịch vụ chưa sẵn sàng.",
-      "BACKEND_UNAVAILABLE": "Không kết nối được backend.",
-      "INVALID_RESPONSE": "Backend trả về dữ liệu không hợp lệ.",
+      "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ PkgSteward cục bộ.",
+      "INVALID_RESPONSE": "PkgSteward trả về dữ liệu không hợp lệ.",
       "HTTP_EXCEPTION": "Yêu cầu bị lỗi."
     }
   },
@@ -1915,7 +2108,7 @@
     "shortcutToggleHint": "Đóng/mở nhanh:",
     "shortcutDisabledHint": "Shortcuts đang tắt",
     "shortcutUnboundHint": "Đóng/mở nhanh: Chưa gán",
-    "apiUnavailableHint": "Hiện chưa kết nối được backend API để đọc/ghi mục cài đặt này. Hãy bật backend rồi bấm Tải lại.",
+    "apiUnavailableHint": "Hiện chưa kết nối được dịch vụ cục bộ để đọc/ghi mục cài đặt này. Hãy bật PkgSteward rồi bấm Tải lại.",
     "tabs": {
       "appearance": "Giao diện",
       "behavior": "Chung",
@@ -1960,29 +2153,29 @@
       "saveFailed": "Không lưu được tùy chọn.",
       "previewFailed": "Không tạo được bản xem trước thay đổi.",
       "applyFailed": "Không áp dụng được cấu hình mới.",
-      "refreshFailed": "Không làm mới được cấu hình từ backend.",
+      "refreshFailed": "Không làm mới được cấu hình cục bộ.",
       "appliedSuccess": "Đã lưu và áp dụng cài đặt thành công.",
       "undoSuccess": "Đã hoàn tác thay đổi cài đặt gần nhất.",
       "redoSuccess": "Đã làm lại thay đổi cài đặt."
     },
     "errorCodes": {
-      "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ Backend cục bộ.",
+      "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ PkgSteward cục bộ.",
       "CONFLICT": "Có thao tác hoặc tiến trình khác đang giữ khóa cấu hình.",
       "VALIDATION_ERROR": "Dữ liệu cấu hình không hợp lệ.",
       "FORBIDDEN": "Yêu cầu bị từ chối bởi chính sách bảo mật cục bộ.",
       "NOT_FOUND": "Không tìm thấy cấu hình hoặc plugin được yêu cầu.",
       "RATE_LIMITED": "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
       "PREVIEW_EXPIRED": "Bản xem trước đã hết hạn. Vui lòng tạo lại bản xem trước.",
-      "PREVIEW_NOT_FOUND": "Không tìm thấy bản xem trước trên backend. Vui lòng tạo lại bản xem trước.",
+      "PREVIEW_NOT_FOUND": "Không tìm thấy bản xem trước hiện tại. Vui lòng tạo lại bản xem trước.",
       "INPUT_CHANGED": "Cấu hình nguồn đã thay đổi bên ngoài. Vui lòng làm mới và tạo lại bản xem trước.",
       "NOTHING_TO_UNDO": "Không có thay đổi cài đặt nào để hoàn tác.",
       "NOTHING_TO_REDO": "Không có thay đổi cài đặt nào để làm lại.",
       "UNSUPPORTED_PLATFORM": "Thao tác này chỉ hỗ trợ trên Windows.",
       "EXPLORER_LAUNCH_FAILED": "Không thể mở Windows File Explorer.",
       "PAYLOAD_TOO_LARGE": "Dữ liệu hoặc tệp tải lên vượt quá giới hạn dung lượng cho phép.",
-      "INVALID_RESPONSE": "Backend trả về dữ liệu không hợp lệ.",
-      "REQUEST_TIMEOUT": "Yêu cầu tới backend đã quá thời gian chờ.",
-      "NETWORK_ERROR": "Lỗi kết nối mạng cục bộ khi liên lạc với backend."
+      "INVALID_RESPONSE": "Dịch vụ cục bộ trả về dữ liệu không hợp lệ.",
+      "REQUEST_TIMEOUT": "Yêu cầu cục bộ đã quá thời gian chờ.",
+      "NETWORK_ERROR": "Lỗi kết nối cục bộ khi liên lạc với dịch vụ không gian làm việc."
     },
     "validation": {
       "SCAN_ROOTS_WILDCARD": "Ký tự \"*\" phải đứng một mình, không ghép chung với đường dẫn khác.",
@@ -2062,7 +2255,7 @@
         "EXTERNAL_ENDPOINTS_CHANGED": "Thay đổi URL registry, GitHub hoặc danh sách tên miền cảnh báo lỗ hổng sẽ điều hướng trực tiếp nơi tải metadata gói, plugin từ xa và liên kết bảo mật.",
         "SCAN_SCOPE_CHANGED": "Thay đổi đường dẫn quét hoặc độ sâu sẽ xoá bộ nhớ đệm quét và đo dung lượng hiện tại.",
         "SETTINGS_RESET": "Khôi phục nhóm cài đặt đã chọn về giá trị mặc định hoặc biến môi trường khởi động.",
-        "PLUGIN_INSTALL_REMOTE": "Tải và kiểm tra gói plugin từ liên kết từ xa hoặc registry (không chạy mã ngoài trên backend).",
+        "PLUGIN_INSTALL_REMOTE": "Tải và kiểm tra gói plugin từ liên kết từ xa hoặc registry (không tự chạy mã chưa xác minh).",
         "PLUGIN_INSTALL_LOCAL_DIR": "Sao chép các tệp plugin từ thư mục cục bộ được chỉ định vào thư mục plugin thực thi.",
         "PLUGIN_HOST_CAPABILITY": "Plugin khai báo quyền năng tác động sâu lên môi trường máy (chỉ cài đặt từ nguồn tin cậy).",
         "PLUGIN_SANDBOX_SCRIPT": "Chạy kịch bản HTML/WebGL giao diện bên trong iframe sandbox cách ly mạng và không cùng origin.",
@@ -2367,13 +2560,13 @@
       "defaultShellHint": "Áp dụng ngay lập tức; bạn vẫn có thể chọn riêng shell ngay trong từng dự án."
     },
     "server": {
-      "runningTitle": "Máy chủ đang chạy",
-      "runningDescription": "Thông tin máy chủ cục bộ hiện tại (chỉ đọc). Địa chỉ luôn khóa ở 127.0.0.1; cổng chỉ cấu hình qua dòng lệnh hoặc biến môi trường PORT.",
+      "runningTitle": "Không gian làm việc cục bộ",
+      "runningDescription": "Thông tin trạng thái hiện tại (chỉ đọc). Truy cập luôn khóa ở 127.0.0.1; cổng chỉ cấu hình qua --port hoặc biến môi trường PORT.",
       "runningAddressLabel": "Địa chỉ",
       "runningModeLabel": "Chế độ",
       "runningVersionLabel": "Phiên bản",
-      "copyAddress": "Sao chép địa chỉ máy chủ",
-      "addressCopied": "Đã sao chép địa chỉ máy chủ.",
+      "copyAddress": "Sao chép địa chỉ không gian làm việc",
+      "addressCopied": "Đã sao chép địa chỉ không gian làm việc.",
       "updates": {
         "title": "Phiên bản & Cập nhật",
         "description": "Kiểm tra và theo dõi bản phát hành PkgSteward mới qua npm hoặc GitHub Releases.",
@@ -2421,7 +2614,7 @@
         "pluginsDir": "Thư mục plugin mặc định",
         "auditLogFilePath": "Nhật ký thao tác nguy hiểm",
         "cacheDir": "Thư mục bộ nhớ đệm (cache)",
-        "appInstallDir": "Thư mục cài đặt API",
+        "appInstallDir": "Thư mục cài đặt ứng dụng",
         "sourceCheckoutDir": "Thư mục mã nguồn repo",
         "runtimeEnv": "Nền tảng hệ điều hành"
       }
@@ -2630,7 +2823,7 @@
           "auditLogMaxLimit": {
             "label": "Số dòng nhật ký tối đa mỗi lần đọc",
             "unit": "dòng",
-            "description": "Trần số bản ghi tối đa mà API nhật ký chấp nhận cho mỗi truy vấn."
+            "description": "Số dòng tối đa hiển thị trong nhật ký kiểm toán (1 đến 1.000)."
           },
           "auditLogTailReadBytes": {
             "label": "Cửa sổ đọc cuối tệp nhật ký",
@@ -2740,8 +2933,8 @@
       "checkedAt": "Kiểm tra lúc",
       "supported": "Phiên bản được hỗ trợ",
       "unsupported": "Phiên bản cũ hơn mức hỗ trợ",
-      "shellMismatchTitle": "Phiên bản node -v trong shell khác tiến trình API",
-      "shellMismatchBody": "Backend đang chạy trên Node v{apiVersion}, trong khi terminal PATH hiện tại báo Node v{shellVersion}."
+      "shellMismatchTitle": "Phiên bản node -v trong shell khác tiến trình PkgSteward",
+      "shellMismatchBody": "PkgSteward đang chạy trên Node v{apiVersion}, trong khi terminal PATH hiện tại báo Node v{shellVersion}."
     },
     "managers": {
       "detected": "Đã phát hiện",
@@ -2814,7 +3007,7 @@
     },
     "errors": {
       "title": "Không tải được thông tin môi trường Node",
-      "backendUnavailable": "Không kết nối được tới dịch vụ Backend cục bộ.",
+      "backendUnavailable": "Không kết nối được tới dịch vụ PkgSteward cục bộ.",
       "rateLimited": "Bạn thao tác quá nhanh, vui lòng thử lại sau ít giây.",
       "PROJECT_DIR_MISSING": "Thư mục dự án không còn tồn tại trên đĩa. Hãy quét lại danh sách dự án để cập nhật.",
       "MANIFEST_MISSING": "Thiếu tệp package.json trong thư mục dự án này.",

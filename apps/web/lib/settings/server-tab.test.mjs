@@ -11,7 +11,19 @@ function getByPath(obj, dottedPath) {
   return dottedPath.split(".").reduce((cur, key) => (cur && typeof cur === "object" ? cur[key] : undefined), obj)
 }
 
-test("ServerTab places unified Updates first, preserves read-only Running server card, and gates system paths to advanced mode", () => {
+function collectStringLeaves(node, prefix = "") {
+  const results = []
+  if (typeof node === "string") {
+    results.push([prefix, node])
+  } else if (node && typeof node === "object") {
+    for (const [key, val] of Object.entries(node)) {
+      results.push(...collectStringLeaves(val, prefix ? `${prefix}.${key}` : key))
+    }
+  }
+  return results
+}
+
+test("ServerTab places unified Updates first, hides internal address/mode in production, and gates system paths to advanced mode", () => {
   const src = readFileSync(join(webRoot, "components", "features", "settings", "server-tab.tsx"), "utf8")
   const updatesIdx = src.indexOf('data-settings-section="server.updates"')
   const runningIdx = src.indexOf('data-settings-section="server.running"')
@@ -33,7 +45,12 @@ test("ServerTab places unified Updates first, preserves read-only Running server
   const runningBlock = src.slice(runningIdx, pathsIdx)
   assert.doesNotMatch(runningBlock, /<Checkbox\b/)
   assert.doesNotMatch(runningBlock, /updatePreferences/)
-  assert.match(runningBlock, /running\.address/)
+  assert.match(src, /const isDevMode = running\.mode === "development"/)
+  assert.match(src, /useSyncExternalStore/)
+  assert.match(src, /workspaceHost/)
+  assert.match(src, /const displayAddress = isDevMode \? running\.address : browserHost \|\| running\.host/)
+  assert.match(runningBlock, /\{displayAddress\}/)
+  assert.match(runningBlock, /\{isDevMode && \(/)
   assert.match(runningBlock, /running\.mode/)
   assert.match(runningBlock, /running\.version/)
   assert.match(runningBlock, /copyAddress/)
@@ -48,7 +65,7 @@ test("ServerTab places unified Updates first, preserves read-only Running server
   assert.doesNotMatch(src, /onPreviewUpdate/)
 })
 
-test("vi.json and en.json have the unified Updates & About keys and zero removed/orphaned keys", () => {
+test("vi.json and en.json have the unified Updates & About keys and zero removed/orphaned or internal backend/port strings", () => {
   const removedKeys = [
     "nav.restartBadge",
     "settings.restartRequiredGlobalBanner",
@@ -123,6 +140,10 @@ test("vi.json and en.json have the unified Updates & About keys and zero removed
     for (const key of requiredKeys) {
       const value = getByPath(messages, key)
       assert.ok(typeof value === "string" && value.trim().length > 0, `${locale}.json missing ${key}`)
+    }
+    for (const [keyPath, value] of collectStringLeaves(messages)) {
+      assert.doesNotMatch(value, /\bbackend\b/i, `${locale}.json ${keyPath} still exposes internal "backend" wording`)
+      assert.doesNotMatch(value, /24681/, `${locale}.json ${keyPath} still exposes internal port 24681`)
     }
   }
 })

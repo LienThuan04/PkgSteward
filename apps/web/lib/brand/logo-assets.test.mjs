@@ -20,14 +20,15 @@ function readPngHeader(buf) {
   }
 }
 
-test("app/icon.svg, .github/assets/logo.svg, and .github/assets/logo-dark.svg share borderless Steward Cradle geometry", () => {
-  const lightSvg = readFileSync(resolve(ASSETS_DIR, "logo.svg"), "utf8")
-  const darkSvg = readFileSync(resolve(ASSETS_DIR, "logo-dark.svg"), "utf8")
+test("app/icon.svg and .github/assets/logo.svg share borderless Steward Cradle geometry and dual-mode Steel Slate docs palette", () => {
+  const docsSvg = readFileSync(resolve(ASSETS_DIR, "logo.svg"), "utf8")
   const appSvg = readFileSync(resolve(WEB_ROOT, "app/icon.svg"), "utf8")
+
+  assert.equal(existsSync(resolve(ASSETS_DIR, "logo-dark.svg")), false)
 
   const extractPaths = (svg) => [...svg.matchAll(/\bd="([^"]+)"/g)].map((m) => m[1])
 
-  for (const svg of [lightSvg, darkSvg, appSvg]) {
+  for (const svg of [docsSvg, appSvg]) {
     assert.match(svg, /viewBox="0 0 256 256"/)
     assert.doesNotMatch(svg, /<rect\b/i)
     assert.match(svg, /id="core"/)
@@ -36,48 +37,57 @@ test("app/icon.svg, .github/assets/logo.svg, and .github/assets/logo-dark.svg sh
     assert.doesNotMatch(svg, /stroke-width="40"/)
   }
 
-  const lightPaths = extractPaths(lightSvg)
-  assert.equal(lightPaths.length, 2)
-  assert.deepEqual(extractPaths(darkSvg), lightPaths)
-  assert.deepEqual(extractPaths(appSvg), lightPaths)
+  const docsPaths = extractPaths(docsSvg)
+  assert.equal(docsPaths.length, 2)
+  assert.deepEqual(extractPaths(appSvg), docsPaths)
 
-  assert.match(lightSvg, /id="core" fill="#e60023"/)
-  assert.match(lightSvg, /id="cradle" fill="#0f1014"/)
-  assert.match(darkSvg, /id="core" fill="#e60023"/)
-  assert.match(darkSvg, /id="cradle" fill="#ffffff"/)
+  assert.match(docsSvg, /id="core" fill="#e60023"/)
+  assert.match(docsSvg, /id="cradle" fill="#717680"/)
+  assert.doesNotMatch(docsSvg, /fill="(?:#0f1014|#ffffff|#f5f5f5)"/i)
 
+  assert.match(appSvg, /id="core" fill="#e60023"/)
+  assert.match(appSvg, /id="cradle" fill="#0f1014"/)
   assert.match(appSvg, /@media\s*\(prefers-color-scheme:\s*dark\)/)
   assert.match(appSvg, /#cradle\s*\{\s*fill:\s*#ffffff;\s*\}/)
 })
 
-test("wordmark SVGs are borderless outlines and retired pill badge asset is removed", () => {
+test("wordmark SVG uses borderless Steel Slate + Crimson outlines and dark-only/badge variants are removed", () => {
   assert.equal(existsSync(resolve(ASSETS_DIR, "logo-wordmark-badge.svg")), false)
+  assert.equal(existsSync(resolve(ASSETS_DIR, "logo-wordmark-dark.svg")), false)
 
-  const lightSvg = readFileSync(resolve(ASSETS_DIR, "logo-wordmark.svg"), "utf8")
-  const darkSvg = readFileSync(resolve(ASSETS_DIR, "logo-wordmark-dark.svg"), "utf8")
+  const wordmarkSvg = readFileSync(resolve(ASSETS_DIR, "logo-wordmark.svg"), "utf8")
+  assert.doesNotMatch(wordmarkSvg, /<text\b/i)
+  assert.doesNotMatch(wordmarkSvg, /<rect\b/i)
+  assert.match(wordmarkSvg, /viewBox="0 0 638 144"/)
+  assert.match(wordmarkSvg, /id="core" fill="#e60023"/)
+  assert.match(wordmarkSvg, /id="cradle" fill="#717680"/)
+  assert.match(wordmarkSvg, /id="word-pkg" fill="#e60023"/)
+  assert.match(wordmarkSvg, /id="word-steward" fill="#717680"/)
+  assert.doesNotMatch(wordmarkSvg, /fill="(?:#0f1014|#111111|#f5f5f5|#ffffff)"/i)
+})
 
-  for (const svg of [lightSvg, darkSvg]) {
-    assert.doesNotMatch(svg, /<text\b/i)
-    assert.doesNotMatch(svg, /<rect\b/i)
-    assert.match(svg, /viewBox="0 0 638 144"/)
-    const gCloseIdx = svg.indexOf("</g>")
-    assert.notEqual(gCloseIdx, -1)
-    assert.match(svg.slice(0, gCloseIdx), /<g id="symbol">/)
-    assert.match(svg.slice(0, gCloseIdx), /fill="#e60023"/)
-    assert.match(svg.slice(gCloseIdx), /fill="#e60023"/)
+test("dual-mode docs brand colors meet WCAG contrast across GitHub Light, Dark, Dimmed, and npm", () => {
+  const lum = (hex) => {
+    const clean = hex.replace(/^#/, "")
+    const [r, g, b] = [0, 2, 4].map((i) => {
+      const c = parseInt(clean.slice(i, i + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a, b) => {
+    const la = lum(a)
+    const lb = lum(b)
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
   }
 
-  const lightHead = lightSvg.slice(0, lightSvg.indexOf("</g>"))
-  const lightTail = lightSvg.slice(lightSvg.indexOf("</g>"))
-  assert.match(lightHead, /fill="#0f1014"/)
-  assert.match(lightTail, /fill="#0f1014"/)
-
-  const darkHead = darkSvg.slice(0, darkSvg.indexOf("</g>"))
-  const darkTail = darkSvg.slice(darkSvg.indexOf("</g>"))
-  assert.match(darkHead, /fill="#f5f5f5"/)
-  assert.doesNotMatch(darkHead, /fill="(?:#0f1014|#111111)"/i)
-  assert.match(darkTail, /fill="#f5f5f5"/)
-  assert.doesNotMatch(darkTail, /fill="(?:#0f1014|#111111)"/i)
+  const slate = "#717680"
+  const crimson = "#e60023"
+  assert.ok(ratio(slate, "#ffffff") >= 4.5, "Steel Slate vs GitHub Light / npm")
+  assert.ok(ratio(slate, "#0d1117") >= 4.0, "Steel Slate vs GitHub Dark")
+  assert.ok(ratio(slate, "#22272e") >= 3.0, "Steel Slate vs GitHub Dark Dimmed")
+  assert.ok(ratio(crimson, "#ffffff") >= 4.5, "Crimson vs GitHub Light / npm")
+  assert.ok(ratio(crimson, "#0d1117") >= 3.0, "Crimson vs GitHub Dark")
 })
 
 test("binary brand assets and favicons have expected dimensions and formats", () => {
@@ -152,11 +162,20 @@ test("Logo and BrandWordmark components render borderless SVG with semantic toke
   assert.match(tokensCss, /--color-logo-cradle:\s*var\(--logo-cradle\);/)
 })
 
-test("README headers use borderless picture lockups without pill badges", () => {
-  for (const file of ["README.md", "README.vi.md", "apps/api/README.md", "apps/web/README.md"]) {
+test("README headers use single dual-mode borderless img lockups without picture theme switches", () => {
+  const expectations = [
+    ["README.md", /\.github\/assets\/logo-wordmark\.svg/],
+    ["README.vi.md", /\.github\/assets\/logo-wordmark\.svg/],
+    ["apps/api/README.md", /\.\.\/\.\.\/\.github\/assets\/logo\.svg/],
+    ["apps/web/README.md", /\.\.\/\.\.\/\.github\/assets\/logo\.svg/],
+  ]
+
+  for (const [file, expectedAsset] of expectations) {
     const md = readFileSync(resolve(REPO_ROOT, file), "utf8")
-    assert.match(md, /<picture>/)
-    assert.match(md, /<source media="\(prefers-color-scheme: dark\)"/)
-    assert.doesNotMatch(md, /logo-wordmark-badge\.svg/)
+    assert.match(md, expectedAsset, `${file} should reference its single dual-mode logo SVG`)
+    assert.doesNotMatch(md, /<picture>/i)
+    assert.doesNotMatch(md, /prefers-color-scheme/i)
+    assert.doesNotMatch(md, /logo-wordmark-badge\.svg/i)
+    assert.doesNotMatch(md, /logo-(?:wordmark-)?dark\.svg/i)
   }
 })

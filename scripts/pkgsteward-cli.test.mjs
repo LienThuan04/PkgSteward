@@ -180,7 +180,8 @@ test('checkNodeRuntimeNotice enforces 22.18.0 floor and buildCliHelpText documen
   const help = buildCliHelpText('0.6.0-beta.1');
   assert.match(help, /PkgSteward v0\.6\.0-beta\.1/);
   assert.match(help, /--port/);
-  assert.match(help, /--api-port/);
+  assert.doesNotMatch(help, /--api-port/);
+  assert.doesNotMatch(help, /Backend loopback|web \+ API services/);
   assert.match(help, /--no-open/);
   assert.match(help, /npx pkgsteward/);
 });
@@ -618,7 +619,7 @@ process.stdout.write = function (chunk, ...args) {
     throw new Error('Expected free loopback port pair');
   };
 
-  // 1. Branded production: suppresses routine API & Web stdout lines, forwards stderr
+  // 1. Branded production: suppresses internal service split/ports and routine runtime stdout while forwarding stderr
   {
     const { fixture, interruptPreload } = createPackagedFixture('branded-prod');
     const dataDir = makeTempDir(t, 'pkgsteward-quiet-data-1-');
@@ -644,12 +645,18 @@ process.stdout.write = function (chunk, ...args) {
     );
     assert.equal(res.status, 0, res.stderr);
     assert.ok(res.stdout.includes('PkgSteward Live'));
+    assert.ok(res.stdout.includes('Workspace ready'));
+    assert.ok(res.stdout.includes('APP'));
+    assert.ok(res.stdout.includes(`http://127.0.0.1:${webPort}`));
+    assert.doesNotMatch(res.stdout, new RegExp(String(apiPort)));
+    assert.doesNotMatch(res.stdout, /\/api\/v1/);
+    assert.doesNotMatch(res.stdout, /Backend service|Web interface/i);
     assert.doesNotMatch(res.stdout, /LOG \[HTTP\]/);
     assert.doesNotMatch(res.stdout, /Running next\.config\.ts/);
     assert.match(res.stderr, /ERR_CRITICAL_BACKEND_STDERR/);
   }
 
-  // 2. Plain production: suppresses routine stdout AND flushes post-ready buffer on unexpected crash
+  // 2. Plain production: hides internal service split/ports AND flushes post-ready buffer on unexpected crash
   {
     const { fixture, interruptPreload } = createPackagedFixture('plain-prod');
     const dataDir = makeTempDir(t, 'pkgsteward-quiet-data-2-');
@@ -673,6 +680,8 @@ process.stdout.write = function (chunk, ...args) {
     );
     assert.equal(plainOk.status, 0, plainOk.stderr);
     assert.match(plainOk.stdout, /\[pkgsteward\] Ready:/);
+    assert.doesNotMatch(plainOk.stdout, new RegExp(String(pair1.apiPort)));
+    assert.doesNotMatch(plainOk.stdout, /Backend service|Web interface|\/api\/v1/);
     assert.doesNotMatch(plainOk.stdout, /LOG \[HTTP\]/);
     assert.doesNotMatch(plainOk.stdout, /Running next\.config\.ts/);
 
@@ -696,10 +705,11 @@ process.stdout.write = function (chunk, ...args) {
     );
     assert.equal(crashRes.status, 9);
     assert.match(crashRes.stdout, /BUFFERED_CRASH_CONTEXT/);
-    assert.match(crashRes.stderr, /Web interface stopped \(exit code 9\)/);
+    assert.match(crashRes.stderr, /PkgSteward stopped unexpectedly \(exit code 9\)/);
+    assert.doesNotMatch(crashRes.stderr, /Backend service|Web interface/);
   }
 
-  // 3. --mode development and PKGSTEWARD_VERBOSE=1 both stream runtime stdout after Live card
+  // 3. --mode development and PKGSTEWARD_VERBOSE=1 both stream runtime stdout and expose internal service URLs
   for (const [label, extraArgs, extraEnv] of [
     ['dev-mode', ['--mode', 'development'], {}],
     ['verbose-env', [], { PKGSTEWARD_VERBOSE: '1' }],
@@ -727,6 +737,7 @@ process.stdout.write = function (chunk, ...args) {
       },
     );
     assert.equal(res.status, 0, `${label}: ${res.stderr}`);
+    assert.match(res.stdout, new RegExp(`http://127\\.0\\.0\\.1:${apiPort}/api/v1`), label);
     assert.match(res.stdout, /LOG \[HTTP\]/, label);
     assert.match(res.stdout, /Running next\.config\.ts/, label);
   }
@@ -821,8 +832,8 @@ setInterval(() => {}, 1000);
       },
     );
     assert.equal(res.status, 1, res.stderr);
-    assert.match(res.stdout, /Stopping services to apply update v0\.6\.0-beta\.3/);
-    assert.doesNotMatch(res.stderr, /Backend service stopped \(exit code 75\)/);
+    assert.match(res.stdout, /Stopping PkgSteward to apply update v0\.6\.0-beta\.3/);
+    assert.doesNotMatch(res.stderr, /stopped unexpectedly \(exit code 75\)/);
     assert.match(res.stderr, /Untrusted registry host/);
     assert.equal(existsSync(join(dataDir, 'cache')), true);
   }
@@ -849,7 +860,7 @@ setInterval(() => {}, 1000);
       },
     );
     assert.equal(res.status, 75, res.stderr);
-    assert.match(res.stderr, /Backend service stopped \(exit code 75\)/);
-    assert.doesNotMatch(res.stdout, /Stopping services to apply update/);
+    assert.match(res.stderr, /PkgSteward stopped unexpectedly \(exit code 75\)/);
+    assert.doesNotMatch(res.stdout, /Stopping PkgSteward to apply update/);
   }
 });

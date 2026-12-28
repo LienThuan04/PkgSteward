@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 import {
   AlertCircleIcon,
   ArrowUpCircleIcon,
@@ -29,6 +29,8 @@ import {
   shouldShowUpgradeCommand,
 } from "@/lib/settings/update-status"
 
+const emptySubscribe = () => () => {}
+
 function StatusStateIcon({ status }: { status: UpdateStatusResponse["status"] | undefined }) {
   switch (status) {
     case "up-to-date":
@@ -42,7 +44,13 @@ function StatusStateIcon({ status }: { status: UpdateStatusResponse["status"] | 
   }
 }
 
-export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
+export function ServerTab({
+  snapshot,
+  workspaceHost = null,
+}: {
+  snapshot: SettingsSnapshot
+  workspaceHost?: string | null
+}) {
   const t = useTranslations("settings.server")
   const behavior = useSettingsBehavior()
   const { formatTimestamp } = useDateFormat()
@@ -56,6 +64,13 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
     openUpdateDialog,
   } = useUpdateStatus()
   const running = snapshot.runningServer
+  const isDevMode = running.mode === "development"
+  const browserHost = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.host,
+    () => workspaceHost ?? running.host,
+  )
+  const displayAddress = isDevMode ? running.address : browserHost || running.host
   const paths = snapshot.systemPaths
   const autoCheckSetting = behavior.checkForUpdates
 
@@ -295,10 +310,10 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
               </dt>
               <dd className="flex min-w-0 max-w-full flex-1 items-center justify-end gap-2">
                 <code
-                  title={running.address}
+                  title={displayAddress}
                   className="min-w-0 max-w-full truncate font-mono text-caption text-foreground"
                 >
-                  {running.address}
+                  {displayAddress}
                 </code>
                 <Button
                   type="button"
@@ -306,23 +321,25 @@ export function ServerTab({ snapshot }: { snapshot: SettingsSnapshot }) {
                   variant="ghost"
                   className="shrink-0"
                   aria-label={t("copyAddress")}
-                  onClick={() => void copyValue(running.address, t("addressCopied"))}
+                  onClick={() => void copyValue(displayAddress, t("addressCopied"))}
                 >
                   <CopyIcon className="size-3.5" aria-hidden />
                 </Button>
               </dd>
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
-                {t("runningModeLabel")}
-              </dt>
-              <dd className="flex items-center justify-end">
-                <Badge variant="secondary" className="font-mono">
-                  {running.mode}
-                </Badge>
-              </dd>
-            </div>
+            {isDevMode && (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">
+                  {t("runningModeLabel")}
+                </dt>
+                <dd className="flex items-center justify-end">
+                  <Badge variant="secondary" className="font-mono">
+                    {running.mode}
+                  </Badge>
+                </dd>
+              </div>
+            )}
 
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5">
               <dt className="shrink-0 text-body-sm font-medium text-muted-foreground">

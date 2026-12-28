@@ -1,10 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-wordmark.svg">
-    <img alt="PkgSteward logo" src=".github/assets/logo-wordmark.svg" width="340">
-  </picture>
-</p>
+<p align="center"><img src=".github/assets/logo-wordmark.svg" alt="PkgSteward logo" width="340"></p>
 
 # PkgSteward
 
@@ -134,7 +128,6 @@ pkgsteward [command] [options]
 | `plugin <command>` | Run plugin CLI (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Emit tab-completion script registering both `pkgsteward` and `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Custom UI loopback port (`1024`–`65535`; fails fast if already occupied) |
-| `--api-port <n>` | Custom internal service port (`1024`–`65535`; defaults to `webPort + 1` or `24681`) |
 | `--no-open` | Start without automatically opening a browser tab |
 | `--mode <mode>` | `production` (default for published CLI) or `development` |
 | `--plain` | Force plain unstyled text output |
@@ -164,7 +157,7 @@ Runtime settings, third-party registry endpoints, recovery/audit limits, shortcu
 ## Safety & network disclosure
 
 > [!IMPORTANT]
-> **Local-only architecture:** PkgSteward has no accounts, no remote database, and no background telemetry. Both listeners bind exclusively to `127.0.0.1`, enforce strict URL-parsed `Host`/`Origin` validation (`403` on untrusted origins), and gate deletions and global changes behind **preview → confirm → audit log**.
+> **Local-only architecture:** PkgSteward has no accounts, no remote database, and no background telemetry. All local listeners bind exclusively to `127.0.0.1`, enforce strict URL-parsed `Host`/`Origin` validation (`403` on untrusted origins), and gate deletions and global changes behind **preview → confirm → audit log**.
 
 > [!WARNING]
 > **Trust project commands before running them:** Project installs, updates, scripts, and global package changes invoke your system `npm` / `pnpm` / `Yarn` executables without a sandbox and may execute lifecycle scripts or `.npmrc` plugins under your OS user permissions.

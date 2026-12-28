@@ -1,10 +1,4 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-wordmark.svg">
-    <img alt="Logo PkgSteward" src=".github/assets/logo-wordmark.svg" width="340">
-  </picture>
-</p>
+<p align="center"><img src=".github/assets/logo-wordmark.svg" alt="Logo PkgSteward" width="340"></p>
 
 # PkgSteward
 
@@ -134,7 +128,6 @@ pkgsteward [lệnh] [tùy chọn]
 | `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Xuất script tự hoàn thiện phím Tab cho cả `pkgsteward` và `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
 | `-p, --port <n>` | Chỉ định cổng giao diện (`1024`–`65535`; báo lỗi ngay nếu cổng đang bị chiếm) |
-| `--api-port <n>` | Chỉ định cổng dịch vụ nền (`1024`–`65535`; mặc định `webPort + 1` hoặc `24681`) |
 | `--no-open` | Khởi chạy không tự mở trình duyệt |
 | `--mode <mode>` | `production` (mặc định khi dùng CLI) hoặc `development` |
 | `--plain` | Xuất văn bản thuần không màu / không ký tự trang trí |
