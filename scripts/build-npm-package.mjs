@@ -197,7 +197,20 @@ export function rewriteReadmeForNpm(
 
   return String(markdown)
     .replace(/(\]\()([^)\s]+)(\))/g, (_m, open, target, close) => `${open}${resolveTarget(target)}${close}`)
-    .replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi, (_m, open, target, close) => `${open}${resolveTarget(target)}${close}`);
+    .replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/gi, (_m, open, target, close) => `${open}${resolveTarget(target)}${close}`)
+    .replace(/(<source\b[^>]*\bsrcset=")([^"]+)(")/gi, (_m, open, targetList, close) => {
+      const rewritten = targetList
+        .split(',')
+        .map((candidate) => {
+          const trimmed = candidate.trim();
+          if (!trimmed) return candidate;
+          const parts = trimmed.split(/\s+/);
+          parts[0] = resolveTarget(parts[0]);
+          return parts.join(' ');
+        })
+        .join(', ');
+      return `${open}${rewritten}${close}`;
+    });
 }
 
 /**

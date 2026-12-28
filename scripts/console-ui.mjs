@@ -42,7 +42,7 @@ export const EMBLEM_PIXELS = [
   '............WWW...........',
 ];
 
-// Synced to `apps/web/styles/themes/default.css` (--logo-core: #e60023, --logo-cradle: #ffffff).
+// Synced to apps/web/styles/themes/default.css (--logo-core: #e60023, --logo-cradle dark: #ffffff).
 const RGB = { R: [230, 0, 35], W: [255, 255, 255] };
 const FG16 = { R: 31, W: 97 };
 const BG16 = { R: 41, W: 107 };

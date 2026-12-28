@@ -1,4 +1,10 @@
-<p align="center"><img src="https://raw.githubusercontent.com/LienThuan04/PkgSteward/main/.github/assets/logo.png" alt="PkgSteward logo" width="120" height="120"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/assets/logo.svg">
+    <img alt="PkgSteward logo" src="../../.github/assets/logo.svg" width="96" height="96">
+  </picture>
+</p>
 
 # @pkgsteward/api
 
