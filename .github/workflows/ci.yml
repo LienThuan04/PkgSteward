@@ -101,6 +101,73 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  backend-macos:
+    name: Backend on macOS, Node 24
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: apps/api/pnpm-lock.yaml
+
+      - name: Test root scripts and plugin harness on macOS
+        working-directory: .
+        env:
+          pnpm_config_verify_deps_before_run: 'false'
+        run: |
+          pnpm test:scripts
+          pnpm test:plugins
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: |
+          pnpm lint
+          git diff --exit-code
+
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:e2e
+
+  frontend-macos:
+    name: Frontend on macOS, Node 24
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm theme:check
+      - run: pnpm i18n:check
+      - run: pnpm test
+      - run: pnpm build
+
   # Windows is the target platform; Node 22 is the oldest supported major.
   backend-windows:
     name: Backend on Windows, Node ${{ matrix.node }}
