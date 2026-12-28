@@ -33,10 +33,22 @@ export interface IWindowsRunnerProcess {
   ): Promise<RunnerStopOutcome>;
 }
 
+export type IRunnerProcess = IWindowsRunnerProcess;
+
 export interface IWindowsRunnerProcessDeps {
   snapshot: IProcessSnapshot;
   /** Already validated environment value; adapter still refuses non-local paths. */
   systemRoot: string | undefined;
   now(): number;
   sleep(delayMs: number): Promise<void>;
+}
+
+export interface IPosixRunnerProcessDeps {
+  snapshot: IProcessSnapshot;
+  kill(pid: number, signal: NodeJS.Signals): void;
+  now(): number;
+  sleep(delayMs: number): Promise<void>;
+  selfPid?: number;
+  gracePeriodMs?: number;
+  verifyTimeoutMs?: number;
 }
