@@ -152,9 +152,13 @@ test('runDoctorCommand validates healthy, corrupt settings, missing build, --che
   assert.equal(codeOk, 0, err1.read());
   const docJson = JSON.parse(out1.read());
   assert.equal(docJson.ok, true);
+  assert.equal(docJson.layout, undefined);
   assert.equal(docJson.update.latestVersion, '0.6.0-beta.3');
   assert.ok(docJson.checks.some((c) => c.id === 'data-dir' && c.status === 'ok'));
   assert.ok(docJson.checks.some((c) => c.id === 'pnpm-home' && c.status === 'ok'));
+  assert.ok(docJson.checks.some((c) => c.id === 'ports' && c.message.includes('Default port 24680 free')));
+  assert.ok(docJson.checks.some((c) => c.id === 'runtime' && c.message === 'Local runtime ready'));
+  assert.doesNotMatch(out1.read(), /24681|Built monorepo|Packaged/);
 
   // Branded mode with busy port warning
   const outBranded = makeCaptureStream({ isTTY: true, columns: 92 });
@@ -175,7 +179,33 @@ test('runDoctorCommand validates healthy, corrupt settings, missing build, --che
     },
   });
   assert.equal(codeWarn, 0);
-  assert.match(stripFormatting(outBranded.read()), /Port\(s\) 24680 in use/);
+  const brandedDoctorOut = stripFormatting(outBranded.read());
+  assert.match(brandedDoctorOut, /Port 24680 in use/);
+  assert.doesNotMatch(brandedDoctorOut, /24681|Built monorepo|Packaged/);
+
+  // Busy internal port omits raw 24681 number from doctor output
+  const outInternalBusy = makeCaptureStream();
+  assert.equal(
+    await runDoctorCommand({
+      restArgs: ['--data-dir', dataDir, '--plain'],
+      layout,
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: detectTerminalCapabilities({ stream: { isTTY: false }, env: {} }),
+      env: {},
+      stdout: outInternalBusy.stream,
+      stderr: err1.stream,
+      deps: {
+        nodeVersion: '24.1.0',
+        detectManagers: () => [{ name: 'npm', version: '10.9.0' }],
+        doctorPlugins: () => ({ ok: true, checks: [] }),
+        probePort: async (port) => ({ available: port !== 24681 }),
+      },
+    }),
+    0,
+  );
+  assert.match(outInternalBusy.read(), /Default loopback port range partially in use/);
+  assert.doesNotMatch(outInternalBusy.read(), /24681/);
 
   // Corrupt settings.json + missing runtime build => fail exit code 1
   const badLayout = makeSyntheticLayout(t, { withBuilds: false });
@@ -468,6 +498,26 @@ test('runConfigCommand, runUpdateCommand, and runCompletionCommand behave cleanl
   assert.equal(cfgJson.effective.npmCommandTimeoutMs.source, 'env:NPM_COMMAND_TIMEOUT_MS');
   assert.equal(cfgJson.effective.checkForUpdates.value, true);
   assert.equal(cfgJson.effective.server.host, '127.0.0.1');
+  assert.equal(cfgJson.effective.server.port, 24680);
+  assert.equal(cfgJson.effective.server.apiPort, undefined);
+  assert.doesNotMatch(cfgShowOut.read(), /24681/);
+
+  const cfgBrandedOut = makeCaptureStream({ isTTY: true, columns: 92 });
+  assert.equal(
+    runConfigCommand({
+      restArgs: ['show', '--data-dir', dataDir],
+      layout,
+      version: '0.6.0-beta.2',
+      cliName: 'pstw',
+      caps: detectTerminalCapabilities({ stream: cfgBrandedOut.stream, env: { WT_SESSION: '1' }, platform: 'win32' }),
+      stdout: cfgBrandedOut.stream,
+      stderr: cfgErr.stream,
+    }),
+    0,
+  );
+  const plainCfgBranded = stripFormatting(cfgBrandedOut.read());
+  assert.match(plainCfgBranded, /127\.0\.0\.1 \(port 24680; via --port or PORT\)/);
+  assert.doesNotMatch(plainCfgBranded, /24681/);
 
   // CI=false does NOT override enabled update check, whereas PKGSTEWARD_NO_UPDATE_CHECK=true DOES
   const cfgCiFalseOut = makeCaptureStream();
@@ -569,7 +619,10 @@ test('runConfigCommand, runUpdateCommand, and runCompletionCommand behave cleanl
       }),
       0,
     );
-    assert.match(compOut.read(), pattern);
+    const completionScript = compOut.read();
+    assert.match(completionScript, pattern);
+    assert.match(completionScript, /--port/);
+    assert.doesNotMatch(completionScript, /--api-port/);
   }
 
   const badShellErr = makeCaptureStream();

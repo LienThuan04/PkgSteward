@@ -65,7 +65,6 @@ const SUPPORTED_NODE_MINIMUM = PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum;
 const FLOOR_PARTS = SUPPORTED_NODE_MINIMUM.split('.').map(Number);
 const START_FLAGS = Object.freeze([
   '--port',
-  '--api-port',
   '--no-open',
   '--mode',
   '--plain',
@@ -254,7 +253,7 @@ Global install exposes both "${CLI_NAME_DEFAULT}" and "${CLI_ALIAS}" directly:
   npm install -g ${CLI_NAME_DEFAULT}
 
 Workspace commands:
-  start                 Start local web + API services and open browser (default)
+  start                 Start local workspace and open browser (default)
   setup                 Interactive first-run setup for data dir, plugins & updates
   config [show|path]    Inspect effective config precedence and data folder path
   update [--check]      Check npm registry & GitHub Releases for newer versions
@@ -280,10 +279,9 @@ Examples:
   ${cliName} --port 3000 --no-open
 
 Options:
-  -p, --port <n>        Web UI loopback port (${MIN_PORT}-${MAX_PORT}, default: ${DEFAULT_WEB_PORT})
-  --api-port <n>        Backend loopback port (${MIN_PORT}-${MAX_PORT}, default: webPort + 1 or ${DEFAULT_API_PORT})
-  --no-open             Start services without opening a browser tab
-  --mode <mode>         Server mode: "production" (default) or "development"
+  -p, --port <n>        Local workspace port (${MIN_PORT}-${MAX_PORT}, default: ${DEFAULT_WEB_PORT})
+  --no-open             Start workspace without opening a browser tab
+  --mode <mode>         Runtime mode: "production" (default) or "development"
   --plain               Force plain ASCII/text output without ANSI animations
   --json                Emit machine-readable JSON (where supported)
   -v, --version         Print installed PkgSteward version and exit
@@ -608,7 +606,9 @@ async function runServices(
     return 1;
   }
 
+  const verboseLogs = process.env.PKGSTEWARD_VERBOSE === '1';
   const mode = options.mode ?? 'production';
+  const exposeInternalServices = mode === 'development' || verboseLogs;
   const apiBaseUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.apiPort}/${PKGSTEWARD_DEFAULTS.server.apiPrefix}/v${PKGSTEWARD_DEFAULTS.server.apiVersion}`;
   const resolvedWebUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.webPort}`;
   const openBrowser = !options.noOpen && process.env.PKGSTEWARD_NO_BROWSER !== '1';
@@ -643,20 +643,21 @@ async function runServices(
     console.log('');
     console.log(renderDivider(caps));
     console.log('');
-    console.log(renderRailStart('Starting PkgSteward services', caps));
+    console.log(renderRailStart(exposeInternalServices ? 'Starting PkgSteward services' : 'Starting PkgSteward', caps));
   }
 
   if (portPlan.webShifted) {
-    const msg = `Default UI port ${portPlan.webRequestedPort} in use — using ${resolvedWebUrl}`;
+    const msg = exposeInternalServices
+      ? `Default UI port ${portPlan.webRequestedPort} in use — using ${resolvedWebUrl}`
+      : `Default port ${portPlan.webRequestedPort} in use — using ${resolvedWebUrl}`;
     console.log(caps.mode === 'branded' ? renderRailStep('warn', msg, '', caps) : `[pkgsteward] ${msg}`);
   }
-  if (portPlan.apiShifted) {
+  if (portPlan.apiShifted && exposeInternalServices) {
     const msg = `Default API port ${portPlan.apiRequestedPort} in use — using http://${FIXED_LOOPBACK_HOST}:${portPlan.apiPort}`;
     console.log(caps.mode === 'branded' ? renderRailStep('warn', msg, '', caps) : `[pkgsteward] ${msg}`);
   }
 
-  const verboseLogs = process.env.PKGSTEWARD_VERBOSE === '1';
-  const streamRuntimeLogs = mode === 'development' || verboseLogs;
+  const streamRuntimeLogs = exposeInternalServices;
   const compactBoot = caps.mode === 'branded' && !verboseLogs;
   const spinner = compactBoot && process.stdout.isTTY ? createSpinner(process.stdout, caps) : null;
   const bootBuffers = new Map();
@@ -764,7 +765,7 @@ async function runServices(
       if (!buf) return;
       const unprinted = buf.getEntries().filter((e) => !e.printed);
       if (unprinted.length === 0) return;
-      const prefix = formatServicePrefix(appId, caps);
+      const prefix = exposeInternalServices ? formatServicePrefix(appId, caps) : `[${cliName}]`;
       if (caps.mode === 'branded') console.log(renderRailGap(caps));
       for (const entry of unprinted) {
         const target = entry.stream === 'stderr' ? process.stderr : process.stdout;
@@ -780,12 +781,17 @@ async function runServices(
       startTimes.set(spec.id, performance.now());
       if (compactBoot || !streamRuntimeLogs) bootBuffers.set(spec.id, createLogRingBuffer());
 
-      if (compactBoot && spinner) {
-        spinner.start(`Starting ${spec.label}...`);
-      } else if (caps.mode === 'branded') {
-        console.log(renderRailStep('info', `Starting ${spec.label}...`, '', caps));
-      } else {
-        console.log(`[pkgsteward] Starting ${spec.label}...`);
+      const startMessage = exposeInternalServices ? `Starting ${spec.label}...` : 'Starting PkgSteward...';
+      if (exposeInternalServices || index === 0) {
+        if (compactBoot && spinner) {
+          spinner.start(startMessage);
+        } else if (caps.mode === 'branded') {
+          console.log(renderRailStep('info', startMessage, '', caps));
+        } else {
+          console.log(`[pkgsteward] ${startMessage}`);
+        }
+      } else if (compactBoot && spinner) {
+        spinner.start(startMessage);
       }
 
       const child = spawn(spec.cmd, spec.args, {
@@ -804,11 +810,15 @@ async function runServices(
         if (caps.mode === 'branded' && !streamingLive) {
           flushBootBuffer(spec.id);
         }
-        console.error(`[pkgsteward] ${spec.label} did not become ready within ${startupTimeoutMs} ms.`);
+        console.error(
+          exposeInternalServices
+            ? `[pkgsteward] ${spec.label} did not become ready within ${startupTimeoutMs} ms.`
+            : `[pkgsteward] PkgSteward did not become ready within ${startupTimeoutMs} ms. Run with PKGSTEWARD_VERBOSE=1 for diagnostics.`,
+        );
         stopAll();
       }, startupTimeoutMs);
 
-      const prefix = formatServicePrefix(spec.id, caps);
+      const prefix = exposeInternalServices ? formatServicePrefix(spec.id, caps) : `[${cliName}]`;
       const watchLine = (line) => {
         if (stoppedByUser || exitCode !== undefined || child.exitCode !== null || child.signalCode !== null) return;
         const text = stripVTControlCharacters(line);
@@ -822,32 +832,41 @@ async function runServices(
           clearTimeout(readyTimer);
           ready.add(spec.id);
           spinner?.stop();
-          if (caps.mode === 'branded') {
+          if (caps.mode === 'branded' && exposeInternalServices) {
             const elapsed = formatDuration(performance.now() - (startTimes.get(spec.id) ?? bootStart));
             console.log(renderRailStep('success', `${spec.label} ready`, elapsed, caps));
           }
           if (index + 1 < steps.length) startStep(index + 1);
 
           if (ready.size === steps.length) {
+            const totalElapsed = formatDuration(performance.now() - bootStart);
             const displayWeb = webUrl ?? resolvedWebUrl;
             const displayApi = apiUrl ?? apiBaseUrl;
             if (!dashboardPrinted) {
               if (caps.mode === 'branded') {
                 dashboardPrinted = true;
+                if (!exposeInternalServices) {
+                  console.log(renderRailStep('success', 'Workspace ready', totalElapsed, caps));
+                }
                 const webValid = isLoopbackHttpUrl(displayWeb);
                 const apiValid = isLoopbackHttpUrl(displayApi);
+                const rows = exposeInternalServices
+                  ? [
+                      `${formatCardTag('WEB', 'web', caps)} ${webValid ? hyperlink(webValid.href, displayWeb, caps) : displayWeb}`,
+                      `${formatCardTag('API', 'api', caps)} ${apiValid ? hyperlink(apiValid.href, displayApi, caps) : displayApi}`,
+                    ]
+                  : [
+                      `${formatCardTag('APP', 'web', caps)} ${webValid ? hyperlink(webValid.href, displayWeb, caps) : displayWeb}`,
+                    ];
                 console.log(renderRailGap(caps));
                 console.log(
                   renderCard({
                     title: 'PkgSteward Live',
-                    rightText: `ready in ${formatDuration(performance.now() - bootStart)}`,
+                    rightText: `ready in ${totalElapsed}`,
                     tone: 'success',
                     prefixFirst: caps.unicode ? '  ╰─ ' : '  +- ',
                     prefixRest: '     ',
-                    rows: [
-                      `${formatCardTag('WEB', 'web', caps)} ${webValid ? hyperlink(webValid.href, displayWeb, caps) : displayWeb}`,
-                      `${formatCardTag('API', 'api', caps)} ${apiValid ? hyperlink(apiValid.href, displayApi, caps) : displayApi}`,
-                    ],
+                    rows,
                     footer: openBrowser
                       ? 'Ctrl+Click URL to open · Browser auto-open enabled · Ctrl+C to stop'
                       : 'Ctrl+Click URL to open · Press Ctrl+C to stop cleanly',
@@ -944,13 +963,17 @@ async function runServices(
               console.log(
                 renderShutdownLine(
                   'info',
-                  `Stopping PkgSteward services to apply v${consumed.request.targetVersion}...`,
+                  exposeInternalServices
+                    ? `Stopping PkgSteward services to apply v${consumed.request.targetVersion}...`
+                    : `Stopping PkgSteward to apply v${consumed.request.targetVersion}...`,
                   caps,
                 ),
               );
             } else {
               console.log(
-                `[pkgsteward] Stopping services to apply update v${consumed.request.targetVersion}...`,
+                exposeInternalServices
+                  ? `[pkgsteward] Stopping services to apply update v${consumed.request.targetVersion}...`
+                  : `[pkgsteward] Stopping PkgSteward to apply update v${consumed.request.targetVersion}...`,
               );
             }
             stopAll();
@@ -962,15 +985,27 @@ async function runServices(
           if (!stoppedByUser && !streamingLive) {
             if (caps.mode === 'branded' && !dashboardPrinted) {
               const elapsed = formatDuration(performance.now() - (startTimes.get(spec.id) ?? bootStart));
-              console.log(renderRailStep('error', spec.label, elapsed, caps));
+              console.log(
+                renderRailStep('error', exposeInternalServices ? spec.label : 'PkgSteward startup failed', elapsed, caps),
+              );
             }
             flushBootBuffer(spec.id);
             if (caps.mode === 'branded' && errCaps.mode === 'branded') {
-              console.error(renderErrorLine(spec.id, `stopped unexpectedly (exit code ${code})`, errCaps));
+              console.error(
+                renderErrorLine(
+                  exposeInternalServices ? spec.id : cliName,
+                  `stopped unexpectedly (exit code ${code})`,
+                  errCaps,
+                ),
+              );
             }
           }
           if (!stoppedByUser) {
-            console.error(`[pkgsteward] ${spec.label} stopped (exit code ${code}).`);
+            console.error(
+              exposeInternalServices
+                ? `[pkgsteward] ${spec.label} stopped (exit code ${code}).`
+                : `[pkgsteward] PkgSteward stopped unexpectedly (exit code ${code}). Run with PKGSTEWARD_VERBOSE=1 for details.`,
+            );
           }
           stopAll();
         }
@@ -979,14 +1014,22 @@ async function runServices(
           cleanupSignals();
           cleanupControlFile();
           if (caps.mode === 'branded' && stoppedByUser && exitCode === 0 && !pendingRestartRequest) {
-            console.log(renderShutdownLine('success', 'All services stopped cleanly — local ports released.', caps));
+            console.log(
+              renderShutdownLine(
+                'success',
+                exposeInternalServices ? 'All services stopped cleanly — local ports released.' : 'PkgSteward stopped cleanly.',
+                caps,
+              ),
+            );
           }
           resolveBoot({ exitCode, restartRequest: pendingRestartRequest });
         }
       };
 
       child.once('error', (error) => {
-        console.error(`[pkgsteward] ${spec.label}: ${error.message}`);
+        console.error(
+          exposeInternalServices ? `[pkgsteward] ${spec.label}: ${error.message}` : `[pkgsteward] ${error.message}`,
+        );
         if (child.pid === undefined) finish(1);
       });
       child.once('exit', () => {
@@ -1005,7 +1048,13 @@ async function runServices(
         if (caps.mode === 'branded' && !stoppingPrinted) {
           stoppingPrinted = true;
           console.log('');
-          console.log(renderShutdownLine('info', 'Stopping PkgSteward services...', caps));
+          console.log(
+            renderShutdownLine(
+              'info',
+              exposeInternalServices ? 'Stopping PkgSteward services...' : 'Stopping PkgSteward...',
+              caps,
+            ),
+          );
         }
         stopAll();
       };

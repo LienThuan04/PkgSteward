@@ -81,6 +81,7 @@ test('user interruption events stop the root launcher and its app processes', (t
             npm_config_user_agent: 'yarn/1',
             PKGSTEWARD_NO_BROWSER: '1',
             PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+            ...(mode === 'start' ? { PKGSTEWARD_VERBOSE: '1' } : {}),
             TEST_EVENTS_FILE: eventsFile,
             TEST_PHASE: phase,
             TEST_SIGNAL: signal,
@@ -214,6 +215,7 @@ test('root dev and start launch web once only after api prints its ready line, a
           npm_config_user_agent: 'yarn/1',
           PKGSTEWARD_NO_BROWSER: '1',
           PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+          ...(mode === 'start' ? { PKGSTEWARD_VERBOSE: '1' } : {}),
           TEST_WEB_EXIT: String(webExit),
           // Exercise clearing both readiness timers when the apps stay up past the deadline.
           TEST_WEB_EXIT_DELAY_MS: String(mode === 'dev' && webExit === 7 ? startupTimeoutMs + 250 : 250),
@@ -270,7 +272,12 @@ test('startup times out a stalled app and stops each process it launched', (t) =
       });
       assert.equal(result.error, undefined);
       assert.equal(result.status, 1, `${mode}: ${stalled} stalled`);
-      assert.match(result.stderr, new RegExp(`apps/${stalled} did not become ready within ${startupTimeoutMs} ms`));
+      if (mode === 'dev') {
+        assert.match(result.stderr, new RegExp(`apps/${stalled} did not become ready within ${startupTimeoutMs} ms`));
+      } else {
+        assert.match(result.stderr, new RegExp(`PkgSteward did not become ready within ${startupTimeoutMs} ms`));
+        assert.doesNotMatch(result.stderr, /apps\/(?:api|web)/);
+      }
       const children = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => line.split(':'));
       assert.deepEqual(children.map(([app]) => app), stalled === 'api' ? ['api'] : ['api', 'web']);
       for (const [, pid] of children) {
@@ -346,13 +353,14 @@ test('an invalid startup timeout fails before any app launches', (t) => {
 });
 
 test('root start reports browser readiness only when browser opening is enabled', (t) => {
-  const { launcher, cli } = setupFakeLauncher(
+  const { launcher, cli, eventsFile } = setupFakeLauncher(
     t,
     [
+      "const { writeFileSync } = require('node:fs');",
       "const { basename } = require('node:path');",
       "const app = basename(process.cwd());",
-      "console.log('TEST PID: ' + process.pid);",
       "if (app === 'api') {",
+      "  if (process.env.TEST_EVENTS_FILE) writeFileSync(process.env.TEST_EVENTS_FILE, String(process.pid));",
       "  setTimeout(() => console.log('Application is running on: http://127.0.0.1:24681/api/v1'), 80);",
       "  setTimeout(() => { console.log('TEST API fallback exit'); process.exit(99); }, 4000);",
       '} else {',
@@ -368,6 +376,7 @@ test('root start reports browser readiness only when browser opening is enabled'
     npm_execpath: cli,
     npm_config_user_agent: 'yarn/1',
     PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+    TEST_EVENTS_FILE: eventsFile,
   };
   delete env.PKGSTEWARD_NO_BROWSER;
 
@@ -377,7 +386,7 @@ test('root start reports browser readiness only when browser opening is enabled'
     timeout: 5000,
   });
   assert.equal(devResult.status, 5);
-  assert.doesNotMatch(devResult.stdout, /Both apps are ready|Opening /);
+  assert.doesNotMatch(devResult.stdout, /Both apps are ready|PkgSteward is ready|Opening /);
 
   const startResult = spawnSync(process.execPath, [launcher, 'start'], {
     env,
@@ -385,7 +394,7 @@ test('root start reports browser readiness only when browser opening is enabled'
     timeout: 5000,
   });
   assert.equal(startResult.status, 5);
-  assert.match(startResult.stdout, /Both apps are ready/);
+  assert.match(startResult.stdout, /PkgSteward is ready; open the workspace in your browser\./);
 
   const optOutResult = spawnSync(process.execPath, [launcher, 'start'], {
     env: { ...env, PKGSTEWARD_NO_BROWSER: '1' },
@@ -394,13 +403,14 @@ test('root start reports browser readiness only when browser opening is enabled'
   });
   assert.equal(optOutResult.error, undefined);
   assert.equal(optOutResult.status, 5);
-  assert.match(optOutResult.stdout, /\[api\] Application is running on:/);
-  assert.match(optOutResult.stdout, /\[web\] Ready in 10 ms/);
-  assert.doesNotMatch(optOutResult.stdout, /Both apps are ready|Opening |Could not open a browser/);
-  assert.match(optOutResult.stderr, /apps\/web stopped \(exit code 5\); stopping the other app/);
+  assert.match(optOutResult.stdout, /\[run-apps\] Starting PkgSteward\.\.\./);
+  assert.match(optOutResult.stdout, /\[run-apps\] Ready:/);
+  assert.doesNotMatch(optOutResult.stdout, /\[api\]|\[web\]|\/api\/v1|24681|PkgSteward is ready|Opening |Could not open a browser/);
+  assert.match(optOutResult.stderr, /PkgSteward stopped unexpectedly \(exit code 5\)/);
+  assert.doesNotMatch(optOutResult.stderr, /apps\/(?:api|web)/);
   assert.doesNotMatch(optOutResult.stdout, /TEST API fallback exit/);
-  const apiPid = optOutResult.stdout.match(/\[api\] TEST PID: (\d+)/)?.[1];
-  assert.ok(apiPid, 'the fake API process must report its PID');
+  const apiPid = readFileSync(eventsFile, 'utf8').trim();
+  assert.ok(/^\d+$/.test(apiPid), 'the fake API process must record its PID');
   assert.throws(() => process.kill(Number(apiPid), 0), { code: 'ESRCH' });
 });
 
@@ -808,8 +818,13 @@ test('root launcher reports child spawn errors without launching web or hanging 
     assert.equal(result.error, undefined, mode);
     assert.equal(result.signal, null, mode);
     assert.equal(result.status, 1, mode);
-    assert.match(result.stderr, /\[run-apps\] apps\/api:/, mode);
-    assert.match(result.stderr, /\[run-apps\] apps\/api stopped \(exit code 1\)\./, mode);
+    if (mode === 'dev') {
+      assert.match(result.stderr, /\[run-apps\] apps\/api:/, mode);
+      assert.match(result.stderr, /\[run-apps\] apps\/api stopped \(exit code 1\)\./, mode);
+    } else {
+      assert.doesNotMatch(result.stderr, /apps\/(?:api|web)/, mode);
+      assert.match(result.stderr, /\[run-apps\] PkgSteward stopped unexpectedly \(exit code 1\)/, mode);
+    }
     assert.doesNotMatch(result.stderr, /did not become ready/, mode);
     assert.doesNotMatch(result.stdout, /in apps\/web/, mode);
     assert.ok(elapsedMs < 3500, `${mode} took ${elapsedMs}ms, readyTimer should not linger`);
@@ -817,13 +832,14 @@ test('root launcher reports child spawn errors without launching web or hanging 
 });
 
 test('root start selects OS browser opener once after both apps are ready and validates loopback URLs', (t) => {
-  const { launcher, cli } = setupFakeLauncher(
+  const { launcher, cli, eventsFile } = setupFakeLauncher(
     t,
     [
+      "const { writeFileSync } = require('node:fs');",
       "const { basename } = require('node:path');",
       "const app = basename(process.cwd());",
-      "console.log('TEST PID: ' + process.pid);",
       "if (app === 'api') {",
+      "  if (process.env.TEST_EVENTS_FILE) writeFileSync(process.env.TEST_EVENTS_FILE, String(process.pid));",
       "  console.log('Application is running on: http://127.0.0.1:24681/api/v1');",
       "  setTimeout(() => { process.exit(99); }, 5000);",
       '} else {',
@@ -887,11 +903,13 @@ test('root start selects OS browser opener once after both apps are ready and va
 
   for (const [platform, rawUrl, expectedCmd, expectedHref] of validPlatformCases) {
     writeFileSync(openerLog, '');
+    writeFileSync(eventsFile, '');
     const env = {
       ...process.env,
       npm_execpath: cli,
       npm_config_user_agent: 'pnpm/11',
       PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_EVENTS_FILE: eventsFile,
       TEST_OPENER_LOG: openerLog,
       TEST_OPENER_PLATFORM: platform,
       TEST_WEB_URL: rawUrl,
@@ -915,8 +933,8 @@ test('root start selects OS browser opener once after both apps are ready and va
       { cmd: expectedCmd, args: [expectedHref], platform, detached: true, windowsHide: true },
     ]);
     assert.ok(result.stdout.includes(`[run-apps] Opening ${expectedHref} in your browser`));
-    const apiPid = result.stdout.match(/\[api\] TEST PID: (\d+)/)?.[1];
-    assert.ok(apiPid);
+    const apiPid = readFileSync(eventsFile, 'utf8').trim();
+    assert.ok(/^\d+$/.test(apiPid));
     assert.throws(() => process.kill(Number(apiPid), 0), { code: 'ESRCH' });
   }
 
@@ -947,7 +965,7 @@ test('root start selects OS browser opener once after both apps are ready and va
     assert.equal(result.error, undefined, invalidUrl);
     assert.equal(result.status, 4, invalidUrl);
     assert.equal(readFileSync(openerLog, 'utf8'), '', `${invalidUrl} must not invoke opener`);
-    assert.match(result.stdout, /Both apps are ready; open the web UI in your browser\./, invalidUrl);
+    assert.match(result.stdout, /PkgSteward is ready; open the workspace in your browser\./, invalidUrl);
   }
 
   // Opener spawn error logs user-friendly fallback URL cleanly.
@@ -1058,17 +1076,22 @@ test('branded mode renders Live Dashboard Card with dynamic URLs, strips clear-s
       assert.ok(plain.includes('WEB ▕'), plain);
       assert.ok(plain.includes('GET /api/v1/health 200'), plain);
       assert.ok(plain.includes('GET / 200 in 12ms'), plain);
+      assert.ok(plain.includes('http://127.0.0.1:38881/api/v1'), 'Must show dynamic API URL in dev mode');
       assert.ok(plain.includes('http://127.0.0.1:38881/swagger'), 'Must derive Swagger URL dynamically in dev mode');
+      assert.ok(plain.includes('All services stopped cleanly'), plain);
     } else {
+      assert.ok(plain.includes('Starting PkgSteward'), plain);
+      assert.ok(plain.includes('Workspace ready'), plain);
+      assert.ok(plain.includes('APP'), plain);
+      assert.doesNotMatch(plain, /Sequential Boot \(API -> Web\)/, 'PROD mode must hide sequential boot wiring');
+      assert.doesNotMatch(plain, /Backend API|Web Studio|API ▕|WEB ▕|38881|\/api\/v1|\/swagger/, 'PROD mode must hide internal services, ports, and Swagger');
       assert.doesNotMatch(plain, /GET \/api\/v1\/health 200/, 'PROD mode must keep routine runtime API stdout quiet');
       assert.doesNotMatch(plain, /GET \/ 200 in 12ms/, 'PROD mode must keep routine runtime Web stdout quiet');
-      assert.doesNotMatch(plain, /\/swagger/, 'PROD mode must not fabricate unmounted /swagger link');
       assert.match(stripFormatting(result.stderr), /RUNTIME_STDERR_MARKER/, 'PROD mode must still forward stderr');
+      assert.ok(plain.includes('PkgSteward stopped cleanly.'), plain);
     }
     assert.ok(plain.includes('http://127.0.0.1:38880'), 'Must show dynamic Web UI URL');
-    assert.ok(plain.includes('http://127.0.0.1:38881/api/v1'), 'Must show dynamic API URL');
     assert.equal(plain.match(/PkgSteward Live/g)?.length, 1, 'Dashboard card must never duplicate on watch reload');
-    assert.ok(plain.includes('All services stopped cleanly'), plain);
     const children = readFileSync(eventsFile, 'utf8').trim().split(/\r?\n/).map((line) => line.split(':'));
     assert.equal(children.length, 2);
     for (const [, pid] of children) {
@@ -1141,7 +1164,7 @@ test('branded mode renders Live Dashboard Card with dynamic URLs, strips clear-s
   assert.ok(plainStartVerbose.includes('GET /api/v1/health 200'));
   assert.ok(plainStartVerbose.includes('GET / 200 in 12ms'));
 
-  // dev --mode production omits /swagger from Live card and suppresses routine runtime stdout
+  // dev --mode production omits /swagger from Live card and hides internal service rows in production mode
   const devProdRes = spawnSync(process.execPath, ['--require', preload, launcher, 'dev', '--mode', 'production'], {
     env: {
       ...process.env,
@@ -1161,7 +1184,8 @@ test('branded mode renders Live Dashboard Card with dynamic URLs, strips clear-s
   assert.equal(devProdRes.status, 0, devProdRes.stderr);
   const plainDevProd = stripFormatting(devProdRes.stdout);
   assert.ok(plainDevProd.includes('PkgSteward Live'));
-  assert.doesNotMatch(plainDevProd, /\/swagger/);
+  assert.ok(plainDevProd.includes('APP'));
+  assert.doesNotMatch(plainDevProd, /\/swagger|38881|\/api\/v1/);
   assert.doesNotMatch(plainDevProd, /GET \/api\/v1\/health 200/);
   assert.doesNotMatch(plainDevProd, /GET \/ 200 in 12ms/);
 });
@@ -1202,7 +1226,7 @@ test('plain start mode suppresses routine post-ready stdout while forwarding std
     "process.stdout.write = function (chunk, ...args) {",
     "  const res = write(chunk, ...args);",
     "  captured += String(chunk);",
-    "  if (!sent && captured.includes('[web] Ready in 15 ms')) {",
+    "  if (!sent && captured.includes('[run-apps] Ready: http://127.0.0.1:38890')) {",
     "    sent = true;",
     "    if (process.env.TEST_READY_FLAG) writeFileSync(process.env.TEST_READY_FLAG, '1');",
     "    setTimeout(() => process.emit('SIGINT'), 180);",
@@ -1226,9 +1250,9 @@ test('plain start mode suppresses routine post-ready stdout while forwarding std
     timeout: 8000,
   });
   assert.equal(okRes.status, 0, okRes.stderr);
-  assert.match(okRes.stdout, /\[web\] Ready in 15 ms/);
-  assert.doesNotMatch(okRes.stdout, /GET \/api\/v1\/health 200/);
-  assert.doesNotMatch(okRes.stdout, /GET \/ 200 in 12ms/);
+  assert.match(okRes.stdout, /\[run-apps\] Starting PkgSteward\.\.\./);
+  assert.match(okRes.stdout, /\[run-apps\] Ready: http:\/\/127\.0\.0\.1:38890/);
+  assert.doesNotMatch(okRes.stdout, /38891|\/api\/v1|\[api\]|\[web\]|GET \/api\/v1\/health 200|GET \/ 200 in 12ms/);
   assert.match(okRes.stderr, /PLAIN_STDERR_MARKER/);
 
   const crashRes = spawnSync(process.execPath, [launcher, 'start'], {
@@ -1246,7 +1270,8 @@ test('plain start mode suppresses routine post-ready stdout while forwarding std
   });
   assert.equal(crashRes.status, 8);
   assert.match(crashRes.stdout, /PLAIN_CRASH_BUFFERED_LINE/);
-  assert.match(crashRes.stderr, /apps\/web stopped \(exit code 8\)/);
+  assert.match(crashRes.stderr, /PkgSteward stopped unexpectedly \(exit code 8\)/);
+  assert.doesNotMatch(crashRes.stderr, /apps\/web/);
 });
 
 test('branded Live Dashboard Card never wraps non-loopback URLs in OSC-8 hyperlinks', (t) => {

@@ -135,6 +135,9 @@ if (!task.sequential) {
 
 const caps = detectTerminalCapabilities();
 const errCaps = detectTerminalCapabilities({ stream: process.stderr });
+const effectiveMode = cliOptions.mode ?? (taskName === 'start' ? 'production' : 'development');
+const verboseLogs = process.env.PKGSTEWARD_VERBOSE === '1';
+const exposeInternalServices = task.sequential || effectiveMode === 'development' || verboseLogs;
 
 if (caps.mode === 'branded') {
   printHero();
@@ -145,7 +148,6 @@ ensureInstalled(depChecks);
 if (task.sequential) {
   runSequential(task.apps);
 } else {
-  printPortShiftNotices(portPlan);
   runServices(task.apps, task.openBrowser === true && !process.env.PKGSTEWARD_NO_BROWSER, startupTimeoutMs, portPlan, apiBaseUrl);
 }
 
@@ -170,9 +172,9 @@ function buildApiBaseUrl(apiPort) {
 function printPortShiftNotices(plan) {
   const shifts = [];
   if (plan.webShifted) {
-    shifts.push(['Web Studio', plan.webRequestedPort, `http://${FIXED_LOOPBACK_HOST}:${plan.webPort}`]);
+    shifts.push([exposeInternalServices ? 'Web Studio' : 'workspace', plan.webRequestedPort, `http://${FIXED_LOOPBACK_HOST}:${plan.webPort}`]);
   }
-  if (plan.apiShifted) {
+  if (plan.apiShifted && exposeInternalServices) {
     shifts.push(['Backend API', plan.apiRequestedPort, `http://${FIXED_LOOPBACK_HOST}:${plan.apiPort}`]);
   }
   for (const [label, requested, actualUrl] of shifts) {
@@ -187,13 +189,14 @@ function printPortShiftNotices(plan) {
 function printHero() {
   const version = readRootVersion(root);
   const pmLabel = parseManagerDisplay(manager, managerVersion);
+  const metaDetail = exposeInternalServices ? task.metaDetail : `Loopback (${FIXED_LOOPBACK_HOST})`;
   console.log('');
   console.log(
     renderHeroBanner({
       modeBadge: task.badge,
       subtitle: task.subtitle,
       version,
-      meta: `Node ${process.version} · ${pmLabel} · ${task.metaDetail}`,
+      meta: `Node ${process.version} · ${pmLabel} · ${metaDetail}`,
       caps,
     }),
   );
@@ -360,8 +363,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
   const baseEnv = { ...process.env, PKGSTEWARD_ROOT_MANAGED: '1' };
   if (process.stdout.isTTY && baseEnv.FORCE_COLOR === undefined && baseEnv.NO_COLOR === undefined) baseEnv.FORCE_COLOR = '1';
   const resolvedWebUrl = `http://${FIXED_LOOPBACK_HOST}:${portPlan.webPort}`;
-  const effectiveMode = cliOptions.mode ?? (taskName === 'start' ? 'production' : 'development');
-  const streamRuntimeLogs = effectiveMode === 'development' || process.env.PKGSTEWARD_VERBOSE === '1';
+  const streamRuntimeLogs = effectiveMode === 'development' || verboseLogs;
 
   const envForApp = (app) => {
     if (app === 'api') {
@@ -387,7 +389,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
     return baseEnv;
   };
 
-  const compactBoot = caps.mode === 'branded' && process.env.PKGSTEWARD_VERBOSE !== '1';
+  const compactBoot = caps.mode === 'branded' && !verboseLogs;
   const spinner = compactBoot && process.stdout.isTTY ? createSpinner(process.stdout, caps) : null;
   const bootBuffers = new Map();
   const streamSeparator = caps.mode === 'branded' ? '  ' : ' ';
@@ -399,7 +401,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
   let stoppingPrinted = false;
   let browserOpened = false;
   let dashboardPrinted = false;
-  let streamingLive = !compactBoot;
+  let streamingLive = exposeInternalServices && !compactBoot;
   let apiUrl;
   let swaggerUrl;
   let webUrl;
@@ -408,8 +410,9 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
   const running = new Set();
 
   if (caps.mode === 'branded') {
-    console.log(renderRailStart('Booting local workspace (API -> Web)', caps));
+    console.log(renderRailStart(exposeInternalServices ? 'Booting local workspace (API -> Web)' : 'Starting PkgSteward', caps));
   }
+  printPortShiftNotices(portPlan);
 
   const stopAll = () => {
     for (const child of running) stopProcessTree(child);
@@ -420,7 +423,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
     if (!buffer) return;
     const unprinted = buffer.getEntries().filter((entry) => !entry.printed);
     if (unprinted.length === 0) return;
-    const prefix = formatServicePrefix(app, caps);
+    const prefix = exposeInternalServices ? formatServicePrefix(app, caps) : '[run-apps]';
     if (caps.mode === 'branded') console.log(renderRailGap(caps));
     if (buffer.isTruncated()) {
       process.stderr.write(`${prefix}${streamSeparator}... earlier log lines omitted (run with PKGSTEWARD_VERBOSE=1 for full output)\n`);
@@ -437,15 +440,20 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
     if (stoppedByUser || exitCode !== undefined || started.has(app)) return;
     started.add(app);
     appStartTimes.set(app, performance.now());
-    if (compactBoot) bootBuffers.set(app, createLogRingBuffer());
+    if (compactBoot || !exposeInternalServices) bootBuffers.set(app, createLogRingBuffer());
 
     const label = APP_META[app]?.label ?? app;
-    if (compactBoot && spinner) {
-      spinner.start(`Starting ${label} (apps/${app})...`);
-    } else if (caps.mode === 'branded') {
-      console.log(renderRailStep('info', `Starting ${label} (apps/${app})...`, '', caps));
-    } else {
-      console.log(`[run-apps] ${manager} run ${script} in apps/${app}`);
+    const startMsg = exposeInternalServices ? `Starting ${label} (apps/${app})...` : 'Starting PkgSteward...';
+    if (exposeInternalServices || index === 0) {
+      if (compactBoot && spinner) {
+        spinner.start(startMsg);
+      } else if (caps.mode === 'branded') {
+        console.log(renderRailStep('info', startMsg, '', caps));
+      } else {
+        console.log(exposeInternalServices ? `[run-apps] ${manager} run ${script} in apps/${app}` : `[run-apps] ${startMsg}`);
+      }
+    } else if (compactBoot && spinner) {
+      spinner.start(startMsg);
     }
 
     const child = spawn(command, runArgs(script), {
@@ -461,10 +469,16 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       spinner?.stop();
       if (caps.mode === 'branded' && !streamingLive) {
         const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
-        console.log(renderRailStep('error', `${label} timed out`, appElapsed, caps));
+        console.log(
+          renderRailStep('error', exposeInternalServices ? `${label} timed out` : 'PkgSteward timed out', appElapsed, caps),
+        );
         flushBootBuffer(app);
       }
-      console.error(`[run-apps] apps/${app} did not become ready within ${startupTimeoutMs} ms. Stopping startup.`);
+      console.error(
+        exposeInternalServices
+          ? `[run-apps] apps/${app} did not become ready within ${startupTimeoutMs} ms. Stopping startup.`
+          : `[run-apps] PkgSteward did not become ready within ${startupTimeoutMs} ms. Run with PKGSTEWARD_VERBOSE=1 for diagnostics.`,
+      );
       stopAll();
     }, startupTimeoutMs);
 
@@ -483,7 +497,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
         ready.add(app);
         spinner?.stop();
 
-        if (caps.mode === 'branded') {
+        if (caps.mode === 'branded' && exposeInternalServices) {
           const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
           console.log(renderRailStep('success', `${label} ready`, appElapsed, caps));
         }
@@ -492,15 +506,22 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
 
         if (ready.size === apps.length && !dashboardPrinted) {
           dashboardPrinted = true;
+          const totalElapsed = formatDuration(performance.now() - bootStart);
           if (caps.mode === 'branded') {
+            if (!exposeInternalServices) {
+              console.log(renderRailStep('success', 'Workspace ready', totalElapsed, caps));
+            }
             printLiveDashboard({
               apiUrl: apiUrl ?? resolvedApiBaseUrl,
               swaggerUrl,
               webUrl: webUrl ?? resolvedWebUrl,
-              bootElapsed: formatDuration(performance.now() - bootStart),
+              bootElapsed: totalElapsed,
               openBrowser,
               showSwagger: effectiveMode === 'development',
+              exposeServices: exposeInternalServices,
             });
+          } else if (!exposeInternalServices) {
+            console.log(`[run-apps] Ready: ${webUrl ?? resolvedWebUrl}`);
           }
           bootBuffers.clear();
           if (!streamRuntimeLogs) {
@@ -518,8 +539,8 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       }
     };
 
-    const stdoutPrefix = formatServicePrefix(app, caps);
-    const stderrPrefix = formatServicePrefix(app, caps);
+    const stdoutPrefix = exposeInternalServices ? formatServicePrefix(app, caps) : '[run-apps]';
+    const stderrPrefix = exposeInternalServices ? formatServicePrefix(app, caps) : '[run-apps]';
 
     const writeAppLine = (target, labelPrefix, line) => {
       if (spinner && !streamingLive) spinner.pause();
@@ -543,7 +564,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       if (!dashboardPrinted && isBootDiagnosticLine(plain)) {
         if (entry) entry.printed = true;
         writeAppLine(process.stdout, stdoutPrefix, sanitized);
-      } else if (spinner && ready.size === index) {
+      } else if (spinner && ready.size === index && exposeInternalServices) {
         if (app === 'api') {
           if (/Starting compilation in watch mode/i.test(plain)) {
             spinner.update('Compiling TypeScript (apps/api)...');
@@ -595,25 +616,46 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
         if (!stoppedByUser && !streamingLive) {
           if (caps.mode === 'branded' && !dashboardPrinted) {
             const appElapsed = formatDuration(performance.now() - (appStartTimes.get(app) ?? bootStart));
-            console.log(renderRailStep('error', `${label}   apps/${app}`, appElapsed, caps));
+            console.log(
+              renderRailStep(
+                'error',
+                exposeInternalServices ? `${label}   apps/${app}` : 'PkgSteward startup failed',
+                appElapsed,
+                caps,
+              ),
+            );
           }
           flushBootBuffer(app);
         }
         const suffix = running.size > 0 ? '; stopping the other app.' : '.';
-        if (!stoppedByUser) console.error(`[run-apps] apps/${app} stopped (exit code ${code})${suffix}`);
+        if (!stoppedByUser) {
+          console.error(
+            exposeInternalServices
+              ? `[run-apps] apps/${app} stopped (exit code ${code})${suffix}`
+              : `[run-apps] PkgSteward stopped unexpectedly (exit code ${code}). Run with PKGSTEWARD_VERBOSE=1 for details.`,
+          );
+        }
         stopAll();
       }
       if (running.size === 0) {
         spinner?.stop();
         if (caps.mode === 'branded' && stoppedByUser && exitCode === 0) {
-          console.log(renderShutdownLine('success', 'All services stopped cleanly — local ports released.', caps));
+          console.log(
+            renderShutdownLine(
+              'success',
+              exposeInternalServices ? 'All services stopped cleanly — local ports released.' : 'PkgSteward stopped cleanly.',
+              caps,
+            ),
+          );
         }
         process.exit(exitCode);
       }
     };
 
     child.once('error', (error) => {
-      console.error(`[run-apps] apps/${app}: ${error.message}`);
+      console.error(
+        exposeInternalServices ? `[run-apps] apps/${app}: ${error.message}` : `[run-apps] ${error.message}`,
+      );
       if (child.pid === undefined) finish(1);
     });
     // An app that exits right after its ready line must not get a browser tab: its output can still
@@ -635,7 +677,13 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       if (caps.mode === 'branded' && !stoppingPrinted) {
         stoppingPrinted = true;
         console.log('');
-        console.log(renderShutdownLine('info', 'Stopping PkgSteward services (api, web)...', caps));
+        console.log(
+          renderShutdownLine(
+            'info',
+            exposeInternalServices ? 'Stopping PkgSteward services (api, web)...' : 'Stopping PkgSteward...',
+            caps,
+          ),
+        );
       }
       stopAll();
     });
@@ -648,19 +696,25 @@ function formatLoopbackDisplay(rawUrl, capsRef) {
   return hyperlink(valid.href, rawUrl, capsRef);
 }
 
-function printLiveDashboard({ apiUrl, swaggerUrl, webUrl, bootElapsed, openBrowser, showSwagger = false }) {
+function printLiveDashboard({ apiUrl, swaggerUrl, webUrl, bootElapsed, openBrowser, showSwagger = false, exposeServices = true }) {
   const rows = [];
-  if (webUrl) {
-    rows.push(`${formatCardTag('WEB', 'web', caps)} ${formatLoopbackDisplay(webUrl, caps)}`);
+  if (!exposeServices) {
+    rows.push(
+      `${formatCardTag('APP', 'web', caps)} ${webUrl ? formatLoopbackDisplay(webUrl, caps) : 'Open the local URL in your browser'}`,
+    );
   } else {
-    rows.push(`${formatCardTag('WEB', 'web', caps)} Open the local URL shown in Web Studio output`);
-  }
-  if (apiUrl) {
-    rows.push(`${formatCardTag('API', 'api', caps)} ${formatLoopbackDisplay(apiUrl, caps)}`);
-    const effectiveSwagger = isLoopbackHttpUrl(swaggerUrl)?.href
-      ?? (showSwagger ? deriveLoopbackSwaggerUrl(apiUrl) : undefined);
-    if (effectiveSwagger) {
-      rows.push(`${formatCardTag('DOCS', 'docs', caps)} ${hyperlink(effectiveSwagger, effectiveSwagger, caps)}`);
+    if (webUrl) {
+      rows.push(`${formatCardTag('WEB', 'web', caps)} ${formatLoopbackDisplay(webUrl, caps)}`);
+    } else {
+      rows.push(`${formatCardTag('WEB', 'web', caps)} Open the local URL shown in Web Studio output`);
+    }
+    if (apiUrl) {
+      rows.push(`${formatCardTag('API', 'api', caps)} ${formatLoopbackDisplay(apiUrl, caps)}`);
+      const effectiveSwagger = isLoopbackHttpUrl(swaggerUrl)?.href
+        ?? (showSwagger ? deriveLoopbackSwaggerUrl(apiUrl) : undefined);
+      if (effectiveSwagger) {
+        rows.push(`${formatCardTag('DOCS', 'docs', caps)} ${hyperlink(effectiveSwagger, effectiveSwagger, caps)}`);
+      }
     }
   }
 
@@ -707,10 +761,13 @@ function deriveLoopbackSwaggerUrl(apiUrl) {
 function openInBrowser(rawUrl) {
   const url = isLoopbackHttpUrl(rawUrl);
   if (!url) {
+    const readyCopy = exposeInternalServices
+      ? 'Both apps are ready; open the web UI in your browser.'
+      : 'PkgSteward is ready; open the workspace in your browser.';
     if (caps.mode === 'branded') {
-      console.log(renderShutdownLine('info', 'Both apps are ready; open the web UI in your browser.', caps));
+      console.log(renderShutdownLine('info', readyCopy, caps));
     } else {
-      console.log('[run-apps] Both apps are ready; open the web UI in your browser.');
+      console.log(`[run-apps] ${readyCopy}`);
     }
     return;
   }

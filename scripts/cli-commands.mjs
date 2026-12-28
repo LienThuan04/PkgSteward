@@ -857,13 +857,16 @@ export async function runDoctorCommand({
   const busyPorts = [];
   if (!webProbe.available) busyPorts.push(DEFAULT_WEB_PORT);
   if (!apiProbe.available) busyPorts.push(DEFAULT_API_PORT);
+  const portMessage = webProbe.available && apiProbe.available
+    ? `Default port ${DEFAULT_WEB_PORT} free on ${FIXED_LOOPBACK_HOST}`
+    : !webProbe.available
+      ? `Port ${DEFAULT_WEB_PORT} in use on ${FIXED_LOOPBACK_HOST} (auto-probes next free port)`
+      : `Default loopback port range partially in use on ${FIXED_LOOPBACK_HOST} (auto-probes next free port)`;
   checks.push({
     id: 'ports',
     scope: 'Loopback',
     status: busyPorts.length === 0 ? 'ok' : 'warn',
-    message: busyPorts.length === 0
-      ? `Ports ${DEFAULT_WEB_PORT} & ${DEFAULT_API_PORT} free on ${FIXED_LOOPBACK_HOST}`
-      : `Port(s) ${busyPorts.join(', ')} in use on ${FIXED_LOOPBACK_HOST} (auto-probes next free port)`,
+    message: portMessage,
   });
 
   const hasApi = existsSync(layout.apiMain);
@@ -873,7 +876,7 @@ export async function runDoctorCommand({
     scope: 'Runtime',
     status: hasApi && hasWeb ? 'ok' : 'fail',
     message: hasApi && hasWeb
-      ? `${layout.kind === 'packaged' ? 'Packaged' : 'Built monorepo'} artifacts ready`
+      ? 'Local runtime ready'
       : 'Missing build artifacts (run "pnpm build" in source checkout)',
   });
 
@@ -922,7 +925,6 @@ export async function runDoctorCommand({
     ok: healthy,
     version,
     platform: process.platform,
-    layout: layout.kind,
     dataDir: resolvedData.dataDir,
     managers,
     counts,
@@ -2025,8 +2027,7 @@ export function runConfigCommand({
     },
     server: {
       host: FIXED_LOOPBACK_HOST,
-      webPort: DEFAULT_WEB_PORT,
-      apiPort: DEFAULT_API_PORT,
+      port: DEFAULT_WEB_PORT,
     },
     customEndpointsCount: Object.keys(ep).length,
   };
@@ -2063,7 +2064,7 @@ export function runConfigCommand({
           `${styleText('MAX_DEPTH:     ', 'muted', caps)} ${effective.maxScanDepth.value} [${effective.maxScanDepth.source}]`,
           `${styleText('Locale:        ', 'muted', caps)} ${effective.locale.value} [${effective.locale.source}]`,
           `${styleText('Update check:  ', 'muted', caps)} ${effective.checkForUpdates.value ? 'enabled' : 'disabled'} [${effective.checkForUpdates.source}]`,
-          `${styleText('Server lock:   ', 'muted', caps)} ${FIXED_LOOPBACK_HOST} (ports ${DEFAULT_WEB_PORT}/${DEFAULT_API_PORT} via CLI/env only)`,
+          `${styleText('Server lock:   ', 'muted', caps)} ${FIXED_LOOPBACK_HOST} (port ${DEFAULT_WEB_PORT}; via --port or PORT)`,
           `${styleText('Endpoints:     ', 'muted', caps)} ${effective.customEndpointsCount > 0 ? `${effective.customEndpointsCount} custom override(s)` : 'default official origins'}`,
         ],
         footer: `Run "${cliName} setup" to edit · "${cliName} config path"`,
@@ -2077,7 +2078,7 @@ export function runConfigCommand({
     stdout.write(`MAX_SCAN_DEPTH:  ${effective.maxScanDepth.value} (${effective.maxScanDepth.source})\n`);
     stdout.write(`Locale:          ${effective.locale.value} (${effective.locale.source})\n`);
     stdout.write(`Update check:    ${effective.checkForUpdates.value} (${effective.checkForUpdates.source})\n`);
-    stdout.write(`Server:          ${FIXED_LOOPBACK_HOST} (ports ${DEFAULT_WEB_PORT}/${DEFAULT_API_PORT} via CLI/env only)\n`);
+    stdout.write(`Server:          ${FIXED_LOOPBACK_HOST} (port ${DEFAULT_WEB_PORT}; via --port or PORT)\n`);
   }
 
   return settingsError ? 1 : 0;
@@ -2298,7 +2299,6 @@ export function runCompletionCommand({
     '--check-update',
     '--data-dir',
     '--port',
-    '--api-port',
     '--no-open',
     '--mode',
   ];
@@ -2345,7 +2345,7 @@ export function runCompletionCommand({
         `  cmd="\${COMP_WORDS[1]:-}"\n` +
         `  if [[ "$COMP_CWORD" -eq 1 ]]; then\n` +
         `    if [[ "$cur" == -* ]]; then\n` +
-        `      COMPREPLY=( $(compgen -W "--port --api-port --no-open --mode --plain --json --version --help" -- "$cur") )\n` +
+        `      COMPREPLY=( $(compgen -W "--port --no-open --mode --plain --json --version --help" -- "$cur") )\n` +
         `    else\n` +
         `      COMPREPLY=( $(compgen -W "${commands}" -- "$cur") )\n` +
         `    fi\n` +
