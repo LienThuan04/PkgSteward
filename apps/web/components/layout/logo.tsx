@@ -3,20 +3,20 @@ import type { SVGProps } from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * Logo PkgSteward: khối hộp package nổi trên nền bo góc kèm khung đỡ phía dưới,
- * đồng bộ hình học với app/icon.svg và đọc màu qua token logo của theme.
+ * Logo PkgSteward: nhân kiện hàng có rãnh niêm phong nổi trên đôi cánh đỡ 45° dáng dấu kiểm,
+ * đặt trên nền Obsidian bo góc; đồng bộ hình học với app/icon.svg và đọc màu qua token theme.
  */
 export function Logo(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 512 512" aria-hidden="true" focusable="false" {...props}>
       <rect width="512" height="512" rx="116" className="fill-logo-surface" />
       <path
-        className="fill-logo-cube"
-        d="M256 79.5 L383.3 153 L256 226.5 L128.7 153 Z M122.2 164.25 L249.5 237.75 V384.75 L122.2 311.25 Z M389.8 164.25 L262.5 237.75 V384.75 L389.8 311.25 Z"
+        className="fill-logo-core"
+        d="M 156.74 172.36 A 21.78 21.78 0 0 1 156.74 141.56 L 175.64 122.66 A 5.94 5.94 0 0 1 184.04 122.66 L 225.34 163.96 A 10.89 10.89 0 0 0 240.74 163.96 L 249.14 155.56 A 10.89 10.89 0 0 0 249.14 140.16 L 207.84 98.86 A 5.94 5.94 0 0 1 207.84 90.46 L 226.74 71.56 A 21.78 21.78 0 0 1 257.54 71.56 L 327.54 141.56 A 21.78 21.78 0 0 1 327.54 172.36 L 257.54 242.36 A 21.78 21.78 0 0 1 226.74 242.36 Z"
       />
       <path
         className="fill-logo-cradle"
-        d="M65 191 H102 V336.64 L256 425.55 L410 336.64 V191 H447 V358 L256 468.27 L65 358 Z"
+        d="M 90.73 289.56 A 33.52 33.52 0 0 1 90.73 242.16 L 92.71 240.18 A 33.52 33.52 0 0 1 140.11 240.18 L 215.28 315.35 A 8.41 8.41 0 0 1 215.28 327.25 L 177.8 364.73 A 8.41 8.41 0 0 1 165.9 364.73 Z M 207.62 394.57 A 8.41 8.41 0 0 1 207.62 382.67 L 373.87 216.42 A 33.52 33.52 0 0 1 421.27 216.42 L 423.25 218.4 A 33.52 33.52 0 0 1 423.25 265.8 L 269.6 419.45 A 26.23 26.23 0 0 1 232.5 419.45 Z"
       />
     </svg>
   )

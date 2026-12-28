@@ -60,9 +60,9 @@
   --shadow-color: rgb(0 0 0 / 0.16);
 
   /* Thương hiệu logo */
-  --logo-surface: #d92a2f;
-  --logo-cube: #ffffff;
-  --logo-cradle: #111111;
+  --logo-surface: #0f1014;
+  --logo-core: #e60023;
+  --logo-cradle: #ffffff;
 
   /* Hình khối & chữ — đổi 1 biến là cả thang đổi theo */
   --radius: 1rem; /* rounded.md = 16px */
@@ -111,4 +111,9 @@
 
   --overlay: rgb(0 0 0 / 0.7);
   --shadow-color: rgb(0 0 0 / 0.5);
+
+  /* Thương hiệu logo */
+  --logo-surface: #1e1f26;
+  --logo-core: #e60023;
+  --logo-cradle: #ffffff;
 }
