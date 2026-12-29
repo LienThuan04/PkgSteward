@@ -8,6 +8,9 @@ export class PmProjectQueryDto implements IPmProjectRequest {
     description: 'Fully qualified scanned project root',
     maxLength: 32767,
   })
-  @ValidateBy({ name: 'pmProjectPath', validator: { validate: isRunnerPath } })
+  @ValidateBy({
+    name: 'pmProjectPath',
+    validator: { validate: (value: unknown) => isRunnerPath(value) },
+  })
   path!: string;
 }

@@ -217,10 +217,8 @@ export class PackageManagersService implements OnModuleDestroy {
           throw refusePm('PREVIEW_CHANGED');
         }
         // Re-read after network: scan/inputs/tools/activity may have changed meanwhile.
-        const fresh = await readPmProject(
-          record.preview.path,
-          this.runtime.projectDeps(activity.signal),
-        );
+        const freshDeps = this.runtime.projectDeps(activity.signal);
+        const fresh = await readPmProject(record.preview.path, freshDeps);
         activity.checkpoint();
         this.assertReaders();
         assertPmPreviewUnchanged(
@@ -230,6 +228,7 @@ export class PackageManagersService implements OnModuleDestroy {
           fresh,
           proof,
           this.runtime.now(),
+          freshDeps.platform,
         );
         const retained = this.previews.get(request.previewId);
         validatePmConfirmation(
@@ -294,10 +293,8 @@ export class PackageManagersService implements OnModuleDestroy {
         activity.checkpoint();
         this.previews.assertFresh(request.previewId);
         this.assertReaders();
-        const fresh = await readPmProject(
-          record.preview.path,
-          this.runtime.projectDeps(activity.signal),
-        );
+        const freshDeps = this.runtime.projectDeps(activity.signal);
+        const fresh = await readPmProject(record.preview.path, freshDeps);
         activity.checkpoint();
         this.previews.assertFresh(request.previewId);
         this.assertReaders();
@@ -308,6 +305,7 @@ export class PackageManagersService implements OnModuleDestroy {
           fresh,
           record.proof,
           this.runtime.now(),
+          freshDeps.platform,
         );
         validatePmConfirmation(
           {

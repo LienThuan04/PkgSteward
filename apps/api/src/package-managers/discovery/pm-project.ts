@@ -126,7 +126,7 @@ async function readPmProjectInput(
 ): Promise<IPmProjectFacts> {
   const { signal, fs, platform } = deps;
   signal.throwIfAborted();
-  if (platform !== 'win32' || !isRunnerPath(requestPath))
+  if (!isRunnerPath(requestPath, platform))
     throw fail('CONFIG_UNSUPPORTED', 400);
   const api = pathApi(platform);
   const compare = (file: string) => toComparable(file, platform);

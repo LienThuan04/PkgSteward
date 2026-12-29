@@ -991,3 +991,197 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
     expect(f.open).not.toHaveBeenCalled();
   });
 });
+
+describe('installed runner tool resolver on POSIX (linux / darwin)', () => {
+  const posixFixture = () => {
+    const files = new Map<string, Buffer>();
+    const stats = new Map<string, ReturnType<typeof fileStat>>();
+    const realpaths = new Map<string, string>();
+    const projectRoot = '/workspace/app';
+    const controller = new AbortController();
+
+    const pDir = (dir: string) => {
+      const resolved = dir.replace(/\/+$/, '') || '/';
+      if (!stats.has(resolved)) {
+        stats.set(
+          resolved,
+          fileStat(0, { isFile: () => false, isDirectory: () => true }),
+        );
+      }
+      if (resolved !== '/') {
+        const idx = resolved.lastIndexOf('/');
+        pDir(idx <= 0 ? '/' : resolved.slice(0, idx));
+      }
+    };
+    const pPut = (filePath: string, text: string) => {
+      files.set(filePath, Buffer.from(text));
+      stats.set(filePath, fileStat(Buffer.byteLength(text)));
+      const idx = filePath.lastIndexOf('/');
+      pDir(idx <= 0 ? '/' : filePath.slice(0, idx));
+    };
+
+    const fs = {
+      lstat: jest.fn((p: string) => {
+        const s = stats.get(p);
+        return s
+          ? Promise.resolve(s)
+          : Promise.reject(
+              Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+            );
+      }),
+      realpath: jest.fn((p: string) => Promise.resolve(realpaths.get(p) ?? p)),
+      open: jest.fn((p: string) => {
+        const bytes = files.get(p);
+        const s = stats.get(p);
+        if (!bytes || !s) {
+          return Promise.reject(
+            Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+          );
+        }
+        return Promise.resolve({
+          stat: () => Promise.resolve(s),
+          readChunks: async function* (sig: AbortSignal) {
+            sig.throwIfAborted();
+            await Promise.resolve();
+            yield bytes;
+          },
+          close: () => Promise.resolve(),
+        });
+      }),
+      readChunks: jest.fn(async function* (p: string, sig: AbortSignal) {
+        sig.throwIfAborted();
+        await Promise.resolve();
+        const bytes = files.get(p);
+        if (!bytes)
+          throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+        yield bytes;
+      }),
+    };
+
+    return { files, stats, realpaths, projectRoot, controller, pPut, fs };
+  };
+
+  it('resolves Homebrew symlinked node and <prefix>/lib/node_modules/npm on macOS', async () => {
+    const p = posixFixture();
+    const execNode = '/opt/homebrew/bin/node';
+    const cellarNode = '/opt/homebrew/Cellar/node/24.19.0/bin/node';
+    const npmPkg = '/opt/homebrew/lib/node_modules/npm';
+    const npmCli = `${npmPkg}/bin/npm-cli.js`;
+    p.pPut(execNode, 'symlink-placeholder');
+    p.stats.set(
+      execNode,
+      fileStat(0, { isFile: () => false, isSymbolicLink: () => true }),
+    );
+    p.realpaths.set(execNode, cellarNode);
+    p.pPut(cellarNode, 'TEST macOS node');
+    p.pPut(
+      `${npmPkg}/package.json`,
+      JSON.stringify({
+        name: 'npm',
+        version: '11.17.0',
+        bin: { npm: 'bin/npm-cli.js' },
+      }),
+    );
+    p.pPut(npmCli, '// TEST npm-cli');
+
+    const selected = await resolveRunnerTool(
+      'npm',
+      {
+        platform: 'posix',
+        execPath: execNode,
+        env: { PATH: '/opt/homebrew/bin:/usr/bin' },
+        projectPaths: [p.projectRoot],
+        signal: p.controller.signal,
+      },
+      p.fs,
+    );
+
+    expect(selected.file).toBe(cellarNode);
+    expect(selected.entry).toBe(npmCli);
+    expect(selected.packageDir).toBe(npmPkg);
+    await expect(
+      revalidateRunnerTool(selected, p.fs, p.controller.signal, 'posix'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('resolves Linux /usr/bin/nodejs and PATH symlinked pnpm distribution including pnpm 12 binary', async () => {
+    const p = posixFixture();
+    const nodeBin = '/usr/bin/nodejs';
+    const pnpmSym = '/home/dev/.local/bin/pnpm';
+    const pnpmDir = '/home/dev/.local/share/pnpm-cli';
+    const pnpmExe = `${pnpmDir}/pnpm`;
+    p.pPut(nodeBin, 'TEST linux nodejs');
+    p.pPut(pnpmSym, 'symlink-placeholder');
+    p.stats.set(
+      pnpmSym,
+      fileStat(0, { isFile: () => false, isSymbolicLink: () => true }),
+    );
+    p.realpaths.set(pnpmSym, pnpmExe);
+    p.pPut(
+      `${pnpmDir}/package.json`,
+      JSON.stringify({
+        name: 'pnpm',
+        version: '12.21.0',
+        bin: { pnpm: 'pnpm' },
+      }),
+    );
+    p.pPut(pnpmExe, 'TEST standalone posix pnpm 12 binary');
+
+    const selected = await resolveRunnerTool(
+      'pnpm',
+      {
+        platform: 'posix',
+        execPath: nodeBin,
+        env: { PATH: '/home/dev/.local/bin:/usr/bin' },
+        projectPaths: [p.projectRoot],
+        signal: p.controller.signal,
+      },
+      p.fs,
+    );
+
+    expect(selected.file).toBe(pnpmExe);
+    expect(selected.entry).toBeNull();
+    expect(selected.packageDir).toBe(pnpmDir);
+    await expect(
+      revalidateRunnerTool(selected, p.fs, p.controller.signal, 'posix'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuses POSIX node_modules/.bin and project-controlled symlinks', async () => {
+    const p = posixFixture();
+    const binNode = '/workspace/other/node_modules/.bin/node';
+    p.pPut(binNode, 'TEST blocked');
+    await expect(
+      resolveRunnerTool(
+        'npm',
+        {
+          platform: 'posix',
+          execPath: binNode,
+          env: { PATH: '/usr/bin' },
+          projectPaths: [p.projectRoot],
+          signal: p.controller.signal,
+        },
+        p.fs,
+      ),
+    ).rejects.toMatchObject({ details: { reason: 'TOOL_LAYOUT_UNSUPPORTED' } });
+
+    const escapeExec = '/usr/local/bin/node';
+    const insideTarget = `${p.projectRoot}/node`;
+    p.pPut(escapeExec, 'sym');
+    p.pPut(insideTarget, 'evil');
+    p.realpaths.set(escapeExec, insideTarget);
+    await expect(
+      resolveRunnerTool(
+        'npm',
+        {
+          platform: 'posix',
+          execPath: escapeExec,
+          env: { PATH: '/usr/local/bin' },
+          projectPaths: [p.projectRoot],
+          signal: p.controller.signal,
+        },
+        p.fs,
+      ),
+    ).rejects.toMatchObject({ details: { reason: 'TOOL_LAYOUT_UNSUPPORTED' } });
+  });
+});

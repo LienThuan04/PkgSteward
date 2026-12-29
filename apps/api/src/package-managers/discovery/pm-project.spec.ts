@@ -6,8 +6,14 @@ import {
 } from '@/package-managers/discovery/pm-project';
 import { planPinEdit } from '@/package-managers/pinning/pm-manifest';
 import { pmIoFixture } from '@/package-managers/__fixtures__/pm-io.fixture';
-import { key, root, tool } from '@/npm-runner/__fixtures__/runner-test.fixture';
+import {
+  fileStat,
+  key,
+  root,
+  tool,
+} from '@/npm-runner/__fixtures__/runner-test.fixture';
 import type { IRunnerTool } from '@/core/toolchain/interfaces/toolchain.types';
+import type { IPmFileStat } from '@/package-managers/interfaces/pm.runtime';
 import {
   AppException,
   ForbiddenException,
@@ -736,5 +742,116 @@ describe('M9 atomic manifest pin commit', () => {
       details: { reason: 'TEMP_CLEANUP_FAILED' },
     });
     expect(f.unlink).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('M9 POSIX readPmProject support', () => {
+  it('reads a POSIX project manifest without win32 rejection', async () => {
+    const files = new Map<string, Buffer>();
+    const stats = new Map<string, IPmFileStat>();
+    const dirPath = '/workspace/demo';
+    const manifestPath = `${dirPath}/package.json`;
+    const put = (filePath: string, text: string) => {
+      files.set(filePath, Buffer.from(text));
+      stats.set(filePath, {
+        ...fileStat(Buffer.byteLength(text)),
+        nlink: 1,
+      });
+    };
+    stats.set(dirPath, {
+      ...fileStat(0, { isFile: () => false, isDirectory: () => true }),
+      nlink: 2,
+    });
+    put(
+      manifestPath,
+      JSON.stringify({
+        name: 'demo',
+        version: '1.0.0',
+        packageManager: 'npm@11.17.0',
+      }),
+    );
+
+    const controller = new AbortController();
+    const facts = await readPmProject(dirPath, {
+      platform: 'posix',
+      signal: controller.signal,
+      scanRoots: ['/workspace'],
+      assertAllowed: (p) => Promise.resolve(p),
+      getScanSnapshot: () => ({
+        scanId: '00000000-0000-4000-8000-000000000001',
+        projects: [
+          {
+            path: dirPath,
+            name: 'demo',
+            packageManager: 'npm',
+            hasLockfile: false,
+            lastActivityAt: '2026-12-29T00:00:00.000Z',
+            nodeModules: {
+              exists: false,
+              path: `${dirPath}/node_modules`,
+              sizeBytes: null,
+              sizeMeasuredAt: null,
+            },
+          },
+        ],
+      }),
+      resolveTool: (manager) =>
+        Promise.resolve({
+          manager,
+          version: manager === 'npm' ? '11.17.0' : '11.22.0',
+          file: '/usr/bin/node',
+          entry: `/usr/lib/node_modules/${manager}/bin/${manager}-cli.js`,
+          packageDir: `/usr/lib/node_modules/${manager}`,
+          identities: [],
+        }),
+      now: () => new Date('2026-12-29T00:00:00.000Z'),
+      uuid: () => '00000000-0000-4000-8000-000000000099',
+      fs: {
+        lstat: (p) => {
+          const s = stats.get(p);
+          return s
+            ? Promise.resolve(s)
+            : Promise.reject(
+                Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+              );
+        },
+        realpath: (p) => Promise.resolve(p),
+        open: (p) => {
+          const bytes = files.get(p);
+          const s = stats.get(p);
+          if (!bytes || !s) {
+            return Promise.reject(
+              Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+            );
+          }
+          return Promise.resolve({
+            stat: () => Promise.resolve(s),
+            readChunks: async function* (sig: AbortSignal) {
+              sig.throwIfAborted();
+              await Promise.resolve();
+              yield bytes;
+            },
+            close: () => Promise.resolve(),
+          });
+        },
+        readChunks: async function* (p, sig) {
+          sig.throwIfAborted();
+          await Promise.resolve();
+          const bytes = files.get(p);
+          if (!bytes)
+            throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+          yield bytes;
+        },
+        openExclusive: jest.fn(),
+        rename: jest.fn(),
+        unlink: jest.fn(),
+      },
+    });
+    expect(facts.context.path).toBe(dirPath);
+    expect(facts.context.parsedPin).toEqual({
+      manager: 'npm',
+      version: '11.17.0',
+      hash: null,
+    });
   });
 });

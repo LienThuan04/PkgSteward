@@ -1430,3 +1430,137 @@ describe('npm10 real input → gate → audit → revalidation → launch pipeli
     expect(f.runtime.invalidation.refreshProject).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('POSIX runner project input & revalidation', () => {
+  it('reads a POSIX workspace leaf project and revalidates without win32 restriction', async () => {
+    const files = new Map<string, Buffer>();
+    const stats = new Map<string, ReturnType<typeof fileStat>>();
+    const workspaceRoot = '/workspace/mono';
+    const leafDir = '/workspace/mono/packages/Web';
+    const mkDir = (d: string) => {
+      if (!stats.has(d)) {
+        stats.set(
+          d,
+          fileStat(0, { isFile: () => false, isDirectory: () => true }),
+        );
+      }
+      if (d !== '/') {
+        const idx = d.lastIndexOf('/');
+        mkDir(idx <= 0 ? '/' : d.slice(0, idx));
+      }
+    };
+    const putFile = (filePath: string, text: string) => {
+      files.set(filePath, Buffer.from(text));
+      stats.set(filePath, fileStat(Buffer.byteLength(text)));
+      const idx = filePath.lastIndexOf('/');
+      mkDir(idx <= 0 ? '/' : filePath.slice(0, idx));
+    };
+
+    putFile(
+      `${workspaceRoot}/package.json`,
+      JSON.stringify({ name: 'mono', private: true }),
+    );
+    putFile(
+      `${workspaceRoot}/pnpm-workspace.yaml`,
+      'packages:\n  - "packages/Web"\n',
+    );
+    putFile(
+      `${leafDir}/package.json`,
+      JSON.stringify({ name: 'web-leaf', scripts: { dev: 'echo ok' } }),
+    );
+    putFile(`${leafDir}/pnpm-lock.yaml`, 'lockfileVersion: 9.0\n');
+
+    const controller = new AbortController();
+    const fs = {
+      lstat: (p: string) => {
+        const s = stats.get(p);
+        return s
+          ? Promise.resolve(s)
+          : Promise.reject(
+              Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+            );
+      },
+      realpath: (p: string) => Promise.resolve(p),
+      open: (p: string) => {
+        const bytes = files.get(p);
+        const s = stats.get(p);
+        if (!bytes || !s) {
+          return Promise.reject(
+            Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+          );
+        }
+        return Promise.resolve({
+          stat: () => Promise.resolve(s),
+          readChunks: async function* (sig: AbortSignal) {
+            sig.throwIfAborted();
+            await Promise.resolve();
+            yield bytes;
+          },
+          close: () => Promise.resolve(),
+        });
+      },
+      readChunks: async function* (p: string, sig: AbortSignal) {
+        sig.throwIfAborted();
+        await Promise.resolve();
+        const bytes = files.get(p);
+        if (!bytes)
+          throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+        yield bytes;
+      },
+    };
+
+    const posixTool = {
+      manager: 'pnpm' as const,
+      version: '11.22.0',
+      file: '/usr/local/bin/node',
+      entry: '/usr/local/lib/node_modules/pnpm/bin/pnpm.mjs',
+      packageDir: '/usr/local/lib/node_modules/pnpm',
+      identities: [],
+    };
+    const scan: ProjectScanSnapshot = {
+      scanId: '00000000-0000-4000-8000-000000000099',
+      projects: [
+        {
+          path: leafDir,
+          name: 'web-leaf',
+          packageManager: 'pnpm',
+          hasLockfile: true,
+          lastActivityAt: '2026-12-29T00:00:00.000Z',
+          nodeModules: {
+            exists: false,
+            path: `${leafDir}/node_modules`,
+            sizeBytes: null,
+            sizeMeasuredAt: null,
+          },
+        },
+      ],
+    };
+    const deps: IRunnerInputDeps = {
+      platform: 'posix',
+      fs,
+      signal: controller.signal,
+      scanRoots: ['/workspace'],
+      assertAllowed: (p) => Promise.resolve(p),
+      getScanSnapshot: () => scan,
+      resolveTool: () => Promise.resolve(posixTool),
+      now: () => new Date('2026-12-29T00:00:00.000Z'),
+    };
+
+    const input = await readRunnerInput(leafDir, scan, deps);
+    expect(input.path).toBe(leafDir);
+    expect(input.manager).toBe('pnpm');
+    expect(input.workspace).toEqual({ kind: 'leaf', root: workspaceRoot });
+    expect(input.reason).toBeNull();
+    await expect(
+      revalidateRunnerInput(input, input.inputHash, deps),
+    ).resolves.toMatchObject({ inputHash: input.inputHash });
+
+    // Case-sensitive POSIX workspace matching does not match wrong casing.
+    putFile(
+      `${workspaceRoot}/pnpm-workspace.yaml`,
+      'packages:\n  - "packages/web"\n',
+    );
+    const mismatch = await readRunnerInput(leafDir, scan, deps);
+    expect(mismatch.workspace).toEqual({ kind: 'standalone', root: null });
+  });
+});

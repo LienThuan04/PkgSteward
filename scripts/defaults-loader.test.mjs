@@ -35,6 +35,8 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.recovery.bounds), true);
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.protectedPaths), true);
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.posixPlatform), true);
+  assert.equal(PKGSTEWARD_DEFAULTS.posixPlatform.nodeManagerProbeTimeoutMs, 5000);
+  assert.ok(PKGSTEWARD_DEFAULTS.posixPlatform.readOnlyGlobalPrefixes.includes('/usr/local'));
   assert.ok(PKGSTEWARD_DEFAULTS.protectedPaths.posixSensitiveProfileDirs.includes('.docker'));
   assert.ok(PKGSTEWARD_DEFAULTS.protectedPaths.posixUserSelfDirs.includes('Desktop'));
   assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli), true);

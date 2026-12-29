@@ -7,11 +7,15 @@ import {
   IGNORED_LEGACY_SERVER_ENV_KEYS,
   SETTINGS_FILE_KEYS,
 } from '@/config/environment/env.validation';
-import { isFullyQualifiedPath } from '@/common/utils/path.util';
+import {
+  isFullyQualifiedPath,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import * as semver from 'semver';
 
 export function buildInteractiveShellEnv(
   osSnapshot: Readonly<NodeJS.ProcessEnv>,
+  platform: PathPlatform = 'win32',
 ): NodeJS.ProcessEnv {
   const denied = new Set<string>([
     ...SETTINGS_FILE_KEYS,
@@ -25,20 +29,34 @@ export function buildInteractiveShellEnv(
     'INIT_CWD',
     'PNPM_SCRIPT_SRC_DIR',
   ]);
-  const directories = new Set([
-    'USERPROFILE',
-    'APPDATA',
-    'LOCALAPPDATA',
-    'TEMP',
-    'TMP',
-    'SYSTEMROOT',
-  ]);
+  const directories = new Set(
+    platform === 'win32'
+      ? ['USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP', 'SYSTEMROOT']
+      : [
+          'HOME',
+          'TMPDIR',
+          'TEMP',
+          'TMP',
+          'XDG_CONFIG_HOME',
+          'XDG_DATA_HOME',
+          'XDG_CACHE_HOME',
+          'NVM_DIR',
+          'PNPM_HOME',
+          'VOLTA_HOME',
+          'FNM_DIR',
+          'MISE_DATA_DIR',
+          'ASDF_DATA_DIR',
+        ],
+  );
+  const sep = platform === 'win32' ? ';' : ':';
   const env: NodeJS.ProcessEnv = Object.create(null) as NodeJS.ProcessEnv;
   const seen = new Set<string>();
   for (const [key, value] of Object.entries(osSnapshot)) {
     const upper = key.toUpperCase();
+    const seenKey =
+      platform === 'win32' ? upper : upper === 'PATH' ? upper : key;
     if (
-      seen.has(upper) ||
+      seen.has(seenKey) ||
       denied.has(upper) ||
       upper.startsWith('PKGSTEWARD_') ||
       upper.startsWith('NODE_CHANNEL_') ||
@@ -49,14 +67,14 @@ export function buildInteractiveShellEnv(
       /[\0\r\n]/.test(value)
     )
       continue;
-    if (directories.has(upper) && !isFullyQualifiedPath(value, 'win32'))
+    if (directories.has(upper) && !isFullyQualifiedPath(value, platform))
       continue;
-    seen.add(upper);
+    seen.add(seenKey);
     if (upper === 'PATH') {
       env.PATH = value
-        .split(';')
-        .filter((entry) => isFullyQualifiedPath(entry, 'win32'))
-        .join(';');
+        .split(sep)
+        .filter((entry) => isFullyQualifiedPath(entry, platform))
+        .join(sep);
     } else env[key] = value;
   }
   return env;
@@ -68,6 +86,7 @@ export function buildRunnerEnvironment(
   tool: IRunnerTool,
   manager: RunnerManager,
   action: RunAction,
+  platform: PathPlatform = 'win32',
 ): NodeJS.ProcessEnv {
   const denied = new Set([
     ...SETTINGS_FILE_KEYS,
@@ -79,34 +98,43 @@ export function buildRunnerEnvironment(
     'INIT_CWD',
     'PNPM_SCRIPT_SRC_DIR',
   ]);
+  const sep = platform === 'win32' ? ';' : ':';
   const env: NodeJS.ProcessEnv = Object.create(null) as NodeJS.ProcessEnv;
   const seen = new Set<string>();
   for (const [key, value] of Object.entries(osSnapshot)) {
     const upper = key.toUpperCase();
+    const seenKey =
+      platform === 'win32'
+        ? upper
+        : upper === 'PATH' || upper === 'CI'
+          ? upper
+          : key;
     if (
-      seen.has(upper) ||
+      seen.has(seenKey) ||
       denied.has(upper) ||
       upper.startsWith('NPM_') ||
       upper.startsWith('PKGSTEWARD_RUNNER_NPM10_INSTALL_COMPAT') ||
       value === undefined
     )
       continue;
-    seen.add(upper);
+    seen.add(seenKey);
     if (upper === 'PATH') {
       env.PATH = value
-        .split(';')
+        .split(sep)
         .filter(
           (entry) =>
-            isFullyQualifiedPath(entry, 'win32') &&
+            isFullyQualifiedPath(entry, platform) &&
             !entry.includes('\0') &&
             !entry.includes('\r') &&
             !entry.includes('\n'),
         )
-        .join(';');
+        .join(sep);
     } else env[upper === 'CI' ? 'CI' : key] = value;
   }
   const forced: NodeJS.ProcessEnv = {
-    NoDefaultCurrentDirectoryInExePath: '1',
+    ...(platform === 'win32'
+      ? { NoDefaultCurrentDirectoryInExePath: '1' }
+      : {}),
     NO_COLOR: '1',
     FORCE_COLOR: '0',
     COREPACK_ENABLE_NETWORK: '0',
@@ -132,7 +160,12 @@ export function buildRunnerEnvironment(
   };
   for (const [key, value] of Object.entries(forced)) {
     for (const existing of Object.keys(env))
-      if (existing.toLowerCase() === key.toLowerCase()) delete env[existing];
+      if (
+        platform === 'win32'
+          ? existing.toLowerCase() === key.toLowerCase()
+          : existing === key
+      )
+        delete env[existing];
     env[key] = value;
   }
   if (action !== 'script') env.CI = '1';

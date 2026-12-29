@@ -130,4 +130,36 @@ describe('M9 private preview store', () => {
       ),
     ).toThrow();
   });
+
+  it('compares POSIX paths case-sensitively when verifying unchanged preview', async () => {
+    const { f, facts, proof, built } = await setup();
+    const posixFacts = {
+      ...facts,
+      manifestPath: '/workspace/Demo/package.json',
+      identities: [
+        { path: '/workspace/Demo', stat: facts.identities[0].stat },
+        { path: '/workspace/Demo/package.json', stat: facts.manifestIdentity },
+      ],
+      context: { ...facts.context, path: '/workspace/Demo' },
+    };
+    const driftedFacts = {
+      ...posixFacts,
+      identities: [
+        { path: '/workspace/demo', stat: facts.identities[0].stat },
+        { path: '/workspace/Demo/package.json', stat: facts.manifestIdentity },
+      ],
+      context: { ...posixFacts.context, path: '/workspace/demo' },
+    };
+    expect(() =>
+      assertPmPreviewUnchanged(
+        { ...built.preview, path: '/workspace/Demo' },
+        posixFacts,
+        proof,
+        driftedFacts,
+        proof,
+        f.runtime.now(),
+        'posix',
+      ),
+    ).toThrow();
+  });
 });

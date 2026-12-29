@@ -3,18 +3,28 @@ import { AppException } from '@/common/exceptions/app.exception';
 import {
   hasTraversalSegment,
   isFullyQualifiedPath,
+  toPathPlatform,
+  type PathPlatform,
 } from '@/common/utils/path.util';
 import type { IRunnerPackageSpec } from '@/core/toolchain/interfaces/toolchain.types';
 
-export const isRunnerPath = (value: unknown): value is string =>
-  typeof value === 'string' &&
-  value.length > 0 &&
-  value.length <= 32767 &&
-  !value.includes('\0') &&
-  !value.includes('\r') &&
-  !value.includes('\n') &&
-  !hasTraversalSegment(value) &&
-  isFullyQualifiedPath(value, 'win32');
+export const isRunnerPath = (
+  value: unknown,
+  platform?: PathPlatform,
+): value is string => {
+  const resolvedPlatform: PathPlatform =
+    platform === 'win32' || platform === 'posix' ? platform : toPathPlatform();
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 32767 &&
+    !value.includes('\0') &&
+    !value.includes('\r') &&
+    !value.includes('\n') &&
+    !hasTraversalSegment(value) &&
+    isFullyQualifiedPath(value, resolvedPlatform)
+  );
+};
 
 const invalidPackage = (): never => {
   throw new AppException(

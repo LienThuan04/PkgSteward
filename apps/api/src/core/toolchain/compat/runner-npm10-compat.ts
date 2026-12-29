@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { resolve, win32 as path } from 'node:path';
+import { resolve } from 'node:path';
+import {
+  isFullyQualifiedPath,
+  pathApi,
+  toComparable,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import type {
   IRunnerFileIdentity,
   IRunnerFs,
@@ -41,18 +47,26 @@ export async function readNpm10InstallCompat(
   tool: IRunnerTool,
   fs: IRunnerFs,
   signal: AbortSignal,
+  platform: PathPlatform = isFullyQualifiedPath(tool.packageDir, 'win32')
+    ? 'win32'
+    : 'posix',
 ): Promise<IRunnerNpm10CompatSnapshot> {
   signal.throwIfAborted();
+  const api = pathApi(platform);
   const assets = {
     preload: resolve(__dirname, 'npm10-install-preload.js'),
-    source: path.join(tool.packageDir, 'lib/commands/install.js'),
-    loader: path.join(tool.packageDir, 'lib/npm.js'),
+    source: api.join(tool.packageDir, 'lib/commands/install.js'),
+    loader: api.join(tool.packageDir, 'lib/npm.js'),
   };
   const identities: IRunnerFileIdentity[] = [];
   const observations: unknown[] = [];
   const observed = new Map<string, IRunnerFileIdentity>();
-  const checkParents = async (file: string) => {
-    for (let at = path.dirname(file); ; at = path.dirname(at)) {
+  const checkParents = async (
+    file: string,
+    assetApi: ReturnType<typeof pathApi>,
+    assetPlatform: PathPlatform,
+  ) => {
+    for (let at = assetApi.dirname(file); ; at = assetApi.dirname(at)) {
       signal.throwIfAborted();
       const stat = await fs.lstat(at);
       const real = await fs.realpath(at);
@@ -60,7 +74,7 @@ export async function readNpm10InstallCompat(
       if (
         !stat.isDirectory?.() ||
         stat.isSymbolicLink() ||
-        path.resolve(real).toLowerCase() !== path.resolve(at).toLowerCase()
+        toComparable(real, assetPlatform) !== toComparable(at, assetPlatform)
       )
         throw runnerFailure('TOOL_LAYOUT_UNSUPPORTED');
       const prior = observed.get(at);
@@ -71,15 +85,21 @@ export async function readNpm10InstallCompat(
         observed.set(at, identity);
         identities.push(identity);
       }
-      if (path.dirname(at) === at) break;
+      if (assetApi.dirname(at) === at) break;
     }
   };
   const results = new Map<string, { text: string; digest: string }>();
   let supported =
     tool.manager === 'npm' &&
     /^10\.\d+\.\d+(?:[-+].*)?$/.test(tool.version) &&
-    tool.entry === path.join(tool.packageDir, 'bin/npm-cli.js');
+    tool.entry === api.join(tool.packageDir, 'bin/npm-cli.js');
   for (const [name, file] of Object.entries(assets)) {
+    const assetPlatform: PathPlatform = isFullyQualifiedPath(file, 'win32')
+      ? 'win32'
+      : isFullyQualifiedPath(file, 'posix')
+        ? 'posix'
+        : platform;
+    const assetApi = pathApi(assetPlatform);
     let presence: unknown = 'unobserved';
     try {
       const stat = await fs.lstat(file);
@@ -93,10 +113,17 @@ export async function readNpm10InstallCompat(
         stat.isFile(),
         stat.isSymbolicLink(),
       ];
-      const read = await readRunnerFile(file, MAXIMUM, fs, signal, 'win32', {
-        checkParent: () => checkParents(file),
-        reason: 'TOOL_LAYOUT_UNSUPPORTED',
-      });
+      const read = await readRunnerFile(
+        file,
+        MAXIMUM,
+        fs,
+        signal,
+        assetPlatform,
+        {
+          checkParent: () => checkParents(file, assetApi, assetPlatform),
+          reason: 'TOOL_LAYOUT_UNSUPPORTED',
+        },
+      );
       if (!read) throw runnerFailure('TOOL_LAYOUT_UNSUPPORTED');
       const digest = sha(read.bytes);
       results.set(name, { text: read.text, digest });

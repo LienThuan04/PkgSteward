@@ -684,4 +684,34 @@ describe('launchRun', () => {
     await run.stop();
     expect(onExit).toHaveBeenCalledTimes(1);
   });
+
+  it('forwards detached option when launching POSIX process groups', async () => {
+    const fixture = makeChild();
+    execaMock.mockReturnValueOnce(fixture.child);
+    const processes: IWindowsRunnerProcess = {
+      capture: jest.fn(() =>
+        Promise.resolve({ status: 'ok' as const, identity: root }),
+      ),
+      descendants: jest.fn(() =>
+        Promise.resolve({ status: 'ok' as const, identities: [] }),
+      ),
+      stopTree: jest.fn(() => Promise.resolve('attempted' as const)),
+      verifyGone: jest.fn(() => Promise.resolve('verified' as const)),
+    };
+    const clock = new TestClock();
+    const controller = new AbortController();
+    const run = launchRun(
+      { ...command, file: '/usr/bin/node', cwd: '/workspace/demo' },
+      {},
+      { onOutput: jest.fn(), onExit: jest.fn(), signal: controller.signal },
+      { processes, clock, detached: true },
+    );
+    expect(execaMock).toHaveBeenCalledWith(
+      '/usr/bin/node',
+      command.args,
+      expect.objectContaining({ detached: true, shell: false }),
+    );
+    fixture.finish({ exitCode: 0 });
+    await run.settled;
+  });
 });

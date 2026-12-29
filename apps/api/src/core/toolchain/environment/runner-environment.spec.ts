@@ -471,3 +471,51 @@ describe('npm 12 config failure remains a normal failed runner job', () => {
     expect(f.files.get(key(config))?.toString()).toBe(text);
   });
 });
+
+describe('POSIX runner and shell environment', () => {
+  it('filters POSIX PATH using colons and validates POSIX home/runtime directories', () => {
+    const env = buildInteractiveShellEnv(
+      {
+        PATH: '.:relative:/usr/local/bin:/home/dev/.nvm/versions/node/v24.19.0/bin',
+        HOME: '/home/dev',
+        TMPDIR: 'relative-tmp',
+        PNPM_HOME: '/home/dev/.local/share/pnpm',
+        CI: 'true',
+        NODE_OPTIONS: '--inspect',
+        PKGSTEWARD_PRIVATE: 'secret',
+        MY_CUSTOM: 'ok',
+      },
+      'posix',
+    );
+    expect(env).toEqual({
+      PATH: '/usr/local/bin:/home/dev/.nvm/versions/node/v24.19.0/bin',
+      HOME: '/home/dev',
+      PNPM_HOME: '/home/dev/.local/share/pnpm',
+      MY_CUSTOM: 'ok',
+    });
+  });
+
+  it('builds POSIX child runner env without NoDefaultCurrentDirectoryInExePath', () => {
+    const selected = {
+      ...tool('pnpm', '11.22.0'),
+      file: '/usr/local/bin/node',
+      entry: '/home/dev/.local/share/pnpm/node_modules/pnpm/bin/pnpm.mjs',
+      packageDir: '/home/dev/.local/share/pnpm/node_modules/pnpm',
+    };
+    const env = buildRunnerEnvironment(
+      {
+        PATH: '/usr/local/bin:relative:/home/dev/.volta/bin',
+        HOME: '/home/dev',
+        CUSTOM_VAR: 'value',
+      },
+      selected,
+      'pnpm',
+      'install_all',
+      'posix',
+    );
+    expect(env.PATH).toBe('/usr/local/bin:/home/dev/.volta/bin');
+    expect(env.NoDefaultCurrentDirectoryInExePath).toBeUndefined();
+    expect(env.CI).toBe('1');
+    expect(env.pnpm_config_verify_deps_before_run).toBe('false');
+  });
+});

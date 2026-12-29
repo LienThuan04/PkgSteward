@@ -11,6 +11,7 @@ import {
   isSameOrInside,
   pathApi,
   toComparable,
+  type PathPlatform,
 } from '@/common/utils/path.util';
 import { readProjectInput } from '@/core/toolchain/input/project-input';
 import {
@@ -142,6 +143,7 @@ function workspacePatterns(
 function workspaceMatches(
   relative: string,
   patterns: readonly string[],
+  platform: PathPlatform = 'win32',
 ): boolean {
   let included = false;
   let excluded = false;
@@ -149,7 +151,9 @@ function workspaceMatches(
   const tick = () => {
     if (--steps < 0) throw runnerFailure('CONFIG_UNSUPPORTED');
   };
-  const parts = relative.replaceAll('\\', '/').toLowerCase().split('/');
+  const normalizeCase = (value: string) =>
+    platform === 'win32' ? value.toLowerCase() : value;
+  const parts = normalizeCase(relative.replaceAll('\\', '/')).split('/');
   const matchPart = (text: string, pattern: string) => {
     let t = 0;
     let p = 0;
@@ -179,10 +183,11 @@ function workspaceMatches(
   };
   for (const pattern of patterns) {
     const negative = pattern.startsWith('!');
-    const glob = (negative ? pattern.slice(1) : pattern)
-      .replaceAll('\\', '/')
-      .replace(/\/$/, '')
-      .toLowerCase();
+    const glob = normalizeCase(
+      (negative ? pattern.slice(1) : pattern)
+        .replaceAll('\\', '/')
+        .replace(/\/$/, ''),
+    );
     const segments = glob.split('/');
     let previous = Array<boolean>(parts.length + 1).fill(false);
     previous[0] = true;
@@ -214,7 +219,7 @@ export async function readRunnerInput(
 ): Promise<IRunnerInput> {
   const { signal, fs, platform } = deps;
   signal.throwIfAborted();
-  if (!isRunnerPath(requestPath) || platform !== 'win32')
+  if (!isRunnerPath(requestPath, platform))
     throw new ValidationException('Invalid runner project path');
   const api = pathApi(platform);
   const compare = (value: string) => toComparable(value, platform);
@@ -423,7 +428,11 @@ export async function readRunnerInput(
         if (compare(at) === compare(canonical))
           workspace = { kind: 'root', root: at };
         else if (
-          workspaceMatches(api.relative(at, canonical), resolved.patterns)
+          workspaceMatches(
+            api.relative(at, canonical),
+            resolved.patterns,
+            platform,
+          )
         ) {
           workspace = { kind: 'leaf', root: at };
           workspaceIsPnpm =
@@ -726,7 +735,12 @@ export async function revalidateRunnerInput(
     )
       throw runnerFailure('INPUT_CHANGED');
     if (current.tool) {
-      await revalidateRunnerTool(current.tool, deps.fs, deps.signal);
+      await revalidateRunnerTool(
+        current.tool,
+        deps.fs,
+        deps.signal,
+        deps.platform,
+      );
       deps.signal.throwIfAborted();
     }
     const present = new Set(
