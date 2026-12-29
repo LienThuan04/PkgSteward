@@ -26,10 +26,10 @@ import {
   renderRailStart,
   renderRailStep,
 } from './console-ui.mjs';
-import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
-const defaultRootDir = path.join(scriptsDir, '..');
+const defaultRootDir = path.join(scriptsDir, '..', '..');
 
 const APP_DATA_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.appDataDirName;
 const CO_LOCATED_DATA_DIR_NAME = PKGSTEWARD_DEFAULTS.paths.coLocatedDataDirName;

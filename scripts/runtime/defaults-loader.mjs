@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const defaultRootDir = resolve(scriptsDir, '..');
+const defaultRootDir = resolve(scriptsDir, '..', '..');
 
 function deepFreeze(value) {
   if (value !== null && typeof value === 'object') {

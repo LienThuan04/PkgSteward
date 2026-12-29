@@ -42,13 +42,13 @@ import {
   tryLstat,
   validateSafeInspectDir,
 } from './cli-workspace.mjs';
-import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import {
   DEFAULT_API_PORT,
   DEFAULT_WEB_PORT,
   FIXED_LOOPBACK_HOST,
   probePortAvailable,
-} from './port-resolver.mjs';
+} from '../runtime/port-resolver.mjs';
 import {
   resolveSetupDefaultDataDir,
   validateCustomDataDirForSetup,
@@ -57,7 +57,7 @@ import {
   checkForUpdates,
   compareSemver,
   parseSemver,
-} from './update-check.mjs';
+} from '../runtime/update-check.mjs';
 
 export { measureDirectoryBytesSafe };
 

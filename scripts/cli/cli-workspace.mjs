@@ -5,7 +5,7 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 
 export const CLI_DEFAULTS = PKGSTEWARD_DEFAULTS.cli;
 

@@ -4,23 +4,23 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { stripFormatting } from './console-ui.mjs';
+import { stripFormatting } from '../cli/console-ui.mjs';
 
 function createInstallerFixture(t, cliSource) {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-install-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ['scripts', 'apps/api/src/config', 'apps/web']) {
+  for (const folder of ['scripts/runtime', 'scripts/cli', 'apps/api/src/config', 'apps/web']) {
     mkdirSync(join(root, folder), { recursive: true });
   }
-  const installer = join(root, 'scripts', 'install-apps.mjs');
+  const installer = join(root, 'scripts', 'runtime', 'install-apps.mjs');
   const cli = join(root, 'cli.cjs');
-  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'defaults-loader.mjs'));
   copyFileSync(
-    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    new URL('../../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
     join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
   );
-  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
-  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
+  copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
   copyFileSync(new URL('./install-apps.mjs', import.meta.url), installer);
   writeFileSync(cli, cliSource);
   return (manager, argv, extraEnv = {}) => {
@@ -93,16 +93,17 @@ test('the root installer reports the failing app and preserves its exit code', (
 test('the root installer rejects missing or unsupported package manager context before invoking any CLI', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-install-ctx-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, 'scripts'), { recursive: true });
+  mkdirSync(join(root, 'scripts', 'runtime'), { recursive: true });
+  mkdirSync(join(root, 'scripts', 'cli'), { recursive: true });
   mkdirSync(join(root, 'apps', 'api', 'src', 'config'), { recursive: true });
-  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'defaults-loader.mjs'));
   copyFileSync(
-    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    new URL('../../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
     join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
   );
-  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
-  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
-  const installer = join(root, 'scripts', 'install-apps.mjs');
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
+  copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
+  const installer = join(root, 'scripts', 'runtime', 'install-apps.mjs');
   copyFileSync(new URL('./install-apps.mjs', import.meta.url), installer);
   const marker = join(root, 'cli-invoked.txt');
   const cli = join(root, 'cli.cjs');

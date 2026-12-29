@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import * as win32Path from 'node:path/win32';
 import * as posixPath from 'node:path/posix';
-import { renderRailStep, styleText } from './console-ui.mjs';
+import { renderRailStep, styleText } from '../cli/console-ui.mjs';
 import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 import { stopProcessTree } from './package-manager.mjs';
 

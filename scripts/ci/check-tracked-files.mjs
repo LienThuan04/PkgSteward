@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(scriptsDir, '..');
+const repoRoot = join(scriptsDir, '..', '..');
 
 export const ALLOWED_ROOT_DIRS = new Set(['.github', 'apps', 'bin', 'scripts']);
 

@@ -2,9 +2,9 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, stripVTControlCharacters } from 'node:util';
-import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 
-const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OSC8_PATTERN = /\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
 const ESCAPE_TOKEN_PATTERN = /(\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;]*m)/g;
 
@@ -1151,6 +1151,6 @@ if (isMainModule) {
   if (process.argv.includes('--preview')) {
     runPreview();
   } else {
-    console.log('Usage: node scripts/console-ui.mjs --preview');
+    console.log('Usage: node scripts/cli/console-ui.mjs --preview');
   }
 }

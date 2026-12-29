@@ -15,7 +15,7 @@ import {
 } from './update-check.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const realRepoRoot = join(scriptsDir, '..');
+const realRepoRoot = join(scriptsDir, '..', '..');
 
 function makeTempDir(t, prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));

@@ -22,14 +22,14 @@ import {
   resolveCliInvocationName,
   resolvePkgStewardLayout,
   suggestClosestCommand,
-} from '../bin/pkgsteward.mjs';
+} from '../../bin/pkgsteward.mjs';
 import {
   FIXED_LOOPBACK_HOST,
   probePortAvailable,
-} from './port-resolver.mjs';
+} from '../runtime/port-resolver.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(scriptsDir, '..');
+const repoRoot = join(scriptsDir, '..', '..');
 const binPath = join(repoRoot, 'bin', 'pkgsteward.mjs');
 const pstwBinPath = join(repoRoot, 'bin', 'pstw.mjs');
 
@@ -388,8 +388,10 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
   cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-  for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'self-update.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
-    cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
+  for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
+    const dst = join(fixture, 'scripts', relPath);
+    mkdirSync(dirname(dst), { recursive: true });
+    cpSync(join(repoRoot, 'scripts', relPath), dst);
   }
   mkdirSync(join(fixture, 'api', 'dist', 'config'), { recursive: true });
   mkdirSync(join(fixture, 'plugins', 'lib'), { recursive: true });
@@ -548,8 +550,10 @@ test('bin/pkgsteward.mjs suppresses routine post-ready stdout in production whil
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
     cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'self-update.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
-      cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
+    for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
+      const dst = join(fixture, 'scripts', relPath);
+      mkdirSync(dirname(dst), { recursive: true });
+      cpSync(join(repoRoot, 'scripts', relPath), dst);
     }
     cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
     cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));
@@ -755,8 +759,10 @@ test('bin/pkgsteward.mjs handles exit code 75 control requests securely and reje
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
     cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-    for (const file of ['defaults-loader.mjs', 'console-ui.mjs', 'port-resolver.mjs', 'package-manager.mjs', 'setup-wizard.mjs', 'update-check.mjs', 'self-update.mjs', 'cli-workspace.mjs', 'cli-commands.mjs', 'cli-clean.mjs']) {
-      cpSync(join(scriptsDir, file), join(fixture, 'scripts', file));
+    for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
+      const dst = join(fixture, 'scripts', relPath);
+      mkdirSync(dirname(dst), { recursive: true });
+      cpSync(join(repoRoot, 'scripts', relPath), dst);
     }
     cpSync(join(repoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), join(fixture, 'api', 'dist', 'config', 'pkgsteward.defaults.json'));
     cpSync(join(repoRoot, 'apps', 'plugins', 'lib', 'data-dir.mjs'), join(fixture, 'plugins', 'lib', 'data-dir.mjs'));

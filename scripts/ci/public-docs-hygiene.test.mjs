@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(scriptsDir, '..');
+const repoRoot = join(scriptsDir, '..', '..');
 
 function readRepoFile(relPath) {
   return readFileSync(join(repoRoot, relPath), 'utf8');
@@ -21,7 +21,7 @@ test('root READMEs keep end-user npx progressive disclosure without internal mon
     /\bLIST_ORIGIN_CORS\b/,
     /\bapps\/api\b/,
     /\bapps\/web\b/,
-    /scripts\/run-apps\.mjs/,
+    /scripts\/(?:runtime\/)?run-apps\.mjs/,
     /\bNestJS\b/i,
     /\bNext\.js\b/i,
     /\bTailwind\b/i,

@@ -22,7 +22,7 @@ bin/pstw.mjs         Short CLI alias entrypoint (`pstw`)
 apps/api/            Backend REST API (NestJS 12, TypeScript) -> apps/api/README.md
 apps/web/            Browser Workspace UI (Next.js 16 App Router, React 19, Tailwind v4, shadcn/ui, next-intl) -> apps/web/README.md
 apps/plugins/        Decoupled zero-dependency Plugin Harness, catalog, & CLI -> apps/plugins/README.md
-scripts/             Monorepo wrappers, console UI, CLI commands (`cli-workspace.mjs`, `cli-commands.mjs`, `cli-clean.mjs`), version sync, & npm packager
+scripts/             Monorepo wrappers (`runtime/`), CLI & TUI (`cli/`), packager/notices (`release/`), & hygiene (`ci/`)
 package.json         Root orchestrator scripts (stays `"private": true`)
 ```
 
@@ -57,7 +57,7 @@ pnpm build
 pnpm start
 
 # Preview console UI layouts without booting services
-node scripts/console-ui.mjs --preview
+node scripts/cli/console-ui.mjs --preview
 ```
 
 You can also develop directly inside `apps/api/` or `apps/web/` (`cd apps/api && pnpm dev` or `cd apps/web && pnpm dev`); standalone launchers automatically detect whether they are running standalone or managed by the root launcher (`PKGSTEWARD_ROOT_MANAGED=1`).
@@ -68,7 +68,7 @@ pnpm 11 only runs dependency build scripts listed in each app's `pnpm-workspace.
 
 | Command | Purpose |
 |---|---|
-| `pnpm dev` / `pnpm build` / `pnpm start` | Launch dev / build production bundles / start production servers (`scripts/run-apps.mjs`) |
+| `pnpm dev` / `pnpm build` / `pnpm start` | Launch dev / build production bundles / start production servers (`scripts/runtime/run-apps.mjs`) |
 | `pnpm test:scripts` | Run Node.js test suites for `scripts/` (`bin/pkgsteward.mjs`, port resolver, packager, notices) & `apps/api/scripts/` |
 | `pnpm test:plugins` | Run Node.js test suites for `apps/plugins/` |
 | `pnpm plugins:setup` / `pnpm plugin` | Sync default catalog plugins / invoke plugin harness CLI |
@@ -126,7 +126,7 @@ Run every applicable check locally before pushing:
 
 Note: Use a Node.js 24 release to run the backend Jest suites (`test` and `test:e2e`), while keeping runtime compatibility down to Node.js `22.18`.
 
-If you add, remove, or update a production dependency, run `pnpm install` in both apps, regenerate `THIRD_PARTY_NOTICES.md` with `node scripts/third-party-notices.mjs`, and verify with `node scripts/third-party-notices.mjs --check`.
+If you add, remove, or update a production dependency, run `pnpm install` in both apps, regenerate `THIRD_PARTY_NOTICES.md` with `node scripts/release/third-party-notices.mjs`, and verify with `node scripts/release/third-party-notices.mjs --check`.
 
 ## Commits, branches, and PR workflow
 

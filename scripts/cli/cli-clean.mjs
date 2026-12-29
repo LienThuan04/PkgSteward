@@ -42,7 +42,7 @@ import {
   stripFormatting,
   styleText,
 } from './console-ui.mjs';
-import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import {
   resolveSetupDefaultDataDir,
   validateCustomDataDirForSetup,

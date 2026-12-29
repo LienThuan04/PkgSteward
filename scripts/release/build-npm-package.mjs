@@ -16,11 +16,11 @@ import {
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPkgStewardDefaults, PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { loadPkgStewardDefaults, PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import { readRootPackageVersion } from './sync-version.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const defaultRootDir = join(scriptsDir, '..');
+const defaultRootDir = join(scriptsDir, '..', '..');
 
 export const PACKAGE_NAME = PKGSTEWARD_DEFAULTS.runtime.packageName;
 export const CLI_ALIAS = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
@@ -103,16 +103,16 @@ export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOver
 }
 
 const RUNTIME_SCRIPTS = [
-  'defaults-loader.mjs',
-  'console-ui.mjs',
-  'port-resolver.mjs',
-  'package-manager.mjs',
-  'setup-wizard.mjs',
-  'update-check.mjs',
-  'self-update.mjs',
-  'cli-workspace.mjs',
-  'cli-commands.mjs',
-  'cli-clean.mjs',
+  'runtime/defaults-loader.mjs',
+  'runtime/port-resolver.mjs',
+  'runtime/package-manager.mjs',
+  'runtime/update-check.mjs',
+  'runtime/self-update.mjs',
+  'cli/console-ui.mjs',
+  'cli/setup-wizard.mjs',
+  'cli/cli-workspace.mjs',
+  'cli/cli-commands.mjs',
+  'cli/cli-clean.mjs',
 ];
 
 const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;
@@ -430,10 +430,12 @@ export function assembleNpmPackage({
 
   // 2. Shared runtime helper scripts
   mkdirSync(join(resolvedOut, 'scripts'), { recursive: true });
-  for (const scriptName of RUNTIME_SCRIPTS) {
-    const src = join(resolvedRoot, 'scripts', scriptName);
+  for (const scriptRelPath of RUNTIME_SCRIPTS) {
+    const src = join(resolvedRoot, 'scripts', scriptRelPath);
     if (existsSync(src)) {
-      cpSync(src, join(resolvedOut, 'scripts', scriptName));
+      const dst = join(resolvedOut, 'scripts', scriptRelPath);
+      mkdirSync(dirname(dst), { recursive: true });
+      cpSync(src, dst);
     }
   }
 

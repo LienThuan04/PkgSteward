@@ -10,11 +10,11 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { styleText } from './console-ui.mjs';
+import { styleText } from '../cli/console-ui.mjs';
 import { loadPkgStewardDefaults, PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const defaultRootDir = join(scriptsDir, '..');
+const defaultRootDir = join(scriptsDir, '..', '..');
 
 export const UPDATE_CACHE_FILE_NAME = PKGSTEWARD_DEFAULTS.paths.updateCacheFileName;
 export const CACHE_TTL_BOUNDS = PKGSTEWARD_DEFAULTS.updateCheck.bounds.cacheTtlMs;

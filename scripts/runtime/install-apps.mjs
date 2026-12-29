@@ -23,14 +23,14 @@ import {
   renderHeroBanner,
   renderShutdownLine,
   stripFormatting,
-} from './console-ui.mjs';
+} from '../cli/console-ui.mjs';
 import {
   buildInstallArgs,
   resolvePackageManagerContext,
   stopProcessTree,
 } from './package-manager.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const apps = [
   { dir: 'apps/api', label: 'Backend API' },
   { dir: 'apps/web', label: 'Web Studio' },

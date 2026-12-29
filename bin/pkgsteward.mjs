@@ -16,8 +16,8 @@ import {
   MIN_PORT,
   parseLauncherCliArgs,
   resolveLauncherPorts,
-} from '../scripts/port-resolver.mjs';
-import { PKGSTEWARD_DEFAULTS } from '../scripts/defaults-loader.mjs';
+} from '../scripts/runtime/port-resolver.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../scripts/runtime/defaults-loader.mjs';
 import {
   runCompletionCommand,
   runConfigCommand,
@@ -28,8 +28,8 @@ import {
   runUpdateCommand,
   suggestClosestToken,
   TOP_LEVEL_COMMANDS,
-} from '../scripts/cli-commands.mjs';
-import { runCleanCommand } from '../scripts/cli-clean.mjs';
+} from '../scripts/cli/cli-commands.mjs';
+import { runCleanCommand } from '../scripts/cli/cli-clean.mjs';
 import {
   createLogRingBuffer,
   createSpinner,
@@ -50,14 +50,14 @@ import {
   renderRailStep,
   renderShutdownLine,
   sanitizeChildOutputLine,
-} from '../scripts/console-ui.mjs';
-import { stopProcessTree } from '../scripts/package-manager.mjs';
+} from '../scripts/cli/console-ui.mjs';
+import { stopProcessTree } from '../scripts/runtime/package-manager.mjs';
 import {
   detectInstallMode,
   executeSelfUpdateAndRespawn,
   readAndConsumeRestartRequest,
-} from '../scripts/self-update.mjs';
-import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/update-check.mjs';
+} from '../scripts/runtime/self-update.mjs';
+import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/runtime/update-check.mjs';
 
 export const CLI_NAME_DEFAULT = PKGSTEWARD_DEFAULTS.runtime.packageName;
 export const CLI_ALIAS = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
@@ -124,7 +124,7 @@ export function resolvePkgStewardLayout(pkgRoot) {
       webBuildId: packagedWebBuild,
       pluginsDir: join(root, 'plugins'),
       pluginsCli: join(root, 'plugins', 'cli', 'index.mjs'),
-      setupWizard: join(root, 'scripts', 'setup-wizard.mjs'),
+      setupWizard: join(root, 'scripts', 'cli', 'setup-wizard.mjs'),
     };
   }
 
@@ -139,7 +139,7 @@ export function resolvePkgStewardLayout(pkgRoot) {
     webBuildId: join(monoWebDir, '.next', 'BUILD_ID'),
     pluginsDir: join(root, 'apps', 'plugins'),
     pluginsCli: join(root, 'apps', 'plugins', 'cli', 'index.mjs'),
-    setupWizard: join(root, 'scripts', 'setup-wizard.mjs'),
+    setupWizard: join(root, 'scripts', 'cli', 'setup-wizard.mjs'),
   };
 }
 

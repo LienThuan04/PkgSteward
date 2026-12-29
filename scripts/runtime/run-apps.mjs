@@ -38,7 +38,7 @@ import {
   renderRailStep,
   renderShutdownLine,
   sanitizeChildOutputLine,
-} from './console-ui.mjs';
+} from '../cli/console-ui.mjs';
 import {
   buildInstallArgs,
   buildRunArgs,
@@ -46,7 +46,7 @@ import {
   stopProcessTree,
 } from './package-manager.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const APP_META = {
   api: { label: 'Backend API', displayUrlLabel: 'API' },

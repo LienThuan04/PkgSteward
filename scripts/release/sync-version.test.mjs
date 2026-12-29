@@ -13,7 +13,7 @@ import {
 } from './sync-version.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(scriptsDir, '..');
+const repoRoot = join(scriptsDir, '..', '..');
 const syncScriptPath = join(scriptsDir, 'sync-version.mjs');
 
 function createFixtureRoot(t, rootVersion, appVersions) {

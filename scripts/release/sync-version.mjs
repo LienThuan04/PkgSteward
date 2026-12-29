@@ -10,7 +10,7 @@ export const WORKSPACE_MANIFESTS = [
 ];
 
 const SEMVER_REGEX = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function readJsonObject(filePath) {
   const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
@@ -89,7 +89,7 @@ function runCli(argv = process.argv.slice(2)) {
       for (const item of result.mismatches) {
         console.error(`  - ${item.path}: ${JSON.stringify(item.actual)} (expected ${JSON.stringify(item.expected)})`);
       }
-      console.error('Run "pnpm version:sync" (or "node scripts/sync-version.mjs") to align all workspace manifests.');
+      console.error('Run "pnpm version:sync" (or "node scripts/release/sync-version.mjs") to align all workspace manifests.');
       process.exit(1);
     }
     console.log(`[sync-version] All workspace manifests match root version ${result.version}.`);

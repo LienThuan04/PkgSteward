@@ -50,8 +50,8 @@ jobs:
 
       - name: Verify repository hygiene and version alignment
         run: |
-          node scripts/check-tracked-files.mjs
-          node scripts/sync-version.mjs --check
+          node scripts/ci/check-tracked-files.mjs
+          node scripts/release/sync-version.mjs --check
 
       - name: Run root script and plugin tests
         env:
@@ -73,7 +73,7 @@ jobs:
           pnpm build
 
       - name: Assemble, pack, and leak-scan GitHub Packages mirror
-        run: node scripts/build-npm-package.mjs --registry github --out dist/github-package --pack --verify
+        run: node scripts/release/build-npm-package.mjs --registry github --out dist/github-package --pack --verify
 
       - name: Publish scoped mirror to GitHub Packages
         env:
@@ -81,4 +81,4 @@ jobs:
           PKGSTEWARD_GHPKG_DIST_TAG: ${{ inputs.dist_tag || 'auto' }}
           PKGSTEWARD_GHPKG_DRY_RUN: ${{ inputs.dry_run || false }}
           PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
-        run: node scripts/github-packages-publish.mjs --dir dist/github-package
+        run: node scripts/release/github-packages-publish.mjs --dir dist/github-package

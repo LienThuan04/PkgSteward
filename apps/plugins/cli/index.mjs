@@ -32,7 +32,7 @@ function resolvePluginCliHints() {
 }
 
 async function loadConsoleUi() {
-  for (const relPath of ['../../../scripts/console-ui.mjs', '../../scripts/console-ui.mjs']) {
+  for (const relPath of ['../../../scripts/cli/console-ui.mjs', '../../scripts/cli/console-ui.mjs']) {
     try {
       return await import(relPath);
     } catch {

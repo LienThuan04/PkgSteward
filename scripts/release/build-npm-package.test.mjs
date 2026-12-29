@@ -22,7 +22,7 @@ import {
 } from './build-npm-package.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const realRepoRoot = join(scriptsDir, '..');
+const realRepoRoot = join(scriptsDir, '..', '..');
 
 function makeTempDir(t, prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -315,18 +315,20 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   writeFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
   writeFileSync(join(repo, 'bin', 'pkgsteward.mjs'), '#!/usr/bin/env node\nconsole.log("ok");\n');
   writeFileSync(join(repo, 'bin', 'pstw.mjs'), '#!/usr/bin/env node\nconsole.log("pstw");\n');
-  for (const s of [
-    'defaults-loader.mjs',
-    'console-ui.mjs',
-    'port-resolver.mjs',
-    'package-manager.mjs',
-    'setup-wizard.mjs',
-    'update-check.mjs',
-    'cli-workspace.mjs',
-    'cli-commands.mjs',
-    'cli-clean.mjs',
+  for (const relPath of [
+    'runtime/defaults-loader.mjs',
+    'runtime/port-resolver.mjs',
+    'runtime/package-manager.mjs',
+    'runtime/update-check.mjs',
+    'cli/console-ui.mjs',
+    'cli/setup-wizard.mjs',
+    'cli/cli-workspace.mjs',
+    'cli/cli-commands.mjs',
+    'cli/cli-clean.mjs',
   ]) {
-    writeFileSync(join(repo, 'scripts', s), `export const ok = true; // ${s}\n`);
+    const dst = join(repo, 'scripts', relPath);
+    mkdirSync(dirname(dst), { recursive: true });
+    writeFileSync(dst, `export const ok = true; // ${relPath}\n`);
   }
   mkdirSync(join(repo, 'apps', 'api', 'src', 'config'), { recursive: true });
   mkdirSync(join(repo, 'apps', 'api', 'dist', 'config'), { recursive: true });
@@ -365,13 +367,13 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
 
   const built = assembleNpmPackage({ rootDir: repo, outDir, requireBuild: true });
   assert.equal(built.version, '0.6.0-beta.1');
-  assert.equal(existsSync(join(outDir, 'scripts', 'defaults-loader.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'setup-wizard.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'update-check.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'runtime', 'defaults-loader.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'setup-wizard.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'runtime', 'update-check.mjs')), true);
   assert.equal(existsSync(join(outDir, 'bin', 'pstw.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'cli-workspace.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'cli-commands.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'cli-clean.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-workspace.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-commands.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-clean.mjs')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'config', 'pkgsteward.defaults.json')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.js.map')), false);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.d.ts')), false);

@@ -30,7 +30,7 @@ import {
 import { detectTerminalCapabilities, stripFormatting, visibleWidth } from './console-ui.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(scriptsDir, '..');
+const repoRoot = join(scriptsDir, '..', '..');
 
 function makeTempDir(t, prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));

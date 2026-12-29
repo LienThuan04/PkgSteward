@@ -13,29 +13,29 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { stripFormatting } from './console-ui.mjs';
+import { stripFormatting } from '../cli/console-ui.mjs';
 
 const startupTimeoutMs = 3000;
 
 function setupFakeLauncher(t, cliSource) {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-run-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ['scripts', 'apps/api/dist', 'apps/api/src/config', 'apps/web/.next']) {
+  for (const folder of ['scripts/runtime', 'scripts/cli', 'apps/api/dist', 'apps/api/src/config', 'apps/web/.next']) {
     mkdirSync(join(root, folder), { recursive: true });
   }
   writeFileSync(join(root, 'apps/api/dist/main.js'), '');
   writeFileSync(join(root, 'apps/web/.next/BUILD_ID'), 'fixture');
-  const launcher = join(root, 'scripts', 'run-apps.mjs');
+  const launcher = join(root, 'scripts', 'runtime', 'run-apps.mjs');
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
-  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'defaults-loader.mjs'));
   copyFileSync(
-    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    new URL('../../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
     join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
   );
-  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
-  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
-  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
+  copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
+  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(cli, cliSource);
   return { launcher, cli, eventsFile };
@@ -121,7 +121,7 @@ test('root launcher rejects unknown commands before starting an app', (t) => {
 
 test('root start tells the user to build when a production output is missing', (t) => {
   const { launcher, cli } = setupFakeLauncher(t, "console.log('unexpected command');");
-  const apps = join(dirname(launcher), '..', 'apps');
+  const apps = join(dirname(launcher), '..', '..', 'apps');
   rmSync(join(apps, 'web', '.next', 'BUILD_ID'));
   writeFileSync(join(apps, 'api', 'package.json'), JSON.stringify({ dependencies: { 'fixture-package': '1.0.0' } }));
 
@@ -417,20 +417,20 @@ test('root start reports browser readiness only when browser opening is enabled'
 test('root launcher installs missing app dependencies before running tasks and aborts if install fails', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-run-install-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ['scripts', 'apps/api/src/config', 'apps/web']) {
+  for (const folder of ['scripts/runtime', 'scripts/cli', 'apps/api/src/config', 'apps/web']) {
     mkdirSync(join(root, folder), { recursive: true });
   }
-  const launcher = join(root, 'scripts', 'run-apps.mjs');
+  const launcher = join(root, 'scripts', 'runtime', 'run-apps.mjs');
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
-  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'defaults-loader.mjs'));
   copyFileSync(
-    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    new URL('../../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
     join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
   );
-  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
-  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
-  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
+  copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
+  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(
     cli,
@@ -525,7 +525,7 @@ test('root launcher stops if a successful install leaves a dependency missing', 
     "const { appendFileSync } = require('node:fs');",
     "appendFileSync(process.env.TEST_EVENTS_FILE, process.argv.slice(2).join(' ') + '\\n');",
   ].join('\n'));
-  const apiManifest = join(dirname(launcher), '..', 'apps', 'api', 'package.json');
+  const apiManifest = join(dirname(launcher), '..', '..', 'apps', 'api', 'package.json');
   writeFileSync(apiManifest, JSON.stringify({ devDependencies: { '@fixture/compiler': '1.0.0' } }));
 
   const result = spawnSync(process.execPath, [launcher, 'build'], {
@@ -546,7 +546,7 @@ test('root launcher stops if a successful install leaves a dependency missing', 
 
 test('root launcher rejects invalid dependency maps before any install or task', (t) => {
   const { launcher, cli } = setupFakeLauncher(t, "console.log('unexpected command');");
-  const apps = join(dirname(launcher), '..', 'apps');
+  const apps = join(dirname(launcher), '..', '..', 'apps');
   for (const app of ['api', 'web']) {
     for (const field of ['dependencies', 'devDependencies']) {
       for (const value of [null, [], ['fixture'], 'fixture', 1, true]) {
@@ -571,7 +571,7 @@ test('root launcher rejects invalid dependency maps before any install or task',
 
 test('root launcher accepts omitted and object dependency maps', (t) => {
   const { launcher, cli } = setupFakeLauncher(t, "console.log('fixture build');");
-  const apps = join(dirname(launcher), '..', 'apps');
+  const apps = join(dirname(launcher), '..', '..', 'apps');
   for (const app of ['api', 'web']) {
     const dependency = join(apps, app, 'node_modules', '@fixture', 'installed');
     mkdirSync(dependency, { recursive: true });
@@ -596,7 +596,7 @@ test('root launcher accepts omitted and object dependency maps', (t) => {
 
 test('root launcher identifies an invalid app manifest before running a task', (t) => {
   const { launcher, cli } = setupFakeLauncher(t, "console.log('unexpected command');");
-  const manifest = join(dirname(launcher), '..', 'apps', 'web', 'package.json');
+  const manifest = join(dirname(launcher), '..', '..', 'apps', 'web', 'package.json');
 
   for (const contents of ['{"dependencies":', 'null', '[]']) {
     writeFileSync(manifest, contents);
@@ -653,20 +653,20 @@ test('root dependency repair preserves supported explicit Yarn flags and ignores
   const createRepairFixture = (failInstallApp, leaveMissing) => {
     const root = mkdtempSync(join(tmpdir(), 'pkgsteward-run-repair-flags-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
-    for (const folder of ['scripts', 'apps/api/src/config', 'apps/web']) {
+    for (const folder of ['scripts/runtime', 'scripts/cli', 'apps/api/src/config', 'apps/web']) {
       mkdirSync(join(root, folder), { recursive: true });
     }
-    const launcher = join(root, 'scripts', 'run-apps.mjs');
+    const launcher = join(root, 'scripts', 'runtime', 'run-apps.mjs');
     const cli = join(root, 'cli.cjs');
     const eventsFile = join(root, 'events.log');
-    copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+    copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'defaults-loader.mjs'));
     copyFileSync(
-      new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+      new URL('../../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
       join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
     );
-    copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
-    copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
-    copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
+    copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
+    copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
+    copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
     copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
     writeFileSync(
       join(root, 'apps', 'api', 'package.json'),
@@ -796,7 +796,7 @@ test('root dependency repair preserves supported explicit Yarn flags and ignores
 
 test('root launcher reports child spawn errors without launching web or hanging startup timer', (t) => {
   const { launcher, eventsFile } = setupFakeLauncher(t, "console.log('should never execute');");
-  const missingCliBinary = join(dirname(launcher), '..', 'missing-cli-binary');
+  const missingCliBinary = join(dirname(launcher), '..', '..', 'missing-cli-binary');
   assert.equal(existsSync(missingCliBinary), false);
 
   for (const mode of ['dev', 'start']) {
@@ -1356,23 +1356,23 @@ test('branded build renders BUILD hero, step timings, Production Build Ready Car
 test('root launcher sets PKGSTEWARD_ROOT_MANAGED=1 across dependency repair, sequential build, and live services', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-root-managed-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const folder of ['scripts', 'apps/api/dist', 'apps/web/.next']) {
+  for (const folder of ['scripts/runtime', 'scripts/cli', 'apps/api/dist', 'apps/web/.next']) {
     mkdirSync(join(root, folder), { recursive: true });
   }
   writeFileSync(join(root, 'apps/api/dist/main.js'), '');
   writeFileSync(join(root, 'apps/web/.next/BUILD_ID'), 'fixture');
   mkdirSync(join(root, 'apps', 'api', 'src', 'config'), { recursive: true });
-  const launcher = join(root, 'scripts', 'run-apps.mjs');
+  const launcher = join(root, 'scripts', 'runtime', 'run-apps.mjs');
   const cli = join(root, 'cli.cjs');
   const eventsFile = join(root, 'events.log');
-  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
+  copyFileSync(new URL('./defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'defaults-loader.mjs'));
   copyFileSync(
-    new URL('../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
+    new URL('../../apps/api/src/config/pkgsteward.defaults.json', import.meta.url),
     join(root, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
   );
-  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
-  copyFileSync(new URL('./console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
-  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'port-resolver.mjs'));
+  copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
+  copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
+  copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(join(root, 'apps/api/package.json'), JSON.stringify({ dependencies: { depA: '1.0.0' } }));
   writeFileSync(join(root, 'apps/web/package.json'), '{}');

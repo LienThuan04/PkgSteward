@@ -9,7 +9,7 @@ import {
 } from './check-tracked-files.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = join(scriptsDir, '..');
+const repoRoot = join(scriptsDir, '..', '..');
 const scriptPath = join(scriptsDir, 'check-tracked-files.mjs');
 
 test('findDisallowedTrackedFiles accepts valid public layout paths', () => {
@@ -39,7 +39,7 @@ test('findDisallowedTrackedFiles accepts valid public layout paths', () => {
     'apps/web/src/index.ts',
     'apps/plugins/packages/wallpaper-engine/README.md',
     'bin/pkgsteward.mjs',
-    'scripts/check-tracked-files.mjs',
+    'scripts/ci/check-tracked-files.mjs',
   ];
 
   assert.deepEqual(findDisallowedTrackedFiles(valid), []);

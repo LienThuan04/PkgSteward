@@ -13,9 +13,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_GITHUB_PACK_OUT_REL, resolveNpmCliRunner } from './build-npm-package.mjs';
-import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 
-const defaultRootDir = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const defaultRootDir = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 export const ALLOWED_DIST_TAGS = Object.freeze(['latest', 'beta', 'alpha', 'next', 'rc']);
 
