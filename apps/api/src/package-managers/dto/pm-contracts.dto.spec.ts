@@ -9,7 +9,10 @@ import { PmJobIdDto } from '@/package-managers/dto/pm-job-id.dto';
 
 const requestId = '00000000-0000-4000-8000-000000000001';
 const previewId = '00000000-0000-4000-8000-000000000002';
-const path = 'D:\\TEST\\m9';
+const isWin = process.platform === 'win32';
+const path = isWin ? 'D:\\TEST\\m9' : '/tmp/TEST/m9';
+const boundaryPrefix = isWin ? 'D:\\' : '/';
+const crossPlatformPath = isWin ? '/posix' : 'D:\\TEST\\m9';
 const base = { requestId, path, manager: 'npm' };
 const consent = { requestId, previewId, confirm: true };
 const errors = <T extends object>(type: ClassConstructor<T>, body: object) =>
@@ -57,14 +60,21 @@ describe('package manager HTTP input', () => {
     'D:\\x\0',
     'D:\\x\r',
     'D:\\x\n',
-    `D:\\${'x'.repeat(32765)}`,
+    '/tmp/TEST/../secret',
+    '/tmp/x\0',
+    '/tmp/x\r',
+    '/tmp/x\n',
+    crossPlatformPath,
+    `${boundaryPrefix}${'x'.repeat(32768 - boundaryPrefix.length)}`,
   ])('rejects unsafe path %p', (value) => {
     expect(errors(PmProjectQueryDto, { path: value })).not.toEqual([]);
     expect(errors(PmVersionsDto, { ...base, path: value })).not.toEqual([]);
   });
   it('accepts the path length boundary without normalizing client input', () => {
     expect(
-      errors(PmProjectQueryDto, { path: `D:\\${'x'.repeat(32764)}` }),
+      errors(PmProjectQueryDto, {
+        path: `${boundaryPrefix}${'x'.repeat(32767 - boundaryPrefix.length)}`,
+      }),
     ).toEqual([]);
   });
   it.each(['corepack', 'NPM', null, 1])(

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, win32 as path } from 'node:path';
+import { join, posix as posixPath, win32 as path } from 'node:path';
 import type {
   IProjectFileStat,
   ProjectScanSnapshot,
@@ -18,7 +18,16 @@ export const root = 'D:\\TEST\\project';
 export const nodeFile = 'C:\\Program Files\\nodejs\\node.exe';
 export const npmDir = 'C:\\Program Files\\nodejs\\node_modules\\npm';
 export const pnpmPrefix = 'C:\\Users\\TEST\\AppData\\Roaming\\npm';
-export const key = (value: string) => path.resolve(value).toLowerCase();
+const isPosixFixturePath = (value: string) => value.startsWith('/');
+const resolveFixturePath = (value: string) =>
+  isPosixFixturePath(value) ? posixPath.resolve(value) : path.resolve(value);
+const dirnameFixturePath = (value: string) =>
+  isPosixFixturePath(value) ? posixPath.dirname(value) : path.dirname(value);
+
+export const key = (value: string) =>
+  isPosixFixturePath(value)
+    ? posixPath.resolve(value)
+    : path.resolve(value).toLowerCase();
 export const fileStat = (
   size = 0,
   overrides: Partial<IProjectFileStat> = {},
@@ -118,9 +127,13 @@ export const fsFixture = () => {
     const absolute = key(value);
     files.set(absolute, Buffer.from(text));
     stats.set(absolute, fileStat(Buffer.byteLength(text)));
-    for (let parent = path.dirname(absolute); ; parent = path.dirname(parent)) {
+    for (
+      let parent = dirnameFixturePath(absolute);
+      ;
+      parent = dirnameFixturePath(parent)
+    ) {
       if (!stats.has(parent)) directory(parent);
-      if (path.dirname(parent) === parent) break;
+      if (dirnameFixturePath(parent) === parent) break;
     }
   };
   const remove = (value: string) => {
@@ -144,7 +157,9 @@ export const fsFixture = () => {
   });
   const realpath = jest.fn((value: string): Promise<string> => {
     record(`realpath:${key(value)}`);
-    return Promise.resolve(realpaths.get(key(value)) ?? path.resolve(value));
+    return Promise.resolve(
+      realpaths.get(key(value)) ?? resolveFixturePath(value),
+    );
   });
   const close = jest.fn((): Promise<void> => Promise.resolve());
   const open = jest.fn((value: string): Promise<IRunnerFileHandle> => {
@@ -217,7 +232,9 @@ export const fsFixture = () => {
   };
   const assertAllowed = jest.fn((value: string): Promise<string> => {
     record(`guard:${key(value)}`);
-    return Promise.resolve(realpaths.get(key(value)) ?? path.resolve(value));
+    return Promise.resolve(
+      realpaths.get(key(value)) ?? resolveFixturePath(value),
+    );
   });
   const resolveTool = jest.fn((manager: RunnerManager): Promise<IRunnerTool> =>
     Promise.resolve(tool(manager)),

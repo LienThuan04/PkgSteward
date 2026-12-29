@@ -58,6 +58,12 @@ import {
 } from '@/npm-runner/__fixtures__/runner-test.fixture';
 
 jest.mock('execa', () => ({ execa: jest.fn() }));
+jest.mock('@/common/utils/path.util', () => ({
+  ...jest.requireActual<typeof import('@/common/utils/path.util')>(
+    '@/common/utils/path.util',
+  ),
+  toPathPlatform: () => 'win32',
+}));
 jest.mock('node:fs/promises', () => {
   const blocked = () =>
     jest.fn(() => {

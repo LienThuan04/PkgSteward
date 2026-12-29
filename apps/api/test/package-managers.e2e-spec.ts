@@ -50,6 +50,12 @@ jest.mock('execa', () => ({
     throw new Error('TEST child forbidden');
   }),
 }));
+jest.mock('@/common/utils/path.util', () => ({
+  ...jest.requireActual<typeof import('@/common/utils/path.util')>(
+    '@/common/utils/path.util',
+  ),
+  toPathPlatform: () => 'win32',
+}));
 jest.mock('node:fs/promises', () => {
   const blocked = () =>
     jest.fn(() => {

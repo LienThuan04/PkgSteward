@@ -1,6 +1,17 @@
 import { lstat, readdir, rm } from 'node:fs/promises';
-import { pathApi, toPathPlatform } from '@/common/utils/path.util';
+import {
+  isFullyQualifiedPath,
+  pathApi,
+  toPathPlatform,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import { GLOBAL_CWD_TEMP_PREFIX } from '@/global-packages/discovery/global-location';
+
+const detectPathPlatform = (value: string): PathPlatform => {
+  if (isFullyQualifiedPath(value, 'win32')) return 'win32';
+  if (isFullyQualifiedPath(value, 'posix')) return 'posix';
+  return toPathPlatform();
+};
 
 const OWN_NAME = new RegExp(`^${GLOBAL_CWD_TEMP_PREFIX}(\\d+)$`);
 
@@ -45,7 +56,7 @@ export async function sweepStaleGlobalCwds(
   } catch {
     return;
   }
-  const api = pathApi(tempBase.startsWith('/') ? 'posix' : toPathPlatform());
+  const api = pathApi(detectPathPlatform(tempBase));
   for (const name of names) {
     const match = OWN_NAME.exec(name);
     if (!match) continue;
@@ -67,7 +78,7 @@ export async function removeOwnGlobalCwd(
   cwd: string,
   deps: Pick<IGlobalCwdCleanupDeps, 'lstat' | 'rm'> = defaultDeps,
 ): Promise<void> {
-  const api = pathApi(cwd.startsWith('/') ? 'posix' : toPathPlatform());
+  const api = pathApi(detectPathPlatform(cwd));
   if (!OWN_NAME.test(api.basename(cwd))) return;
   try {
     const stat = await deps.lstat(cwd);
