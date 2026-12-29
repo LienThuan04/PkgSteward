@@ -1,6 +1,6 @@
 # PkgSteward Plugin Harness
 
-Decoupled, zero-dependency plugin store, JSON Schema, bundled extensions, and CLI runtime for PkgSteward.
+Decoupled, zero-dependency plugin store, JSON Schema, bundled extensions, and CLI runtime for PkgSteward. See [pkgsteward.vercel.app](https://pkgsteward.vercel.app/) and the root [`README.md`](../../README.md) for full workspace docs.
 
 ## Design Principles
 - **Strict Core Isolation:** Installing, toggling, or removing any plugin (or all plugins) never breaks core PkgSteward workspaces.
@@ -40,4 +40,4 @@ pnpm plugin pack ./my-ecosystem-plugin
 pnpm plugin doctor
 ```
 
-Both `pnpm plugins:setup` / `pnpm plugin` (monorepo) and `npx pkgsteward plugin` (packaged CLI) render PkgSteward's `[ PLUGINS ]` branded console UI in interactive terminals and fall back cleanly to plain output in CI, `NO_COLOR`, non-TTY streams, or when `PKGSTEWARD_CONSOLE_UI=plain` is set. Commands invoked with `--json` always emit pure JSON.
+Both `pnpm plugins:setup` / `pnpm plugin` (monorepo) and `pstw plugin` / `npx pkgsteward plugin` (packaged CLI) render PkgSteward's `[ PLUGINS ]` branded console UI in interactive terminals and fall back cleanly to plain output in CI, `NO_COLOR`, non-TTY streams, or when `PKGSTEWARD_CONSOLE_UI=plain` is set. Commands invoked with `--json` always emit pure JSON.

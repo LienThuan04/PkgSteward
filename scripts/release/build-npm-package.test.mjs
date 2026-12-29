@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import {
   DEFAULT_GITHUB_PACK_OUT_REL,
   SUPPORTED_PUBLISH_REGISTRIES,
@@ -16,6 +17,7 @@ import {
   normalizePublishRegistry,
   packAndVerifyTarball,
   resolvePublishedPackageTarget,
+  resolveRepoGithubUrls,
   rewriteReadmeForNpm,
   sanitizeNextServerFilesManifest,
   scanDirectoryForLeaks,
@@ -85,6 +87,8 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
   assert.equal(manifest.keywords.includes('pstw'), true);
   assert.deepEqual(manifest.os, TARGET_OS);
   assert.deepEqual(manifest.engines, TARGET_ENGINES);
+  assert.equal(manifest.homepage, PKGSTEWARD_DEFAULTS.endpoints.homepageUrl);
+  assert.equal(manifest.homepage, 'https://pkgsteward.vercel.app/');
   assert.equal(manifest.files.includes('web/public/'), false);
   assert.ok(manifest.files.includes('api/dist/'));
   assert.ok(manifest.files.includes('web/.next/'));
@@ -125,6 +129,7 @@ test('buildPublishedPackageManifest derives scoped mirror manifest for GitHub Pa
   });
   assert.deepEqual(manifest.os, TARGET_OS);
   assert.deepEqual(manifest.engines, TARGET_ENGINES);
+  assert.equal(manifest.homepage, PKGSTEWARD_DEFAULTS.endpoints.homepageUrl);
   assert.equal(manifest.files.includes('web/public/'), true);
 
   assert.throws(
@@ -146,6 +151,49 @@ test('buildPublishedPackageManifest derives scoped mirror manifest for GitHub Pa
       }),
     /Invalid repository owner/,
   );
+});
+
+test('resolveRepoGithubUrls and buildPublishedPackageManifest follow endpoints.homepageUrl SSOT dynamically and reject unsafe URLs', (t) => {
+  const customRoot = makeTempDir(t, 'pkgsteward-custom-homepage-');
+  const defaultsDir = join(customRoot, 'apps', 'api', 'src', 'config');
+  mkdirSync(defaultsDir, { recursive: true });
+  const customDefaults = JSON.parse(
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
+  );
+  customDefaults.endpoints.homepageUrl = 'https://docs.pkgsteward.example/welcome';
+  writeFileSync(join(defaultsDir, 'pkgsteward.defaults.json'), JSON.stringify(customDefaults, null, 2), 'utf8');
+
+  const resolvedUrls = resolveRepoGithubUrls(customRoot);
+  assert.equal(resolvedUrls.homepageUrl, 'https://docs.pkgsteward.example/welcome');
+
+  const builtManifest = buildPublishedPackageManifest({
+    rootManifest: { name: 'pkgsteward', version: '0.6.0-beta.4', private: true, license: 'MIT' },
+    apiManifest: { dependencies: { execa: '^10.2.1' } },
+    webManifest: { dependencies: { next: '16.5.3' } },
+    repoUrls: resolvedUrls,
+  });
+  assert.equal(builtManifest.homepage, 'https://docs.pkgsteward.example/welcome');
+
+  for (const unsafeUrl of [
+    'http://pkgsteward.vercel.app/',
+    'https://user:secret@pkgsteward.vercel.app/',
+    'https://pkgsteward.vercel.app/?ref=1',
+    'https://pkgsteward.vercel.app/?',
+    'https://pkgsteward.vercel.app/#section',
+    'https://pkgsteward.vercel.app/#',
+    'not-a-url',
+  ]) {
+    assert.throws(
+      () =>
+        buildPublishedPackageManifest({
+          rootManifest: { name: 'pkgsteward', version: '0.6.0-beta.4' },
+          apiManifest: { dependencies: {} },
+          webManifest: { dependencies: {} },
+          repoUrls: { ...resolvedUrls, homepageUrl: unsafeUrl },
+        }),
+      /endpoints\.homepageUrl/,
+    );
+  }
 });
 
 test('sanitizeNextServerFilesManifest normalizes appDir, outputFileTracingRoot, repoRoot, and turbopack.root', () => {

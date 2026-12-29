@@ -8,6 +8,10 @@
     "type": "git",
     "url": "git+https://github.com/LienThuan04/PkgSteward.git"
   },
+  "bugs": {
+    "url": "https://github.com/LienThuan04/PkgSteward/issues"
+  },
+  "homepage": "https://pkgsteward.vercel.app/",
   "scripts": {
     "postinstall": "node scripts/runtime/install-apps.mjs",
     "setup": "node scripts/cli/setup-wizard.mjs",

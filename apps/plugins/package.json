@@ -5,6 +5,15 @@
   "type": "module",
   "description": "Decoupled zero-dependency plugin harness, JSON schema, bundled catalog, and CLI for PkgSteward.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LienThuan04/PkgSteward.git",
+    "directory": "apps/plugins"
+  },
+  "bugs": {
+    "url": "https://github.com/LienThuan04/PkgSteward/issues"
+  },
+  "homepage": "https://pkgsteward.vercel.app/",
   "scripts": {
     "test": "node --test \"__tests__/*.test.mjs\"",
     "setup": "node cli/index.mjs setup",

@@ -27,6 +27,7 @@
     "pluginsDirName": "plugins"
   },
   "endpoints": {
+    "homepageUrl": "https://pkgsteward.vercel.app/",
     "npmRegistryOrigin": "https://registry.npmjs.org",
     "yarnRegistryOrigin": "https://registry.yarnpkg.com",
     "npmWebHosts": ["npmjs.com", "www.npmjs.com"],

@@ -61,6 +61,7 @@ import { checkForUpdates, formatStartupUpdateNotice } from '../scripts/runtime/u
 
 export const CLI_NAME_DEFAULT = PKGSTEWARD_DEFAULTS.runtime.packageName;
 export const CLI_ALIAS = PKGSTEWARD_DEFAULTS.runtime.cliAlias;
+const HOMEPAGE_URL = PKGSTEWARD_DEFAULTS.endpoints.homepageUrl;
 const SUPPORTED_NODE_MINIMUM = PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum;
 const FLOOR_PARTS = SUPPORTED_NODE_MINIMUM.split('.').map(Number);
 const START_FLAGS = Object.freeze([
@@ -292,7 +293,7 @@ Environment variables:
   SCAN_ROOT_PATHS              Comma-separated scan roots or "*" (default)
   PKGSTEWARD_DATA_DIR          Runtime data folder for settings, cache, logs, and plugins
   PKGSTEWARD_NO_BROWSER=1      Skip automatic browser launch
-  PKGSTEWARD_NO_UPDATE_CHECK=1 Disable opt-in startup update check
+  PKGSTEWARD_NO_UPDATE_CHECK=1 Disable automatic startup & workspace update checks
   PKGSTEWARD_CONSOLE_UI        "branded" or "plain"
   PKGSTEWARD_VERBOSE=1         Stream full raw startup and runtime logs
 
@@ -300,6 +301,9 @@ Exit codes:
   0  Success
   1  Check failed or runtime error
   2  Invalid CLI command or flag syntax
+
+Website & docs:
+  ${HOMEPAGE_URL}
 `;
 }
 
@@ -343,6 +347,8 @@ function printHelp(version, caps, cliName = CLI_NAME_DEFAULT) {
         formatCommandHint(`${cliName} setup`, 'Interactive first-run setup wizard', 23, caps),
         formatCommandHint(`${cliName} plugin <cmd>`, 'Manage catalog & custom plugins', 23, caps),
         formatCommandHint(`${cliName} completion <sh>`, 'Print PowerShell / Bash / Zsh completion', 23, caps),
+        '',
+        `${formatCardTag('DOCS', 'docs', caps)} ${hyperlink(HOMEPAGE_URL, HOMEPAGE_URL, caps)}`,
       ],
       footer: `Install "npm i -g pkgsteward" -> use "${CLI_ALIAS}" · "<cmd> --help"`,
       caps,

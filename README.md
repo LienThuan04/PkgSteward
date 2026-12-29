@@ -5,9 +5,11 @@
 **A local CLI and browser workspace to scan, inspect, clean, and manage Node.js projects and packages on your machine.**
 
 [![CI](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml/badge.svg)](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml)
+[![npm beta](https://img.shields.io/npm/v/pkgsteward/beta.svg)](https://www.npmjs.com/package/pkgsteward)
+[![Website](https://img.shields.io/badge/Website-pkgsteward.vercel.app-E60023)](https://pkgsteward.vercel.app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-English · [Tiếng Việt](README.vi.md)
+[Website & Docs](https://pkgsteward.vercel.app/) · English · [Tiếng Việt](README.vi.md)
 
 ## Quick start
 
@@ -95,8 +97,8 @@ Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `upd
 | Platform | Beta support tier | Status |
 |---|---|---|
 | **Windows 11** | **Primary** | Supported in current `0.x` beta (`"os": ["win32"]`) |
-| **Linux** | Planned (next cross-OS beta) | Cross-OS safety & runtime support scheduled next |
-| **macOS** | Experimental (next cross-OS beta) | Planned alongside Linux CI & Docker verification |
+| **Linux** | In progress (cross-OS beta) | Filesystem guards, drives, trash, runtime probes, and global adapters ready; verification & cross-OS release upcoming |
+| **macOS** | In progress (cross-OS beta) | Developing alongside Linux verification |
 
 ### Package manager support matrix
 
@@ -127,6 +129,7 @@ pkgsteward [command] [options]
 | `setup [options]` | Interactive first-run wizard for data folder, plugins, and update-check preference (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
 | `plugin <command>` | Run plugin CLI (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Emit tab-completion script registering both `pkgsteward` and `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
+| `help [command]` | Show general usage help or command-specific help (`pstw help clean`) |
 | `-p, --port <n>` | Custom UI loopback port (`1024`–`65535`; fails fast if already occupied) |
 | `--no-open` | Start without automatically opening a browser tab |
 | `--mode <mode>` | `production` (default for published CLI) or `development` |
@@ -166,6 +169,8 @@ Runtime settings, third-party registry endpoints, recovery/audit limits, shortcu
 
 ## Documentation & contributing
 
+- Website & documentation: [pkgsteward.vercel.app](https://pkgsteward.vercel.app/)
+- npm package: [pkgsteward on npm](https://www.npmjs.com/package/pkgsteward)
 - Bugs and feature requests: [GitHub Issues](https://github.com/LienThuan04/PkgSteward/issues)
 - Security vulnerabilities: **do not open a public issue** — see [`SECURITY.md`](SECURITY.md)
 - Release history: [`CHANGELOG.md`](CHANGELOG.md)

@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../../LICENSE)
 
-> End users installing via `npx pkgsteward@beta` or `npm install -g pkgsteward` should start with the root [`README.md`](../../README.md). Workspace setup and contributor conventions live in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
+> End users installing via `npx pkgsteward@beta` or `npm install -g pkgsteward` should start with the root [`README.md`](../../README.md) or [pkgsteward.vercel.app](https://pkgsteward.vercel.app/). Workspace setup and contributor conventions live in [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
 > [!NOTE]
 > Next.js 16 has breaking changes compared to older releases. Consult the bundled reference docs in `node_modules/next/dist/docs/`.

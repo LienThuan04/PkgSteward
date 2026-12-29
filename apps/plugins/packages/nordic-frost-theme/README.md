@@ -5,4 +5,4 @@ Optional `css-theme` catalog plugin demonstrating pure CSS design-token customiz
 - **Capabilities:** `theme-preset`
 - **Permissions:** `theme-tokens`
 - **Entry:** `css-theme` (`theme.css`)
-- **Install via CLI:** `pnpm plugin install nordic-frost-theme`
+- **Install via CLI:** `pstw plugin install nordic-frost-theme` (or `pnpm plugin install nordic-frost-theme` from repo root)
