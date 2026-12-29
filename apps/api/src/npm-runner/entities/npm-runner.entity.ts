@@ -25,7 +25,7 @@ import type {
 import {
   RunLogChunkEntity,
   RunLogPageEntity,
-} from '@/core/toolchain/runner-log.entity';
+} from '@/core/toolchain/process/runner-log.entity';
 
 export { RunLogChunkEntity, RunLogPageEntity };
 

@@ -1,5 +1,6 @@
 import { execa } from 'execa';
 import * as semver from 'semver';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import type {
   INodeManagerInfo,
   NodeManagerId,
@@ -10,10 +11,26 @@ import {
   parseVoltaListNode,
   type IParsedManagerVersions,
 } from '@/node-runtime/parsers/node-version.parser';
+import {
+  POSIX_CLI_MANAGER_PROBES,
+  probePosixNvm,
+  type IPosixNvmFs,
+} from '@/node-runtime/probes/posix-node-managers.probe';
 
 export const NODE_MANAGER_PROBE_RUNNER = Symbol('NODE_MANAGER_PROBE_RUNNER');
+export const NODE_RUNTIME_PROBE_OPTIONS = Symbol('NODE_RUNTIME_PROBE_OPTIONS');
 
-export const PROBE_TIMEOUT_MS = 5_000;
+export const PROBE_TIMEOUT_MS =
+  PKGSTEWARD_DEFAULTS.posixPlatform.nodeManagerProbeTimeoutMs;
+
+export interface IProbeNodeManagersOptions {
+  platform?: NodeJS.Platform;
+  env?: Readonly<NodeJS.ProcessEnv>;
+  execPath?: string;
+  homeDir?: string;
+  nvmFs?: IPosixNvmFs;
+  timeoutMs?: number;
+}
 
 export interface IProbeExecResult {
   exitCode?: number;
@@ -62,7 +79,7 @@ interface IManagerProbeSpec {
   parse: (stdout: string) => IParsedManagerVersions;
 }
 
-const MANAGER_PROBES: readonly IManagerProbeSpec[] = [
+const WINDOWS_MANAGER_PROBES: readonly IManagerProbeSpec[] = [
   {
     id: 'nvm-windows',
     label: 'nvm-windows',
@@ -89,12 +106,13 @@ const MANAGER_PROBES: readonly IManagerProbeSpec[] = [
 async function probeSingleManager(
   spec: IManagerProbeSpec,
   runner: ProbeExecRunner,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
 ): Promise<INodeManagerInfo> {
   try {
     const result = await runner(spec.file, spec.args, {
       shell: false,
       windowsHide: true,
-      timeout: PROBE_TIMEOUT_MS,
+      timeout: timeoutMs,
       reject: false,
     });
     if (result.failed || result.timedOut || result.exitCode !== 0) {
@@ -128,20 +146,39 @@ async function probeSingleManager(
 
 export async function probeAllNodeManagers(
   runner: ProbeExecRunner = defaultProbeExecRunner,
+  options?: IProbeNodeManagersOptions,
 ): Promise<INodeManagerInfo[]> {
-  return Promise.all(
-    MANAGER_PROBES.map((spec) => probeSingleManager(spec, runner)),
+  const platform = options?.platform ?? process.platform;
+  const timeoutMs = options?.timeoutMs ?? PROBE_TIMEOUT_MS;
+  if (platform === 'win32') {
+    return Promise.all(
+      WINDOWS_MANAGER_PROBES.map((spec) =>
+        probeSingleManager(spec, runner, timeoutMs),
+      ),
+    );
+  }
+  const nvmInfo = probePosixNvm({
+    env: options?.env ?? process.env,
+    execPath: options?.execPath ?? process.execPath,
+    homeDir: options?.homeDir,
+    fs: options?.nvmFs,
+  });
+  const cliInfos = POSIX_CLI_MANAGER_PROBES.map((spec) =>
+    probeSingleManager(spec, runner, timeoutMs),
   );
+  const [nvm, ...cli] = await Promise.all([nvmInfo, ...cliInfos]);
+  return [nvm, ...cli];
 }
 
 export async function probeShellNodeVersion(
   runner: ProbeExecRunner = defaultProbeExecRunner,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
 ): Promise<string | null> {
   try {
     const result = await runner('node', ['-v'], {
       shell: false,
       windowsHide: true,
-      timeout: PROBE_TIMEOUT_MS,
+      timeout: timeoutMs,
       reject: false,
     });
     if (result.failed || result.timedOut || result.exitCode !== 0) {

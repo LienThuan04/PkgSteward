@@ -5,8 +5,13 @@ import { RunnerPathQueryDto } from '@/npm-runner/dto/runner-path-query.dto';
 import { RunIdParamDto } from '@/npm-runner/dto/run-id-param.dto';
 import { RunLogQueryDto } from '@/npm-runner/dto/run-log-query.dto';
 
+const isWin = process.platform === 'win32';
+const validPath = isWin ? 'D:\\TEST\\project' : '/tmp/TEST/project';
+const boundaryPrefix = isWin ? 'D:\\' : '/';
+const crossPlatformPath = isWin ? '/posix' : 'D:\\TEST\\project';
+
 const base = {
-  path: 'D:\\TEST\\project',
+  path: validPath,
   inputHash: 'a'.repeat(64),
   requestId: '00000000-0000-4000-8000-000000000001',
 };
@@ -178,10 +183,14 @@ describe('StartNpmRunDto admission boundary', () => {
     'D:\\x\0',
     'D:\\x\r',
     'D:\\x\n',
-    '/posix',
+    '/tmp/a/../b',
+    '/tmp/x\0',
+    '/tmp/x\r',
+    '/tmp/x\n',
+    crossPlatformPath,
     42,
     null,
-    'D:\\' + 'x'.repeat(32765),
+    boundaryPrefix + 'x'.repeat(32768 - boundaryPrefix.length),
   ])('rejects unsafe path %p', (path) => {
     expect(
       validateSync(plainToInstance(RunnerPathQueryDto, { path }), options),
@@ -191,7 +200,7 @@ describe('StartNpmRunDto admission boundary', () => {
     expect(
       validateSync(
         plainToInstance(RunnerPathQueryDto, {
-          path: 'D:\\' + 'ệ'.repeat(32764),
+          path: boundaryPrefix + 'ệ'.repeat(32767 - boundaryPrefix.length),
         }),
         options,
       ),

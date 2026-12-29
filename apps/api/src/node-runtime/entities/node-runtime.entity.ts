@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { NODE_MANAGER_IDS } from '@/node-runtime/interfaces/node-runtime.types';
 import type {
   IManagerCommandSuggestion,
   INodeManagerInfo,
@@ -15,7 +16,7 @@ import type {
 } from '@/node-runtime/interfaces/node-runtime.types';
 
 export class NodeManagerInfoEntity implements INodeManagerInfo {
-  @ApiProperty({ enum: ['nvm-windows', 'fnm', 'volta'] })
+  @ApiProperty({ enum: [...NODE_MANAGER_IDS] })
   id!: NodeManagerId;
 
   @ApiProperty()
@@ -51,7 +52,7 @@ export class ProjectNodeRequirementEntity implements IProjectNodeRequirement {
 }
 
 export class ManagerCommandSuggestionEntity implements IManagerCommandSuggestion {
-  @ApiProperty({ enum: ['nvm-windows', 'fnm', 'volta'] })
+  @ApiProperty({ enum: [...NODE_MANAGER_IDS] })
   managerId!: NodeManagerId;
 
   @ApiProperty()

@@ -8,7 +8,7 @@ import {
   readRunnerFile,
   revalidateRunnerTool,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import { assertGlobalDirectory } from '@/global-packages/discovery/global-location';
 import { readGlobalInventory } from '@/global-packages/discovery/global-inventory';
 import {
@@ -20,6 +20,8 @@ import {
 } from '@/global-packages/discovery/global-state-reader';
 import { readPnpm10GlobalInventory } from '@/global-packages/discovery/pnpm10-global-inventory';
 import { buildGlobalCommand } from '@/global-packages/execution/global-command';
+import { buildPosixGlobalCommand } from '@/global-packages/posix/posix-global-command';
+import { readPosixGlobalInventory } from '@/global-packages/posix/posix-global-inventory';
 import type { GlobalJob } from '@/global-packages/execution/global-job';
 import type {
   IGlobalPreviewFacts,
@@ -155,7 +157,7 @@ export class GlobalMutationExecutor {
       await this.repairNpm(finalFacts.npm!, activity);
       return;
     }
-    const command = buildGlobalCommand({
+    const cmdInput = {
       location: active.location,
       environment: runtime.environment,
       action: active.request!.action,
@@ -164,13 +166,16 @@ export class GlobalMutationExecutor {
       publicRegistry: finalFacts.registryChangeAllowed === true,
       pnpm10Inventory: finalFacts.pnpm10Inventory,
       endpoints: liveEndpoints(),
-    });
+    };
+    const command = active.location.posix
+      ? buildPosixGlobalCommand(cmdInput)
+      : buildGlobalCommand(cmdInput);
     activity.checkpoint();
     // Launch only runs tools registered by a fresh verified resolution; static
     // discovery spawns nothing, so resolve here (launch rejects a changed identity).
     await runtime.resolveTool(active.request!.manager, activity.signal);
     activity.checkpoint();
-    if (active.location.yarn) {
+    if (active.location.yarn && !active.location.posix) {
       await runtime.makeDirectory(
         win32.dirname(active.location.yarn.mutexFile),
       );
@@ -253,11 +258,13 @@ export class GlobalMutationExecutor {
             spawn: reader.probeFor(active.activity),
             endpoints: liveEndpoints(),
           };
-          const result = active.location!.pnpm10
-            ? await readPnpm10GlobalInventory(active.location!, deps, {
-                allowMissingBinDir: true,
-              })
-            : await readGlobalInventory(active.location!, deps);
+          const result = active.location!.posix
+            ? await readPosixGlobalInventory(active.location!, deps)
+            : active.location!.pnpm10
+              ? await readPnpm10GlobalInventory(active.location!, deps, {
+                  allowMissingBinDir: true,
+                })
+              : await readGlobalInventory(active.location!, deps);
           const request = active.request!;
           if (active.location!.pnpm10) {
             active.postcondition = verifyPnpm10GlobalPostcondition(
@@ -277,7 +284,8 @@ export class GlobalMutationExecutor {
             if (
               request.manager === 'pnpm' &&
               (!result.ownershipComplete ||
-                result.pnpmInventory?.ownershipComplete !== true)
+                (!active.location!.posix &&
+                  result.pnpmInventory?.ownershipComplete !== true))
             ) {
               throw globalFail('INVENTORY_FAILED');
             }

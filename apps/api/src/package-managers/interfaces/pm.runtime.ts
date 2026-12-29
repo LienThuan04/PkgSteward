@@ -12,7 +12,7 @@ import type {
   IRunnerFileIdentity,
   IRunnerInputDeps,
   IRunnerTool,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type { IRegistryPackageMetadata } from '@/core/npm-registry/npm-registry.types';
 import type { IPmPinEdit } from '@/package-managers/pinning/pm-manifest';
 import type {

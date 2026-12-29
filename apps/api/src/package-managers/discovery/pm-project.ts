@@ -4,23 +4,23 @@ import {
   NotFoundException,
 } from '@/common/exceptions/app.exception';
 import { pathApi, toComparable } from '@/common/utils/path.util';
-import { readRunnerInput } from '@/core/toolchain/runner-input';
+import { readRunnerInput } from '@/core/toolchain/input/runner-input';
 import {
   readRunnerFile,
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import type {
   IRunnerFs,
   IRunnerFileIdentity,
   IRunnerTool,
   IRunnerInput,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   isProjectRecord,
   jsonDepthWithinLimit,
 } from '@/common/utils/structured-data.util';
-import { isRunnerPath } from '@/core/toolchain/runner-spec.util';
+import { isRunnerPath } from '@/core/toolchain/input/runner-spec.util';
 import {
   parsePmPin,
   getPmTargetReason,
@@ -126,7 +126,7 @@ async function readPmProjectInput(
 ): Promise<IPmProjectFacts> {
   const { signal, fs, platform } = deps;
   signal.throwIfAborted();
-  if (platform !== 'win32' || !isRunnerPath(requestPath))
+  if (!isRunnerPath(requestPath, platform))
     throw fail('CONFIG_UNSUPPORTED', 400);
   const api = pathApi(platform);
   const compare = (file: string) => toComparable(file, platform);

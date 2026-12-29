@@ -1,5 +1,5 @@
 import * as semver from 'semver';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 import { AppException } from '@/common/exceptions/app.exception';
 import { assessRisk, isRecentlyActive } from '@/core/risk/risk';
 import type { IRisk } from '@/core/risk/interfaces/risk.types';

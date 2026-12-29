@@ -70,8 +70,8 @@ import type {
 import type {
   IRunProcessCallbacks,
   IRunProcessExit,
-} from '@/core/toolchain/runner-process';
-import { resolveRunnerTool } from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/process/runner-process';
+import { resolveRunnerTool } from '@/core/toolchain/tool/runner-tool';
 import {
   fsFixture,
   key,

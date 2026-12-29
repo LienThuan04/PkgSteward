@@ -13,9 +13,10 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { appendFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import request from 'supertest';
 import { execa } from 'execa';
+import { posixMemoryFs } from '@/global-packages/__fixtures__/posix-adapters';
 import { AppException } from '@/common/exceptions/app.exception';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
@@ -656,8 +657,8 @@ describe('Global packages HTTP PC (real Nest/service/adapters, mocked IO)', () =
     expect(f.child.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects non-Windows activity starts with 503 SERVICE_UNAVAILABLE and no spawn', async () => {
-    f.runtime.platform = 'linux';
+  it('rejects unsupported OS platforms with 503 SERVICE_UNAVAILABLE and no spawn', async () => {
+    f.runtime.platform = 'freebsd';
     const app = await open();
     const response = await request(app.getHttpServer())
       .post(`${base}/inventory`)
@@ -1047,5 +1048,115 @@ describe('Global packages HTTP PC (real Nest/service/adapters, mocked IO)', () =
       status: 'completed',
       gateHeld: false,
     });
+  });
+
+  it('exposes POSIX read-only /usr/local manualCommands over HTTP and rejects preview with SYSTEM_PREFIX_READ_ONLY', async () => {
+    const mem = posixMemoryFs({ currentUid: 1000 });
+    const node = '/usr/local/bin/node';
+    const npmPkg = '/usr/local/lib/node_modules/npm';
+    mem.put(node, { text: 'node', uid: 0, writable: false });
+    mem.put(posix.join(npmPkg, 'package.json'), {
+      text: JSON.stringify({
+        name: 'npm',
+        version: '11.17.0',
+        bin: { npm: 'bin/npm-cli.js' },
+      }),
+      uid: 0,
+      writable: false,
+    });
+    mem.put(posix.join(npmPkg, 'bin', 'npm-cli.js'), {
+      text: '// npm',
+      uid: 0,
+      writable: false,
+    });
+    mem.put(posix.join(npmPkg, '..', 'tsx', 'package.json'), {
+      text: JSON.stringify({
+        name: 'tsx',
+        version: '4.19.2',
+        bin: { tsx: 'dist/cli.mjs' },
+      }),
+      uid: 0,
+      writable: false,
+    });
+    mem.put(posix.join(npmPkg, '..', 'tsx', 'dist', 'cli.mjs'), {
+      text: '// tsx',
+      uid: 0,
+      writable: false,
+    });
+    mem.put('/usr/local/bin/tsx', {
+      link: true,
+      real: '/usr/local/lib/node_modules/tsx/dist/cli.mjs',
+      uid: 0,
+      writable: false,
+    });
+
+    f.runtime.platform = 'linux';
+    f.runtime.fs = mem.fs;
+    f.runtime.getuid = () => 1000;
+    f.runtime.execPath = node;
+    f.runtime.environment = Object.freeze({
+      HOME: '/home/dev',
+      PATH: '/usr/local/bin:/usr/bin',
+    });
+    f.runtime.paths = {
+      cacheDir: '/home/dev/.cache/pkgsteward',
+      appInstallDir: '/opt/pkgsteward/apps/api',
+      sourceCheckoutDir: null,
+      dataDir: '/home/dev/.local/share/pkgsteward',
+    };
+    f.runtime.scannedProjectPaths = () => [];
+    f.runtime.probe = jest.fn(() =>
+      Promise.resolve({
+        stdout: Buffer.from('/usr/local\n'),
+        stderr: Buffer.alloc(0),
+        exitCode: 0,
+        terminationVerified: true,
+      }),
+    );
+
+    const app = await open();
+    const waitDone = async () => {
+      for (let i = 0; i < 100; i += 1) {
+        await new Promise<void>((r) => setImmediate(r));
+        const job = await latest(app);
+        if (job?.phase === 'done') return job;
+      }
+      throw new Error('TEST POSIX HTTP job did not finish');
+    };
+
+    await request(app.getHttpServer())
+      .post(`${base}/inventory`)
+      .send({ requestId: uuid(++serial) })
+      .expect(202);
+    expect(await waitDone()).toMatchObject({ status: 'completed' });
+
+    const snapRes = await request(app.getHttpServer()).get(base).expect(200);
+    const snapBody = snapRes.body as IApiResponse<IGlobalSnapshot>;
+    const npmManager = snapBody.data?.managers.find((m) => m.manager === 'npm');
+    expect(npmManager).toMatchObject({
+      manager: 'npm',
+      available: true,
+      supportsNpmOverlayRepair: false,
+      readOnly: true,
+      readOnlyReason: 'SYSTEM_PREFIX_READ_ONLY',
+    });
+    expect(npmManager?.manualCommands?.install).toContain('npm install -g');
+    expect(npmManager?.manualCommands?.install).not.toMatch(/\bsudo\b/i);
+
+    await request(app.getHttpServer())
+      .post(`${base}/preview`)
+      .send({
+        requestId: uuid(++serial),
+        manager: 'npm',
+        package: 'tsx',
+        action: 'remove',
+      })
+      .expect(202);
+    const prevJob = await waitDone();
+    expect(prevJob).toMatchObject({
+      status: 'failed',
+      failureCode: 'SYSTEM_PREFIX_READ_ONLY',
+    });
+    expect(f.child.launch).not.toHaveBeenCalled();
   });
 });

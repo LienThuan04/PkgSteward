@@ -13,7 +13,7 @@ import type {
 import type {
   IRunProcess,
   IRunProcessCallbacks,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 import type {
   INativeInitCommand,
   INativeSessionIdentity,

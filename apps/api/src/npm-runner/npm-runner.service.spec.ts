@@ -13,7 +13,7 @@ import type {
 import type {
   IRunProcessExit,
   IRunProcessCallbacks,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 import type {
   INativeSession,
   INativeSessionResult,
@@ -32,7 +32,7 @@ import type {
 import {
   readRunnerInput,
   revalidateRunnerInput,
-} from '@/core/toolchain/runner-input';
+} from '@/core/toolchain/input/runner-input';
 import {
   fsFixture,
   root,
@@ -40,7 +40,7 @@ import {
 } from '@/npm-runner/__fixtures__/runner-test.fixture';
 import { NpmRunnerService } from '@/npm-runner/npm-runner.service';
 
-jest.mock('@/core/toolchain/runner-input', () => ({
+jest.mock('@/core/toolchain/input/runner-input', () => ({
   readRunnerInput: jest.fn(),
   revalidateRunnerInput: jest.fn(),
 }));

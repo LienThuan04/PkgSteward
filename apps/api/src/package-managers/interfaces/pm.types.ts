@@ -1,5 +1,5 @@
 import type { IRisk } from '@/core/risk/interfaces/risk.types';
-import type { RunFailureCode } from '@/core/toolchain/toolchain.types';
+import type { RunFailureCode } from '@/core/toolchain/interfaces/toolchain.types';
 
 export const PM_MANAGERS = ['npm', 'pnpm', 'yarn'] as const;
 export type PmManager = (typeof PM_MANAGERS)[number];

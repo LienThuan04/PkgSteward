@@ -10,8 +10,8 @@ import {
   ValidationException,
 } from '@/common/exceptions/app.exception';
 import { toComparable } from '@/common/utils/path.util';
-import { readRunnerInput } from '@/core/toolchain/runner-input';
-import { createRunLogStore } from '@/core/toolchain/runner-logs';
+import { readRunnerInput } from '@/core/toolchain/input/runner-input';
+import { createRunLogStore } from '@/core/toolchain/process/runner-logs';
 import { isRunnerScriptName } from '@/npm-runner/execution/runner-command';
 import { RunnerLifecycleCoordinator } from '@/npm-runner/execution/runner-lifecycle-coordinator';
 import type { IActiveRun } from '@/npm-runner/execution/runner-outcome-classifier';

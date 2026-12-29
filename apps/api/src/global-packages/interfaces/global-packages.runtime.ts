@@ -3,11 +3,12 @@ import type {
   IRunnerFileIdentity,
   IRunnerFs,
   IRunnerTool,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type {
   GlobalAction,
   GlobalManager,
   IGlobalBin,
+  IGlobalManualCommands,
 } from '@/global-packages/interfaces/global-packages.types';
 import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import type {
@@ -28,7 +29,7 @@ import type {
 import type {
   IRunProcess,
   IRunProcessCallbacks,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 
 export type IGlobalTool = Omit<IRunnerTool, 'manager'> & {
   manager: GlobalManager;
@@ -69,11 +70,20 @@ export interface IGlobalRegistryInput {
   provenanceKnown: boolean;
   pnpmPolicies?: readonly IPnpmGlobalPolicy[];
   endpoints?: IExternalEndpoints;
+  platform?: 'win32' | 'posix';
 }
 export interface IGlobalRegistryDecision {
   changeAllowed: boolean;
   reason: 'REGISTRY_CONFIG_UNSUPPORTED' | null;
   publicAuthPresent: boolean;
+}
+export interface IPosixGlobalLocationMeta {
+  platform: 'linux' | 'darwin';
+  readOnly: boolean;
+  readOnlyReason: 'SYSTEM_PREFIX_READ_ONLY' | null;
+  manualCommands: IGlobalManualCommands | null;
+  prefixOwnerUid?: number | null;
+  yarnGlobalDir?: string | null;
 }
 export interface IGlobalLocation {
   manager: GlobalManager;
@@ -90,6 +100,7 @@ export interface IGlobalLocation {
   pnpm?: IPnpmGlobalConfig;
   pnpm10?: IPnpm10GlobalConfig;
   yarn?: IYarnGlobalConfig;
+  posix?: IPosixGlobalLocationMeta;
 }
 export interface IGlobalBinOwner {
   name: string;
@@ -243,7 +254,12 @@ export const GLOBAL_PACKAGES_PROCESS = Symbol('GLOBAL_PACKAGES_PROCESS');
 
 export interface IGlobalServiceRuntime extends IGlobalRuntime {
   // Optional for read-only/custom adapters; production always binds both.
-  fs: IRunnerFs & Partial<Pick<IFileDeleterDeps, 'rm'>>;
+  fs: IRunnerFs &
+    Partial<Pick<IFileDeleterDeps, 'rm'>> & {
+      readlink?(path: string): Promise<string>;
+      access?(path: string, mode?: number): Promise<void>;
+    };
+  getuid?: () => number;
   nodeVersion?: string;
   platform: NodeJS.Platform;
   execPath: string;

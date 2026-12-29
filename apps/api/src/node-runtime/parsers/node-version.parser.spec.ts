@@ -2,9 +2,12 @@ import {
   buildSafeManagerCommands,
   evaluateProjectNodeCompatibility,
   normalizeNodeRequirement,
+  parseAsdfListNodejs,
   parseFnmList,
+  parseMiseLsNodeJson,
   parseNvmWindowsList,
   parseVoltaListNode,
+  resolvePosixNvmAlias,
 } from '@/node-runtime/parsers/node-version.parser';
 import type { INodeManagerInfo } from '@/node-runtime/interfaces/node-runtime.types';
 
@@ -232,6 +235,122 @@ describe('node-version.parser', () => {
           switchCommand: 'volta pin node@22.18.0',
         },
       ]);
+    });
+
+    it('builds safe commands for POSIX nvm, mise, and asdf when detected', () => {
+      const posixManagers: INodeManagerInfo[] = [
+        {
+          id: 'nvm',
+          label: 'nvm',
+          detected: true,
+          activeVersion: '24.19.0',
+          installedVersions: ['24.19.0', '22.18.0'],
+        },
+        {
+          id: 'mise',
+          label: 'mise',
+          detected: true,
+          activeVersion: null,
+          installedVersions: ['24.19.0'],
+        },
+        {
+          id: 'asdf',
+          label: 'asdf',
+          detected: true,
+          activeVersion: null,
+          installedVersions: ['20.18.1'],
+        },
+      ];
+
+      expect(buildSafeManagerCommands('22.18.0', posixManagers)).toEqual([
+        {
+          managerId: 'nvm',
+          managerLabel: 'nvm',
+          targetVersion: '22.18.0',
+          alreadyInstalled: true,
+          installCommand: null,
+          switchCommand: 'nvm use 22.18.0',
+        },
+        {
+          managerId: 'mise',
+          managerLabel: 'mise',
+          targetVersion: '22.18.0',
+          alreadyInstalled: false,
+          installCommand: 'mise install node@22.18.0',
+          switchCommand: 'mise use node@22.18.0',
+        },
+        {
+          managerId: 'asdf',
+          managerLabel: 'asdf',
+          targetVersion: '22.18.0',
+          alreadyInstalled: false,
+          installCommand: 'asdf install nodejs 22.18.0',
+          switchCommand: 'asdf set nodejs 22.18.0',
+        },
+      ]);
+    });
+  });
+
+  describe('POSIX manager parsers (mise, asdf, nvm aliases)', () => {
+    it('parses mise ls node --json array and object shapes and ignores uninstalled entries', () => {
+      const stdout = JSON.stringify([
+        { version: '20.18.1', installed: true, active: false },
+        { version: '24.19.0', installed: true, active: true },
+        { version: '22.18.0', installed: false, active: false },
+      ]);
+      expect(parseMiseLsNodeJson(stdout)).toEqual({
+        activeVersion: '24.19.0',
+        installedVersions: ['24.19.0', '20.18.1'],
+      });
+
+      const wrapped = JSON.stringify({
+        node: [
+          { version: '22.18.0', installed: true, requested_version: '22' },
+        ],
+      });
+      expect(parseMiseLsNodeJson(wrapped)).toEqual({
+        activeVersion: '22.18.0',
+        installedVersions: ['22.18.0'],
+      });
+
+      expect(parseMiseLsNodeJson('{invalid')).toEqual({
+        activeVersion: null,
+        installedVersions: [],
+      });
+    });
+
+    it('parses asdf list nodejs output with asterisk active marker', () => {
+      const stdout = ['  20.18.1', ' *22.18.0', '  24.19.0', ''].join('\n');
+      expect(parseAsdfListNodejs(stdout)).toEqual({
+        activeVersion: '22.18.0',
+        installedVersions: ['24.19.0', '22.18.0', '20.18.1'],
+      });
+
+      expect(parseAsdfListNodejs('No compatible versions installed\n')).toEqual(
+        {
+          activeVersion: null,
+          installedVersions: [],
+        },
+      );
+    });
+
+    it('resolves nvm symbolic alias chains safely and prevents cycles', () => {
+      const installed = ['24.19.0', '22.18.0', '22.14.0', '20.18.1'];
+      const aliases = new Map<string, string>([
+        ['default', 'lts/*'],
+        ['lts/*', 'lts/jod'],
+        ['lts/jod', 'v22'],
+        ['cycle-a', 'cycle-b'],
+        ['cycle-b', 'cycle-a'],
+      ]);
+      expect(resolvePosixNvmAlias('default', installed, aliases)).toBe(
+        '22.18.0',
+      );
+      expect(resolvePosixNvmAlias('node', installed, aliases)).toBe('24.19.0');
+      expect(resolvePosixNvmAlias('20.18.1', installed, aliases)).toBe(
+        '20.18.1',
+      );
+      expect(resolvePosixNvmAlias('cycle-a', installed, aliases)).toBeNull();
     });
   });
 

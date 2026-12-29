@@ -322,6 +322,16 @@
     "processSnapshotTimeoutMs": 10000,
     "processStopGraceMs": 2000,
     "processVerifyTimeoutMs": 10000,
+    "nodeManagerProbeTimeoutMs": 5000,
+    "readOnlyGlobalPrefixes": [
+      "/usr",
+      "/usr/local",
+      "/opt/local",
+      "/bin",
+      "/sbin",
+      "/System",
+      "/Library"
+    ],
     "linuxIgnoredFsTypes": [
       "proc",
       "sysfs",

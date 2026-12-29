@@ -3,7 +3,7 @@ import type {
   IRunnerCommand,
   IRunnerInput,
   RunDependencyGroup,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type { IRunRequest } from '@/npm-runner/interfaces/npm-runner.types';
 import { AppException } from '@/common/exceptions/app.exception';
 import {
@@ -15,9 +15,9 @@ import * as semver from 'semver';
 import {
   RUN_ACTIONS,
   RUN_DEPENDENCY_GROUPS,
-} from '@/core/toolchain/toolchain.types';
-import { parseRunnerPackageSpec } from '@/core/toolchain/runner-spec.util';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
+} from '@/core/toolchain/interfaces/toolchain.types';
+import { parseRunnerPackageSpec } from '@/core/toolchain/input/runner-spec.util';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 
 export { parseRunnerPackageSpec };
 

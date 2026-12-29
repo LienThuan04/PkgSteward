@@ -19,7 +19,10 @@ import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
 import { loadAppConfig } from '@/config/config-loader';
 import { configureApp } from '@/config/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
-import { NODE_MANAGER_PROBE_RUNNER } from '@/node-runtime/probes/node-manager.probe';
+import {
+  NODE_MANAGER_PROBE_RUNNER,
+  NODE_RUNTIME_PROBE_OPTIONS,
+} from '@/node-runtime/probes/node-manager.probe';
 import type { ProbeExecRunner } from '@/node-runtime/probes/node-manager.probe';
 import type {
   INodeRuntimeOverview,
@@ -65,15 +68,24 @@ describe('NodeRuntimeModule (e2e)', () => {
       process.platform === 'win32' ? 'junction' : 'dir',
     );
 
+    const isWin = process.platform === 'win32';
     probeRunnerMock = jest.fn<
       ReturnType<ProbeExecRunner>,
       Parameters<ProbeExecRunner>
     >((file) => {
-      if (file === 'nvm') {
+      if (isWin && file === 'nvm') {
         return Promise.resolve({
           exitCode: 0,
           stdout:
             '  * 24.19.0 (Currently using 64-bit executable)\n    18.20.4\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
+      if (!isWin && file === 'fnm') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: '* v24.19.0 default\n  v18.20.4\n',
           failed: false,
           timedOut: false,
         });
@@ -123,6 +135,15 @@ describe('NodeRuntimeModule (e2e)', () => {
       })
       .overrideProvider(NODE_MANAGER_PROBE_RUNNER)
       .useValue(probeRunnerMock)
+      .overrideProvider(NODE_RUNTIME_PROBE_OPTIONS)
+      .useValue({
+        env: {
+          HOME: join(tmpRoot, 'isolated-home'),
+          NVM_DIR: join(tmpRoot, 'isolated-no-nvm'),
+        },
+        homeDir: join(tmpRoot, 'isolated-home'),
+        execPath: process.execPath,
+      })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -158,13 +179,14 @@ describe('NodeRuntimeModule (e2e)', () => {
     expect(body.data?.skippedDriftedCount).toBe(0);
     expect(body.data?.shellNodeVersion).toBe('22.18.0');
     expect(body.data?.projects).toEqual([]);
+    const expectedCalls = process.platform === 'win32' ? 4 : 5;
     expect(body.data?.installedVersions).toEqual(['24.19.0', '18.20.4']);
-    expect(probeRunnerMock).toHaveBeenCalledTimes(4);
+    expect(probeRunnerMock).toHaveBeenCalledTimes(expectedCalls);
 
     await request(app.getHttpServer())
       .get('/api/v1/node-runtime?refresh=true')
       .expect(200);
-    expect(probeRunnerMock).toHaveBeenCalledTimes(8);
+    expect(probeRunnerMock).toHaveBeenCalledTimes(expectedCalls * 2);
   });
 
   it('inspects allowed project safely, skips symlinked .node-version, and rejects invalid/denied/missing paths', async () => {
@@ -203,7 +225,7 @@ describe('NodeRuntimeModule (e2e)', () => {
     ]);
     expect(body.data?.project.effectiveRequirement?.source).toBe('.nvmrc');
     expect(body.data?.project.commands[0]?.switchCommand).toBe(
-      'nvm use 18.20.4',
+      process.platform === 'win32' ? 'nvm use 18.20.4' : 'fnm use 18.20.4',
     );
   });
 
@@ -221,29 +243,69 @@ describe('NodeRuntimeModule (e2e)', () => {
     expect(body.data?.skippedDriftedCount).toBe(0);
     expect(body.data?.projects).toEqual([]);
     expect(body.data?.installedVersions).toEqual([]);
-    expect(body.data?.managers).toEqual([
-      {
-        id: 'nvm-windows',
-        label: 'nvm-windows',
-        detected: false,
-        activeVersion: null,
-        installedVersions: [],
-      },
-      {
-        id: 'fnm',
-        label: 'fnm',
-        detected: false,
-        activeVersion: null,
-        installedVersions: [],
-      },
-      {
-        id: 'volta',
-        label: 'Volta',
-        detected: false,
-        activeVersion: null,
-        installedVersions: [],
-      },
-    ]);
+    const expectedUndetected =
+      process.platform === 'win32'
+        ? [
+            {
+              id: 'nvm-windows',
+              label: 'nvm-windows',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+            {
+              id: 'fnm',
+              label: 'fnm',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+            {
+              id: 'volta',
+              label: 'Volta',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+          ]
+        : [
+            {
+              id: 'nvm',
+              label: 'nvm',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+            {
+              id: 'fnm',
+              label: 'fnm',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+            {
+              id: 'volta',
+              label: 'Volta',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+            {
+              id: 'mise',
+              label: 'mise',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+            {
+              id: 'asdf',
+              label: 'asdf',
+              detected: false,
+              activeVersion: null,
+              installedVersions: [],
+            },
+          ];
+    expect(body.data?.managers).toEqual(expectedUndetected);
   });
 
   it('surfaces skippedDriftedCount and manifestState across overview and project detail after filesystem drift', async () => {

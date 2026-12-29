@@ -2,7 +2,7 @@ import {
   AppException,
   ValidationException,
 } from '@/common/exceptions/app.exception';
-import { runnerFailure } from '@/core/toolchain/runner-tool';
+import { runnerFailure } from '@/core/toolchain/tool/runner-tool';
 import type { IActiveRun } from '@/npm-runner/execution/runner-outcome-classifier';
 import type { INpmRunnerRuntime } from '@/npm-runner/interfaces/npm-runner.runtime';
 import type {

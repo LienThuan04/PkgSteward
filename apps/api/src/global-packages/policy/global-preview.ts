@@ -12,8 +12,12 @@ import type {
   IGlobalPreviewRequest,
 } from '@/global-packages/interfaces/global-packages.types';
 import type { IGlobalBin } from '@/global-packages/interfaces/global-packages.types';
-import type { IRunnerFileIdentity } from '@/core/toolchain/toolchain.types';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import type { IRunnerFileIdentity } from '@/core/toolchain/interfaces/toolchain.types';
+import {
+  isFullyQualifiedPath,
+  toComparable,
+  toWin32PathKey,
+} from '@/common/utils/path.util';
 import { isDeepStrictEqual } from 'node:util';
 import {
   AppException,
@@ -58,7 +62,10 @@ const refuse = (reason: string): never => {
     reason,
   });
 };
-const pathKey = toWin32PathKey;
+const pathKey = (value: string): string =>
+  isFullyQualifiedPath(value, 'posix')
+    ? toComparable(value, 'posix')
+    : toWin32PathKey(value);
 const sortBins = (bins: readonly IGlobalBin[]): IGlobalBin[] =>
   [...bins].sort((a, b) => a.name.localeCompare(b.name));
 const statData = (file: IRunnerFileIdentity): Record<string, unknown> =>

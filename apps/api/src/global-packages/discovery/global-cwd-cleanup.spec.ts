@@ -116,6 +116,30 @@ describe('sweepStaleGlobalCwds', () => {
     await expect(
       sweepStaleGlobalCwds('C:\\Temp', 1, failing.deps),
     ).resolves.toBeUndefined();
+
+    // Also verify POSIX temp base path handling across dead/live pids.
+    const posixRm = jest.fn().mockResolvedValue(undefined);
+    await sweepStaleGlobalCwds('/tmp/posix-cwd', 300, {
+      readdir: jest
+        .fn()
+        .mockResolvedValue(['pkgsteward-global-cwd-101', 'other']),
+      lstat: jest.fn().mockResolvedValue(dir),
+      rm: posixRm,
+      isProcessAlive: () => false,
+    });
+    expect(posixRm).toHaveBeenCalledWith(
+      '/tmp/posix-cwd/pkgsteward-global-cwd-101',
+      {
+        recursive: true,
+        force: true,
+      },
+    );
+
+    const posixFailing = makeDeps(['pkgsteward-global-cwd-100'], () => false);
+    posixFailing.rm.mockRejectedValue(new Error('EBUSY'));
+    await expect(
+      sweepStaleGlobalCwds('C:\\Temp', 1, posixFailing.deps),
+    ).resolves.toBeUndefined();
   });
 });
 

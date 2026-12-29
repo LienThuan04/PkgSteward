@@ -48,8 +48,8 @@ import { NpmRunnerService } from '@/npm-runner/npm-runner.service';
 import type {
   IRunProcessCallbacks,
   IRunProcessExit,
-} from '@/core/toolchain/runner-process';
-import { resolveRunnerTool } from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/process/runner-process';
+import { resolveRunnerTool } from '@/core/toolchain/tool/runner-tool';
 import {
   fsFixture,
   nodeFile,
@@ -58,6 +58,12 @@ import {
 } from '@/npm-runner/__fixtures__/runner-test.fixture';
 
 jest.mock('execa', () => ({ execa: jest.fn() }));
+jest.mock('@/common/utils/path.util', () => ({
+  ...jest.requireActual<typeof import('@/common/utils/path.util')>(
+    '@/common/utils/path.util',
+  ),
+  toPathPlatform: () => 'win32',
+}));
 jest.mock('node:fs/promises', () => {
   const blocked = () =>
     jest.fn(() => {
@@ -268,6 +274,13 @@ describe('NpmRunner HTTP flow (real Nest, mocked IO)', () => {
     })
       .overrideProvider(NPM_RUNNER_RUNTIME)
       .useValue(f.runtime)
+      .overrideProvider(AppPathsService)
+      .useValue({
+        dataDir: 'D:\\TEST\\data',
+        appInstallDir: 'D:\\TEST\\api',
+        cacheDir: 'D:\\TEST\\data\\cache',
+        logsDir: 'D:\\TEST\\data\\logs',
+      })
       .overrideProvider(ScannerCache)
       .useValue({})
       .overrideProvider(ScannerService)

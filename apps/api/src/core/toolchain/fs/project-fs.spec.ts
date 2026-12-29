@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import type { ReadStream, Stats } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
-import { createProjectFs } from '@/core/toolchain/project-fs';
+import { createProjectFs } from '@/core/toolchain/fs/project-fs';
 
 jest.mock('node:fs', () => ({ createReadStream: jest.fn() }));
 jest.mock('node:fs/promises', () => ({

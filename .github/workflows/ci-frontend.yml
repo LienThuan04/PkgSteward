@@ -1,0 +1,99 @@
+name: CI — Frontend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint, checks, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm-node
+        with:
+          pnpm-version: '11'
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm theme:check
+      - run: pnpm i18n:check
+      - run: pnpm test
+      - run: pnpm build
+
+  frontend-macos:
+    name: Frontend on macOS, Node 24
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm-node
+        with:
+          pnpm-version: '11'
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm theme:check
+      - run: pnpm i18n:check
+      - run: pnpm test
+      - run: pnpm build
+
+  frontend-windows:
+    name: Frontend on Windows, Node ${{ matrix.node }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: '22'
+            version: '22.18.0'
+          - node: '24'
+            version: '24'
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm-node
+        with:
+          pnpm-version: '11'
+          node-version: ${{ matrix.version }}
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Test root scripts and plugin harness with pnpm 11
+        if: matrix.node == '24'
+        working-directory: .
+        env:
+          # These tests use Node built-ins and do not need a root install.
+          pnpm_config_verify_deps_before_run: 'false'
+        run: |
+          pnpm test:scripts
+          pnpm test:plugins
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm theme:check
+      - run: pnpm i18n:check
+      - run: pnpm test
+      - run: pnpm build

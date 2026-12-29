@@ -8,6 +8,7 @@ import {
 import {
   defaultProbeExecRunner,
   NODE_MANAGER_PROBE_RUNNER,
+  NODE_RUNTIME_PROBE_OPTIONS,
 } from '@/node-runtime/probes/node-manager.probe';
 import {
   defaultDirectoryChecker,
@@ -21,6 +22,7 @@ import { ScannerModule } from '@/scanner';
   providers: [
     NodeRuntimeService,
     { provide: NODE_MANAGER_PROBE_RUNNER, useValue: defaultProbeExecRunner },
+    { provide: NODE_RUNTIME_PROBE_OPTIONS, useValue: {} },
     { provide: NODE_RUNTIME_PROJECT_READER, useValue: readProjectNodeConfig },
     { provide: NODE_RUNTIME_DIR_CHECKER, useValue: defaultDirectoryChecker },
   ],

@@ -8,7 +8,7 @@ import type {
   GlobalAction,
   GlobalManager,
 } from '@/global-packages/interfaces/global-packages.types';
-import type { IRunnerTool } from '@/core/toolchain/toolchain.types';
+import type { IRunnerTool } from '@/core/toolchain/interfaces/toolchain.types';
 import { win32 } from 'node:path';
 import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
@@ -24,8 +24,8 @@ import {
   isGlobalWriteAction,
 } from '@/global-packages/policy/global-policy';
 import type { GlobalReasonCode } from '@/global-packages/interfaces/global-packages.types';
-import { buildRunnerEnvironment } from '@/core/toolchain/runner-environment';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
+import { buildRunnerEnvironment } from '@/core/toolchain/environment/runner-environment';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 import type { IPnpmGlobalConfig } from '@/global-packages/interfaces/pnpm-global.types';
 import type {
   IPnpm10GlobalConfig,
@@ -44,7 +44,7 @@ import {
 // 31685/304141,52491/297086,55739,36066: test platform/fs overrides.
 // 254775-254789: TABTAB_DEBUG opens an arbitrary append destination.
 // 20914,255492,205067,206407: parser/loader debug;290154: TLS verification.
-const UNSAFE_CHILD_ENVIRONMENT = new Set([
+export const UNSAFE_CHILD_ENVIRONMENT = new Set([
   '_ISEXE_TEST_PLATFORM_',
   '__MINIMATCH_TESTING_PLATFORM__',
   '__IS_WSL_TEST__',

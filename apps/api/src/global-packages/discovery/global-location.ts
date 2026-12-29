@@ -7,13 +7,13 @@ import type {
 } from '@/global-packages/interfaces/global-packages.runtime';
 import type { GlobalManager } from '@/global-packages/interfaces/global-packages.types';
 import type { IExternalEndpoints } from '@/config/external-endpoints';
-import type { IRunnerFs } from '@/core/toolchain/toolchain.types';
-import { launchRun } from '@/core/toolchain/runner-process';
+import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
+import { launchRun } from '@/core/toolchain/process/runner-process';
 import type {
   IRunProcess,
   IRunProcessDeps,
   IRunProcessExit,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 import { win32 } from 'node:path';
 import { createHash } from 'node:crypto';
 import { AppException } from '@/common/exceptions/app.exception';
@@ -37,7 +37,7 @@ import {
   readRunnerFile,
   resolveRunnerTool,
   revalidateRunnerTool,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import { resolveYarnGlobalTool } from '@/global-packages/execution/yarn-global-command';
 import { readPnpmGlobalConfig } from '@/global-packages/config/pnpm-global-config';
 import { readPnpm10GlobalConfig } from '@/global-packages/config/pnpm10-global-config';

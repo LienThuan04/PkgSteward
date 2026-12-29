@@ -152,6 +152,130 @@ export function parseVoltaListNode(stdout: string): IParsedManagerVersions {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Parses `mise ls node --json` array or wrapped object output into normalized SemVer versions. */
+export function parseMiseLsNodeJson(stdout: string): IParsedManagerVersions {
+  const clean = sanitizeTerminalOutput(stdout).trim();
+  if (!clean || Buffer.byteLength(clean, 'utf8') > 1024 * 1024) {
+    return { installedVersions: [], activeVersion: null };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(clean);
+  } catch {
+    return { installedVersions: [], activeVersion: null };
+  }
+  const items: unknown[] | null = Array.isArray(raw)
+    ? raw
+    : isRecord(raw) && Array.isArray(raw.node)
+      ? raw.node
+      : null;
+  if (!items) return { installedVersions: [], activeVersion: null };
+
+  const versions: string[] = [];
+  let activeVersion: string | null = null;
+  let requestedActive: string | null = null;
+  for (const item of items) {
+    if (!isRecord(item) || item.installed === false) continue;
+    const rawVersion = item.version;
+    if (typeof rawVersion !== 'string') continue;
+    const valid = semver.valid(rawVersion.trim().replace(/^v/i, ''));
+    if (!valid) continue;
+    versions.push(valid);
+    if (item.active === true && activeVersion === null) {
+      activeVersion = valid;
+    } else if (
+      item.requested_version !== undefined &&
+      requestedActive === null
+    ) {
+      requestedActive = valid;
+    }
+  }
+
+  return {
+    installedVersions: sortUniqueSemver(versions),
+    activeVersion: activeVersion ?? requestedActive,
+  };
+}
+
+/** Parses `asdf list nodejs` output into sorted SemVer versions and active marker. */
+export function parseAsdfListNodejs(stdout: string): IParsedManagerVersions {
+  const clean = sanitizeTerminalOutput(stdout);
+  const versions: string[] = [];
+  let activeVersion: string | null = null;
+
+  for (const rawLine of clean.split('\n')) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const isActive = trimmed.startsWith('*');
+    const candidate = trimmed.replace(/^\*/, '').trim().replace(/^v/i, '');
+    const valid = semver.valid(candidate);
+    if (!valid) continue;
+    versions.push(valid);
+    if (isActive && activeVersion === null) activeVersion = valid;
+  }
+
+  return {
+    installedVersions: sortUniqueSemver(versions),
+    activeVersion,
+  };
+}
+
+/** Safely resolves POSIX nvm aliases (`default`, `lts/*`, partial majors) without shell execution. */
+export function resolvePosixNvmAlias(
+  aliasValue: string,
+  installedVersions: readonly string[],
+  aliasMap: ReadonlyMap<string, string>,
+  maxDepth = 8,
+): string | null {
+  const sorted = sortUniqueSemver(installedVersions);
+  const lookupAlias = (key: string): string | undefined => {
+    const trimmed = key.trim();
+    return aliasMap.get(trimmed) ?? aliasMap.get(trimmed.toLowerCase());
+  };
+
+  let current = aliasValue.trim();
+  const visited = new Set<string>();
+  for (let depth = 0; depth < maxDepth; depth += 1) {
+    if (!current) return null;
+    const mapped = lookupAlias(current);
+    if (mapped !== undefined) {
+      const visitKey = current.toLowerCase();
+      if (visited.has(visitKey)) return null;
+      visited.add(visitKey);
+      current = mapped.trim();
+      continue;
+    }
+    break;
+  }
+
+  if (!current || lookupAlias(current) !== undefined) return null;
+  const lower = current.toLowerCase();
+  if (lower === 'node' || lower === 'stable' || lower === 'current') {
+    return sorted[0] ?? null;
+  }
+
+  const stripped = current.replace(/^v/i, '');
+  const exact = semver.valid(stripped);
+  if (exact) return sorted.includes(exact) ? exact : null;
+
+  const partialMatch = stripped.match(/^(\d+)(?:\.(\d+))?$/);
+  if (!partialMatch) return null;
+  const major = Number(partialMatch[1]);
+  const minor =
+    partialMatch[2] !== undefined ? Number(partialMatch[2]) : undefined;
+  return (
+    sorted.find((version) => {
+      const parsed = semver.parse(version);
+      if (!parsed || parsed.major !== major) return false;
+      return minor === undefined || parsed.minor === minor;
+    }) ?? null
+  );
+}
+
 export function normalizeNodeRequirement(raw: string): {
   normalizedRange: string | null;
   suggestedVersion: string | null;
@@ -238,6 +362,17 @@ export function buildSafeManagerCommands(
           : `nvm install ${suggestedVersion}`,
         switchCommand: `nvm use ${suggestedVersion}`,
       });
+    } else if (manager.id === 'nvm') {
+      commands.push({
+        managerId: manager.id,
+        managerLabel: manager.label,
+        targetVersion: suggestedVersion,
+        alreadyInstalled,
+        installCommand: alreadyInstalled
+          ? null
+          : `nvm install ${suggestedVersion}`,
+        switchCommand: `nvm use ${suggestedVersion}`,
+      });
     } else if (manager.id === 'fnm') {
       commands.push({
         managerId: manager.id,
@@ -259,6 +394,28 @@ export function buildSafeManagerCommands(
           ? null
           : `volta install node@${suggestedVersion}`,
         switchCommand: `volta pin node@${suggestedVersion}`,
+      });
+    } else if (manager.id === 'mise') {
+      commands.push({
+        managerId: manager.id,
+        managerLabel: manager.label,
+        targetVersion: suggestedVersion,
+        alreadyInstalled,
+        installCommand: alreadyInstalled
+          ? null
+          : `mise install node@${suggestedVersion}`,
+        switchCommand: `mise use node@${suggestedVersion}`,
+      });
+    } else if (manager.id === 'asdf') {
+      commands.push({
+        managerId: manager.id,
+        managerLabel: manager.label,
+        targetVersion: suggestedVersion,
+        alreadyInstalled,
+        installCommand: alreadyInstalled
+          ? null
+          : `asdf install nodejs ${suggestedVersion}`,
+        switchCommand: `asdf set nodejs ${suggestedVersion}`,
       });
     }
   }

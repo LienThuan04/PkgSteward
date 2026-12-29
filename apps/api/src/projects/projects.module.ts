@@ -28,7 +28,7 @@ import {
   analyzeProject,
   PROJECT_ANALYZER,
 } from '@/projects/analysis/project-analysis';
-import { createProjectFs } from '@/core/toolchain/project-fs';
+import { createProjectFs } from '@/core/toolchain/fs/project-fs';
 import {
   ProjectRegistry,
   PROJECT_REGISTRY,

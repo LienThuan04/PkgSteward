@@ -12,7 +12,7 @@ import {
 } from '@/global-packages/global-packages.module';
 import type { IGlobalRuntimeBindings } from '@/global-packages/global-packages.module';
 import * as globalCwdCleanup from '@/global-packages/discovery/global-cwd-cleanup';
-import * as runnerTools from '@/core/toolchain/runner-tool';
+import * as runnerTools from '@/core/toolchain/tool/runner-tool';
 import { GlobalPackagesService } from '@/global-packages/global-packages.service';
 import { discoverGlobalLocation } from '@/global-packages/discovery/global-location';
 import type { IGlobalProbeOptions } from '@/global-packages/interfaces/global-packages.runtime';
@@ -21,6 +21,7 @@ import {
   TEST_PATHS,
   testTool,
 } from '@/global-packages/__fixtures__/global-adapters';
+import { posixMemoryFs } from '@/global-packages/__fixtures__/posix-adapters';
 import {
   PNPM12_EXE,
   pnpm12Tool,
@@ -30,7 +31,7 @@ import {
   testProcess,
   testRuntime,
 } from '@/global-packages/__fixtures__/global-lifecycle';
-import type { launchRun } from '@/core/toolchain/runner-process';
+import type { launchRun } from '@/core/toolchain/process/runner-process';
 import type { RunnerStopOutcome } from '@/platform/interfaces/runner-process.interface';
 
 function bindings() {
@@ -530,9 +531,9 @@ describe('GlobalPackagesModule runtime bindings', () => {
     },
   );
 
-  it('returns SERVICE_UNAVAILABLE on non-Windows activity starts without IO', async () => {
+  it('returns SERVICE_UNAVAILABLE on unsupported OS platforms without IO', async () => {
     const b = bindings();
-    b.input.host = { platform: 'linux', execPath: '/usr/bin/node', env: {} };
+    b.input.host = { platform: 'freebsd', execPath: '/usr/bin/node', env: {} };
     const runtime = createGlobalPackagesRuntime(b.input);
     const service = new GlobalPackagesService(runtime);
     await expect(
@@ -543,6 +544,56 @@ describe('GlobalPackagesModule runtime bindings', () => {
     });
     expect(b.launchProcess).not.toHaveBeenCalled();
     expect(b.f.tryEnter).not.toHaveBeenCalled();
+  });
+
+  it('launches POSIX commands with detached process group and POSIX paths', async () => {
+    const b = bindings();
+    const mem = posixMemoryFs({ currentUid: 1000 });
+    const prefix = '/home/dev/.nvm/versions/node/v24.19.0';
+    const node = `${prefix}/bin/node`;
+    mem.put(node, { text: 'node' });
+    mem.put(`${prefix}/lib/node_modules/npm/package.json`, {
+      text: JSON.stringify({
+        name: 'npm',
+        version: '11.17.0',
+        bin: { npm: 'bin/npm-cli.js' },
+      }),
+    });
+    mem.put(`${prefix}/lib/node_modules/npm/bin/npm-cli.js`, {
+      text: '// npm-cli',
+    });
+    b.input.fs = mem.fs;
+    b.input.scanner = {
+      getLatest: jest.fn(() => ({ projects: [{ path: '/workspace/app' }] })),
+    };
+    b.input.host = {
+      platform: 'linux',
+      execPath: node,
+      env: { PATH: `${prefix}/bin` },
+    };
+    const runtime = createGlobalPackagesRuntime(b.input);
+    const tool = await runtime.resolveTool('npm', new AbortController().signal);
+    expect(tool.file).toBe(node);
+
+    runtime.launch(
+      {
+        file: tool.file,
+        args: [tool.entry!, '--version'],
+        cwd: '/tmp/cwd',
+        env: {},
+      },
+      {
+        signal: new AbortController().signal,
+        onOutput: jest.fn(),
+        onExit: jest.fn(),
+      },
+    );
+    expect(b.launchProcess).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.any(Object),
+      expect.any(Object),
+      expect.objectContaining({ detached: true }),
+    );
   });
 
   it('reads updated timeoutMs dynamically from RuntimeConfigService', () => {
@@ -674,21 +725,48 @@ describe('GlobalPackagesModule runtime bindings', () => {
       expect(sweepSpy).not.toHaveBeenCalled();
       expect(removeSpy).not.toHaveBeenCalled();
 
-      // Non-Windows skips cleanup without disk IO
-      const bLinux = bindings();
-      bLinux.input.paths = b.input.paths;
-      bLinux.input.host = {
-        platform: 'linux',
+      // Unsupported OS skips cleanup without disk IO
+      const bFreebsd = bindings();
+      bFreebsd.input.paths = b.input.paths;
+      bFreebsd.input.host = {
+        platform: 'freebsd',
         execPath: '/usr/bin/node',
-        env: { TEMP: tempBase },
+        env: { TMPDIR: '/tmp' },
       };
-      const linuxMod = new GlobalPackagesModule(
-        createGlobalPackagesRuntime(bLinux.input),
+      const freebsdMod = new GlobalPackagesModule(
+        createGlobalPackagesRuntime(bFreebsd.input),
       );
-      await linuxMod.onModuleInit();
-      await linuxMod.onModuleDestroy();
+      await freebsdMod.onModuleInit();
+      await freebsdMod.onModuleDestroy();
       expect(sweepSpy).not.toHaveBeenCalled();
       expect(removeSpy).not.toHaveBeenCalled();
+
+      // POSIX Tier 2 sweeps and cleans per-PID probe cwd under TMPDIR
+      const bPosix = bindings();
+      bPosix.input.paths = {
+        cacheDir: '/opt/pkgsteward/data/cache',
+        appInstallDir: '/opt/pkgsteward/apps/api',
+        sourceCheckoutDir: '/opt/pkgsteward',
+        appRootDir: '/opt/pkgsteward',
+        portableBaseDir: null,
+        dataDir: '/opt/pkgsteward/data',
+      };
+      bPosix.input.host = {
+        platform: 'linux',
+        execPath: '/usr/bin/node',
+        env: { TMPDIR: '/tmp/posix-temp' },
+      };
+      const posixMod = new GlobalPackagesModule(
+        createGlobalPackagesRuntime(bPosix.input),
+      );
+      await posixMod.onModuleInit();
+      expect(sweepSpy).toHaveBeenCalledWith('/tmp/posix-temp', process.pid);
+      await posixMod.onModuleDestroy();
+      expect(removeSpy).toHaveBeenCalledWith(
+        `/tmp/posix-temp/pkgsteward-global-cwd-${String(process.pid)}`,
+      );
+      sweepSpy.mockClear();
+      removeSpy.mockClear();
 
       // Invalid/non-Windows TEMP fails closed and skips cleanup
       const bBadTemp = bindings();

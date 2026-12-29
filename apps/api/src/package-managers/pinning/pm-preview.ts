@@ -8,8 +8,12 @@ import { riskIncreased } from '@/core/risk/risk';
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
-import { toComparable } from '@/common/utils/path.util';
+} from '@/core/toolchain/tool/runner-tool';
+import {
+  isFullyQualifiedPath,
+  toComparable,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import {
   assessPmPinChange,
   getPmRisk,
@@ -144,6 +148,9 @@ export function assertPmPreviewUnchanged(
   actual: IPmProjectFacts,
   target: IPmTargetProof,
   now: Date,
+  platform: PathPlatform = isFullyQualifiedPath(previous.context.path, 'win32')
+    ? 'win32'
+    : 'posix',
 ): void {
   if (previous.context.scanId !== actual.context.scanId)
     throw refusePm('SCAN_CHANGED');
@@ -152,8 +159,8 @@ export function assertPmPreviewUnchanged(
     previous.identities.every((item) => {
       const current = actual.identities.find(
         (candidate) =>
-          toComparable(candidate.path, 'win32') ===
-          toComparable(item.path, 'win32'),
+          toComparable(candidate.path, platform) ===
+          toComparable(item.path, platform),
       );
       if (!current) return false;
       // Creating our sibling temp changes directory timestamps, not its identity.
@@ -166,8 +173,8 @@ export function assertPmPreviewUnchanged(
     });
   if (
     !sameInputs ||
-    toComparable(previous.context.path, 'win32') !==
-      toComparable(actual.context.path, 'win32') ||
+    toComparable(previous.context.path, platform) !==
+      toComparable(actual.context.path, platform) ||
     previous.inputHash !== actual.inputHash ||
     !previous.bytes.equals(actual.bytes) ||
     !sameRunnerIdentity(previous.manifestIdentity, actual.manifestIdentity) ||

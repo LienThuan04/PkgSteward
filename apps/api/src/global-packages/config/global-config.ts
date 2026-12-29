@@ -1,6 +1,11 @@
 import { win32 } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import {
+  isFullyQualifiedPath,
+  toComparable,
+  toWin32PathKey,
+  type PathPlatform,
+} from '@/common/utils/path.util';
 import { AppException } from '@/common/exceptions/app.exception';
 import {
   EXTERNAL_ENDPOINTS,
@@ -40,14 +45,22 @@ const hasControl = (value: string): boolean =>
   );
 const substituted = (value: string): boolean =>
   value.includes('${') || value.includes('$(') || value.includes('`');
-const absoluteLocation = (value: string): boolean =>
-  value.length <= 32767 &&
-  /^[a-z]:[\\/]/i.test(value) &&
-  win32.isAbsolute(value) &&
-  !hasControl(value) &&
-  !substituted(value) &&
-  !value.slice(2).includes(':') &&
-  !/[<>"|?*]/.test(value);
+const absoluteLocation = (
+  value: string,
+  platform: PathPlatform = 'win32',
+): boolean =>
+  platform === 'posix'
+    ? value.length <= 4096 &&
+      isFullyQualifiedPath(value, 'posix') &&
+      !hasControl(value) &&
+      !substituted(value)
+    : value.length <= 32767 &&
+      /^[a-z]:[\\/]/i.test(value) &&
+      win32.isAbsolute(value) &&
+      !hasControl(value) &&
+      !substituted(value) &&
+      !value.slice(2).includes(':') &&
+      !/[<>"|?*]/.test(value);
 
 export function captureGlobalEnvironment(
   snapshot: Readonly<NodeJS.ProcessEnv>,
@@ -130,6 +143,7 @@ const inspectEntry = (
   key: string,
   raw: string,
   endpoints: PublicNpmEndpoints = EXTERNAL_ENDPOINTS,
+  platform: PathPlatform = 'win32',
 ): void => {
   const value = raw.trim();
   if (
@@ -159,13 +173,14 @@ const inspectEntry = (
     return;
   }
   if (locationKeys.has(key)) {
-    if (!absoluteLocation(value)) summary.provenanceKnown = false;
+    if (!absoluteLocation(value, platform)) summary.provenanceKnown = false;
   }
 };
 
 export function parseGlobalNpmrc(
   text: string,
   endpoints: PublicNpmEndpoints = EXTERNAL_ENDPOINTS,
+  platform: PathPlatform = 'win32',
 ): IGlobalNpmrcPolicy {
   if (Buffer.byteLength(text, 'utf8') > GLOBAL_CONFIG_FILE_LIMIT)
     return refuse('LIMIT_EXCEEDED');
@@ -188,7 +203,7 @@ export function parseGlobalNpmrc(
     if (policyKey(key) && seen.has(key) && seen.get(key) !== value)
       summary.provenanceKnown = false;
     seen.set(key, value);
-    inspectEntry(summary, key, value, endpoints);
+    inspectEntry(summary, key, value, endpoints, platform);
   }
   summary.scopedRegistries.sort();
   return summary;
@@ -197,6 +212,7 @@ export function parseGlobalNpmrc(
 const inspectRegistryEnvironment = (
   environment: Readonly<NodeJS.ProcessEnv>,
   endpoints: PublicNpmEndpoints = EXTERNAL_ENDPOINTS,
+  platform: PathPlatform = 'win32',
 ): IGlobalNpmrcPolicy => {
   const summary = policySummary();
   const seen = new Map<string, string>();
@@ -222,7 +238,13 @@ const inspectRegistryEnvironment = (
     )
       summary.provenanceKnown = false;
     seen.set(lower, value);
-    inspectEntry(summary, rawKey.replace(/_/g, '-'), value, endpoints);
+    inspectEntry(
+      summary,
+      rawKey.replace(/_/g, '-'),
+      value,
+      endpoints,
+      platform,
+    );
   }
   return summary;
 };
@@ -238,10 +260,13 @@ export function assessGlobalRegistryPolicy(
   )
     return refuse('LIMIT_EXCEEDED');
   const endpoints = input.endpoints ?? EXTERNAL_ENDPOINTS;
+  const platform = input.platform ?? 'win32';
   const summaries = input.configs.map((text) =>
-    parseGlobalNpmrc(text, endpoints),
+    parseGlobalNpmrc(text, endpoints, platform),
   );
-  summaries.push(inspectRegistryEnvironment(input.environment, endpoints));
+  summaries.push(
+    inspectRegistryEnvironment(input.environment, endpoints, platform),
+  );
   const scope = input.packageName.startsWith('@')
     ? input.packageName.split('/')[0]
     : null;
@@ -264,7 +289,9 @@ export function assessGlobalRegistryPolicy(
 }
 
 const configKey = (identity: IGlobalConfigIdentity): string =>
-  toWin32PathKey(identity.file.path);
+  isFullyQualifiedPath(identity.file.path, 'posix')
+    ? toComparable(identity.file.path, 'posix')
+    : toWin32PathKey(identity.file.path);
 const statFacts = (identity: IGlobalConfigIdentity): Record<string, unknown> =>
   Object.fromEntries<unknown>(
     Object.entries(identity.file.stat).filter(

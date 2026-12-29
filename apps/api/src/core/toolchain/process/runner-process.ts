@@ -1,8 +1,8 @@
 import type {
   IRunnerCommand,
   ProjectManager,
-} from '@/core/toolchain/toolchain.types';
-import type { IRunClock } from '@/core/toolchain/runner-logs';
+} from '@/core/toolchain/interfaces/toolchain.types';
+import type { IRunClock } from '@/core/toolchain/process/runner-logs';
 import type {
   IRunnerProcessIdentity,
   IWindowsRunnerProcess,
@@ -33,6 +33,7 @@ export interface IRunProcessCallbacks {
 export interface IRunProcessDeps {
   processes: IWindowsRunnerProcess;
   clock: IRunClock;
+  detached?: boolean;
 }
 
 export function launchRun(
@@ -56,7 +57,7 @@ export function launchRun(
       shell: false,
       preferLocal: false,
       windowsHide: false,
-      detached: false,
+      detached: deps.detached ?? false,
       cleanup: true,
       killDescendants: true,
       reject: false,

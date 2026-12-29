@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { execa } from 'execa';
 import { win32 } from 'node:path';
 import * as fs from 'node:fs/promises';
-import type { IRunnerFs } from '@/core/toolchain/toolchain.types';
+import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
 import type {
   INativeSessionIdentity,
   NativeBridgeCommand,
@@ -21,11 +21,11 @@ import {
   generatePipeCredentials,
   type INamedPipeBridgeServer,
 } from '@/npm-runner/native-session/native-pipe';
-import { buildInteractiveShellEnv } from '@/core/toolchain/runner-environment';
+import { buildInteractiveShellEnv } from '@/core/toolchain/environment/runner-environment';
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import { isFullyQualifiedPath, toComparable } from '@/common/utils/path.util';
 import { windowsSystemRoot } from '@/platform/windows/windows-process-snapshot';
 

@@ -1,8 +1,8 @@
-import type { IRunLogStore } from '@/core/toolchain/runner-logs';
+import type { IRunLogStore } from '@/core/toolchain/process/runner-logs';
 import type {
   IRunProcess,
   IRunProcessExit,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 import {
   RUN_FAILURE_CODES,
   type IRunJob,

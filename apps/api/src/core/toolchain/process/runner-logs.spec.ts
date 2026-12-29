@@ -1,5 +1,8 @@
-import { createRunLogStore } from '@/core/toolchain/runner-logs';
-import type { IRunClock, IRunLogStore } from '@/core/toolchain/runner-logs';
+import { createRunLogStore } from '@/core/toolchain/process/runner-logs';
+import type {
+  IRunClock,
+  IRunLogStore,
+} from '@/core/toolchain/process/runner-logs';
 
 class TestClock implements IRunClock {
   time = 0;

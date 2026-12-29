@@ -1,7 +1,8 @@
 import 'reflect-metadata';
-import { win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { AppException } from '@/common/exceptions/app.exception';
+import { posixMemoryFs } from '@/global-packages/__fixtures__/posix-adapters';
 import * as locationAdapter from '@/global-packages/discovery/global-location';
 import * as inventoryAdapter from '@/global-packages/discovery/global-inventory';
 import * as npmOverlayAdapter from '@/global-packages/discovery/npm-overlay-facts';
@@ -2829,9 +2830,9 @@ describe.each(TEST_NPM_VERSIONS)('M7 RAM reads (npm %s)', (v) => {
     await done(f.service, start.jobId);
   });
 
-  it('rejects non-Windows explicit activities without probing', async () => {
+  it('rejects unsupported non-(win32|linux|darwin) platforms without probing', async () => {
     const f = testRuntime();
-    f.runtime.platform = 'linux';
+    f.runtime.platform = 'freebsd';
     const service = new GlobalPackagesService(f.runtime);
     let caught: unknown;
     try {
@@ -4823,5 +4824,313 @@ describe('yarn 1.x shared-project service integration', () => {
       'PREVIEW_CHANGED',
     );
     expect(fToctou.child.launch).not.toHaveBeenCalled();
+  });
+});
+
+describe('GlobalPackagesService (POSIX isolated boundary)', () => {
+  it('surfaces read-only /usr/local metadata with manualCommands and blocks mutations with SYSTEM_PREFIX_READ_ONLY', async () => {
+    const f = testRuntime();
+    const mem = posixMemoryFs({ currentUid: 1000 });
+    const node = '/usr/local/bin/node';
+    const npmPkg = '/usr/local/lib/node_modules/npm';
+    mem.put(node, { text: 'node', uid: 0, writable: false });
+    mem.put(posix.join(npmPkg, 'package.json'), {
+      text: JSON.stringify({
+        name: 'npm',
+        version: '11.17.0',
+        bin: { npm: 'bin/npm-cli.js' },
+      }),
+      uid: 0,
+      writable: false,
+    });
+    mem.put(posix.join(npmPkg, 'bin', 'npm-cli.js'), {
+      text: '// npm',
+      uid: 0,
+      writable: false,
+    });
+    mem.put(posix.join(npmPkg, '..', 'tsx', 'package.json'), {
+      text: JSON.stringify({
+        name: 'tsx',
+        version: '4.19.2',
+        bin: { tsx: 'dist/cli.mjs' },
+      }),
+      uid: 0,
+      writable: false,
+    });
+    mem.put(posix.join(npmPkg, '..', 'tsx', 'dist', 'cli.mjs'), {
+      text: '// tsx',
+      uid: 0,
+      writable: false,
+    });
+    mem.put('/usr/local/bin/tsx', {
+      link: true,
+      real: '/usr/local/lib/node_modules/tsx/dist/cli.mjs',
+      uid: 0,
+      writable: false,
+    });
+
+    f.runtime.platform = 'linux';
+    f.runtime.fs = mem.fs;
+    f.runtime.getuid = () => 1000;
+    f.runtime.execPath = node;
+    f.runtime.environment = Object.freeze({
+      HOME: '/home/dev',
+      PATH: '/usr/local/bin:/usr/bin',
+    });
+    f.runtime.paths = {
+      cacheDir: '/home/dev/.cache/pkgsteward',
+      appInstallDir: '/opt/pkgsteward/apps/api',
+      sourceCheckoutDir: null,
+      dataDir: '/home/dev/.local/share/pkgsteward',
+    };
+    f.runtime.scannedProjectPaths = () => [];
+    f.runtime.probe = jest.fn(() =>
+      Promise.resolve({
+        stdout: Buffer.from('/usr/local\n'),
+        stderr: Buffer.alloc(0),
+        exitCode: 0,
+        terminationVerified: true,
+      }),
+    );
+
+    const service = new GlobalPackagesService(f.runtime);
+    const invStart = await service.inventory({ requestId: TEST_REQUEST_ID });
+    const invJob = await done(service, invStart.jobId);
+    expect(invJob.status).toBe('completed');
+
+    const snapshot = service.getSnapshot();
+    const npmEntry = snapshot?.managers.find((m) => m.manager === 'npm');
+    expect(npmEntry).toMatchObject({
+      manager: 'npm',
+      available: true,
+      supportsNpmOverlayRepair: false,
+      readOnly: true,
+      readOnlyReason: 'SYSTEM_PREFIX_READ_ONLY',
+    });
+    expect(npmEntry?.manualCommands?.install).toContain('npm install -g');
+    expect(npmEntry?.manualCommands?.install).not.toMatch(/\bsudo\b/i);
+    expect(npmEntry?.packages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'tsx', status: 'manageable' }),
+      ]),
+    );
+
+    const prevStart = await service.preview({
+      requestId: '00000000-0000-4000-8000-000000000201',
+      manager: 'npm',
+      package: 'tsx',
+      action: 'remove',
+    });
+    const prevJob = await done(service, prevStart.jobId);
+    expect(prevJob.status).toBe('failed');
+    expect(prevJob.failureCode).toBe('SYSTEM_PREFIX_READ_ONLY');
+    expect(f.child.launch).not.toHaveBeenCalled();
+  });
+
+  it('completes preview -> confirm -> execute for writable POSIX nvm prefix', async () => {
+    const f = testRuntime();
+    const mem = posixMemoryFs({ currentUid: 1000 });
+    const prefix = '/home/dev/.nvm/versions/node/v24.19.0';
+    const node = `${prefix}/bin/node`;
+    const npmPkg = `${prefix}/lib/node_modules/npm`;
+    mem.put(node, { text: 'node', uid: 1000 });
+    mem.put(`${npmPkg}/package.json`, {
+      text: JSON.stringify({
+        name: 'npm',
+        version: '11.17.0',
+        bin: { npm: 'bin/npm-cli.js' },
+      }),
+      uid: 1000,
+    });
+    mem.put(`${npmPkg}/bin/npm-cli.js`, { text: '// npm', uid: 1000 });
+    mem.put(`${prefix}/lib/node_modules/tsx/package.json`, {
+      text: JSON.stringify({
+        name: 'tsx',
+        version: '4.19.2',
+        bin: { tsx: 'dist/cli.mjs' },
+      }),
+      uid: 1000,
+    });
+    mem.put(`${prefix}/lib/node_modules/tsx/dist/cli.mjs`, {
+      text: '// tsx',
+      uid: 1000,
+    });
+    mem.put(`${prefix}/bin/tsx`, {
+      link: true,
+      real: `${prefix}/lib/node_modules/tsx/dist/cli.mjs`,
+      uid: 1000,
+    });
+
+    f.runtime.platform = 'linux';
+    f.runtime.fs = mem.fs;
+    f.runtime.getuid = () => 1000;
+    f.runtime.execPath = node;
+    f.runtime.environment = Object.freeze({
+      HOME: '/home/dev',
+      PATH: `${prefix}/bin:/usr/bin`,
+    });
+    f.runtime.paths = {
+      cacheDir: '/home/dev/.cache/pkgsteward',
+      appInstallDir: '/opt/pkgsteward/apps/api',
+      sourceCheckoutDir: null,
+      dataDir: '/home/dev/.local/share/pkgsteward',
+    };
+    f.runtime.scannedProjectPaths = () => [];
+    f.runtime.probe = jest.fn(() =>
+      Promise.resolve({
+        stdout: Buffer.from(`${prefix}\n`),
+        stderr: Buffer.alloc(0),
+        exitCode: 0,
+        terminationVerified: true,
+      }),
+    );
+
+    const service = new GlobalPackagesService(f.runtime);
+    const prevStart = await service.preview({
+      requestId: '00000000-0000-4000-8000-000000000202',
+      manager: 'npm',
+      package: 'tsx',
+      action: 'remove',
+    });
+    const prevJob = await done(service, prevStart.jobId);
+    expect({
+      status: prevJob.status,
+      failureCode: prevJob.failureCode,
+    }).toEqual({ status: 'completed', failureCode: null });
+    expect(prevJob.preview).toBeDefined();
+
+    const execStart = await service.execute(
+      testConsent({
+        requestId: '00000000-0000-4000-8000-000000000203',
+        previewId: prevJob.preview!.previewId,
+        confirmText: prevJob.preview!.confirmText,
+      }),
+    );
+    await service.waitForPreflight(execStart.jobId);
+    for (let i = 0; i < 40 && f.child.launch.mock.calls.length === 0; i += 1) {
+      await flushJobs();
+    }
+    expect(f.child.launch).toHaveBeenCalledTimes(1);
+    expect(f.child.launch.mock.calls[0][0].args).toEqual(
+      expect.arrayContaining(['uninstall', '--global', '--', 'tsx']),
+    );
+    // Simulate npm removing tsx from the POSIX prefix
+    mem.removeTree(`${prefix}/lib/node_modules/tsx`);
+    mem.removeTree(`${prefix}/bin/tsx`);
+    f.child.exit({ exitCode: 0 });
+    expect(await done(service, execStart.jobId)).toMatchObject({
+      status: 'completed',
+      gateHeld: false,
+    });
+  });
+
+  it('completes POSIX pnpm install lifecycle with ./ bin targets and POSIX ~/.npmrc paths', async () => {
+    const f = testRuntime();
+    const mem = posixMemoryFs({ currentUid: 1000 });
+    const home = '/home/dev';
+    const pnpmHome = `${home}/.local/share/pnpm`;
+    const pnpmDir = `${pnpmHome}/node_modules/pnpm`;
+    const node = '/usr/local/bin/node';
+    mem.put(node, { text: 'node', uid: 1000 });
+    mem.put(`${pnpmHome}/pnpm`, {
+      link: true,
+      real: `${pnpmDir}/bin/pnpm.mjs`,
+    });
+    mem.put(`${pnpmDir}/package.json`, {
+      text: JSON.stringify({
+        name: 'pnpm',
+        version: '11.22.0',
+        bin: { pnpm: 'bin/pnpm.mjs' },
+      }),
+    });
+    mem.put(`${pnpmDir}/bin/pnpm.mjs`, { text: '// pnpm' });
+    mem.put(`${home}/.npmrc`, { text: `prefix=${home}/.npm-global\n` });
+    mem.putDir(`${pnpmHome}/global/5/node_modules`, { uid: 1000 });
+
+    f.runtime.platform = 'linux';
+    f.runtime.fs = mem.fs;
+    f.runtime.getuid = () => 1000;
+    f.runtime.execPath = node;
+    f.runtime.environment = Object.freeze({
+      HOME: home,
+      PATH: `${pnpmHome}:/usr/local/bin`,
+      npm_config_cache: `${home}/.npm`,
+    });
+    f.runtime.paths = {
+      cacheDir: `${home}/.cache/pkgsteward`,
+      appInstallDir: '/opt/pkgsteward/apps/api',
+      sourceCheckoutDir: null,
+      dataDir: `${home}/.local/share/pkgsteward`,
+    };
+    f.runtime.scannedProjectPaths = () => [];
+    f.runtime.fetcher = jest.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            name: 'tsx',
+            version: '4.19.2',
+            bin: { tsx: './dist/cli.mjs' },
+            dist: {
+              integrity: `sha512-${Buffer.alloc(64).toString('base64')}`,
+              tarball: 'https://registry.npmjs.org/tsx/-/tsx-4.19.2.tgz',
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+      ),
+    );
+
+    const service = new GlobalPackagesService(f.runtime);
+    const prevStart = await service.preview({
+      requestId: '00000000-0000-4000-8000-000000000210',
+      manager: 'pnpm',
+      package: 'tsx',
+      action: 'install',
+      targetVersion: '4.19.2',
+    });
+    const prevJob = await done(service, prevStart.jobId);
+    expect({
+      status: prevJob.status,
+      failureCode: prevJob.failureCode,
+    }).toEqual({ status: 'completed', failureCode: null });
+    expect(prevJob.preview).toBeDefined();
+
+    const execStart = await service.execute(
+      testConsent({
+        requestId: '00000000-0000-4000-8000-000000000211',
+        previewId: prevJob.preview!.previewId,
+        confirmText: prevJob.preview!.confirmText,
+      }),
+    );
+    await service.waitForPreflight(execStart.jobId);
+    for (let i = 0; i < 40 && f.child.launch.mock.calls.length === 0; i += 1) {
+      await flushJobs();
+    }
+    expect(f.child.launch).toHaveBeenCalledTimes(1);
+
+    // Simulate pnpm installing into .pnpm virtual store with a symlink and ./ bin target
+    const virtualPkg = `${pnpmHome}/global/5/node_modules/.pnpm/tsx@4.19.2/node_modules/tsx`;
+    mem.put(`${virtualPkg}/package.json`, {
+      text: JSON.stringify({
+        name: 'tsx',
+        version: '4.19.2',
+        bin: { tsx: './dist/cli.mjs' },
+      }),
+    });
+    mem.put(`${virtualPkg}/dist/cli.mjs`, { text: '// tsx' });
+    mem.put(`${pnpmHome}/global/5/node_modules/tsx`, {
+      link: true,
+      real: virtualPkg,
+    });
+    mem.put(`${pnpmHome}/tsx`, {
+      link: true,
+      real: `${virtualPkg}/dist/cli.mjs`,
+    });
+
+    f.child.exit({ exitCode: 0 });
+    expect(await done(service, execStart.jobId)).toMatchObject({
+      status: 'completed',
+      gateHeld: false,
+    });
   });
 });

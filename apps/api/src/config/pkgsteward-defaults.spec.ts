@@ -40,6 +40,12 @@ describe('pkgsteward-defaults', () => {
       PKGSTEWARD_DEFAULTS.protectedPaths.posixProtectedSubtrees,
     ).not.toContain('/private/var');
     expect(PKGSTEWARD_DEFAULTS.posixPlatform.driveDetectTimeoutMs).toBe(10000);
+    expect(PKGSTEWARD_DEFAULTS.posixPlatform.nodeManagerProbeTimeoutMs).toBe(
+      5000,
+    );
+    expect(PKGSTEWARD_DEFAULTS.posixPlatform.readOnlyGlobalPrefixes).toContain(
+      '/usr/local',
+    );
     expect(PKGSTEWARD_DEFAULTS.posixPlatform.linuxIgnoredFsTypes).toContain(
       'overlay',
     );

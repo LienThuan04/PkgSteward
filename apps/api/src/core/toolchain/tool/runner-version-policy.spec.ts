@@ -1,7 +1,7 @@
 import {
   isSupportedRunnerVersion,
   SUPPORTED_RUNNER_MAJORS,
-} from '@/core/toolchain/runner-version-policy';
+} from '@/core/toolchain/tool/runner-version-policy';
 
 describe('runner version policy', () => {
   it('exports the finite supported majors', () => {

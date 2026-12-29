@@ -7,7 +7,10 @@ import type {
   IGlobalTool,
 } from '@/global-packages/interfaces/global-packages.runtime';
 import type { GlobalManager } from '@/global-packages/interfaces/global-packages.types';
-import type { IRunnerFs, IRunnerTool } from '@/core/toolchain/toolchain.types';
+import type {
+  IRunnerFs,
+  IRunnerTool,
+} from '@/core/toolchain/interfaces/toolchain.types';
 
 // TEST không phải yêu cầu nghiệp vụ. All paths and bytes are inert in-memory data.
 export const TEST_NPM_VERSIONS = ['10.9.9', '11.17.0', '12.2.2'] as const;

@@ -3,7 +3,7 @@ import type {
   IRunnerFileIdentity,
   IRunnerFs,
   IRunnerTool,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type { IGlobalConfigIdentity } from '@/global-packages/interfaces/global-packages.runtime';
 
 // Private facts only. Never retain raw YAML/INI, auth values or the OS environment.

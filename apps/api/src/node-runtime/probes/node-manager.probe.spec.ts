@@ -48,7 +48,7 @@ describe('node-manager.probe', () => {
       });
     };
 
-    const result = await probeAllNodeManagers(runner);
+    const result = await probeAllNodeManagers(runner, { platform: 'win32' });
 
     expect(calls).toEqual([
       {
@@ -126,7 +126,7 @@ describe('node-manager.probe', () => {
       });
     };
 
-    const result = await probeAllNodeManagers(runner);
+    const result = await probeAllNodeManagers(runner, { platform: 'win32' });
 
     expect(result[0]).toEqual({
       id: 'nvm-windows',
@@ -160,7 +160,7 @@ describe('node-manager.probe', () => {
       });
     };
 
-    const result = await probeAllNodeManagers(runner);
+    const result = await probeAllNodeManagers(runner, { platform: 'win32' });
 
     expect(result).toEqual([
       {
@@ -243,5 +243,112 @@ describe('node-manager.probe', () => {
     ]) {
       await expect(probeShellNodeVersion(bad)).resolves.toBeNull();
     }
+  });
+
+  it('probes POSIX managers (fs-only nvm, fnm, volta, mise, asdf) on linux/darwin without spawning nvm', async () => {
+    const cliFiles: string[] = [];
+    const runner: ProbeExecRunner = (file) => {
+      cliFiles.push(file);
+      if (file === 'mise') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: JSON.stringify([
+            { version: '22.18.0', installed: true, active: true },
+          ]),
+          failed: false,
+          timedOut: false,
+        });
+      }
+      if (file === 'asdf') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: '*20.18.1\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
+      return Promise.resolve({
+        exitCode: 1,
+        stdout: '',
+        failed: true,
+        timedOut: false,
+      });
+    };
+
+    const result = await probeAllNodeManagers(runner, {
+      platform: 'linux',
+      env: { HOME: '/home/dev', NVM_DIR: '/home/dev/.nvm' },
+      execPath: '/home/dev/.nvm/versions/node/v24.19.0/bin/node',
+      nvmFs: {
+        lstat: (p) => {
+          const isVersionDir =
+            p === '/home/dev/.nvm' ||
+            p === '/home/dev/.nvm/versions' ||
+            p === '/home/dev/.nvm/versions/node' ||
+            p === '/home/dev/.nvm/versions/node/v24.19.0';
+          if (isVersionDir) {
+            return Promise.resolve({
+              size: 0,
+              isDirectory: () => true,
+              isFile: () => false,
+              isSymbolicLink: () => false,
+            });
+          }
+          return Promise.reject(
+            Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+          );
+        },
+        readdir: (p) =>
+          p === '/home/dev/.nvm/versions/node'
+            ? Promise.resolve(['v24.19.0'])
+            : Promise.reject(
+                Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+              ),
+        readFile: () =>
+          Promise.reject(
+            Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
+          ),
+      },
+    });
+
+    expect(cliFiles).toEqual(['fnm', 'volta', 'mise', 'asdf']);
+    expect(cliFiles).not.toContain('nvm');
+    expect(result).toEqual([
+      {
+        id: 'nvm',
+        label: 'nvm',
+        detected: true,
+        activeVersion: '24.19.0',
+        installedVersions: ['24.19.0'],
+      },
+      {
+        id: 'fnm',
+        label: 'fnm',
+        detected: false,
+        activeVersion: null,
+        installedVersions: [],
+      },
+      {
+        id: 'volta',
+        label: 'Volta',
+        detected: false,
+        activeVersion: null,
+        installedVersions: [],
+      },
+      {
+        id: 'mise',
+        label: 'mise',
+        detected: true,
+        activeVersion: '22.18.0',
+        installedVersions: ['22.18.0'],
+      },
+      {
+        id: 'asdf',
+        label: 'asdf',
+        detected: true,
+        activeVersion: '20.18.1',
+        installedVersions: ['20.18.1'],
+      },
+    ]);
   });
 });

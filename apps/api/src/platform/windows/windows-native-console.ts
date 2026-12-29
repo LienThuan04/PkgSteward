@@ -2,7 +2,7 @@ import { win32 } from 'node:path';
 import type {
   IRunnerFileIdentity,
   NativeShell,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type { IProcessInfo } from '@/platform/interfaces/process-snapshot.interface';
 import type { RunnerStopAttempt } from '@/platform/interfaces/runner-process.interface';
 import type {
@@ -17,7 +17,7 @@ import type {
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import { windowsSystemRoot } from '@/platform/windows/windows-process-snapshot';
 import { isFullyQualifiedPath, toComparable } from '@/common/utils/path.util';
 

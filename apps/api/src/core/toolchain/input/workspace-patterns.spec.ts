@@ -1,7 +1,7 @@
 import {
   matchesWorkspacePattern,
   parseWorkspacePatterns,
-} from '@/core/toolchain/workspace-patterns';
+} from '@/core/toolchain/input/workspace-patterns';
 
 describe('workspace-patterns', () => {
   it('parses package.json workspaces array and { packages } object forms', () => {

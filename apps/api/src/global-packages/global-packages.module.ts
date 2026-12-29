@@ -7,11 +7,16 @@ import type {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { access, mkdir, readdir, readlink, rm } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
-import { win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 import { noStoreMiddleware } from '@/common/middleware/no-store.middleware';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import {
+  isFullyQualifiedPath,
+  pathApi,
+  toComparable,
+  toPathPlatform,
+} from '@/common/utils/path.util';
 import {
   AppException,
   NotFoundException,
@@ -50,16 +55,25 @@ import {
   removeOwnGlobalCwd,
   sweepStaleGlobalCwds,
 } from '@/global-packages/discovery/global-cwd-cleanup';
-import { createRunnerFs } from '@/core/toolchain/runner-fs';
-import { resolveRunnerTool, runnerFailure } from '@/core/toolchain/runner-tool';
+import { createRunnerFs } from '@/core/toolchain/fs/runner-fs';
+import {
+  resolveRunnerTool,
+  runnerFailure,
+} from '@/core/toolchain/tool/runner-tool';
 import { resolveYarnGlobalTool } from '@/global-packages/execution/yarn-global-command';
 import {
   assertGlobalLauncher,
-  isGlobalAbsolutePath,
   isPnpmGlobalVersion,
 } from '@/global-packages/execution/global-command';
-import { launchRun } from '@/core/toolchain/runner-process';
-import type { IRunProcess } from '@/core/toolchain/runner-process';
+import { assertPosixLauncher } from '@/global-packages/posix/posix-global-command';
+import {
+  createPosixProbeSpawn,
+  isSupportedGlobalPlatform,
+  resolvePosixGlobalProbeCwd,
+  resolvePosixYarnTool,
+} from '@/global-packages/posix/posix-global-location';
+import { launchRun } from '@/core/toolchain/process/runner-process';
+import type { IRunProcess } from '@/core/toolchain/process/runner-process';
 import { GlobalPackagesController } from '@/global-packages/global-packages.controller';
 import { GlobalPackagesService } from '@/global-packages/global-packages.service';
 
@@ -86,6 +100,7 @@ export interface IGlobalRuntimeBindings {
   };
   fetcher?: typeof fetch;
   launchProcess?: typeof launchRun;
+  getuid?: () => number;
 }
 
 export function createGlobalPackagesRuntime(
@@ -99,7 +114,10 @@ export function createGlobalPackagesRuntime(
     nodeVersion: process.versions.node,
   };
   const environment = Object.freeze({ ...host.env });
-  const processes = host.platform === 'win32' ? bindings.processes : null;
+  const pathPlatform = toPathPlatform(host.platform);
+  const processes = isSupportedGlobalPlatform(host.platform)
+    ? bindings.processes
+    : null;
   const paths = { ...bindings.paths };
   const getTimeoutMs = () => {
     if (runtimeConfig) return runtimeConfig.getNpmCommandTimeoutMs();
@@ -111,7 +129,7 @@ export function createGlobalPackagesRuntime(
   const retainedProbes = new Set<IRunProcess>();
   let unknownLaunch = false;
   let verification: Promise<boolean> | null = null;
-  const key = toWin32PathKey;
+  const key = (value: string) => toComparable(value, pathPlatform);
   const clock = {
     now: Date.now,
     setTimeout: (callback: () => void, milliseconds: number) =>
@@ -126,7 +144,7 @@ export function createGlobalPackagesRuntime(
       'SERVICE_UNAVAILABLE',
       reason ? { reason } : undefined,
     );
-  const requireWindows = () => {
+  const requireProcesses = () => {
     if (!processes) throw unavailable();
     return processes;
   };
@@ -139,32 +157,39 @@ export function createGlobalPackagesRuntime(
     }
   };
   const resolveTool = async (manager: GlobalManager, signal: AbortSignal) => {
-    requireWindows();
+    requireProcesses();
     signal.throwIfAborted();
     const snapshot = {
-      platform: 'win32' as const,
+      platform: pathPlatform,
       execPath: host.execPath,
       env: environment,
       signal,
       projectPaths: scannedProjectPaths(),
+      nodeVersion: host.nodeVersion ?? process.versions.node,
     };
     const tool: IGlobalTool =
       manager === 'yarn'
-        ? await resolveYarnGlobalTool(snapshot, fs)
+        ? pathPlatform === 'posix'
+          ? await resolvePosixYarnTool(snapshot, fs)
+          : await resolveYarnGlobalTool(snapshot, fs)
         : await resolveRunnerTool(manager, snapshot, fs);
     signal.throwIfAborted();
     // Registration, discovery and command construction share the same version and launcher gates.
     if (manager === 'pnpm' && !isPnpmGlobalVersion(tool.version))
       throw runnerFailure('TOOL_VERSION_MISMATCH');
-    assertGlobalLauncher(manager, tool);
+    if (pathPlatform === 'posix') assertPosixLauncher(manager, tool);
+    else assertGlobalLauncher(manager, tool);
     tools.set(key(tool.entry ?? tool.file), tool);
     return tool;
   };
   const probe: GlobalProbeSpawn = async (file, args, options) => {
-    const adapter = requireWindows();
+    const adapter = requireProcesses();
     options.signal.throwIfAborted();
     const entry = args[0];
-    const nativePnpm = /[\\/]pnpm\.exe$/i.test(file);
+    const nativePnpm =
+      pathPlatform === 'posix'
+        ? /\/pnpm$/i.test(file)
+        : /[\\/]pnpm\.exe$/i.test(file);
     const manager = nativePnpm
       ? 'pnpm'
       : entry && /[\\/]npm-cli\.js$/i.test(entry)
@@ -176,7 +201,7 @@ export function createGlobalPackagesRuntime(
             : null;
     if (
       !manager ||
-      !isGlobalAbsolutePath(file) ||
+      !isFullyQualifiedPath(file, pathPlatform) ||
       !Number.isFinite(options.timeout) ||
       options.timeout <= 0 ||
       !Number.isSafeInteger(options.maxBuffer.stdout) ||
@@ -194,21 +219,29 @@ export function createGlobalPackagesRuntime(
     )
       throw unavailable('TOOL_LAYOUT_UNSUPPORTED');
     let retained: IRunProcess | null = null;
-    const spawn = createGlobalProbeSpawn(
-      tool,
-      { processes: adapter, clock },
-      {
-        launch: launchProcess,
-        retain: (child) => {
-          retained = child;
-          retainedProbes.add(child);
-        },
-        launchFailed: () => {
-          // No handle means no identity-based proof is possible.
-          unknownLaunch = true;
-        },
+    const probeBindings = {
+      launch: launchProcess,
+      retain: (child: IRunProcess) => {
+        retained = child;
+        retainedProbes.add(child);
       },
-    );
+      launchFailed: () => {
+        // No handle means no identity-based proof is possible.
+        unknownLaunch = true;
+      },
+    };
+    const spawn =
+      pathPlatform === 'posix'
+        ? createPosixProbeSpawn(
+            tool,
+            { processes: adapter, clock },
+            probeBindings,
+          )
+        : createGlobalProbeSpawn(
+            tool,
+            { processes: adapter, clock },
+            probeBindings,
+          );
     const result = await spawn(file, args, options);
     if (result.terminationVerified && retained) retainedProbes.delete(retained);
     return result;
@@ -232,6 +265,11 @@ export function createGlobalPackagesRuntime(
   };
   return {
     fs,
+    ...(bindings.getuid
+      ? { getuid: bindings.getuid }
+      : typeof process.getuid === 'function'
+        ? { getuid: () => process.getuid!() }
+        : {}),
     nodeVersion: host.nodeVersion ?? process.versions.node,
     platform: host.platform,
     execPath: host.execPath,
@@ -245,9 +283,9 @@ export function createGlobalPackagesRuntime(
     probe,
     fetcher: bindings.fetcher ?? fetch,
     launch: (command, callbacks) => {
-      const adapter = requireWindows();
+      const adapter = requireProcesses();
       callbacks.signal.throwIfAborted();
-      const nativeCandidate = isGlobalAbsolutePath(command.file)
+      const nativeCandidate = isFullyQualifiedPath(command.file, pathPlatform)
         ? tools.get(key(command.file))
         : undefined;
       const tool =
@@ -276,7 +314,11 @@ export function createGlobalPackagesRuntime(
         },
         command.env,
         callbacks,
-        { processes: adapter, clock },
+        {
+          processes: adapter,
+          clock,
+          ...(host.platform !== 'win32' ? { detached: true } : {}),
+        },
       );
     },
     verifyProbeTermination,
@@ -321,6 +363,8 @@ export function createGlobalPackagesRuntime(
         ...createRunnerFs(),
         readdir: (path) => readdir(path),
         rm: (path, options) => rm(path, options),
+        readlink: (path) => readlink(path),
+        access: (path, mode) => access(path, mode),
       }),
     },
     {
@@ -349,14 +393,15 @@ export function createGlobalPackagesRuntime(
         config: ConfigService,
         runtimeConfig?: RuntimeConfigService,
       ): IGlobalServiceRuntime => {
+        const api = pathApi(toPathPlatform());
         const install = appPaths.appInstallDir;
-        const parent = win32.dirname(install);
+        const parent = api.dirname(install);
         const sourceCheckoutDir =
           'sourceCheckoutDir' in appPaths
             ? (appPaths.sourceCheckoutDir ?? null)
-            : win32.basename(install).toLowerCase() === 'api' &&
-                win32.basename(parent).toLowerCase() === 'apps'
-              ? win32.dirname(parent)
+            : api.basename(install).toLowerCase() === 'api' &&
+                api.basename(parent).toLowerCase() === 'apps'
+              ? api.dirname(parent)
               : null;
         const appRootDir =
           'appRootDir' in appPaths && typeof appPaths.appRootDir === 'string'
@@ -398,10 +443,16 @@ export class GlobalPackagesModule
   ) {}
 
   private ownCwd(): string | null {
-    if (this.runtime.platform !== 'win32') return null;
+    if (!isSupportedGlobalPlatform(this.runtime.platform)) return null;
     try {
-      const cwd = resolveGlobalProbeCwd(this.runtime);
-      return win32.basename(cwd).startsWith(GLOBAL_CWD_TEMP_PREFIX)
+      if (this.runtime.platform === 'win32') {
+        const cwd = resolveGlobalProbeCwd(this.runtime);
+        return win32.basename(cwd).startsWith(GLOBAL_CWD_TEMP_PREFIX)
+          ? cwd
+          : null;
+      }
+      const cwd = resolvePosixGlobalProbeCwd(this.runtime);
+      return posix.basename(cwd).startsWith(GLOBAL_CWD_TEMP_PREFIX)
         ? cwd
         : null;
     } catch {
@@ -411,7 +462,10 @@ export class GlobalPackagesModule
 
   async onModuleInit(): Promise<void> {
     const cwd = this.ownCwd();
-    if (cwd) await sweepStaleGlobalCwds(win32.dirname(cwd), process.pid);
+    if (cwd) {
+      const api = pathApi(toPathPlatform(this.runtime.platform));
+      await sweepStaleGlobalCwds(api.dirname(cwd), process.pid);
+    }
   }
 
   async onModuleDestroy(): Promise<void> {
