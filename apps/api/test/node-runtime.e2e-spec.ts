@@ -141,6 +141,7 @@ describe('NodeRuntimeModule (e2e)', () => {
           HOME: join(tmpRoot, 'isolated-home'),
           NVM_DIR: join(tmpRoot, 'isolated-no-nvm'),
         },
+        homeDir: join(tmpRoot, 'isolated-home'),
         execPath: process.execPath,
       })
       .compile();
