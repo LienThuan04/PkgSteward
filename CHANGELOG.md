@@ -90,7 +90,7 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 ## [0.5.0-alpha] - 2026-12-13
 
 ### Added
-- **Decoupled Plugin Harness & Bundled Store (`#416`, `#418`):** Separated extensions into an independent `apps/plugins/` workspace with a v1 manifest JSON Schema, bundled catalog (`wallpaper-engine`, `nordic-frost-theme`), CLI management (`pnpm plugins:setup`, `pnpm plugin catalog|install|list|init|pack|doctor`), local-directory plugin installation, in-app Plugin Store browsing inside **Settings → Plugins**, and a safe `css-theme` runtime slot isolated from core workspace pages.
+- **Decoupled Plugin Harness & Bundled Store (`#416`, `#418`):** Separated extensions into an independent `apps/plugins/` workspace with a v1 manifest JSON Schema, bundled catalog (`wallpaper-engine`, `nordic-frost-theme`, `python-ecosystem-kit`), CLI management (`pnpm plugins:setup`, `pnpm plugin catalog|install|list|init|pack|doctor`), local-directory plugin installation, in-app Plugin Store browsing inside **Settings → Plugins**, and a safe `css-theme` runtime slot isolated from core workspace pages.
 - **Branded Interactive Console UI (`#421`, `#423`):** Introduced a zero-dependency terminal UI for the root installer, workspace launcher, plugin CLI, and standalone backend/frontend scripts featuring a terminal emblem, compact progress rails, dynamic loopback dashboard cards with clickable OSC-8 links, and automatic fallbacks for narrow consoles, legacy Windows `conhost.exe` (7-bit ASCII), CI, and `NO_COLOR`.
 
 ### Changed
@@ -124,8 +124,11 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 - **Read-Only Node Runtime Inspector (`#315`, `#325`, `#326`):** Added a Node Runtime Inspector page and project compatibility card comparing the active `node` runtime against `.nvmrc`, `.node-version`, and `engines.node` (with `nvm-windows`, `fnm`, and `volta` hints and copyable terminal commands).
 - **`pnpm 12` & `Yarn Classic 1.x` Global Packages (`#293`, `#295`, `#317`):** Added native `pnpm.exe` discovery, forged-launcher validation, project runner commands, `packageManager` pinning, two-document `pnpm-lock.yaml` parsing, isolated `pnpm 12` global package management, and `Yarn Classic 1.x` global packages support.
 
-### Changed & Fixed
-- **3-Tier Data Directory, Parallel Git Probes & UI Fixes (`#290`, `#291`, `#297`, `#299`, `#304`, `#309`, `#311`, `#328`):** Added 3-tier `PKGSTEWARD_DATA_DIR` resolution and isolated per-process global working directories, parallelized `FileOps` Git checks, indexed package version filters, preserved Projects nav state on detail routes, localized not-found pages, and improved mobile navigation drawer accessibility and ICU validation diagnostics.
+### Changed
+- **3-Tier Data Directory & Performance Improvements (`#297`, `#299`, `#311`, `#328`):** Introduced 3-tier `PKGSTEWARD_DATA_DIR` resolution with isolated per-process global working directories, parallelized `FileOps` Git checks, and switched package version filtering to linear lookup.
+
+### Fixed
+- **Navigation, Localization, Accessibility & Validation Fixes (`#290`, `#291`, `#304`, `#309`):** Preserved Projects navigation state on detail routes, added accessible naming for the mobile navigation drawer, localized not-found pages, and reported all ICU message syntax errors.
 
 ## [0.2.4-alpha] - 2026-11-20
 
@@ -164,8 +167,11 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 - **Global Packages Management (`#68`, `#76`, `#77`):** Added preview/confirm listing, removal, and version updates for `npm` and `pnpm 11` global packages, with `Escape` cancellation for loading previews.
 - **Monorepo App Layout & One-Command Root Install (`#56`, `#71`, `#72`):** Organized the workspace under `apps/api` and `apps/web` with a unified root install script supporting `npm`, `pnpm`, and `Yarn`, alongside automated `THIRD_PARTY_NOTICES.md` generation (`#60`, `#69`).
 
-### Fixed & Security
-- **Security Hardening & UI Polish (`#53`, `#59`, `#70`, `#78`, `#80`, `#81`, `#83`–`#85`):** Resolved CodeQL alerts in the Origin guard and notices script, preserved `PAYLOAD_TOO_LARGE` error codes, excluded test fixtures from production builds, improved delete-status reveal and sticky-nav heading clearance, optimized Windows fixed-drive detection, updated `brace-expansion`, and removed unsafe automated Node version switching docs.
+### Fixed
+- **Error Taxonomy, Build Hygiene & UI Polish (`#53`, `#59`, `#78`, `#80`, `#81`, `#83`):** Preserved `PAYLOAD_TOO_LARGE` error codes, excluded test fixtures from production builds, improved delete-status reveal and sticky-nav heading clearance, optimized Windows fixed-drive detection, and removed unsafe automated Node version switching docs.
+
+### Security
+- **CodeQL Alerts & Dependency Advisories (`#70`, `#84`, `#85`):** Resolved CodeQL alerts in the Origin guard and third-party notices script, and updated `brace-expansion` across backend and frontend workspaces.
 
 ## [0.1.0-alpha] - 2026-11-01
 
