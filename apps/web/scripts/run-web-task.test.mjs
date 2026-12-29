@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
-import { stripFormatting } from "../../../scripts/console-ui.mjs"
+import { stripFormatting } from "../../../scripts/cli/console-ui.mjs"
 
 function createWebTaskFixture(t, { nextCliSource, includeSharedUi = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pkgsteward-web-task-test-"))
@@ -38,14 +38,15 @@ function createWebTaskFixture(t, { nextCliSource, includeSharedUi = true } = {})
   )
 
   if (includeSharedUi) {
-    mkdirSync(join(root, "scripts"), { recursive: true })
+    mkdirSync(join(root, "scripts", "runtime"), { recursive: true })
+    mkdirSync(join(root, "scripts", "cli"), { recursive: true })
     copyFileSync(
-      new URL("../../../scripts/defaults-loader.mjs", import.meta.url),
-      join(root, "scripts", "defaults-loader.mjs")
+      new URL("../../../scripts/runtime/defaults-loader.mjs", import.meta.url),
+      join(root, "scripts", "runtime", "defaults-loader.mjs")
     )
     copyFileSync(
-      new URL("../../../scripts/console-ui.mjs", import.meta.url),
-      join(root, "scripts", "console-ui.mjs")
+      new URL("../../../scripts/cli/console-ui.mjs", import.meta.url),
+      join(root, "scripts", "cli", "console-ui.mjs")
     )
   }
 

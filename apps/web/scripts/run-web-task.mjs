@@ -41,7 +41,7 @@ if (spec.kind === "build") {
 }
 
 const isRootManaged = process.env.PKGSTEWARD_ROOT_MANAGED === "1"
-const ui = isRootManaged ? null : await loadOptional("../../../scripts/console-ui.mjs")
+const ui = isRootManaged ? null : await loadOptional("../../../scripts/cli/console-ui.mjs")
 const caps = ui ? ui.detectTerminalCapabilities() : null
 const errCaps = ui ? ui.detectTerminalCapabilities({ stream: process.stderr }) : null
 const useBranded = Boolean(!isRootManaged && ui && caps?.mode === "branded")
