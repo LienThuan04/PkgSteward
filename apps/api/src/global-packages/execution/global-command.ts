@@ -44,7 +44,7 @@ import {
 // 31685/304141,52491/297086,55739,36066: test platform/fs overrides.
 // 254775-254789: TABTAB_DEBUG opens an arbitrary append destination.
 // 20914,255492,205067,206407: parser/loader debug;290154: TLS verification.
-const UNSAFE_CHILD_ENVIRONMENT = new Set([
+export const UNSAFE_CHILD_ENVIRONMENT = new Set([
   '_ISEXE_TEST_PLATFORM_',
   '__MINIMATCH_TESTING_PLATFORM__',
   '__IS_WSL_TEST__',

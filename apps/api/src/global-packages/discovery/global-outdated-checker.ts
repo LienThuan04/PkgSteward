@@ -2,6 +2,7 @@ import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
 import type { IExternalEndpoints } from '@/config/external-endpoints';
 import { discoverGlobalLocation } from '@/global-packages/discovery/global-location';
+import { discoverPosixGlobalLocation } from '@/global-packages/posix/posix-global-location';
 import {
   globalFail,
   globalReasonOf,
@@ -129,17 +130,30 @@ export async function checkGlobalOutdated(
         continue;
       }
       try {
-        const location = await discoverGlobalLocation(group.manager, {
+        const common = {
           fs: runtime.fs,
           environment: runtime.environment,
           execPath: runtime.execPath,
           paths: runtime.paths,
           scannedProjectPaths: runtime.scannedProjectPaths(),
           signal: timeoutController.signal,
-          spawn: (file, args, options) => runtime.probe(file, args, options),
+          spawn: (
+            file: string,
+            args: readonly string[],
+            options: Parameters<typeof runtime.probe>[2],
+          ) => runtime.probe(file, args, options),
           endpoints: liveEndpoints(),
-          makeDirectory: (path) => runtime.makeDirectory(path),
-        });
+          makeDirectory: (path: string) => runtime.makeDirectory(path),
+        };
+        const location =
+          runtime.platform === 'win32'
+            ? await discoverGlobalLocation(group.manager, common)
+            : await discoverPosixGlobalLocation(group.manager, {
+                ...common,
+                platform: runtime.platform === 'darwin' ? 'darwin' : 'linux',
+                nodeVersion: runtime.nodeVersion,
+                getuid: runtime.getuid,
+              });
         const baseInput = await reader.readManagerRegistryInputBase(
           location,
           timeoutController.signal,

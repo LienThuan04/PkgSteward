@@ -3,7 +3,7 @@ import {
   AppException,
   NotFoundException,
 } from '@/common/exceptions/app.exception';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import { toComparable, toPathPlatform } from '@/common/utils/path.util';
 import { canonicalJson } from '@/common/utils/structured-data.util';
 import {
   EXTERNAL_ENDPOINTS,
@@ -45,6 +45,8 @@ import {
   validateGlobalConfirmation,
 } from '@/global-packages/policy/global-preview';
 import { GlobalRegistry } from '@/global-packages/registry/global-registry';
+import { isSupportedGlobalPlatform } from '@/global-packages/posix/posix-global-location';
+import { readPosixGlobalInventory } from '@/global-packages/posix/posix-global-inventory';
 
 @Injectable()
 export class GlobalPackagesService implements OnModuleDestroy {
@@ -102,7 +104,7 @@ export class GlobalPackagesService implements OnModuleDestroy {
     input: IGlobalOutdatedRequest,
   ): Promise<IGlobalOutdatedResult> {
     this.assertOpen();
-    this.assertWindows();
+    this.assertSupportedPlatform();
     return checkGlobalOutdated(input, this.snapshot, {
       runtime: this.runtime,
       registry: this.registry,
@@ -138,7 +140,7 @@ export class GlobalPackagesService implements OnModuleDestroy {
     const record = this.previews.get(request.previewId);
     // backend 4.0: wrong consent fails the request itself (400), before the gate; rechecked after refresh.
     validateGlobalConfirmation(record.preview, request);
-    this.assertWindows();
+    this.assertSupportedPlatform();
     if (this.runtime.hasActiveReaders?.()) throw this.running();
     const token = this.runtime.gate.tryEnter();
     if (token === null) throw this.running();
@@ -261,11 +263,11 @@ export class GlobalPackagesService implements OnModuleDestroy {
     if (this.closed) throw globalFail('SHUTDOWN', 503);
   }
 
-  private assertWindows(): void {
-    if (this.runtime.platform !== 'win32') {
+  private assertSupportedPlatform(): void {
+    if (!isSupportedGlobalPlatform(this.runtime.platform)) {
       throw new AppException(
         503,
-        'Global packages require Windows',
+        'Global packages require Windows, Linux, or macOS',
         'SERVICE_UNAVAILABLE',
       );
     }
@@ -397,7 +399,7 @@ export class GlobalPackagesService implements OnModuleDestroy {
     const replay = this.replay(request.requestId, fingerprint);
     if (replay) return await Promise.resolve(replay);
     this.assertSlot();
-    this.assertWindows();
+    this.assertSupportedPlatform();
     const previewId = kind === 'preview' ? this.runtime.uuid() : undefined;
     const active = this.reserve(
       kind,
@@ -414,18 +416,26 @@ export class GlobalPackagesService implements OnModuleDestroy {
       } else if (kind === 'versions') {
         const versions = request as IGlobalVersionsRequest;
         const location = await this.reader.discover(versions.manager, activity);
+        const pathPlatform = toPathPlatform(this.runtime.platform);
         if (
           location.pnpm10?.missingDirectoryPaths.some(
-            (path) => toWin32PathKey(path) === toWin32PathKey(location.binDir),
+            (path) =>
+              toComparable(path, pathPlatform) ===
+              toComparable(location.binDir, pathPlatform),
           )
         ) {
-          await readGlobalInventory(location, {
+          const invDeps = {
             fs: this.runtime.fs,
             environment: this.runtime.environment,
             signal: activity.signal,
             spawn: this.reader.probeFor(activity),
             endpoints: this.liveEndpoints(),
-          });
+          };
+          if (location.posix) {
+            await readPosixGlobalInventory(location, invDeps);
+          } else {
+            await readGlobalInventory(location, invDeps);
+          }
         }
         const policy = await this.reader.registryInput(
           location,

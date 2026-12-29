@@ -17,6 +17,7 @@ import type {
   IGlobalJob,
   IGlobalJobStart,
   IGlobalManagerInventory,
+  IGlobalManualCommands,
   IGlobalOutdatedItem,
   IGlobalOutdatedResult,
   IGlobalOutdatedSkippedManager,
@@ -129,11 +130,34 @@ export class GlobalNpmRepairEntity implements IGlobalNpmRepair {
   @Expose() @ApiProperty({ type: [String] }) remaining!: string[];
 }
 @Exclude()
+export class GlobalManualCommandsEntity implements IGlobalManualCommands {
+  @Expose() @ApiProperty() install!: string;
+  @Expose() @ApiProperty() change!: string;
+  @Expose() @ApiProperty() remove!: string;
+}
+@Exclude()
 export class GlobalManagerInventoryEntity implements IGlobalManagerInventory {
   @Expose()
   @ApiPropertyOptional({ type: GlobalNpmVersionEntity })
   @Type(() => GlobalNpmVersionEntity)
   npmVersion?: GlobalNpmVersionEntity;
+  @Expose()
+  @ApiPropertyOptional()
+  supportsNpmOverlayRepair?: boolean;
+  @Expose()
+  @ApiPropertyOptional()
+  readOnly?: boolean;
+  @Expose()
+  @ApiPropertyOptional({
+    type: String,
+    enum: [...GLOBAL_REASON_CODES],
+    nullable: true,
+  })
+  readOnlyReason?: IGlobalManagerInventory['readOnlyReason'];
+  @Expose()
+  @ApiPropertyOptional({ type: GlobalManualCommandsEntity, nullable: true })
+  @Type(() => GlobalManualCommandsEntity)
+  manualCommands?: GlobalManualCommandsEntity | null;
   @Expose()
   @ApiProperty({ enum: [...GLOBAL_MANAGERS] })
   manager!: IGlobalManagerInventory['manager'];

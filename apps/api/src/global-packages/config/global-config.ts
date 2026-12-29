@@ -1,6 +1,10 @@
 import { win32 } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import {
+  isFullyQualifiedPath,
+  toComparable,
+  toWin32PathKey,
+} from '@/common/utils/path.util';
 import { AppException } from '@/common/exceptions/app.exception';
 import {
   EXTERNAL_ENDPOINTS,
@@ -264,7 +268,9 @@ export function assessGlobalRegistryPolicy(
 }
 
 const configKey = (identity: IGlobalConfigIdentity): string =>
-  toWin32PathKey(identity.file.path);
+  isFullyQualifiedPath(identity.file.path, 'posix')
+    ? toComparable(identity.file.path, 'posix')
+    : toWin32PathKey(identity.file.path);
 const statFacts = (identity: IGlobalConfigIdentity): Record<string, unknown> =>
   Object.fromEntries<unknown>(
     Object.entries(identity.file.stat).filter(

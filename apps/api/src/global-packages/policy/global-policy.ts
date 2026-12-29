@@ -1,5 +1,9 @@
 import { win32, posix } from 'node:path';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import {
+  isSameOrInside,
+  toComparable,
+  toWin32PathKey,
+} from '@/common/utils/path.util';
 import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
 import { assessRisk } from '@/core/risk/risk';
@@ -164,18 +168,28 @@ export function normalizeGlobalBins(
 }
 
 const canonicalPath = (value: string): string => {
+  if (hasControl(value)) return fail('PROTECTED_PACKAGE');
+  if (value.startsWith('/')) {
+    return toComparable(posix.resolve(value), 'posix');
+  }
   if (
     !/^[a-z]:[\\/]/i.test(value) ||
-    hasControl(value) ||
     value.slice(2).includes(':') ||
     /[<>"|?*]/.test(value)
   )
     return fail('PROTECTED_PACKAGE');
   return toWin32PathKey(value);
 };
-const within = (child: string, parent: string): boolean =>
-  child === parent ||
-  child.startsWith(parent.endsWith('\\') ? parent : `${parent}\\`);
+const within = (child: string, parent: string): boolean => {
+  if (child.startsWith('/') && parent.startsWith('/')) {
+    return isSameOrInside(child, parent, 'posix');
+  }
+  if (child.startsWith('/') || parent.startsWith('/')) return false;
+  return (
+    child === parent ||
+    child.startsWith(parent.endsWith('\\') ? parent : `${parent}\\`)
+  );
+};
 
 export function assertGlobalPackageMutable(
   input: IGlobalProtectionInput,
@@ -190,7 +204,9 @@ export function assertGlobalPackageMutable(
   if (input.linked) return fail('LINKED_PACKAGE');
   // Paths must already have been realpath/lstat checked by the location adapter.
   const root = canonicalPath(input.packageRoot);
-  if (root === win32.parse(root).root) return fail('PROTECTED_PACKAGE');
+  if (root === (root.startsWith('/') ? '/' : win32.parse(root).root)) {
+    return fail('PROTECTED_PACKAGE');
+  }
   for (const protectedPath of input.protectedPaths) {
     const protectedRoot = canonicalPath(protectedPath);
     if (within(root, protectedRoot) || within(protectedRoot, root))

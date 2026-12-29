@@ -1,5 +1,5 @@
 import { lstat, readdir, rm } from 'node:fs/promises';
-import { win32 } from 'node:path';
+import { pathApi, toPathPlatform } from '@/common/utils/path.util';
 import { GLOBAL_CWD_TEMP_PREFIX } from '@/global-packages/discovery/global-location';
 
 const OWN_NAME = new RegExp(`^${GLOBAL_CWD_TEMP_PREFIX}(\\d+)$`);
@@ -45,13 +45,14 @@ export async function sweepStaleGlobalCwds(
   } catch {
     return;
   }
+  const api = pathApi(tempBase.startsWith('/') ? 'posix' : toPathPlatform());
   for (const name of names) {
     const match = OWN_NAME.exec(name);
     if (!match) continue;
     const pid = Number(match[1]);
     if (!Number.isSafeInteger(pid) || pid <= 0 || pid === currentPid) continue;
     if (deps.isProcessAlive(pid)) continue;
-    const target = win32.join(tempBase, name);
+    const target = api.join(tempBase, name);
     try {
       const stat = await deps.lstat(target);
       if (stat.isSymbolicLink() || !stat.isDirectory()) continue;
@@ -66,7 +67,8 @@ export async function removeOwnGlobalCwd(
   cwd: string,
   deps: Pick<IGlobalCwdCleanupDeps, 'lstat' | 'rm'> = defaultDeps,
 ): Promise<void> {
-  if (!OWN_NAME.test(win32.basename(cwd))) return;
+  const api = pathApi(cwd.startsWith('/') ? 'posix' : toPathPlatform());
+  if (!OWN_NAME.test(api.basename(cwd))) return;
   try {
     const stat = await deps.lstat(cwd);
     if (stat.isSymbolicLink() || !stat.isDirectory()) return;

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 import { AppException } from '@/common/exceptions/app.exception';
-import { toWin32PathKey } from '@/common/utils/path.util';
+import { toComparable, toWin32PathKey } from '@/common/utils/path.util';
 import type { IExternalEndpoints } from '@/config/external-endpoints';
 import { readRunnerFile } from '@/core/toolchain/tool/runner-tool';
 import {
@@ -21,6 +21,12 @@ import {
   discoverGlobalLocation,
 } from '@/global-packages/discovery/global-location';
 import { readNpmSelfFacts } from '@/global-packages/discovery/npm-overlay-facts';
+import {
+  assertPosixDirectory,
+  assertPosixLocationsDistinct,
+  discoverPosixGlobalLocation,
+} from '@/global-packages/posix/posix-global-location';
+import { readPosixGlobalInventory } from '@/global-packages/posix/posix-global-inventory';
 import type { GlobalJob } from '@/global-packages/execution/global-job';
 import type {
   GlobalProbeSpawn,
@@ -142,6 +148,16 @@ export class GlobalStateReader {
     };
   }
 
+  private assertLocationsDistinct(
+    locations: readonly IGlobalResolvedLocation[],
+  ): void {
+    if (this.runtime.platform === 'win32') {
+      assertGlobalLocationsDistinct(locations);
+    } else {
+      assertPosixLocationsDistinct(locations);
+    }
+  }
+
   async discover(
     manager: GlobalManager,
     activity: GlobalJob,
@@ -149,7 +165,7 @@ export class GlobalStateReader {
     if (GLOBAL_DISABLED_MANAGERS.includes(manager)) {
       throw globalFail('MANAGER_DISABLED');
     }
-    const location = await discoverGlobalLocation(manager, {
+    const common = {
       fs: this.runtime.fs,
       environment: this.runtime.environment,
       execPath: this.runtime.execPath,
@@ -158,8 +174,17 @@ export class GlobalStateReader {
       signal: activity.signal,
       spawn: this.probeFor(activity),
       endpoints: this.liveEndpoints(),
-      makeDirectory: (path) => this.runtime.makeDirectory(path),
-    });
+      makeDirectory: (path: string) => this.runtime.makeDirectory(path),
+    };
+    const location =
+      this.runtime.platform === 'win32'
+        ? await discoverGlobalLocation(manager, common)
+        : await discoverPosixGlobalLocation(manager, {
+            ...common,
+            platform: this.runtime.platform === 'darwin' ? 'darwin' : 'linux',
+            nodeVersion: this.runtime.nodeVersion,
+            getuid: this.runtime.getuid,
+          });
     activity.checkpoint();
     return location;
   }
@@ -168,6 +193,53 @@ export class GlobalStateReader {
     location: IGlobalResolvedLocation,
     signal: AbortSignal,
   ): Promise<RegistryBaseInput> {
+    if (location.posix) {
+      const configs: string[] = [];
+      const identities: IGlobalResolvedLocation['configIdentities'] = [];
+      const budget = { remaining: GLOBAL_CONFIG_TOTAL_LIMIT };
+      const paths = new Map<string, string>(
+        [location.userConfig, location.globalConfig].map((path) => [
+          toComparable(path, 'posix'),
+          path,
+        ]),
+      );
+      for (const path of paths.values()) {
+        const data = await readRunnerFile(
+          path,
+          GLOBAL_CONFIG_FILE_LIMIT,
+          this.runtime.fs,
+          signal,
+          'posix',
+          {
+            optional: true,
+            budget,
+            checkParent: async () => {
+              await assertPosixDirectory(
+                posix.dirname(path),
+                this.runtime.fs,
+                signal,
+                true,
+              );
+            },
+          },
+        );
+        signal.throwIfAborted();
+        if (data) {
+          configs.push(data.text);
+          identities.push({
+            file: data.identity,
+            sha256: createHash('sha256').update(data.bytes).digest('hex'),
+          });
+        }
+      }
+      assertGlobalConfigUnchanged(location.configIdentities, identities);
+      return {
+        configs,
+        environment: this.runtime.environment,
+        provenanceKnown: true,
+        endpoints: this.liveEndpoints(),
+      };
+    }
     if (location.manager === 'pnpm' || location.manager === 'yarn') {
       return await this.staticRegistryInputBase(location, signal);
     }
@@ -229,7 +301,8 @@ export class GlobalStateReader {
     location: IGlobalResolvedLocation,
     input: IGlobalRegistryInput,
   ) {
-    return location.manager === 'pnpm' || location.manager === 'yarn'
+    return !location.posix &&
+      (location.manager === 'pnpm' || location.manager === 'yarn')
       ? assessPnpmGlobalRegistryPolicy(input)
       : assessGlobalRegistryPolicy(input);
   }
@@ -321,10 +394,14 @@ export class GlobalStateReader {
         }
       }
     }
-    assertGlobalLocationsDistinct(locations);
+    this.assertLocationsDistinct(locations);
+    if (location.posix?.readOnly) {
+      throw globalFail('SYSTEM_PREFIX_READ_ONLY', 409);
+    }
     if (
-      request.action === 'install' &&
-      isGlobalProtectedPackageName(request.package)
+      (location.posix && isNpmSelfRequest(request)) ||
+      (request.action === 'install' &&
+        isGlobalProtectedPackageName(request.package))
     ) {
       throw globalFail('PROTECTED_PACKAGE', 403);
     }
@@ -337,13 +414,16 @@ export class GlobalStateReader {
         locations,
       );
     }
-    let inventory = await readGlobalInventory(location, {
+    const inventoryDeps = {
       fs: this.runtime.fs,
       environment: this.runtime.environment,
       signal: activity.signal,
       spawn: this.probeFor(activity),
       endpoints: this.liveEndpoints(),
-    });
+    };
+    let inventory = location.posix
+      ? await readPosixGlobalInventory(location, inventoryDeps)
+      : await readGlobalInventory(location, inventoryDeps);
     activity.checkpoint();
     let row = inventory.packages.find(
       (entry) => entry.name === request.package,
@@ -379,13 +459,9 @@ export class GlobalStateReader {
     if (finalCheck) {
       await this.registryInput(location, request, activity.signal);
       activity.checkpoint();
-      inventory = await readGlobalInventory(location, {
-        fs: this.runtime.fs,
-        environment: this.runtime.environment,
-        signal: activity.signal,
-        spawn: this.probeFor(activity),
-        endpoints: this.liveEndpoints(),
-      });
+      inventory = location.posix
+        ? await readPosixGlobalInventory(location, inventoryDeps)
+        : await readGlobalInventory(location, inventoryDeps);
       activity.checkpoint();
       row = inventory.packages.find((entry) => entry.name === request.package);
       current =
@@ -404,7 +480,10 @@ export class GlobalStateReader {
       packageName: request.package,
       packageRoot: current
         ? current.packageRoot
-        : win32.join(location.globalRoot, ...request.package.split('/')),
+        : (location.posix ? posix : win32).join(
+            location.globalRoot,
+            ...request.package.split('/'),
+          ),
       linked: false,
       currentBins: current?.bins ?? [],
       targetBins: target?.bins ?? [],
@@ -453,6 +532,7 @@ export class GlobalStateReader {
           'CONFIG_UNSUPPORTED',
           'TOOL_VERSION_MISMATCH',
           'TOOL_LAYOUT_UNSUPPORTED',
+          'SYSTEM_PREFIX_READ_ONLY',
           ...(request.manager === 'pnpm'
             ? [
                 'PNPM_GLOBAL_NOT_CONFIGURED',
@@ -524,10 +604,10 @@ export class GlobalStateReader {
         continue;
       }
       locations.push(location);
-      assertGlobalLocationsDistinct(locations);
+      this.assertLocationsDistinct(locations);
       // Unreadable npm-self facts hide the npm version card; they never fail the inventory (A14).
       let npmVersion: IGlobalNpmVersion | undefined;
-      if (manager === 'npm') {
+      if (manager === 'npm' && !location.posix) {
         try {
           npmVersion = summarizeNpmVersion(
             await this.readNpm(location, activity.signal),
@@ -546,13 +626,16 @@ export class GlobalStateReader {
       activity.checkpoint();
       let result: IGlobalInventoryResult;
       try {
-        result = await readGlobalInventory(location, {
+        const invDeps = {
           fs: this.runtime.fs,
           environment: this.runtime.environment,
           signal: activity.signal,
           spawn: this.probeFor(activity),
           endpoints: this.liveEndpoints(),
-        });
+        };
+        result = location.posix
+          ? await readPosixGlobalInventory(location, invDeps)
+          : await readGlobalInventory(location, invDeps);
       } catch (error) {
         activity.checkpoint();
         // Location overlap was checked above and must never be swallowed here.
@@ -566,6 +649,14 @@ export class GlobalStateReader {
           binDir: null,
           packages: [],
           ...(npmVersion ? { npmVersion } : {}),
+          ...(location.posix
+            ? {
+                supportsNpmOverlayRepair: false,
+                readOnly: location.posix.readOnly,
+                readOnlyReason: location.posix.readOnlyReason,
+                manualCommands: location.posix.manualCommands,
+              }
+            : {}),
         });
         continue;
       }
@@ -579,6 +670,14 @@ export class GlobalStateReader {
         binDir: location.binDir,
         packages: result.packages,
         ...(npmVersion ? { npmVersion } : {}),
+        ...(location.posix
+          ? {
+              supportsNpmOverlayRepair: false,
+              readOnly: location.posix.readOnly,
+              readOnlyReason: location.posix.readOnlyReason,
+              manualCommands: location.posix.manualCommands,
+            }
+          : {}),
       });
     }
     return structuredClone({
@@ -649,6 +748,12 @@ export class GlobalStateReader {
     inventory: IGlobalInventoryResult,
     current: IGlobalPackageFacts | null,
   ): void {
+    if (location.posix) {
+      if (location.posix.readOnly) {
+        throw globalFail('SYSTEM_PREFIX_READ_ONLY', 409);
+      }
+      return;
+    }
     if (location.manager === 'yarn') {
       assertYarnGlobalMutable({
         location,

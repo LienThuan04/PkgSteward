@@ -63,6 +63,7 @@ export const GLOBAL_REASON_CODES = [
   'ACCESS_DENIED',
   'DELETE_FAILED',
   'PATH_TOO_LONG',
+  'SYSTEM_PREFIX_READ_ONLY',
 ] as const;
 export type GlobalReasonCode = (typeof GLOBAL_REASON_CODES)[number];
 export const GLOBAL_WARNING_CODES = [
@@ -135,6 +136,11 @@ export interface IGlobalNpmRepair {
   failed: { path: string; code: GlobalReasonCode } | null;
   remaining: string[];
 }
+export interface IGlobalManualCommands {
+  install: string;
+  change: string;
+  remove: string;
+}
 export interface IGlobalManagerInventory {
   manager: GlobalManager;
   version: string | null;
@@ -144,6 +150,10 @@ export interface IGlobalManagerInventory {
   binDir: string | null;
   packages: IGlobalPackage[];
   npmVersion?: IGlobalNpmVersion;
+  supportsNpmOverlayRepair?: boolean;
+  readOnly?: boolean;
+  readOnlyReason?: GlobalReasonCode | null;
+  manualCommands?: IGlobalManualCommands | null;
 }
 export interface IGlobalSnapshot {
   revision: string;
