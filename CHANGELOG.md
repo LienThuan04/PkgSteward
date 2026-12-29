@@ -89,47 +89,92 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 
 ## [0.5.0-alpha] - 2026-12-13
 
-- Added decoupled `apps/plugins/` harness foundation, bundled catalog & local-dir install, Plugin Store UI, and safe `css-theme` slot.
-- Added branded interactive console UI (with ASCII/plain fallback and pixel emblem synced to `logo.tsx`) for root and standalone `apps/api` + `apps/web` scripts.
-- Hardened root launcher/notices scripts and fixed Windows 8.3 short-path containment checks in plugin directory tests.
+### Added
+- **Decoupled Plugin Harness & Bundled Store (`#416`, `#418`):** Separated extensions into an independent `apps/plugins/` workspace with a v1 manifest JSON Schema, bundled catalog (`wallpaper-engine`, `nordic-frost-theme`), CLI management (`pnpm plugins:setup`, `pnpm plugin catalog|install|list|init|pack|doctor`), local-directory plugin installation, in-app Plugin Store browsing inside **Settings → Plugins**, and a safe `css-theme` runtime slot isolated from core workspace pages.
+- **Branded Interactive Console UI (`#421`, `#423`):** Introduced a zero-dependency terminal UI for the root installer, workspace launcher, plugin CLI, and standalone backend/frontend scripts featuring a terminal emblem, compact progress rails, dynamic loopback dashboard cards with clickable OSC-8 links, and automatic fallbacks for narrow consoles, legacy Windows `conhost.exe` (7-bit ASCII), CI, and `NO_COLOR`.
+
+### Changed
+- **Workspace Script & Plugin Harness Hardening (`#416`, `#419`, `#423`):** Added Windows 8.3 short-path canonicalization (`realpathSync.native`) before plugin directory containment checks, suppressed duplicate banners when running sub-apps under the root orchestrator, hardened dependency repair, browser opening, and third-party notice validation (`#358`–`#364`), and synchronized monorepo and console documentation.
 
 ## [0.4.0-alpha] - 2026-12-12
 
-- Completed backend architecture modularization (Phases 1–5): layer inversions fixed, reader leases & domain events, standardized DI tokens, extracted `PluginsModule`, and ESLint boundary rules.
-- Turned Project Detail into an actionable dependency, advisory, and script hub (extended runner actions, ancestor workspace-root lockfile fallback, workspace leaf gating).
-- Added global package install flow, batch outdated checks, KPI filters, external endpoints hot-reload settings tab, and current-version indicators in PM pinning.
+### Added
+- **Actionable Project Detail Workflow (`#400`):** Upgraded Project Detail from read-only dependency tables into an actionable management view — one-click header outdated/advisory checks, per-row and multi-select dependency updates, `devDependencies` / `@latest` installs, `ci` and `audit fix` runs, declared script triggers, ancestor workspace-root lockfile fallback for monorepo packages, and automatic post-update re-checks.
+- **Global Package Installation & Outdated Checks (`#402`, `#346`):** Added preview-and-confirm installation of new global packages across `npm`, `pnpm`, and `Yarn Classic 1.x`, batch outdated lookups, and synchronized Yarn global summaries.
+- **Hot-Reload External Endpoints Configuration (`#404`, `#408`):** Centralized third-party registry, repository, and advisory host settings with `settings.json -> .env -> default` precedence and an **Advanced → External Endpoints** Settings UI tab protected by high-risk preview/confirm and audit logging.
+- **Active Package Manager Pin Indicator (`#392`):** Surfaced each project's declared `packageManager` pin and currently active CLI version inside the version selector.
+
+### Changed
+- **5-Phase Modular Backend Architecture (`#404`, `#406`, `#410`, `#412`, `#414`):** Eliminated infrastructure-to-feature inversions, introduced reader leases (`MutationGateService`) and typed domain events, standardized I/O DI tokens, extracted `PluginsModule` from `SettingsModule`, split oversized services (`GlobalPackagesService`, `PluginInstallerService`, `SettingsService`, `NpmRunnerService`), and locked module entrypoints with ESLint architectural boundary rules.
+
+### Fixed
+- **Filesystem Drift Detection, Windows OS Safety & Native PowerShell Console (`#370`, `#371`, `#382`, `#388`, `#390`):** Added single-project scan verification and refresh to handle moved or deleted directories cleanly, fixed native Windows PowerShell launch over authenticated Named Pipes, hardened Windows `PathGuard` OS/profile denylists, mutation-gate parity, corrupt settings quarantine, audit log rotation, bounded target classification loops, React error boundaries, and offline/dialog safety guards.
+- **Settings UI Performance & Node Runtime Inspector Polish (`#343`–`#355`, `#373`, `#381`, `#396`):** Eliminated color-picker and slider lag, set default wallpaper blur to `0`, fixed Liquid Glass vs. custom text color race conditions, fixed confirm-dialog overflow, wired `dateFormat` preferences and unsaved-navigation leave guards, and stabilized Node Runtime search/filter state and third-party notices (`#351`, `#352`, `#394`).
 
 ## [0.3.0-alpha] - 2026-11-27
 
-- Adopted the new PkgSteward logo, favicons, two-tone wordmark, and theme-independent pill badge wordmark in root READMEs.
+### Added
+- **Brand Identity & Theme-Safe README Badges (`#341`, `#342`):** Introduced the PkgSteward mark, multi-size browser/device icons (`icon.svg`, `apple-icon.png`, `favicon.ico`), two-tone navigation `<BrandWordmark />`, `/design-system#brand` showcase, and pill-badged root README banners legible across both Light and Dark themes.
 
 ## [0.2.5-alpha] - 2026-11-27
 
-- Added Unified Settings (`settings.json` v1), Glass/Text readability appearance controls, removable Wallpaper Engine plugin, Node Runtime Inspector, Yarn Classic 1.x global packages, pnpm 12 runner/lockfile/pinning support, and 3-tier `PKGSTEWARD_DATA_DIR` resolution.
+### Added
+- **Unified Settings Studio & Appearance Material System (`#302`, `#339`):** Introduced `settings.json` v1 with live runtime hot-reload, server-restart indicators, preview/confirm safeguards, JSON export/import/reset, configurable list pagination, Windows fixed-drive picker, Liquid Glass translucency across panels, popovers, and modals, and adaptive text readability controls.
+- **Standard Plugin Installer & Wallpaper Engine Plugin (`#302`):** Added archive and URL plugin installation plus a removable Wallpaper Engine plugin (custom images, videos, and built-in animations) with validated download targets and preview URLs.
+- **Read-Only Node Runtime Inspector (`#315`, `#325`, `#326`):** Added a Node Runtime Inspector page and project compatibility card comparing the active `node` runtime against `.nvmrc`, `.node-version`, and `engines.node` (with `nvm-windows`, `fnm`, and `volta` hints and copyable terminal commands).
+- **`pnpm 12` & `Yarn Classic 1.x` Global Packages (`#293`, `#295`, `#317`):** Added native `pnpm.exe` discovery, forged-launcher validation, project runner commands, `packageManager` pinning, two-document `pnpm-lock.yaml` parsing, isolated `pnpm 12` global package management, and `Yarn Classic 1.x` global packages support.
+
+### Changed & Fixed
+- **3-Tier Data Directory, Parallel Git Probes & UI Fixes (`#290`, `#291`, `#297`, `#299`, `#304`, `#309`, `#311`, `#328`):** Added 3-tier `PKGSTEWARD_DATA_DIR` resolution and isolated per-process global working directories, parallelized `FileOps` Git checks, indexed package version filters, preserved Projects nav state on detail routes, localized not-found pages, and improved mobile navigation drawer accessibility and ICU validation diagnostics.
 
 ## [0.2.4-alpha] - 2026-11-20
 
-- Native Windows CMD / PowerShell project terminal runner with persistent shell window & recovery hold (replacing the embedded terminal), bounded checkbox filter popovers, and workspace-wide FE UX overhaul across Home/Projects, Disk Usage, Project Detail, Files, Global Packages, `/cleanup` presets, WCAG AA warning tokens, and disabled-reason tooltips.
+### Added
+- **Native Windows CMD / PowerShell Project Terminal (`#271`, `#234`):** Replaced the embedded terminal dock with a dedicated native Windows CMD or PowerShell console window featuring persistent shell execution, process-tree tracking, and an explicit recovery hold when a session exits unexpectedly.
+- **Bulk Cleanup Redesign & Workspace-Wide FE UX Overhaul (`#270`, `#283`, `#287`, `#289`):** Redesigned `/cleanup` with time/size presets and clearer safety warnings, added bounded checkbox filter popovers, WCAG AA warning color tokens, disabled-reason tooltips, and consistent layouts across Projects, Disk Usage, Project Detail, Files, and Global Packages.
+- **Automated Root Verification & Validation Guards (`#245`–`#249`, `#255`–`#259`, `#272`, `#273`, `#285`):** Added the root `test:scripts` harness, startup build/auto-install preflight checks, `THIRD_PARTY_NOTICES.md --check` guard, ICU message parser validation, and real CSS theme contrast verification.
 
 ## [0.2.3-alpha] - 2026-11-16
 
-- Cross-route navigation state continuity, list discovery/search/filter controls, initial embedded project terminal dock, and root script / i18n validation fixes.
+### Added
+- **Initial Embedded Project Terminal & Cross-Route Continuity (`#231`):** Added an interactive project terminal dock and persisted filter, sort, search, and scroll discovery state across route transitions.
+- **Node.js `22.18.0` CI Coverage & Strict i18n/Theme Checks (`#195`, `#197`, `#208`–`#217`, `#226`–`#230`):** Enforced Node `22.18.0` Windows CI verification, startup readiness timeouts, offline Yarn root install handling, dotted-key and value type validation in i18n catalogs, incomplete theme contrast checks, and single-line third-party notice formatting.
 
 ## [0.2.2-alpha] - 2026-11-16
 
-- `PackageManagerModule` manifest pinning, `npm 12` / `npm 10` / `pnpm 10` / `Node 22.18+` support, global `npm` version change/restore/repair, root `dev`/`build`/`start` & browser auto-open, project list filters, Yarn Classic lockfile/root support, active job resumption, and PkgSteward logo.
+### Added
+- **Package Manager Pinning & Global `npm` Version Control (`#88`, `#98`, `#103`):** Added format-preserving `packageManager` manifest pinning, registry version listing, and preview/confirm global `npm` version change, restore, and repair.
+- **Expanded Node & Package Manager Coverage (`#90`, `#104`–`#108`, `#111`, `#131`–`#146`, `#155`, `#171`, `#192`):** Added support for `Node.js 22.18+`, `npm 10` & `npm 12`, `pnpm 10` (project runner + binless-safe global packages), and `Yarn Classic 1.x` (lockfile/alias resolution, workspace root support, and non-interactive installs).
+- **Root Workspace Orchestration & First App Logo (`#91`, `#94`–`#96`, `#110`, `#156`, `#193`):** Added unified root `dev`, `build`, and `start` scripts (enforcing API-before-Web readiness ordering and optional browser auto-open) and introduced the first PkgSteward logo.
+- **Project Search Filters & Active Job Resumption (`#97`, `#150`, `#152`, `#162`, `#168`, `#177`, `#179`, `#181`, `#183`):** Added Unicode-safe project search, alias badges, activity sorting, and automatic resumption of active scans, disk-usage runs, and project analyses across page reloads.
+
+### Changed
+- **Backend Structural Grouping & Import Hygiene (`#89`, `#109`, `#121`, `#129`, `#190`):** Reorganized backend modules into domain subfolders (`discovery/`, `execution/`, `policy/`, `storage/`), enforced `@/` source imports, validated settings precedence, and scoped command timeouts cleanly.
 
 ## [0.2.1-alpha] - 2026-11-09
 
-- Documentation fixes (`NestJS 12`, Vietnamese README timeout defaults) and clean E2E test cache-flush logging.
+### Fixed
+- **Documentation & Test Logging Polish (`#86`, `#87`):** Documented backend framework version (`NestJS 12`) and no-limit timeout defaults in the Vietnamese README, and added clean cache-flush helpers to backend runner E2E tests.
 
 ## [0.2.0-alpha] - 2026-11-09
 
-- Added `ProjectsModule`, `NpmRunnerModule`, `GlobalPackagesModule` (npm 11 + pnpm 11), monorepo `apps/api` + `apps/web` layout, root install script, CodeQL security fixes, and `THIRD_PARTY_NOTICES.md`.
+### Added
+- **Project Dependency & Vulnerability Inspector (`#54`):** Added background project analysis inspecting `package.json` and lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), registry outdated comparisons, and bulk vulnerability advisories.
+- **Project Command & Script Runner (`#55`, `#82`):** Added cancellable `install`, `update`, `uninstall`, and declared `package.json` script execution inside scanned projects with status reveal UX.
+- **Global Packages Management (`#68`, `#76`, `#77`):** Added preview/confirm listing, removal, and version updates for `npm` and `pnpm 11` global packages, with `Escape` cancellation for loading previews.
+- **Monorepo App Layout & One-Command Root Install (`#56`, `#71`, `#72`):** Organized the workspace under `apps/api` and `apps/web` with a unified root install script supporting `npm`, `pnpm`, and `Yarn`, alongside automated `THIRD_PARTY_NOTICES.md` generation (`#60`, `#69`).
+
+### Fixed & Security
+- **Security Hardening & UI Polish (`#53`, `#59`, `#70`, `#78`, `#80`, `#81`, `#83`–`#85`):** Resolved CodeQL alerts in the Origin guard and notices script, preserved `PAYLOAD_TOO_LARGE` error codes, excluded test fixtures from production builds, improved delete-status reveal and sticky-nav heading clearance, optimized Windows fixed-drive detection, updated `brace-expansion`, and removed unsafe automated Node version switching docs.
 
 ## [0.1.0-alpha] - 2026-11-01
 
-- Initial alpha release with Host/Origin safety foundation, `ScannerModule`, `DiskUsageModule`, and `FileOpsModule` (`node_modules` and build-cache cleanup).
+### Added
+- **Localhost Security & Runtime Safety Foundation (`#24`–`#29`, `#38`):** Built loopback-only Host and Origin guards, clickjacking/framing prevention (`X-Frame-Options: DENY` and `frame-ancestors 'none'`), `AppPathsService` (`PKGSTEWARD_DATA_DIR`), fixed-drive detection, `SCAN_ROOT_PATHS` allowlist validation with `realpath`/junction escape checks, non-configurable Windows OS denylist protection, unified risk assessment (`low` / `medium` / `high`), and JSONL dangerous-operation audit logging (`dangerous-operations.jsonl`).
+- **Asynchronous Project Scanner (`#23`, `#40`–`#43`):** Added breadth-first filesystem scanning under configured roots or all fixed Windows drives with unbounded default scan depth and timeout (`SCAN_TIMEOUT_MS`), junction/dot-directory pruning, progress polling, cancellation, cached snapshots (`last-scan.json`), orphan `node_modules` detection, and the interactive Projects list page.
+- **Disk Usage Inspector (`#44`, `#46`):** Added lazy recursive folder size computation with `node_modules` per-package breakdowns, path + `mtime` caching, and the Disk Usage explorer UI.
+- **Bulk Cleanup & Project File Manager (`#49`–`#52`):** Added mandatory **preview → confirm → execute** deletion workflows with risk-level confirmation gates (checkbox acknowledgements and typed `confirmText`), Git uncommitted-change and active dev-process detection, permanent deletion for `node_modules`/build caches vs Windows Recycle Bin safety for project files/whole projects, multi-select file tree browsing, and reload-resilient operation tracking.
+- **Theme System, Bilingual UI & Design System (`#18`, `#19`, `#20`, `#30`–`#33`, `#39`, `#45`):** Established Light/Dark WCAG AA semantic theme tokens, Vietnamese/English localization (`next-intl`), responsive navigation shell, configurable frontend host/port bindings, and the development `/design-system` component reference.
 
 [Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.3...HEAD
 [0.6.0-beta.3]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.2...v0.6.0-beta.3
