@@ -21,6 +21,9 @@ body:
         - Disk usage
         - Global packages
         - Package manager versions
+        - CLI commands (pstw / pkgsteward)
+        - Node.js runtime compatibility
+        - Settings / Shortcuts / Plugins
         - UI / theme / i18n
         - Documentation / tooling
         - Other

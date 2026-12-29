@@ -5,9 +5,11 @@
 **Công cụ CLI và giao diện trình duyệt chạy cục bộ giúp quét, phân tích, dọn dẹp và quản lý dự án Node.js / npm trên máy của bạn.**
 
 [![CI](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml/badge.svg)](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml)
+[![npm beta](https://img.shields.io/npm/v/pkgsteward/beta.svg)](https://www.npmjs.com/package/pkgsteward)
+[![Website](https://img.shields.io/badge/Website-pkgsteward.vercel.app-E60023)](https://pkgsteward.vercel.app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[English](README.md) · Tiếng Việt
+[Trang chủ & Tài liệu](https://pkgsteward.vercel.app/) · [English](README.md) · Tiếng Việt
 
 ## Bắt đầu nhanh
 
@@ -95,8 +97,8 @@ Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`
 | Hệ điều hành | Nhánh phát hành | Trạng thái |
 |---|---|---|
 | **Windows 11** | **Hỗ trợ chính** | Hỗ trợ trong nhánh `0.x` beta hiện tại (`"os": ["win32"]`) |
-| **Linux** | Kế hoạch (chặng cross-OS tiếp theo) | Hỗ trợ bảo vệ đường dẫn, gói global và kiểm thử Docker ở bản tiếp theo |
-| **macOS** | Thử nghiệm (chặng cross-OS tiếp theo) | Phát triển song song với Linux ở chặng tiếp theo |
+| **Linux** | Đang hoàn thiện (nhánh cross-OS beta) | Đã sẵn sàng lớp bảo vệ đường dẫn, nhận diện ổ đĩa/thùng rác, kiểm tra runtime & adapter global; chờ kiểm thử tổng thể |
+| **macOS** | Đang hoàn thiện (nhánh cross-OS beta) | Phát triển song song với kiểm thử Linux ở chặng cross-OS beta |
 
 ### Ma trận hỗ trợ trình quản lý gói
 
@@ -127,6 +129,7 @@ pkgsteward [lệnh] [tùy chọn]
 | `setup [tùy chọn]` | Trình hướng dẫn lần đầu tương tác cho thư mục dữ liệu, plugin và tùy chọn kiểm tra cập nhật (`--yes`, `--dry-run`, `--restore-all`, `--data-dir <dir>`, `--json`) |
 | `plugin <lệnh>` | Chạy CLI quản lý plugin (`catalog`, `list`, `install`, `enable`, `disable`, `uninstall`, `init`, `pack`, `doctor`) |
 | `completion <shell>` | Xuất script tự hoàn thiện phím Tab cho cả `pkgsteward` và `pstw` (`powershell`, `pwsh`, `bash`, `zsh`) |
+| `help [command]` | Hiển thị hướng dẫn sử dụng chung hoặc hướng dẫn riêng từng lệnh (`pstw help clean`) |
 | `-p, --port <n>` | Chỉ định cổng giao diện (`1024`–`65535`; báo lỗi ngay nếu cổng đang bị chiếm) |
 | `--no-open` | Khởi chạy không tự mở trình duyệt |
 | `--mode <mode>` | `production` (mặc định khi dùng CLI) hoặc `development` |
@@ -162,10 +165,12 @@ Mọi thiết lập quét, nguồn registry ngoài, giới hạn khôi phục/ki
 > [!WARNING]
 > **Chỉ chạy lệnh trên các dự án bạn tin cậy:** Thao tác cài/cập nhật/chạy script dự án và quản lý gói global gọi trực tiếp `npm` / `pnpm` / `Yarn` trên máy với quyền người dùng hiện tại mà không có sandbox; script vòng đời và `.npmrc` có thể truy cập mạng hoặc tệp bên ngoài dự án.
 
-- **Hoạt động mạng:** Quét thư mục dự án, đọc manifest, đo dung lượng (`pstw scan`, `pstw inspect`, `pstw disk`) và dọn dẹp chạy **100% ngoại tuyến**. Kiểm tra bản mới/lỗ hổng dự án, danh sách gói global và cài plugin từ xa chỉ gọi HTTPS khi bạn thao tác. Kiểm tra phiên bản PkgSteward mới tới `registry.npmjs.org` và `api.github.com` được **bật mặc định kèm bộ nhớ đệm cục bộ 24 giờ** (không chặn khởi động; hiển thị chỉ báo ngay trên giao diện và hỗ trợ **Kiểm tra ngay** / **Khởi động lại để cập nhật**), và có thể tắt bất kỳ lúc nào trong **Cài đặt → Phiên bản & Cập nhật**, qua `pstw setup` hoặc biến `PKGSTEWARD_NO_UPDATE_CHECK=1` (`CI=true` cũng tự tắt).
+- **Hoạt động mạng:** Quét thư mục dự án, đọc manifest, đo dung lượng (`pstw scan`, `pstw inspect`, `pstw disk`) và dọn dẹp chạy **100% ngoại tuyến**. Kiểm tra bản mới/lỗ hổng dự án, danh sách gói global và cài plugin từ xa chỉ gọi HTTPS khi bạn thao tác. Kiểm tra phiên bản PkgSteward mới tới `registry.npmjs.org` và `api.github.com` được **bật mặc định kèm bộ nhớ đệm cục bộ 24 giờ** (không chặn khởi động; hiển thị chỉ báo ngay trên giao diện và hỗ trợ **Kiểm tra ngay** / **Khởi động lại để cập nhật**), và có thể tắt bất kỳ lúc nào trong **Cài đặt → Cập nhật & Giới thiệu**, qua `pstw setup` hoặc biến `PKGSTEWARD_NO_UPDATE_CHECK=1` (`CI=true` cũng tự tắt).
 
 ## Tài liệu & đóng góp
 
+- Website & tài liệu: [pkgsteward.vercel.app](https://pkgsteward.vercel.app/)
+- Gói npm: [pkgsteward trên npm](https://www.npmjs.com/package/pkgsteward)
 - Báo lỗi và đề xuất tính năng: [GitHub Issues](https://github.com/LienThuan04/PkgSteward/issues)
 - Báo cáo lỗ hổng bảo mật: **không mở issue công khai** — xem [`SECURITY.md`](SECURITY.md)
 - Lịch sử thay đổi: [`CHANGELOG.md`](CHANGELOG.md)

@@ -5,7 +5,7 @@ Thanks for your interest in PkgSteward! This guide covers local monorepo setup, 
 By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 For security issues, **do not open a public issue**: follow [`SECURITY.md`](SECURITY.md).
 
-> End users looking to run the published CLI should start with the root [`README.md`](README.md) (`npx pkgsteward@beta`).
+> End users looking to run the published CLI should start with the root [`README.md`](README.md) (`pstw` / `npx pkgsteward@beta`) or visit [pkgsteward.vercel.app](https://pkgsteward.vercel.app/).
 
 ## Before you start
 
@@ -14,7 +14,7 @@ For security issues, **do not open a public issue**: follow [`SECURITY.md`](SECU
 
 ## Monorepo structure & package docs
 
-PkgSteward is organized as an independent monorepo with one CLI entrypoint, shared launcher/packaging scripts, and three workspace packages:
+PkgSteward is organized as an independent monorepo with dual CLI entrypoints (`pkgsteward` and `pstw`), shared launcher/packaging scripts, and three workspace packages:
 
 ```text
 bin/pkgsteward.mjs   Published primary CLI entrypoint (`pkgsteward`)
@@ -105,7 +105,7 @@ These rules are non-negotiable; reviews will request changes if they are not fol
 
 ### Frontend conventions (`apps/web/`)
 
-- Colors, radii, typography, and shadows must use semantic theme tokens only (`bg-primary`, `text-muted-foreground`, etc.). ESLint blocks raw palette classes (`bg-red-500`), hex values in class names, and `dark:` variants. See [`apps/web/README.md`](apps/web/README.md#theme-system).
+- Colors, radii, typography, and shadows must use semantic theme tokens only (`bg-primary`, `text-muted-foreground`, etc.). ESLint blocks raw palette classes (`bg-red-500`), hex values in class names, and `dark:` variants. See [`apps/web/README.md`](apps/web/README.md#ui--safety-rules).
 - All user-facing strings must use `next-intl` and be added to both `messages/vi.json` (default locale) and `messages/en.json`.
 - Prefer Server Components; keep Client Components focused and route API calls through `lib/api/*` and same-origin workspace handlers.
 - Next.js 16 has breaking changes; consult `node_modules/next/dist/docs/`.
@@ -124,7 +124,7 @@ Run every applicable check locally before pushing:
 | Backend (`apps/api/`) | `pnpm lint` (then `git diff --exit-code`) · `pnpm typecheck` · `pnpm build` · `pnpm test` · `pnpm test:e2e` |
 | Frontend (`apps/web/`) | `pnpm lint` · `pnpm theme:check` · `pnpm i18n:check` · `pnpm test` · `pnpm build` |
 
-Note: Use a Node.js 24 release to run the backend Jest suites (`test` and `test:e2e`), while keeping runtime compatibility down to Node.js `22.18`.
+Note: Use a Node.js 24 release to run the backend Jest suites (`test` and `test:e2e`), while keeping runtime compatibility down to Node.js `22.18`. CI runs modular workflows (`.github/workflows/ci.yml`, `ci-backend.yml`, `ci-frontend.yml`, `ci-compat.yml` sharing `.github/actions/setup-pnpm-node/`) across Windows, Linux, and macOS.
 
 If you add, remove, or update a production dependency, run `pnpm install` in both apps, regenerate `THIRD_PARTY_NOTICES.md` with `node scripts/release/third-party-notices.mjs`, and verify with `node scripts/release/third-party-notices.mjs --check`.
 
