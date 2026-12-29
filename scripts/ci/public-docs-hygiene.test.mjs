@@ -27,12 +27,40 @@ function stripFencedAndInlineCode(markdown) {
   return lines.join('\n');
 }
 
+function stripInlineHtmlTags(input) {
+  const text = String(input);
+  const lastGt = text.lastIndexOf('>');
+  if (lastGt === -1) return text;
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '<' && i < lastGt) {
+      const next = text[i + 1];
+      if (
+        next === '/' ||
+        next === '!' ||
+        (next >= 'A' && next <= 'Z') ||
+        (next >= 'a' && next <= 'z')
+      ) {
+        const close = text.indexOf('>', i + 2);
+        if (close !== -1) {
+          i = close + 1;
+          continue;
+        }
+      }
+    }
+    out += text[i];
+    i += 1;
+  }
+  return out;
+}
+
 function githubHeadingSlug(rawHeading) {
-  const cleaned = rawHeading
+  const withoutLinks = rawHeading
     .replace(/\s+#+\s*$/, '')
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/<[^>]+>/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  const cleaned = stripInlineHtmlTags(withoutLinks)
     .replace(/[`*~]/g, '')
     .replace(/(^|\s)_+/g, '$1')
     .replace(/_+(?=\s|$)/g, '')
@@ -229,7 +257,10 @@ test('markdown link & slug helpers catch backtick-wrapped links, empty-alt badge
     'LICENSE',
   ]);
 
-  const slugs = extractHeadingSlugs('## UI & Safety Rules\n### Clean `node_modules` _Safely_\n');
+  const slugs = extractHeadingSlugs(
+    '## <span>UI</span> & Safety Rules\n### Clean `node_modules` _Safely_\n## Node < 22 & > 18\n',
+  );
   assert.equal(slugs.has('ui--safety-rules'), true);
   assert.equal(slugs.has('clean-node_modules-safely'), true);
+  assert.equal(slugs.has('node--22---18'), true);
 });
