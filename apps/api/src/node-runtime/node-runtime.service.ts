@@ -21,8 +21,10 @@ import {
 } from '@/node-runtime/parsers/node-version.parser';
 import {
   NODE_MANAGER_PROBE_RUNNER,
+  NODE_RUNTIME_PROBE_OPTIONS,
   probeAllNodeManagers,
   probeShellNodeVersion,
+  type IProbeNodeManagersOptions,
   type ProbeExecRunner,
 } from '@/node-runtime/probes/node-manager.probe';
 import {
@@ -94,6 +96,9 @@ export class NodeRuntimeService {
     @Optional()
     @Inject(NODE_RUNTIME_DIR_CHECKER)
     private readonly isDirectory: DirectoryChecker = defaultDirectoryChecker,
+    @Optional()
+    @Inject(NODE_RUNTIME_PROBE_OPTIONS)
+    private readonly probeOptions?: IProbeNodeManagersOptions,
   ) {}
 
   private async getRuntimeProbe(refresh: boolean): Promise<{
@@ -113,8 +118,8 @@ export class NodeRuntimeService {
     }
 
     const probePromise = Promise.all([
-      probeAllNodeManagers(this.probeRunner),
-      probeShellNodeVersion(this.probeRunner),
+      probeAllNodeManagers(this.probeRunner, this.probeOptions),
+      probeShellNodeVersion(this.probeRunner, this.probeOptions?.timeoutMs),
     ]).then(([managers, shellNodeVersion]) => {
       this.cachedProbe = {
         expiresAt: Date.now() + PROBE_CACHE_TTL_MS,

@@ -51,6 +51,7 @@ describe('NodeRuntimeService', () => {
       probeRunner,
       jest.fn(),
       jest.fn(() => Promise.resolve(true)),
+      { platform: 'win32' },
     );
 
     const overview = await service.getOverview(false);
@@ -186,6 +187,7 @@ describe('NodeRuntimeService', () => {
       probeRunner,
       readConfig,
       jest.fn(() => Promise.resolve(true)),
+      { platform: 'win32' },
     );
 
     const first = await service.getOverview(false);
@@ -274,6 +276,7 @@ describe('NodeRuntimeService', () => {
       probeRunner,
       readConfig,
       isDir,
+      { platform: 'win32' },
     );
 
     await expect(
@@ -415,6 +418,7 @@ describe('NodeRuntimeService', () => {
       probeRunner,
       readConfig,
       isDir,
+      { platform: 'win32' },
     );
 
     const overview = await service.getOverview(false);
@@ -494,6 +498,7 @@ describe('NodeRuntimeService', () => {
       probeRunner,
       readConfig,
       jest.fn(() => Promise.resolve(true)),
+      { platform: 'win32' },
     );
 
     await expect(
@@ -513,5 +518,71 @@ describe('NodeRuntimeService', () => {
     const detail = await service.getProjectDetail('D:\\Projects\\no-pkg');
     expect(detail.project.manifestState).toBe('missing_manifest');
     expect(detail.project.status).toBe('undeclared');
+  });
+
+  it('probes POSIX managers cleanly without spawning nvm shell', async () => {
+    const scanner = {
+      getLatest: jest.fn(() => {
+        throw new NotFoundException('Latest scan');
+      }),
+    } as unknown as ScannerService;
+    const pathGuard = {
+      check: jest.fn(),
+      checkMany: jest.fn(),
+      assertAllowed: jest.fn(),
+    } as unknown as PathGuardService;
+    const probeRunner = jest.fn<
+      ReturnType<ProbeExecRunner>,
+      Parameters<ProbeExecRunner>
+    >((file) => {
+      if (file === 'mise') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: JSON.stringify([
+            { version: '22.18.0', installed: true, active: true },
+          ]),
+          failed: false,
+          timedOut: false,
+        });
+      }
+      if (file === 'node') {
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: 'v22.18.0\n',
+          failed: false,
+          timedOut: false,
+        });
+      }
+      return Promise.resolve({
+        exitCode: 1,
+        stdout: '',
+        failed: true,
+        timedOut: false,
+      });
+    });
+
+    const service = new NodeRuntimeService(
+      scanner,
+      pathGuard,
+      probeRunner,
+      jest.fn(),
+      jest.fn(() => Promise.resolve(true)),
+      {
+        platform: 'linux',
+        env: { HOME: '/home/dev', NVM_DIR: '/nonexistent-nvm' },
+        execPath: '/usr/bin/node',
+      },
+    );
+
+    const overview = await service.getOverview(false);
+    expect(probeRunner).toHaveBeenCalledTimes(5);
+    expect(overview.managers.map((m) => m.id)).toEqual([
+      'nvm',
+      'fnm',
+      'volta',
+      'mise',
+      'asdf',
+    ]);
+    expect(overview.installedVersions).toEqual(['22.18.0']);
   });
 });

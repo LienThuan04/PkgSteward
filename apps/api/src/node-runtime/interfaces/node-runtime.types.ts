@@ -1,4 +1,13 @@
-export type NodeManagerId = 'nvm-windows' | 'fnm' | 'volta';
+export const NODE_MANAGER_IDS = [
+  'nvm-windows',
+  'nvm',
+  'fnm',
+  'volta',
+  'mise',
+  'asdf',
+] as const;
+
+export type NodeManagerId = (typeof NODE_MANAGER_IDS)[number];
 
 export type NodeRequirementSource =
   '.nvmrc' | '.node-version' | 'package.json#engines.node';
