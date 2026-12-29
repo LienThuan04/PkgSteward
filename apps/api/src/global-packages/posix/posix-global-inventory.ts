@@ -22,6 +22,7 @@ import type {
 import {
   isGlobalPackageName,
   isGlobalProtectedPackageName,
+  normalizeGlobalBins,
 } from '@/global-packages/policy/global-policy';
 import { createHash } from 'node:crypto';
 
@@ -34,47 +35,62 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isMissing = (error: unknown): boolean =>
   isRecord(error) && error.code === 'ENOENT';
 
-const normalizeDeclaredBins = (
-  name: string,
-  binField: unknown,
-): IGlobalBin[] => {
-  if (typeof binField === 'string' && binField.trim().length > 0) {
-    const unscoped = name.includes('/') ? name.split('/')[1] : name;
-    return [{ name: unscoped, target: binField }];
-  }
-  if (!isRecord(binField)) return [];
-  const result: IGlobalBin[] = [];
-  for (const [binName, target] of Object.entries(binField)) {
-    if (
-      binName &&
-      !/[\\/\0]/.test(binName) &&
-      typeof target === 'string' &&
-      target.trim().length > 0
-    ) {
-      result.push({ name: binName, target });
+async function assertOptionalRegularDir(
+  dirPath: string,
+  fs: IRunnerFs,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const resolved = posix.resolve(dirPath);
+  try {
+    const stat = await fs.lstat(resolved);
+    signal.throwIfAborted();
+    if (stat.isSymbolicLink() || !stat.isDirectory?.()) {
+      throw new AppException(
+        409,
+        'Global directory must not be a symlink',
+        'CONFLICT',
+        {
+          reason: 'LOCATION_AMBIGUOUS',
+        },
+      );
     }
+    const real = posix.resolve(await fs.realpath(resolved));
+    signal.throwIfAborted();
+    if (real !== resolved) {
+      throw new AppException(
+        409,
+        'Global directory resolved ambiguously',
+        'CONFLICT',
+        {
+          reason: 'LOCATION_AMBIGUOUS',
+        },
+      );
+    }
+    return real;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (isMissing(error)) return null;
+    throw error;
   }
-  return result.sort((a, b) => a.name.localeCompare(b.name));
-};
+}
 
 async function collectPackageDirs(
   globalRoot: string,
   fs: IRunnerFs & Partial<IGlobalDirectoryAccess>,
   signal: AbortSignal,
-): Promise<{ packageName: string; path: string }[]> {
-  let rootNames: readonly string[];
-  try {
-    rootNames = await readGlobalDirectory(fs, globalRoot, signal);
-  } catch (error) {
-    if (isMissing(error)) return [];
-    throw error;
-  }
+): Promise<{ packageName: string; path: string; truncated: boolean }[]> {
+  const verifiedRoot = await assertOptionalRegularDir(globalRoot, fs, signal);
+  if (!verifiedRoot) return [];
 
-  const results: { packageName: string; path: string }[] = [];
+  const rootNames = await readGlobalDirectory(fs, verifiedRoot, signal);
+  const truncated = rootNames.length > DIRECTORY_ENTRY_LIMIT;
+
+  const results: { packageName: string; path: string; truncated: boolean }[] =
+    [];
   for (const name of rootNames.slice(0, DIRECTORY_ENTRY_LIMIT)) {
     signal.throwIfAborted();
     if (name.startsWith('.')) continue;
-    const entryPath = posix.join(globalRoot, name);
+    const entryPath = posix.join(verifiedRoot, name);
     if (name.startsWith('@')) {
       try {
         const scopeStat = await fs.lstat(entryPath);
@@ -87,6 +103,7 @@ async function collectPackageDirs(
           results.push({
             packageName: fullName,
             path: posix.join(entryPath, child),
+            truncated,
           });
         }
       } catch {
@@ -95,14 +112,15 @@ async function collectPackageDirs(
       continue;
     }
     if (!isGlobalPackageName(name)) continue;
-    results.push({ packageName: name, path: entryPath });
+    results.push({ packageName: name, path: entryPath, truncated });
   }
   return results;
 }
 
 /**
  * Reads installed POSIX global packages and bin ownership using filesystem
- * boundary checks (symlinked packages are marked `linked` and never mutated).
+ * boundary checks (external symlinks are marked `linked`, while pnpm internal
+ * `.pnpm` store links are resolved strictly within `globalRoot/.pnpm`).
  */
 export async function readPosixGlobalInventory(
   location: IGlobalResolvedLocation,
@@ -130,25 +148,67 @@ export async function readPosixGlobalInventory(
   const packages: IGlobalPackage[] = [];
   const facts: IGlobalPackageFacts[] = [];
   const resolvedPackageRoots = new Map<string, string>();
+  const pnpmVirtualStore = posix.join(globalRoot, '.pnpm');
 
   for (const entry of dirs) {
     signal.throwIfAborted();
     try {
       const stat = await fs.lstat(entry.path);
       signal.throwIfAborted();
+      let targetDir = entry.path;
+
       if (stat.isSymbolicLink()) {
-        packages.push({
-          name: entry.packageName,
-          version: '0.0.0',
-          bins: [],
-          status: 'linked',
-          reason: 'LINKED_PACKAGE',
-        });
+        if (location.manager === 'pnpm') {
+          let resolvedLink: string | null = null;
+          try {
+            resolvedLink = posix.resolve(await fs.realpath(entry.path));
+          } catch {
+            resolvedLink = null;
+          }
+          signal.throwIfAborted();
+          if (
+            resolvedLink &&
+            isSameOrInside(resolvedLink, pnpmVirtualStore, 'posix')
+          ) {
+            const linkStat = await fs.lstat(resolvedLink);
+            signal.throwIfAborted();
+            if (!linkStat.isSymbolicLink() && linkStat.isDirectory?.()) {
+              targetDir = resolvedLink;
+            } else {
+              packages.push({
+                name: entry.packageName,
+                version: '0.0.0',
+                bins: [],
+                status: 'linked',
+                reason: 'LINKED_PACKAGE',
+              });
+              continue;
+            }
+          } else {
+            packages.push({
+              name: entry.packageName,
+              version: '0.0.0',
+              bins: [],
+              status: 'linked',
+              reason: 'LINKED_PACKAGE',
+            });
+            continue;
+          }
+        } else {
+          packages.push({
+            name: entry.packageName,
+            version: '0.0.0',
+            bins: [],
+            status: 'linked',
+            reason: 'LINKED_PACKAGE',
+          });
+          continue;
+        }
+      } else if (!stat.isDirectory?.()) {
         continue;
       }
-      if (!stat.isDirectory?.()) continue;
 
-      const manifestPath = posix.join(entry.path, 'package.json');
+      const manifestPath = posix.join(targetDir, 'package.json');
       const data = await readRunnerFile(
         manifestPath,
         MANIFEST_LIMIT_BYTES,
@@ -191,11 +251,24 @@ export async function readPosixGlobalInventory(
         continue;
       }
 
-      const bins = normalizeDeclaredBins(entry.packageName, raw.bin);
+      let bins: IGlobalBin[];
+      try {
+        bins = normalizeGlobalBins(entry.packageName, raw.bin);
+      } catch {
+        packages.push({
+          name: entry.packageName,
+          version: raw.version,
+          bins: [],
+          status: 'invalid',
+          reason: 'BIN_CONFLICT',
+        });
+        continue;
+      }
+
       const isProtected =
         isGlobalProtectedPackageName(entry.packageName) ||
         location.protectedPaths.some((protectedPath) =>
-          isSameOrInside(entry.path, protectedPath, 'posix'),
+          isSameOrInside(targetDir, protectedPath, 'posix'),
         );
       packages.push({
         name: entry.packageName,
@@ -205,7 +278,7 @@ export async function readPosixGlobalInventory(
         reason: isProtected ? 'PROTECTED_PACKAGE' : null,
       });
 
-      const realRoot = posix.resolve(await fs.realpath(entry.path));
+      const realRoot = posix.resolve(await fs.realpath(targetDir));
       resolvedPackageRoots.set(entry.packageName, realRoot);
 
       facts.push({
@@ -233,27 +306,33 @@ export async function readPosixGlobalInventory(
   }
 
   const binOwners: IGlobalBinOwner[] = [];
-  let ownershipComplete = true;
+  let ownershipComplete = !dirs.some((d) => d.truncated);
   const binDir = posix.resolve(location.binDir);
   try {
-    const binEntries = await readGlobalDirectory(fs, binDir, signal);
-    for (const binName of binEntries.slice(0, DIRECTORY_ENTRY_LIMIT)) {
-      signal.throwIfAborted();
-      if (binName.startsWith('.')) continue;
-      const binPath = posix.join(binDir, binName);
-      let owner: string | null = null;
-      try {
-        const realBin = posix.resolve(await fs.realpath(binPath));
-        for (const [pkgName, pkgRealRoot] of resolvedPackageRoots.entries()) {
-          if (isSameOrInside(realBin, pkgRealRoot, 'posix')) {
-            owner = pkgName;
-            break;
-          }
-        }
-      } catch {
-        owner = null;
+    const verifiedBinDir = await assertOptionalRegularDir(binDir, fs, signal);
+    if (verifiedBinDir) {
+      const binEntries = await readGlobalDirectory(fs, verifiedBinDir, signal);
+      if (binEntries.length > DIRECTORY_ENTRY_LIMIT) {
+        ownershipComplete = false;
       }
-      binOwners.push({ name: binName, owner });
+      for (const binName of binEntries.slice(0, DIRECTORY_ENTRY_LIMIT)) {
+        signal.throwIfAborted();
+        if (binName.startsWith('.')) continue;
+        const binPath = posix.join(verifiedBinDir, binName);
+        let owner: string | null = null;
+        try {
+          const realBin = posix.resolve(await fs.realpath(binPath));
+          for (const [pkgName, pkgRealRoot] of resolvedPackageRoots.entries()) {
+            if (isSameOrInside(realBin, pkgRealRoot, 'posix')) {
+              owner = pkgName;
+              break;
+            }
+          }
+        } catch {
+          owner = null;
+        }
+        binOwners.push({ name: binName, owner });
+      }
     }
   } catch (error) {
     signal.throwIfAborted();

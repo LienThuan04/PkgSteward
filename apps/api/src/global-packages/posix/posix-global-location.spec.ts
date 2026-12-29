@@ -2,9 +2,11 @@ import 'reflect-metadata';
 import { posix } from 'node:path';
 import type {
   GlobalProbeSpawn,
+  IGlobalResolvedLocation,
   IGlobalTool,
 } from '@/global-packages/interfaces/global-packages.runtime';
 import {
+  assertPosixLocationsDistinct,
   buildPosixManualCommands,
   createPosixProbeSpawn,
   discoverPosixGlobalLocation,
@@ -506,5 +508,75 @@ describe('discoverPosixGlobalLocation', () => {
       expect.any(Object),
       expect.objectContaining({ detached: true }),
     );
+  });
+
+  it('allows shared read-only /usr/local/bin across managers while blocking shared writable dirs', () => {
+    const baseMeta = {
+      platform: 'linux' as const,
+      readOnly: true,
+      readOnlyReason: 'SYSTEM_PREFIX_READ_ONLY' as const,
+      manualCommands: buildPosixManualCommands('npm'),
+    };
+    const makeLoc = (
+      manager: 'npm' | 'yarn',
+      globalRoot: string,
+      binDir: string,
+      readOnly: boolean,
+    ): IGlobalResolvedLocation => ({
+      manager,
+      tool: {
+        manager,
+        version: manager === 'npm' ? '11.17.0' : '1.22.22',
+        file: '/usr/local/bin/node',
+        entry: '/usr/local/lib/node_modules/npm/bin/npm-cli.js',
+        packageDir: '/usr/local/lib/node_modules/npm',
+        identities: [],
+      },
+      prefix: '/usr/local',
+      globalDir: null,
+      globalRoot,
+      binDir,
+      cacheDir: null,
+      storeDir: null,
+      userConfig: '/home/dev/.npmrc',
+      globalConfig: '/usr/local/etc/npmrc',
+      configIdentities: [],
+      cwd: '/tmp/cwd',
+      protectedPaths: [],
+      posix: {
+        ...baseMeta,
+        readOnly,
+        readOnlyReason: readOnly ? 'SYSTEM_PREFIX_READ_ONLY' : null,
+      },
+    });
+
+    expect(() =>
+      assertPosixLocationsDistinct([
+        makeLoc('npm', '/usr/local/lib/node_modules', '/usr/local/bin', true),
+        makeLoc(
+          'yarn',
+          '/home/dev/.config/yarn/global/node_modules',
+          '/usr/local/bin',
+          false,
+        ),
+      ]),
+    ).not.toThrow();
+
+    expect(() =>
+      assertPosixLocationsDistinct([
+        makeLoc(
+          'npm',
+          '/home/dev/.npm-global/lib/node_modules',
+          '/home/dev/bin',
+          false,
+        ),
+        makeLoc(
+          'yarn',
+          '/home/dev/.config/yarn/global/node_modules',
+          '/home/dev/bin',
+          false,
+        ),
+      ]),
+    ).toThrow();
   });
 });

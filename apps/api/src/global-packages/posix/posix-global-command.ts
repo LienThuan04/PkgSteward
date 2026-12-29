@@ -123,6 +123,8 @@ function stripManagerEnv(
 function buildYarnPosixEnv(
   snapshot: Readonly<NodeJS.ProcessEnv>,
   yarnGlobalDir: string,
+  cacheDir: string | null,
+  prefixDir: string | null,
 ): NodeJS.ProcessEnv {
   const denied = new Set<string>([
     ...SETTINGS_FILE_KEYS,
@@ -136,10 +138,22 @@ function buildYarnPosixEnv(
     'FORCE_COLOR',
     'INIT_CWD',
     'PNPM_SCRIPT_SRC_DIR',
+    'PREFIX',
+    '__PROTO__',
+    'CONSTRUCTOR',
+    'PROTOTYPE',
   ]);
-  const env: NodeJS.ProcessEnv = {};
+  const hasUnsafeControl = (text: string) =>
+    text.includes('\0') || text.includes('\r') || text.includes('\n');
+  const env: NodeJS.ProcessEnv = Object.create(null) as NodeJS.ProcessEnv;
   for (const [key, value] of Object.entries(stripManagerEnv(snapshot))) {
-    if (value === undefined) continue;
+    if (
+      value === undefined ||
+      hasUnsafeControl(key) ||
+      hasUnsafeControl(value)
+    ) {
+      continue;
+    }
     const upper = key.toUpperCase();
     if (denied.has(upper) || upper.startsWith('NPM_')) continue;
     if (upper === 'PATH') {
@@ -154,7 +168,15 @@ function buildYarnPosixEnv(
   env.CI = '1';
   env.NO_COLOR = '1';
   env.FORCE_COLOR = '0';
+  env.YARN_IGNORE_PATH = '1';
+  env.YARN_ENABLE_TELEMETRY = '0';
   env.YARN_GLOBAL_FOLDER = yarnGlobalDir;
+  if (cacheDir && isFullyQualifiedPath(cacheDir, 'posix')) {
+    env.YARN_CACHE_FOLDER = cacheDir;
+  }
+  if (prefixDir && isFullyQualifiedPath(prefixDir, 'posix')) {
+    env.PREFIX = prefixDir;
+  }
   env.NO_UPDATE_NOTIFIER = '1';
   return env;
 }
@@ -266,18 +288,31 @@ export function buildPosixGlobalCommand(
     if (location.storeDir) env.pnpm_config_store_dir = location.storeDir;
 
     const verb = isWrite ? 'add' : 'remove';
-    const isPnpm12 = semver.parse(location.tool.version)?.major === 12;
+    const major = semver.parse(location.tool.version)?.major ?? 11;
+    const isPnpm10 = major === 10;
+    const isPnpm12 = major === 12;
     return {
       file: location.tool.file,
       cwd: location.cwd,
       args: [
         ...(location.tool.entry ? [location.tool.entry] : []),
+        '--dir',
+        location.cwd,
+        isPnpm10
+          ? '--config.manage-package-manager-versions=false'
+          : '--pm-on-fail=warn',
         ...(isPnpm12
           ? [
               `--config.global-dir=${globalDir}`,
-              `--config.global-bin-dir=${location.binDir}`,
+              ...(isWrite
+                ? [`--config.global-bin-dir=${location.binDir}`]
+                : []),
             ]
-          : ['--global-dir', globalDir, '--global-bin-dir', location.binDir]),
+          : [
+              '--global-dir',
+              globalDir,
+              ...(isWrite ? ['--global-bin-dir', location.binDir] : []),
+            ]),
         ...(location.storeDir ? ['--store-dir', location.storeDir] : []),
         verb,
         '--global',
@@ -305,13 +340,26 @@ export function buildPosixGlobalCommand(
     args: [
       yarnEntry,
       'global',
+      isWrite ? 'add' : 'remove',
       '--global-folder',
       yarnGlobalDir,
+      ...(location.prefix && isFullyQualifiedPath(location.prefix, 'posix')
+        ? ['--prefix', location.prefix]
+        : []),
+      ...(location.cacheDir && isFullyQualifiedPath(location.cacheDir, 'posix')
+        ? ['--cache-folder', location.cacheDir]
+        : []),
+      '--non-interactive',
       ...(isWrite ? ['--registry', npmRegistryOrigin] : []),
-      action === 'remove' ? 'remove' : 'add',
+      '--',
       spec,
     ],
-    env: buildYarnPosixEnv(input.environment, yarnGlobalDir),
+    env: buildYarnPosixEnv(
+      input.environment,
+      yarnGlobalDir,
+      location.cacheDir,
+      location.prefix,
+    ),
     shell: false,
     extendEnv: false,
     stdin: 'ignore',

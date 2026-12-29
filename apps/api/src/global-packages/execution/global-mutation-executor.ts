@@ -284,7 +284,8 @@ export class GlobalMutationExecutor {
             if (
               request.manager === 'pnpm' &&
               (!result.ownershipComplete ||
-                result.pnpmInventory?.ownershipComplete !== true)
+                (!active.location!.posix &&
+                  result.pnpmInventory?.ownershipComplete !== true))
             ) {
               throw globalFail('INVENTORY_FAILED');
             }

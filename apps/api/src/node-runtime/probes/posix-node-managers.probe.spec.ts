@@ -133,6 +133,27 @@ describe('probePosixNvm (filesystem-only, no shell sourcing)', () => {
     expect(symlinked.detected).toBe(false);
   });
 
+  it('falls back to $HOME/.nvm when $XDG_CONFIG_HOME/nvm does not exist', async () => {
+    const fs = makeNvmFs({
+      '/home/dev/.nvm': { dir: true },
+      '/home/dev/.nvm/versions': { dir: true },
+      '/home/dev/.nvm/versions/node': { dir: true },
+      '/home/dev/.nvm/versions/node/v22.18.0': { dir: true },
+    });
+    const res = await probePosixNvm({
+      env: { HOME: '/home/dev', XDG_CONFIG_HOME: '/home/dev/.config' },
+      execPath: '/usr/bin/node',
+      fs,
+    });
+    expect(res).toEqual({
+      id: 'nvm',
+      label: 'nvm',
+      detected: true,
+      activeVersion: null,
+      installedVersions: ['22.18.0'],
+    });
+  });
+
   it('defines safe non-shell POSIX CLI probes for fnm, volta, mise, and asdf', () => {
     expect(POSIX_CLI_MANAGER_PROBES.map((item) => item.id)).toEqual([
       'fnm',

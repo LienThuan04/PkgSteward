@@ -169,4 +169,63 @@ describe('readPosixGlobalInventory', () => {
       }),
     ).rejects.toMatchObject({ details: { reason: 'CONFIG_UNSUPPORTED' } });
   });
+
+  it('normalizes ./ bin targets, resolves pnpm internal .pnpm links, and keeps external links unmanageable', async () => {
+    const mem = posixMemoryFs();
+    const pnpmRoot = '/home/dev/.local/share/pnpm/global/5/node_modules';
+    const loc: IGlobalResolvedLocation = {
+      ...baseLocation(),
+      manager: 'pnpm',
+      prefix: null,
+      globalDir: '/home/dev/.local/share/pnpm/global',
+      globalRoot: pnpmRoot,
+      binDir: '/home/dev/.local/share/pnpm',
+    };
+
+    const virtualPkg = posix.join(
+      pnpmRoot,
+      '.pnpm',
+      'tsx@4.19.2',
+      'node_modules',
+      'tsx',
+    );
+    mem.put(posix.join(virtualPkg, 'package.json'), {
+      text: JSON.stringify({
+        name: 'tsx',
+        version: '4.19.2',
+        bin: { tsx: './dist/cli.mjs' },
+      }),
+    });
+    mem.put(posix.join(virtualPkg, 'dist', 'cli.mjs'), { text: '// tsx' });
+    mem.put(posix.join(pnpmRoot, 'tsx'), {
+      link: true,
+      real: virtualPkg,
+    });
+    mem.put(posix.join(pnpmRoot, 'external-link'), {
+      link: true,
+      real: '/workspace/external-link',
+    });
+
+    const result = await readPosixGlobalInventory(loc, {
+      fs: mem.fs,
+      environment: {},
+      signal: new AbortController().signal,
+    });
+
+    expect(result.packages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'tsx',
+          version: '4.19.2',
+          status: 'manageable',
+          bins: [{ name: 'tsx', target: 'dist/cli.mjs' }],
+        }),
+        expect.objectContaining({
+          name: 'external-link',
+          status: 'linked',
+          reason: 'LINKED_PACKAGE',
+        }),
+      ]),
+    );
+  });
 });

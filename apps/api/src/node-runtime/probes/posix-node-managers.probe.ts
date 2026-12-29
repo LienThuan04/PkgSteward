@@ -120,20 +120,22 @@ async function readSmallAliasFile(
   }
 }
 
-function resolveNvmDirFromEnv(
+function resolveNvmDirCandidates(
   env: Readonly<NodeJS.ProcessEnv>,
   homeDir?: string,
-): string | null {
-  if (isSafePosixAbsolute(env.NVM_DIR)) return posix.resolve(env.NVM_DIR);
+): string[] {
+  if (isSafePosixAbsolute(env.NVM_DIR)) return [posix.resolve(env.NVM_DIR)];
+  const candidates: string[] = [];
   if (isSafePosixAbsolute(env.XDG_CONFIG_HOME)) {
-    return posix.join(posix.resolve(env.XDG_CONFIG_HOME), 'nvm');
+    candidates.push(posix.join(posix.resolve(env.XDG_CONFIG_HOME), 'nvm'));
   }
   const home = isSafePosixAbsolute(homeDir)
     ? posix.resolve(homeDir)
     : isSafePosixAbsolute(env.HOME)
       ? posix.resolve(env.HOME)
       : null;
-  return home ? posix.join(home, '.nvm') : null;
+  if (home) candidates.push(posix.join(home, '.nvm'));
+  return [...new Set(candidates)];
 }
 
 /**
@@ -153,8 +155,14 @@ export async function probePosixNvm(
     installedVersions: [],
   };
 
-  const nvmDir = resolveNvmDirFromEnv(env, options.homeDir);
-  if (!nvmDir || !(await isRegularNonSymlinkDir(fs, nvmDir))) {
+  let nvmDir: string | null = null;
+  for (const candidate of resolveNvmDirCandidates(env, options.homeDir)) {
+    if (await isRegularNonSymlinkDir(fs, candidate)) {
+      nvmDir = candidate;
+      break;
+    }
+  }
+  if (!nvmDir) {
     return undetected;
   }
 

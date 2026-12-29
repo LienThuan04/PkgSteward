@@ -160,8 +160,11 @@ describe('buildPosixGlobalCommand', () => {
       exactVersion: null,
       publicRegistry: true,
     });
+    expect(pnpmCmd.args).toContain('--dir');
+    expect(pnpmCmd.args).toContain('--pm-on-fail=warn');
     expect(pnpmCmd.args).toContain('remove');
     expect(pnpmCmd.args).toContain('--global-dir');
+    expect(pnpmCmd.args).not.toContain('--global-bin-dir');
     expect(pnpmCmd.env.PNPM_HOME).toBe('/home/dev/.local/share/pnpm');
     expect(pnpmCmd.env.pnpm_config_global_dir).toBe(
       '/home/dev/.local/share/pnpm/global',
@@ -169,7 +172,11 @@ describe('buildPosixGlobalCommand', () => {
 
     const yarnCmd = buildPosixGlobalCommand({
       location: makePosixLocation('yarn'),
-      environment: noisyEnv,
+      environment: {
+        ...noisyEnv,
+        PREFIX: '/evil/override',
+        BAD_NL: 'line1\nline2',
+      },
       action: 'install',
       packageName: 'tsx',
       exactVersion: '4.19.2',
@@ -178,15 +185,22 @@ describe('buildPosixGlobalCommand', () => {
     expect(yarnCmd.args).toEqual(
       expect.arrayContaining([
         'global',
+        'add',
         '--global-folder',
         '/home/dev/.config/yarn/global',
-        'add',
+        '--cache-folder',
+        '/home/dev/.cache/pm',
+        '--non-interactive',
+        '--',
         'tsx@4.19.2',
       ]),
     );
     expect(yarnCmd.env.YARN_GLOBAL_FOLDER).toBe(
       '/home/dev/.config/yarn/global',
     );
+    expect(yarnCmd.env.YARN_CACHE_FOLDER).toBe('/home/dev/.cache/pm');
+    expect(yarnCmd.env.PREFIX).toBeUndefined();
+    expect(yarnCmd.env.BAD_NL).toBeUndefined();
     expect(yarnCmd.env.NODE_AUTH_TOKEN).toBeUndefined();
   });
 });

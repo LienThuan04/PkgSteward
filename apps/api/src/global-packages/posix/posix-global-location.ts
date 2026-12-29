@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { constants as fsConstants } from 'node:fs';
 import { posix } from 'node:path';
 import * as semver from 'semver';
@@ -7,7 +8,6 @@ import {
   isSameOrInside,
   toComparable,
 } from '@/common/utils/path.util';
-import { EXTERNAL_ENDPOINTS } from '@/config/external-endpoints';
 import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { jsonDepthWithinLimit } from '@/common/utils/structured-data.util';
 import type {
@@ -55,7 +55,6 @@ import type {
   GlobalReasonCode,
   IGlobalManualCommands,
 } from '@/global-packages/interfaces/global-packages.types';
-import { createHash } from 'node:crypto';
 
 export type SupportedGlobalPlatform = 'win32' | 'linux' | 'darwin';
 export type PosixGlobalPlatform = 'linux' | 'darwin';
@@ -347,10 +346,13 @@ export function assertPosixLocationsDistinct(
       const overlaps = (left: string, right: string) =>
         isSameOrInside(left, right, 'posix') ||
         isSameOrInside(right, left, 'posix');
+      const sharedReadOnlyBin =
+        overlaps(a.binDir, b.binDir) &&
+        Boolean(a.posix?.readOnly || b.posix?.readOnly);
       if (
         a.manager === b.manager ||
         overlaps(a.globalRoot, b.globalRoot) ||
-        overlaps(a.binDir, b.binDir) ||
+        (overlaps(a.binDir, b.binDir) && !sharedReadOnlyBin) ||
         isSameOrInside(a.binDir, b.globalRoot, 'posix') ||
         isSameOrInside(b.binDir, a.globalRoot, 'posix')
       ) {
@@ -671,6 +673,31 @@ async function readOptionalConfigHashes(
   return { identities, missingConfigPaths };
 }
 
+async function resolveOptionalPosixDir(
+  dirPath: string,
+  fs: IPosixGlobalLocationDeps['fs'],
+  signal: AbortSignal,
+  reason: GlobalReasonCode = 'LOCATION_AMBIGUOUS',
+): Promise<string> {
+  const resolved = posix.resolve(dirPath);
+  try {
+    const stat = await fs.lstat(resolved);
+    signal.throwIfAborted();
+    if (stat.isSymbolicLink() || !stat.isDirectory?.()) {
+      failPosix(reason);
+    }
+    const real = posix.resolve(await fs.realpath(resolved));
+    signal.throwIfAborted();
+    if (real !== resolved) failPosix(reason);
+    return real;
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof AppException) throw error;
+    if (isMissing(error)) return resolved;
+    return failPosix(reason);
+  }
+}
+
 async function assessPosixReadOnly(
   candidatePaths: readonly string[],
   manager: GlobalManager,
@@ -696,8 +723,18 @@ async function assessPosixReadOnly(
       try {
         const stat = await fs.lstat(cursor);
         signal.throwIfAborted();
+        const inspectedPath = stat.isSymbolicLink()
+          ? posix.resolve(await fs.realpath(cursor))
+          : cursor;
+        const targetStat =
+          inspectedPath === cursor ? stat : await fs.lstat(inspectedPath);
+        if (isReadOnlySystemPrefix(inspectedPath)) {
+          readOnly = true;
+        }
         const statUid =
-          'uid' in stat && typeof stat.uid === 'number' ? stat.uid : null;
+          'uid' in targetStat && typeof targetStat.uid === 'number'
+            ? targetStat.uid
+            : null;
         if (ownerUid === null && statUid !== null) ownerUid = statUid;
         if (statUid !== null && uid !== null && uid !== 0 && statUid === 0) {
           readOnly = true;
@@ -705,7 +742,7 @@ async function assessPosixReadOnly(
         if (!checkedAccess && typeof fs.access === 'function') {
           checkedAccess = true;
           try {
-            await fs.access(cursor, fsConstants.W_OK);
+            await fs.access(inspectedPath, fsConstants.W_OK);
           } catch (accessError) {
             if (isPermissionDenied(accessError)) readOnly = true;
           }
@@ -800,8 +837,6 @@ export async function discoverPosixGlobalLocation(
   const xdgCacheHome = isSafePosixPath(environment.XDG_CACHE_HOME)
     ? posix.resolve(environment.XDG_CACHE_HOME)
     : null;
-  const endpoints = deps.endpoints ?? EXTERNAL_ENDPOINTS;
-  void endpoints;
 
   if (manager === 'npm') {
     const res = await deps.spawn(
@@ -843,8 +878,16 @@ export async function discoverPosixGlobalLocation(
       if (!isMissing(error)) failPosix('LOCATION_AMBIGUOUS');
     }
 
-    const globalRoot = posix.join(prefix, 'lib', 'node_modules');
-    const binDir = posix.join(prefix, 'bin');
+    const globalRoot = await resolveOptionalPosixDir(
+      posix.join(prefix, 'lib', 'node_modules'),
+      fs,
+      signal,
+    );
+    const binDir = await resolveOptionalPosixDir(
+      posix.join(prefix, 'bin'),
+      fs,
+      signal,
+    );
     const userConfig = isSafePosixPath(environment.npm_config_userconfig)
       ? posix.resolve(environment.npm_config_userconfig)
       : posix.join(home ?? '/tmp', '.npmrc');
@@ -901,12 +944,22 @@ export async function discoverPosixGlobalLocation(
             : null;
     if (!pnpmHome) return failPosix('PNPM_GLOBAL_NOT_CONFIGURED');
 
-    const globalDir = isSafePosixPath(environment.pnpm_config_global_dir)
-      ? posix.resolve(environment.pnpm_config_global_dir)
-      : posix.join(pnpmHome, 'global');
-    const binDir = isSafePosixPath(environment.pnpm_config_global_bin_dir)
-      ? posix.resolve(environment.pnpm_config_global_bin_dir)
-      : pnpmHome;
+    const globalDir = await resolveOptionalPosixDir(
+      isSafePosixPath(environment.pnpm_config_global_dir)
+        ? posix.resolve(environment.pnpm_config_global_dir)
+        : posix.join(pnpmHome, 'global'),
+      fs,
+      signal,
+      'PNPM_GLOBAL_NOT_CONFIGURED',
+    );
+    const binDir = await resolveOptionalPosixDir(
+      isSafePosixPath(environment.pnpm_config_global_bin_dir)
+        ? posix.resolve(environment.pnpm_config_global_bin_dir)
+        : pnpmHome,
+      fs,
+      signal,
+      'PNPM_GLOBAL_NOT_CONFIGURED',
+    );
     const major = semver.parse(tool.version)?.major ?? 11;
     const rootCandidates = [
       posix.join(globalDir, '5', 'node_modules'),
@@ -982,26 +1035,49 @@ export async function discoverPosixGlobalLocation(
   }
 
   // Yarn 1.x POSIX layout
-  const yarnGlobalDir = isSafePosixPath(environment.YARN_GLOBAL_FOLDER)
+  const rawYarnGlobalDir = isSafePosixPath(environment.YARN_GLOBAL_FOLDER)
     ? posix.resolve(environment.YARN_GLOBAL_FOLDER)
     : xdgConfigHome
       ? posix.join(xdgConfigHome, 'yarn', 'global')
       : home
         ? posix.join(home, '.config', 'yarn', 'global')
         : null;
-  if (!yarnGlobalDir) return failPosix('YARN_GLOBAL_NOT_CONFIGURED');
+  if (!rawYarnGlobalDir) return failPosix('YARN_GLOBAL_NOT_CONFIGURED');
+
+  const yarnGlobalDir = await resolveOptionalPosixDir(
+    rawYarnGlobalDir,
+    fs,
+    signal,
+    'YARN_GLOBAL_NOT_CONFIGURED',
+  );
 
   const prefix = isSafePosixPath(environment.PREFIX)
-    ? posix.resolve(environment.PREFIX)
+    ? await resolveOptionalPosixDir(
+        environment.PREFIX,
+        fs,
+        signal,
+        'YARN_GLOBAL_NOT_CONFIGURED',
+      )
     : null;
-  const binDir = prefix
+  const rawBinDir = prefix
     ? posix.join(prefix, 'bin')
     : home
       ? posix.join(home, '.yarn', 'bin')
       : null;
-  if (!binDir) return failPosix('YARN_GLOBAL_NOT_CONFIGURED');
+  if (!rawBinDir) return failPosix('YARN_GLOBAL_NOT_CONFIGURED');
+  const binDir = await resolveOptionalPosixDir(
+    rawBinDir,
+    fs,
+    signal,
+    'YARN_GLOBAL_NOT_CONFIGURED',
+  );
 
-  const globalRoot = posix.join(yarnGlobalDir, 'node_modules');
+  const globalRoot = await resolveOptionalPosixDir(
+    posix.join(yarnGlobalDir, 'node_modules'),
+    fs,
+    signal,
+    'YARN_GLOBAL_NOT_CONFIGURED',
+  );
   const userConfig = posix.join(home ?? yarnGlobalDir, '.yarnrc');
   const globalConfig = posix.join(home ?? yarnGlobalDir, '.npmrc');
   const cacheDir = isSafePosixPath(environment.YARN_CACHE_FOLDER)

@@ -70,6 +70,7 @@ export interface IGlobalRegistryInput {
   provenanceKnown: boolean;
   pnpmPolicies?: readonly IPnpmGlobalPolicy[];
   endpoints?: IExternalEndpoints;
+  platform?: 'win32' | 'posix';
 }
 export interface IGlobalRegistryDecision {
   changeAllowed: boolean;

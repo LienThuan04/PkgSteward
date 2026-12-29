@@ -237,6 +237,7 @@ export class GlobalStateReader {
         configs,
         environment: this.runtime.environment,
         provenanceKnown: true,
+        platform: 'posix',
         endpoints: this.liveEndpoints(),
       };
     }

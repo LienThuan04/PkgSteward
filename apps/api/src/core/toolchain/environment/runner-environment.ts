@@ -114,7 +114,13 @@ export function buildRunnerEnvironment(
       denied.has(upper) ||
       upper.startsWith('NPM_') ||
       upper.startsWith('PKGSTEWARD_RUNNER_NPM10_INSTALL_COMPAT') ||
-      value === undefined
+      value === undefined ||
+      key.includes('\0') ||
+      key.includes('\r') ||
+      key.includes('\n') ||
+      value.includes('\0') ||
+      value.includes('\r') ||
+      value.includes('\n')
     )
       continue;
     seen.add(seenKey);
