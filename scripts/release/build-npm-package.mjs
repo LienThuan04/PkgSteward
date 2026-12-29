@@ -54,29 +54,43 @@ function extractRepoSlugFromManifest(manifest, expectedGithubHost) {
   }
 }
 
-function parseCleanHttpsOrigin(rawOrigin, fieldName) {
+function parseCleanHttpsUrlObject(rawValue, fieldName, { rootPathOnly = false } = {}) {
+  const trimmed = String(rawValue ?? '').trim();
   let parsed;
   try {
-    parsed = new URL(String(rawOrigin ?? '').trim());
+    parsed = new URL(trimmed);
   } catch {
     throw new Error(`Invalid ${fieldName} in configuration.`);
   }
   if (
     parsed.protocol !== 'https:' ||
     !parsed.hostname ||
-    parsed.pathname !== '/' ||
     parsed.username !== '' ||
     parsed.password !== '' ||
+    trimmed.includes('?') ||
+    trimmed.includes('#') ||
     parsed.search !== '' ||
-    parsed.hash !== ''
+    parsed.hash !== '' ||
+    (rootPathOnly && parsed.pathname !== '/')
   ) {
-    throw new Error(`Invalid ${fieldName}: expected a clean https:// origin.`);
+    throw new Error(
+      `Invalid ${fieldName}: expected a clean https:// ${rootPathOnly ? 'origin' : 'URL'}.`,
+    );
   }
   return parsed;
 }
 
+function parseCleanHttpsOrigin(rawOrigin, fieldName) {
+  return parseCleanHttpsUrlObject(rawOrigin, fieldName, { rootPathOnly: true });
+}
+
+function parseCleanHttpsUrl(rawUrl, fieldName) {
+  return parseCleanHttpsUrlObject(rawUrl, fieldName, { rootPathOnly: false }).href;
+}
+
 export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOverride) {
   const endpoints = readEndpointsConfig(rootDir);
+  const homepageUrl = parseCleanHttpsUrl(endpoints.homepageUrl, 'endpoints.homepageUrl');
   const githubOrigin = parseCleanHttpsOrigin(endpoints.githubOrigin, 'endpoints.githubOrigin').origin;
   const githubRawOrigin = parseCleanHttpsOrigin(endpoints.githubRawOrigin, 'endpoints.githubRawOrigin').origin;
   const githubPackagesUrl = parseCleanHttpsOrigin(
@@ -99,6 +113,7 @@ export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOver
     repoWebUrl: `${githubOrigin}/${slug}`,
     repoRawUrl: `${githubRawOrigin}/${slug}/main`,
     githubPackagesRegistryOrigin: githubPackagesUrl.origin,
+    homepageUrl,
   };
 }
 
@@ -309,7 +324,10 @@ export function buildPublishedPackageManifest({
     bugs: {
       url: `${repoUrls.repoWebUrl}/issues`,
     },
-    homepage: `${repoUrls.repoWebUrl}#readme`,
+    homepage: parseCleanHttpsUrl(
+      repoUrls?.homepageUrl ?? PKGSTEWARD_DEFAULTS.endpoints.homepageUrl,
+      'endpoints.homepageUrl',
+    ),
     keywords: [
       'pkgsteward',
       CLI_ALIAS,

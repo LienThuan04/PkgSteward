@@ -23,6 +23,7 @@ import {
   resolvePkgStewardLayout,
   suggestClosestCommand,
 } from '../../bin/pkgsteward.mjs';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import {
   FIXED_LOOPBACK_HOST,
   probePortAvailable,
@@ -182,8 +183,10 @@ test('checkNodeRuntimeNotice enforces 22.18.0 floor and buildCliHelpText documen
   assert.match(help, /--port/);
   assert.doesNotMatch(help, /--api-port/);
   assert.doesNotMatch(help, /Backend loopback|web \+ API services/);
+  assert.doesNotMatch(help, /opt-in startup update check/i);
   assert.match(help, /--no-open/);
   assert.match(help, /npx pkgsteward/);
+  assert.ok(help.includes(PKGSTEWARD_DEFAULTS.endpoints.homepageUrl));
 });
 
 test('resolvePkgStewardLayout detects packaged layout vs monorepo checkout', (t) => {

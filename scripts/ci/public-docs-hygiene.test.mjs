@@ -1,14 +1,78 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(scriptsDir, '..', '..');
 
 function readRepoFile(relPath) {
   return readFileSync(join(repoRoot, relPath), 'utf8');
+}
+
+function stripFencedAndInlineCode(markdown) {
+  const lines = [];
+  let inFence = false;
+  for (const line of String(markdown).split(/\r?\n/)) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence) {
+      lines.push(line.replace(/`[^`]*`/g, ' '));
+    }
+  }
+  return lines.join('\n');
+}
+
+function githubHeadingSlug(rawHeading) {
+  const cleaned = rawHeading
+    .replace(/\s+#+\s*$/, '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/[`*~]/g, '')
+    .replace(/(^|\s)_+/g, '$1')
+    .replace(/_+(?=\s|$)/g, '')
+    .trim()
+    .toLowerCase();
+  return cleaned.replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/ /g, '-');
+}
+
+function extractRelativeMarkdownTargets(markdown) {
+  const scanned = stripFencedAndInlineCode(markdown);
+  const scannedLinksOnly = scanned.replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1');
+  const rawTargets = [
+    ...Array.from(scanned.matchAll(/!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g), (m) => m[1]),
+    ...Array.from(scannedLinksOnly.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g), (m) => m[1]),
+    ...Array.from(scanned.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/gi), (m) => m[1]),
+  ];
+  return rawTargets
+    .map((target) => target.trim())
+    .filter((target) => target && !/^(?:https?:|mailto:|data:)/i.test(target));
+}
+
+function extractHeadingSlugs(markdown) {
+  const slugs = new Set();
+  const counts = new Map();
+  let inFence = false;
+  for (const line of String(markdown).split(/\r?\n/)) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const match = /^\s{0,3}#{1,6}\s+(.+?)\s*$/.exec(line);
+    if (!match) continue;
+    const base = githubHeadingSlug(match[1]);
+    if (!base) continue;
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    slugs.add(seen === 0 ? base : `${base}-${seen}`);
+  }
+  return slugs;
 }
 
 test('root READMEs keep end-user npx progressive disclosure without internal monorepo or port details', () => {
@@ -67,4 +131,105 @@ test('public docs and package READMEs stay decoupled from internal endpoints, po
     const lineCount = readRepoFile(relPath).split(/\r?\n/).length;
     assert.ok(lineCount <= 80, `${relPath} exceeded 80 lines (${lineCount})`);
   }
+});
+
+test('all workspace manifests declare canonical homepageUrl from pkgsteward.defaults.json', () => {
+  const expectedHomepage = PKGSTEWARD_DEFAULTS.endpoints.homepageUrl;
+  for (const manifestRel of [
+    'package.json',
+    'apps/api/package.json',
+    'apps/web/package.json',
+    'apps/plugins/package.json',
+  ]) {
+    const manifest = JSON.parse(readRepoFile(manifestRel));
+    assert.equal(
+      manifest.homepage,
+      expectedHomepage,
+      `${manifestRel} homepage must match PKGSTEWARD_DEFAULTS.endpoints.homepageUrl`,
+    );
+  }
+});
+
+test('public documentation and issue config advertise the canonical landing-page URL', () => {
+  const expectedHomepage = PKGSTEWARD_DEFAULTS.endpoints.homepageUrl;
+  for (const docRel of [
+    'README.md',
+    'README.vi.md',
+    'CONTRIBUTING.md',
+    'apps/api/README.md',
+    'apps/web/README.md',
+    'apps/plugins/README.md',
+    '.github/ISSUE_TEMPLATE/config.yml',
+  ]) {
+    const content = readRepoFile(docRel);
+    assert.ok(
+      content.includes(expectedHomepage),
+      `${docRel} must reference canonical homepage ${expectedHomepage}`,
+    );
+  }
+});
+
+test('relative markdown links and same-repo heading anchors in public docs resolve to real targets', () => {
+  const checkedDocs = [
+    'README.md',
+    'README.vi.md',
+    'CONTRIBUTING.md',
+    'SECURITY.md',
+    'apps/api/README.md',
+    'apps/web/README.md',
+    'apps/plugins/README.md',
+    'apps/plugins/packages/nordic-frost-theme/README.md',
+    'apps/plugins/packages/wallpaper-engine/README.md',
+  ];
+
+  for (const docRel of checkedDocs) {
+    const sourceAbs = join(repoRoot, docRel);
+    const sourceDir = dirname(sourceAbs);
+
+    for (const rawTarget of extractRelativeMarkdownTargets(readRepoFile(docRel))) {
+      const hashIndex = rawTarget.indexOf('#');
+      const rawPath = hashIndex === -1 ? rawTarget : rawTarget.slice(0, hashIndex);
+      const rawAnchor = hashIndex === -1 ? '' : decodeURIComponent(rawTarget.slice(hashIndex + 1));
+
+      const targetAbs = rawPath ? resolve(sourceDir, rawPath) : sourceAbs;
+      const relFromRoot = relative(repoRoot, targetAbs);
+      assert.ok(
+        relFromRoot && !relFromRoot.startsWith('..') && !isAbsolute(relFromRoot),
+        `${docRel}: relative link "${rawTarget}" escapes repository root`,
+      );
+      assert.equal(
+        existsSync(targetAbs),
+        true,
+        `${docRel}: broken relative link target "${rawTarget}" (resolved ${targetAbs})`,
+      );
+
+      if (rawAnchor && targetAbs.toLowerCase().endsWith('.md')) {
+        const targetSlugs = extractHeadingSlugs(readFileSync(targetAbs, 'utf8'));
+        assert.ok(
+          targetSlugs.has(rawAnchor.toLowerCase()),
+          `${docRel}: broken heading anchor "#${rawAnchor}" in target "${rawTarget}"`,
+        );
+      }
+    }
+  }
+});
+
+test('markdown link & slug helpers catch backtick-wrapped links, empty-alt badges, and underscore headings', () => {
+  const sampleMd = [
+    '- [`SECURITY.md`](SECURITY.md)',
+    '- [`apps/web/README.md`](apps/web/README.md#ui--safety-rules)',
+    '- [![](.github/assets/logo.svg)](LICENSE)',
+    '- Inline code example `[ignored](does-not-exist.md)`',
+  ].join('\n');
+
+  assert.deepEqual(extractRelativeMarkdownTargets(sampleMd), [
+    '.github/assets/logo.svg',
+    'SECURITY.md',
+    'apps/web/README.md#ui--safety-rules',
+    'LICENSE',
+  ]);
+
+  const slugs = extractHeadingSlugs('## UI & Safety Rules\n### Clean `node_modules` _Safely_\n');
+  assert.equal(slugs.has('ui--safety-rules'), true);
+  assert.equal(slugs.has('clean-node_modules-safely'), true);
 });
