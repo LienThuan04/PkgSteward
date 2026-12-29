@@ -1,16 +1,16 @@
 import {
   buildInteractiveShellEnv,
   buildRunnerEnvironment,
-} from '@/core/toolchain/runner-environment';
+} from '@/core/toolchain/environment/runner-environment';
 import {
   readRunnerInput,
   revalidateRunnerInput,
-} from '@/core/toolchain/runner-input';
+} from '@/core/toolchain/input/runner-input';
 import type {
   IRunProcess,
   IRunProcessExit,
-} from '@/core/toolchain/runner-process';
-import { runnerFailure } from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/process/runner-process';
+import { runnerFailure } from '@/core/toolchain/tool/runner-tool';
 import { buildRunCommand } from '@/npm-runner/execution/runner-command';
 import {
   applyInputMetadata,

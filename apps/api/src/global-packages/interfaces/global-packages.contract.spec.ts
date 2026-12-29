@@ -13,7 +13,7 @@ import type {
   IGlobalJob,
   IGlobalPreview,
 } from '@/global-packages/interfaces/global-packages.types';
-import { RUN_STATUSES } from '@/core/toolchain/toolchain.types';
+import { RUN_STATUSES } from '@/core/toolchain/interfaces/toolchain.types';
 import {
   GlobalJobEntity,
   GlobalSnapshotEntity,

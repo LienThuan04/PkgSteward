@@ -16,13 +16,13 @@ import type {
   ProjectScanSnapshot,
 } from '@/projects/interfaces/projects.types';
 import { ProjectsService } from '@/projects/projects.service';
-import { readProjectInput } from '@/core/toolchain/project-input';
+import { readProjectInput } from '@/core/toolchain/input/project-input';
 import { buildProjectInventory } from '@/projects/analysis/project-inventory';
 import { ScannerCache } from '@/scanner/cache/scanner-cache';
 import type { IWalkSnapshot } from '@/scanner/interfaces/scanner.types';
 import { ScannerService } from '@/scanner/scanner.service';
 
-jest.mock('@/core/toolchain/project-input', () => ({
+jest.mock('@/core/toolchain/input/project-input', () => ({
   readProjectInput: jest.fn(),
 }));
 jest.mock('@/projects/analysis/project-inventory', () => ({

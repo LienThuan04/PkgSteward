@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
-import type { IProjectFs } from '@/core/toolchain/toolchain.types';
+import type { IProjectFs } from '@/core/toolchain/interfaces/toolchain.types';
 
 export const createProjectFs = (): IProjectFs => ({
   lstat: (path) => lstat(path),

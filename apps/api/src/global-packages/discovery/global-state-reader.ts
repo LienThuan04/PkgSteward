@@ -3,7 +3,7 @@ import { win32 } from 'node:path';
 import { AppException } from '@/common/exceptions/app.exception';
 import { toWin32PathKey } from '@/common/utils/path.util';
 import type { IExternalEndpoints } from '@/config/external-endpoints';
-import { readRunnerFile } from '@/core/toolchain/runner-tool';
+import { readRunnerFile } from '@/core/toolchain/tool/runner-tool';
 import {
   assertGlobalConfigUnchanged,
   assessGlobalRegistryPolicy,

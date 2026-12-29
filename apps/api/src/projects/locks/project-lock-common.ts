@@ -17,7 +17,7 @@ import {
   PROJECT_DEPENDENCY_GROUPS,
   type IManifestInput,
   type ProjectAnalysisCode,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type {
   ILockInventory,
   ILockPackage,

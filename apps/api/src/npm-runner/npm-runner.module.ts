@@ -44,15 +44,15 @@ import {
   createNodeRecoveryFs,
 } from '@/npm-runner/native-session/native-recovery';
 import type { IRunJob } from '@/npm-runner/interfaces/npm-runner.types';
-import type { ProjectScanSnapshot } from '@/core/toolchain/toolchain.types';
+import type { ProjectScanSnapshot } from '@/core/toolchain/interfaces/toolchain.types';
 import {
   NotFoundException,
   AppException,
 } from '@/common/exceptions/app.exception';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
-import { createRunnerFs } from '@/core/toolchain/runner-fs';
-import { resolveRunnerTool } from '@/core/toolchain/runner-tool';
-import { launchRun } from '@/core/toolchain/runner-process';
+import { createRunnerFs } from '@/core/toolchain/fs/runner-fs';
+import { resolveRunnerTool } from '@/core/toolchain/tool/runner-tool';
+import { launchRun } from '@/core/toolchain/process/runner-process';
 import { createWindowsNativeConsole } from '@/platform/windows/windows-native-console';
 import {
   createNativeSession,

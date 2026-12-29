@@ -1,8 +1,8 @@
 import type {
   IRunnerCommand,
   ProjectManager,
-} from '@/core/toolchain/toolchain.types';
-import type { IRunClock } from '@/core/toolchain/runner-logs';
+} from '@/core/toolchain/interfaces/toolchain.types';
+import type { IRunClock } from '@/core/toolchain/process/runner-logs';
 import type {
   IRunnerProcessIdentity,
   IWindowsRunnerProcess,

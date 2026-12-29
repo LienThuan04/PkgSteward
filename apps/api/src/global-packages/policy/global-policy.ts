@@ -16,7 +16,7 @@ import type {
   GlobalWarningCode,
   IGlobalBin,
 } from '@/global-packages/interfaces/global-packages.types';
-import { parseRunnerPackageSpec } from '@/core/toolchain/runner-spec.util';
+import { parseRunnerPackageSpec } from '@/core/toolchain/input/runner-spec.util';
 
 export const GLOBAL_PROTECTED_PACKAGES = [
   'node',

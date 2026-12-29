@@ -12,7 +12,7 @@ import type {
   ProjectLockName,
   ProjectManager,
   ProjectScanSnapshot,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 
 export type {
   DependencyGroup,

@@ -2,7 +2,7 @@ import type {
   IRunnerTool,
   RunAction,
   RunnerManager,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   IGNORED_LEGACY_SERVER_ENV_KEYS,
   SETTINGS_FILE_KEYS,

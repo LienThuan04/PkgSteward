@@ -6,7 +6,7 @@ import type {
   IRunnerToolSnapshot,
   ProjectManager,
   RunFailureCode,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import { AppException } from '@/common/exceptions/app.exception';
 import {
   isFullyQualifiedPath,
@@ -20,8 +20,8 @@ import {
   jsonDepthWithinLimit,
 } from '@/common/utils/structured-data.util';
 import * as semver from 'semver';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
-import { readNpm10InstallCompat } from '@/core/toolchain/runner-npm10-compat';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
+import { readNpm10InstallCompat } from '@/core/toolchain/compat/runner-npm10-compat';
 
 export const runnerFailure = (reason: RunFailureCode): AppException =>
   new AppException(

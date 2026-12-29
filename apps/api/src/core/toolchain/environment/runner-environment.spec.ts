@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import {
   buildInteractiveShellEnv,
   buildRunnerEnvironment,
-} from '@/core/toolchain/runner-environment';
+} from '@/core/toolchain/environment/runner-environment';
 import {
   fsFixture,
   key,
@@ -12,8 +12,8 @@ import {
 import type {
   IRunnerCommand,
   RunAction,
-} from '@/core/toolchain/toolchain.types';
-import { RUN_ACTIONS } from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
+import { RUN_ACTIONS } from '@/core/toolchain/interfaces/toolchain.types';
 import type * as MutationGate from '@/core/mutation-gate/mutation-gate.service';
 import type * as RunnerService from '@/npm-runner/npm-runner.service';
 import type { INpmRunnerRuntime } from '@/npm-runner/interfaces/npm-runner.runtime';
@@ -22,7 +22,7 @@ import type {
   IRunProcess,
   IRunProcessCallbacks,
   IRunProcessExit,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 
 jest.mock('execa', () => ({ execa: jest.fn() }));
 

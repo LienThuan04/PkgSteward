@@ -24,11 +24,11 @@ import { isGlobalPackageName } from '@/global-packages/policy/global-policy';
 import type {
   IRunnerFileIdentity,
   IRunnerFs,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 
 type YarnConfigReason =
   'CONFIG_UNSUPPORTED' | 'LIMIT_EXCEEDED' | 'LOCATION_AMBIGUOUS';

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { resolve, win32 as path } from 'node:path';
-import { readNpm10InstallCompat } from '@/core/toolchain/runner-npm10-compat';
+import { readNpm10InstallCompat } from '@/core/toolchain/compat/runner-npm10-compat';
 import {
   fileStat,
   fsFixture,

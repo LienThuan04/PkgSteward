@@ -8,7 +8,7 @@ import type {
   GlobalAction,
   GlobalManager,
 } from '@/global-packages/interfaces/global-packages.types';
-import type { IRunnerTool } from '@/core/toolchain/toolchain.types';
+import type { IRunnerTool } from '@/core/toolchain/interfaces/toolchain.types';
 import { win32 } from 'node:path';
 import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
@@ -24,8 +24,8 @@ import {
   isGlobalWriteAction,
 } from '@/global-packages/policy/global-policy';
 import type { GlobalReasonCode } from '@/global-packages/interfaces/global-packages.types';
-import { buildRunnerEnvironment } from '@/core/toolchain/runner-environment';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
+import { buildRunnerEnvironment } from '@/core/toolchain/environment/runner-environment';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 import type { IPnpmGlobalConfig } from '@/global-packages/interfaces/pnpm-global.types';
 import type {
   IPnpm10GlobalConfig,

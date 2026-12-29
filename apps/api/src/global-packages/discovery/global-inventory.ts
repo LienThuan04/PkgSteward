@@ -9,7 +9,7 @@ import type {
   GlobalManager,
   IGlobalPackage,
 } from '@/global-packages/interfaces/global-packages.types';
-import type { IRunnerFs } from '@/core/toolchain/toolchain.types';
+import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
 import type { IExternalEndpoints } from '@/config/external-endpoints';
 import { win32 } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -30,7 +30,10 @@ import {
   readGlobalDirectory,
   runGlobalProbe,
 } from '@/global-packages/discovery/global-location';
-import { readRunnerFile, runnerIdentity } from '@/core/toolchain/runner-tool';
+import {
+  readRunnerFile,
+  runnerIdentity,
+} from '@/core/toolchain/tool/runner-tool';
 import { isProjectRecord } from '@/common/utils/structured-data.util';
 import type { GlobalEnvironmentCapture } from '@/global-packages/interfaces/global-packages.runtime';
 import type {

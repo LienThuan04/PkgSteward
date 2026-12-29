@@ -12,7 +12,7 @@ import type {
   IGlobalPreviewRequest,
 } from '@/global-packages/interfaces/global-packages.types';
 import type { IGlobalBin } from '@/global-packages/interfaces/global-packages.types';
-import type { IRunnerFileIdentity } from '@/core/toolchain/toolchain.types';
+import type { IRunnerFileIdentity } from '@/core/toolchain/interfaces/toolchain.types';
 import { toWin32PathKey } from '@/common/utils/path.util';
 import { isDeepStrictEqual } from 'node:util';
 import {

@@ -13,8 +13,8 @@ import type {
   IGlobalConfigIdentity,
   IGlobalRegistryInput,
 } from '@/global-packages/interfaces/global-packages.runtime';
-import { buildRunnerEnvironment } from '@/core/toolchain/runner-environment';
-import type { IRunnerTool } from '@/core/toolchain/toolchain.types';
+import { buildRunnerEnvironment } from '@/core/toolchain/environment/runner-environment';
+import type { IRunnerTool } from '@/core/toolchain/interfaces/toolchain.types';
 
 const registryInput = (
   patch: Partial<IGlobalRegistryInput> = {},

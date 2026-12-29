@@ -4,7 +4,7 @@ import {
   hasTraversalSegment,
   isFullyQualifiedPath,
 } from '@/common/utils/path.util';
-import type { IRunnerPackageSpec } from '@/core/toolchain/toolchain.types';
+import type { IRunnerPackageSpec } from '@/core/toolchain/interfaces/toolchain.types';
 
 export const isRunnerPath = (value: unknown): value is string =>
   typeof value === 'string' &&

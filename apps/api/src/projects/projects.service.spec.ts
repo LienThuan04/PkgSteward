@@ -7,7 +7,7 @@ import {
 } from '@/config/external-endpoints';
 import { DomainEventsService } from '@/core/events/domain-events.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
-import { readProjectInput } from '@/core/toolchain/project-input';
+import { readProjectInput } from '@/core/toolchain/input/project-input';
 import { buildProjectInventory } from '@/projects/analysis/project-inventory';
 import { ProjectsService } from '@/projects/projects.service';
 import type {
@@ -25,7 +25,7 @@ import type {
 } from '@/projects/interfaces/projects.types';
 
 jest.mock('execa', () => ({ execa: jest.fn() }));
-jest.mock('@/core/toolchain/project-input', () => ({
+jest.mock('@/core/toolchain/input/project-input', () => ({
   readProjectInput: jest.fn(),
 }));
 jest.mock('@/projects/analysis/project-inventory', () => ({

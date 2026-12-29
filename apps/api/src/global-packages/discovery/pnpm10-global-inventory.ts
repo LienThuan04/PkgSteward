@@ -21,8 +21,8 @@ import type {
   IPnpm10DependencyFacts,
   IPnpm10GlobalProjectFacts,
 } from '@/global-packages/interfaces/pnpm10-global.types';
-import type { IRunnerFileIdentity } from '@/core/toolchain/toolchain.types';
-import { runnerIdentity } from '@/core/toolchain/runner-tool';
+import type { IRunnerFileIdentity } from '@/core/toolchain/interfaces/toolchain.types';
+import { runnerIdentity } from '@/core/toolchain/tool/runner-tool';
 import {
   parsePnpm10Json,
   readPnpm10File,

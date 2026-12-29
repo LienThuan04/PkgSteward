@@ -2,7 +2,7 @@ import type {
   IRunnerFileIdentity,
   IRunnerFs,
   NativeShell,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type { IProcessSnapshot } from '@/platform/interfaces/process-snapshot.interface';
 import type {
   IWindowsRunnerProcess,

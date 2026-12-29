@@ -8,12 +8,12 @@ import {
 } from '@/common/exceptions/app.exception';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import { pathApi } from '@/common/utils/path.util';
-import { createRunnerFs } from '@/core/toolchain/runner-fs';
+import { createRunnerFs } from '@/core/toolchain/fs/runner-fs';
 import {
   resolveRunnerTool,
   runnerIdentity,
-} from '@/core/toolchain/runner-tool';
-import type { ProjectScanSnapshot } from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/tool/runner-tool';
+import type { ProjectScanSnapshot } from '@/core/toolchain/interfaces/toolchain.types';
 import type { IProjectRegistry } from '@/core/npm-registry/npm-registry.types';
 import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import type { DomainEventsService } from '@/core/events/domain-events.service';

@@ -10,7 +10,7 @@ import type {
   IGlobalRegistryInput,
   IGlobalConfigIdentity,
 } from '@/global-packages/interfaces/global-packages.runtime';
-import type { IRunnerFileIdentity } from '@/core/toolchain/toolchain.types';
+import type { IRunnerFileIdentity } from '@/core/toolchain/interfaces/toolchain.types';
 import { AppException } from '@/common/exceptions/app.exception';
 import { toWin32PathKey } from '@/common/utils/path.util';
 import {
@@ -31,7 +31,7 @@ import { isGlobalPackageName } from '@/global-packages/policy/global-policy';
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 
 type ConfigReason =
   'CONFIG_UNSUPPORTED' | 'LIMIT_EXCEEDED' | 'PNPM_GLOBAL_NOT_CONFIGURED';

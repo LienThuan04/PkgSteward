@@ -47,11 +47,11 @@ import {
 import type {
   IRunnerFileIdentity,
   IRunnerFs,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import {
   isProjectRecord,
   yamlDepthWithinLimit,

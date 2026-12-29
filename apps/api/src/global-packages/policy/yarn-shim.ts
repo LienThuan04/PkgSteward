@@ -11,11 +11,11 @@ import type {
   IYarnBinDirectory,
   IYarnBinSlot,
 } from '@/global-packages/interfaces/yarn-global.types';
-import type { IRunnerFs } from '@/core/toolchain/toolchain.types';
+import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
 import {
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 
 const compare = toWin32PathKey;
 const inside = (path: string, parent: string): boolean =>

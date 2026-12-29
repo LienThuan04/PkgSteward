@@ -5,13 +5,13 @@ import type {
   IRunnerFs,
   IRunnerNpm10CompatSnapshot,
   IRunnerTool,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   readRunnerFile,
   runnerFailure,
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 
 const MAXIMUM = 1024 * 1024;
 const INSTALL_MARKERS = [

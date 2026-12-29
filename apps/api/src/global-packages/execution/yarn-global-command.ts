@@ -28,12 +28,12 @@ import type {
   IRunnerFs,
   IRunnerToolSnapshot,
   RunFailureCode,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   readRunnerFile,
   runnerFailure,
   runnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import {
   isProjectRecord,
   jsonDepthWithinLimit,

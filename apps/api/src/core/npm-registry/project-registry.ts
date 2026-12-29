@@ -17,7 +17,7 @@ import {
   isLockedVersion,
   isRegistryPackageName,
 } from '@/core/npm-registry/registry-spec.util';
-import type { ProjectAnalysisCode } from '@/core/toolchain/toolchain.types';
+import type { ProjectAnalysisCode } from '@/core/toolchain/interfaces/toolchain.types';
 
 export const PROJECT_REGISTRY = Symbol('PROJECT_REGISTRY');
 export const REGISTRY_FETCH_TIMEOUT_MS = 30_000;

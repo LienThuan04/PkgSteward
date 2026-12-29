@@ -50,16 +50,19 @@ import {
   removeOwnGlobalCwd,
   sweepStaleGlobalCwds,
 } from '@/global-packages/discovery/global-cwd-cleanup';
-import { createRunnerFs } from '@/core/toolchain/runner-fs';
-import { resolveRunnerTool, runnerFailure } from '@/core/toolchain/runner-tool';
+import { createRunnerFs } from '@/core/toolchain/fs/runner-fs';
+import {
+  resolveRunnerTool,
+  runnerFailure,
+} from '@/core/toolchain/tool/runner-tool';
 import { resolveYarnGlobalTool } from '@/global-packages/execution/yarn-global-command';
 import {
   assertGlobalLauncher,
   isGlobalAbsolutePath,
   isPnpmGlobalVersion,
 } from '@/global-packages/execution/global-command';
-import { launchRun } from '@/core/toolchain/runner-process';
-import type { IRunProcess } from '@/core/toolchain/runner-process';
+import { launchRun } from '@/core/toolchain/process/runner-process';
+import type { IRunProcess } from '@/core/toolchain/process/runner-process';
 import { GlobalPackagesController } from '@/global-packages/global-packages.controller';
 import { GlobalPackagesService } from '@/global-packages/global-packages.service';
 

@@ -1,7 +1,7 @@
 import type {
   IRunLogPage,
   RunWarningCode,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import { StringDecoder } from 'node:string_decoder';
 
 export interface IRunClock {

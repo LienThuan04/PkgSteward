@@ -21,8 +21,11 @@ import type {
   IPnpmGlobalGroupFacts,
   IPnpmGlobalLinkFacts,
 } from '@/global-packages/interfaces/pnpm-global.types';
-import type { IRunnerFileIdentity } from '@/core/toolchain/toolchain.types';
-import { readRunnerFile, runnerIdentity } from '@/core/toolchain/runner-tool';
+import type { IRunnerFileIdentity } from '@/core/toolchain/interfaces/toolchain.types';
+import {
+  readRunnerFile,
+  runnerIdentity,
+} from '@/core/toolchain/tool/runner-tool';
 import {
   assertGlobalDirectory,
   readGlobalDirectory,

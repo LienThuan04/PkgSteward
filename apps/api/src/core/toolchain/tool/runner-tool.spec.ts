@@ -3,7 +3,7 @@ import { join, resolve, win32 as path } from 'node:path';
 import {
   resolveRunnerTool,
   revalidateRunnerTool,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import { buildRunCommand } from '@/npm-runner/execution/runner-command';
 import {
   fileStat,
@@ -15,7 +15,7 @@ import {
   root,
   runnerInput,
 } from '@/npm-runner/__fixtures__/runner-test.fixture';
-import type { ProjectManager } from '@/core/toolchain/toolchain.types';
+import type { ProjectManager } from '@/core/toolchain/interfaces/toolchain.types';
 
 jest.mock('execa', () => ({ execa: jest.fn() }));
 
@@ -24,7 +24,7 @@ describe('installed runner tool resolver (static data only)', () => {
     const f = fsFixture();
     f.installTool('npm', '10.9.9');
     const assets = {
-      preload: resolve(__dirname, 'npm10-install-preload.js'),
+      preload: resolve(__dirname, '../compat/npm10-install-preload.js'),
       source: path.join(npmDir, 'lib/commands/install.js'),
       loader: path.join(npmDir, 'lib/npm.js'),
     };
@@ -499,7 +499,7 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       readFileSync(
         join(
           __dirname,
-          '../../npm-runner/__fixtures__',
+          '../../../npm-runner/__fixtures__',
           'tools',
           'pnpm12-package.json',
         ),
@@ -680,7 +680,7 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       readFileSync(
         join(
           __dirname,
-          '../../npm-runner/__fixtures__',
+          '../../../npm-runner/__fixtures__',
           'tools',
           'pnpm-package.json',
         ),
@@ -831,7 +831,7 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       readFileSync(
         join(
           __dirname,
-          '../../npm-runner/__fixtures__',
+          '../../../npm-runner/__fixtures__',
           'tools',
           'corepack-shim.cmd.txt',
         ),

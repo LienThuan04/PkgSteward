@@ -1,9 +1,9 @@
 import { open } from 'node:fs/promises';
-import { createProjectFs } from '@/core/toolchain/project-fs';
+import { createProjectFs } from '@/core/toolchain/fs/project-fs';
 import type {
   IRunnerFileHandle,
   IRunnerFs,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 
 export const createRunnerFs = (): IRunnerFs => ({
   ...createProjectFs(),

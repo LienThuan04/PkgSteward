@@ -5,12 +5,12 @@ import { toWin32PathKey } from '@/common/utils/path.util';
 import type {
   IRunnerFileIdentity,
   IRunnerFs,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   readRunnerFile,
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import {
   isProjectRecord,
   jsonDepthWithinLimit,

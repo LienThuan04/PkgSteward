@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ValidateBy } from 'class-validator';
-import { isRunnerPath } from '@/core/toolchain/runner-spec.util';
+import { isRunnerPath } from '@/core/toolchain/input/runner-spec.util';
 
 export { isRunnerPath };
 

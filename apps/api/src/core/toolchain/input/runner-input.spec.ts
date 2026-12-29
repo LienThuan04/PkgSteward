@@ -3,7 +3,7 @@ import { join, resolve, win32 as path } from 'node:path';
 import {
   readRunnerInput,
   revalidateRunnerInput,
-} from '@/core/toolchain/runner-input';
+} from '@/core/toolchain/input/runner-input';
 import { buildRunCommand } from '@/npm-runner/execution/runner-command';
 import {
   ForbiddenException,
@@ -20,23 +20,26 @@ import {
 import type {
   IRunnerInput,
   IRunnerInputDeps,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type {
   IRunJob,
   IRunRequest,
 } from '@/npm-runner/interfaces/npm-runner.types';
-import { RUN_ACTIONS } from '@/core/toolchain/toolchain.types';
-import { resolveRunnerTool } from '@/core/toolchain/runner-tool';
+import { RUN_ACTIONS } from '@/core/toolchain/interfaces/toolchain.types';
+import { resolveRunnerTool } from '@/core/toolchain/tool/runner-tool';
 import { NpmRunnerService } from '@/npm-runner/npm-runner.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type { INpmRunnerRuntime } from '@/npm-runner/interfaces/npm-runner.runtime';
-import type { IRunProcessExit } from '@/core/toolchain/runner-process';
+import type { IRunProcessExit } from '@/core/toolchain/process/runner-process';
 
 import { PROJECT_LOCK_BYTES } from '@/core/npm-registry/registry-spec.util';
-import type { ProjectScanSnapshot } from '@/core/toolchain/toolchain.types';
+import type { ProjectScanSnapshot } from '@/core/toolchain/interfaces/toolchain.types';
 
 const fixtureText = (name: string) =>
-  readFileSync(join(__dirname, '../../npm-runner/__fixtures__', name), 'utf8');
+  readFileSync(
+    join(__dirname, '../../../npm-runner/__fixtures__', name),
+    'utf8',
+  );
 const manifest = (extra: Record<string, unknown> = {}) =>
   JSON.stringify({
     name: 'TEST-project',
@@ -1116,7 +1119,7 @@ const npm10Setup = () => {
   const f = fsFixture();
   const installed = f.installTool('npm', '10.9.9');
   const assets = {
-    preload: resolve(__dirname, 'npm10-install-preload.js'),
+    preload: resolve(__dirname, '../compat/npm10-install-preload.js'),
     source: path.join(installed.packageDir, 'lib/commands/install.js'),
     loader: path.join(installed.packageDir, 'lib/npm.js'),
   };

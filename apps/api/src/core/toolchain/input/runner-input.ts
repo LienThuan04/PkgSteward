@@ -12,7 +12,7 @@ import {
   pathApi,
   toComparable,
 } from '@/common/utils/path.util';
-import { readProjectInput } from '@/core/toolchain/project-input';
+import { readProjectInput } from '@/core/toolchain/input/project-input';
 import {
   isProjectRecord,
   jsonDepthWithinLimit,
@@ -29,17 +29,17 @@ import type {
   ProjectManager,
   ProjectScanSnapshot,
   RunFailureCode,
-} from '@/core/toolchain/toolchain.types';
-import { isRunnerPath } from '@/core/toolchain/runner-spec.util';
+} from '@/core/toolchain/interfaces/toolchain.types';
+import { isRunnerPath } from '@/core/toolchain/input/runner-spec.util';
 import {
   readRunnerFile,
   revalidateRunnerTool,
   runnerFailure,
   runnerIdentity,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
-import type { IRunnerTextFile } from '@/core/toolchain/runner-tool';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
+} from '@/core/toolchain/tool/runner-tool';
+import type { IRunnerTextFile } from '@/core/toolchain/tool/runner-tool';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 
 const SMALL_BYTES = 1024 * 1024;
 const LOCKS: readonly ProjectLockName[] = [

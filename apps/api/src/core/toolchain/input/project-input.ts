@@ -13,7 +13,7 @@ import {
   pathApi,
   toComparable,
 } from '@/common/utils/path.util';
-import { isSupportedRunnerVersion } from '@/core/toolchain/runner-version-policy';
+import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 import {
   PROJECT_DEPENDENCY_GROUPS,
   type IManifestDependency,
@@ -25,7 +25,7 @@ import {
   type ProjectLockName,
   type ProjectManager,
   type ProjectScanSnapshot,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import {
   compareProjectText,
   isProjectRecord,
@@ -35,7 +35,7 @@ import { PROJECT_LOCK_BYTES } from '@/core/npm-registry/registry-spec.util';
 import {
   matchesWorkspacePattern,
   parseWorkspacePatterns,
-} from '@/core/toolchain/workspace-patterns';
+} from '@/core/toolchain/input/workspace-patterns';
 
 const SMALL_INPUT_BYTES = 1024 * 1024;
 const LOCK_NAMES: readonly ProjectLockName[] = [

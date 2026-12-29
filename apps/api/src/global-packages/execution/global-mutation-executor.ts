@@ -8,7 +8,7 @@ import {
   readRunnerFile,
   revalidateRunnerTool,
   sameRunnerIdentity,
-} from '@/core/toolchain/runner-tool';
+} from '@/core/toolchain/tool/runner-tool';
 import { assertGlobalDirectory } from '@/global-packages/discovery/global-location';
 import { readGlobalInventory } from '@/global-packages/discovery/global-inventory';
 import {

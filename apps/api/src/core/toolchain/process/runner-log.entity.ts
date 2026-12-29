@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import type {
   IRunLogChunk,
   IRunLogPage,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 
 export class RunLogChunkEntity implements IRunLogChunk {
   @ApiProperty({ minimum: 0 }) seq!: number;

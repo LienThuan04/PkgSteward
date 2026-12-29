@@ -2,10 +2,10 @@ jest.mock('execa', () => ({ execa: jest.fn() }));
 
 import { EventEmitter } from 'node:events';
 import { execa } from 'execa';
-import { launchRun } from '@/core/toolchain/runner-process';
-import type { IRunProcessCallbacks } from '@/core/toolchain/runner-process';
-import type { IRunClock } from '@/core/toolchain/runner-logs';
-import type { IRunnerCommand } from '@/core/toolchain/toolchain.types';
+import { launchRun } from '@/core/toolchain/process/runner-process';
+import type { IRunProcessCallbacks } from '@/core/toolchain/process/runner-process';
+import type { IRunClock } from '@/core/toolchain/process/runner-logs';
+import type { IRunnerCommand } from '@/core/toolchain/interfaces/toolchain.types';
 import type {
   IRunnerProcessIdentity,
   IWindowsRunnerProcess,

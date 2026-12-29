@@ -30,7 +30,7 @@ import {
   type RunStatus,
   type RunWarningCode,
   type RunnerManager,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 
 export {
   CONSOLE_SHELLS,

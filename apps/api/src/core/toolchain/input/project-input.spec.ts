@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join, win32 as path } from 'node:path';
 import { NotFoundException } from '@/common/exceptions/app.exception';
 import { buildProjectInventory } from '@/projects/analysis/project-inventory';
-import { readProjectInput } from '@/core/toolchain/project-input';
+import { readProjectInput } from '@/core/toolchain/input/project-input';
 import type {
   IProjectFileStat,
   IProjectInputDeps,
   ProjectScanSnapshot,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 
 jest.mock('execa', () => ({ execa: jest.fn() }));
 jest.mock('node:fs/promises', () => ({
@@ -18,7 +18,7 @@ jest.mock('node:fs/promises', () => ({
 }));
 
 const fixtureText = (name: string) =>
-  readFileSync(join(__dirname, '../../projects/__fixtures__', name), 'utf8');
+  readFileSync(join(__dirname, '../../../projects/__fixtures__', name), 'utf8');
 const errno = (code: string) =>
   Object.assign(new Error(`TEST ${code}`), { code });
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));

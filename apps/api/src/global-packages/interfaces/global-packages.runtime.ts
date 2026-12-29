@@ -3,7 +3,7 @@ import type {
   IRunnerFileIdentity,
   IRunnerFs,
   IRunnerTool,
-} from '@/core/toolchain/toolchain.types';
+} from '@/core/toolchain/interfaces/toolchain.types';
 import type {
   GlobalAction,
   GlobalManager,
@@ -28,7 +28,7 @@ import type {
 import type {
   IRunProcess,
   IRunProcessCallbacks,
-} from '@/core/toolchain/runner-process';
+} from '@/core/toolchain/process/runner-process';
 
 export type IGlobalTool = Omit<IRunnerTool, 'manager'> & {
   manager: GlobalManager;
