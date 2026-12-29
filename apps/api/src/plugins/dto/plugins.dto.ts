@@ -7,7 +7,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { PLUGIN_ID_REGEX } from '@/config/settings-schema';
+import { PLUGIN_ID_REGEX } from '@/config/settings/settings-schema';
 
 export class ExecutePluginActionDto {
   @IsUUID()

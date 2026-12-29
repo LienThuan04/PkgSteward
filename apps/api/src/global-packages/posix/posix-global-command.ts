@@ -5,7 +5,7 @@ import {
   IGNORED_LEGACY_SERVER_ENV_KEYS,
   SETTINGS_FILE_KEYS,
 } from '@/config/environment/env.validation';
-import { EXTERNAL_ENDPOINTS } from '@/config/external-endpoints';
+import { EXTERNAL_ENDPOINTS } from '@/config/settings/external-endpoints';
 import { buildRunnerEnvironment } from '@/core/toolchain/environment/runner-environment';
 import type { IRunnerTool } from '@/core/toolchain/interfaces/toolchain.types';
 import {

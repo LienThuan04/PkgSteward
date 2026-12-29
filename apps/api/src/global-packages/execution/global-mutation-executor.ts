@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { win32 } from 'node:path';
 import { toWin32PathKey } from '@/common/utils/path.util';
-import type { IExternalEndpoints } from '@/config/external-endpoints';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import { deleteTarget } from '@/core/file-deletion/delete-target';
 import {

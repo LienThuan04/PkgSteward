@@ -18,8 +18,8 @@ import {
   NotFoundException,
   ValidationException,
 } from '@/common/exceptions/app.exception';
-import { STARTUP_CORRUPT_SETTINGS_BACKUP_KEY } from '@/config/config-loader';
-import { SETTINGS_SCHEMA_VERSION } from '@/config/settings-schema';
+import { STARTUP_CORRUPT_SETTINGS_BACKUP_KEY } from '@/config/settings/config-loader';
+import { SETTINGS_SCHEMA_VERSION } from '@/config/settings/settings-schema';
 import type { AppPathsService } from '@/core/app-paths/app-paths.service';
 import type { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';

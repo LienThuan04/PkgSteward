@@ -6,7 +6,7 @@ import type {
   IGlobalTool,
 } from '@/global-packages/interfaces/global-packages.runtime';
 import type { GlobalManager } from '@/global-packages/interfaces/global-packages.types';
-import type { IExternalEndpoints } from '@/config/external-endpoints';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
 import { launchRun } from '@/core/toolchain/process/runner-process';
 import type {

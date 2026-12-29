@@ -2,7 +2,7 @@ import { execa } from 'execa';
 import {
   buildExternalEndpoints,
   createDefaultEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import {
   PROJECT_REGISTRY,
   ProjectRegistry,

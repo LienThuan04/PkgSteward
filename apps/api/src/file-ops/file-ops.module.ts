@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/settings/recovery-config';
 import { DomainEventsModule } from '@/core/events/domain-events.module';
 import { DiskFsModule } from '@/core/fs/disk-fs.module';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';

@@ -21,8 +21,8 @@ import {
   toPathPlatform,
   type PathPlatform,
 } from '@/common/utils/path.util';
-import { resolveRecoveryConfig } from '@/config/recovery-config';
-import type { IPluginEntrySetting } from '@/config/settings-schema';
+import { resolveRecoveryConfig } from '@/config/settings/recovery-config';
+import type { IPluginEntrySetting } from '@/config/settings/settings-schema';
 import type {
   IPluginTrashItem,
   PluginTrashReason,

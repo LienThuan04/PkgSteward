@@ -1,7 +1,7 @@
 import type {
   IPluginsSettings,
   ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import type { ISettingsSnapshot } from '@/settings/interfaces/settings.types';
 
 export const PLUGIN_SETTINGS_STORE = Symbol('PLUGIN_SETTINGS_STORE');

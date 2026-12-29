@@ -10,7 +10,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import { toComparable, type PathPlatform } from '@/common/utils/path.util';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/settings/recovery-config';
 
 const SCHEMA_VERSION = 1 as const;
 const MAX_SINGLE_ENTRY_BYTES = 1_048_576;

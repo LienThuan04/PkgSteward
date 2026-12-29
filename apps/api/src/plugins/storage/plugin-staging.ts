@@ -38,17 +38,17 @@ import type {
 import {
   normalizeStandardPluginManifest,
   slugifyPluginId,
-} from '@/plugins/plugin-manifest.validator';
+} from '@/plugins/validation/plugin-manifest.validator';
 import {
   DEFAULT_WALLPAPER_PLUGIN_ID,
   WALLPAPER_INSTALL_MARKER_FILE,
-} from '@/plugins/preinstalled-wallpaper';
+} from '@/plugins/catalog/preinstalled-wallpaper';
 import {
   extractTarGzBuffer,
   extractZipBuffer,
   MAX_PLUGIN_UNCOMPRESSED_BYTES,
   type IExtractedArchiveFile,
-} from '@/plugins/safe-archive.util';
+} from '@/plugins/storage/safe-archive.util';
 import {
   hasMatchingMediaMagic,
   PLUGIN_IMAGE_EXTS,

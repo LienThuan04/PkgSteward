@@ -9,7 +9,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '@/app.module';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
-import { configureApp } from '@/config/configure-app';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import { createTestAppPaths } from './create-test-app-paths';
 
 describe('AppController (e2e)', () => {

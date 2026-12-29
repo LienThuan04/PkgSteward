@@ -12,7 +12,7 @@ import {
   isPublicNpmAuthKey,
   isPublicNpmRegistryUrl,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { GLOBAL_ENVIRONMENT_KEYS } from '@/global-packages/interfaces/global-packages.runtime';
 import type {
   GlobalEnvironmentCapture,

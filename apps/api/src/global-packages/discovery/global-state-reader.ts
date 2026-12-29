@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { posix, win32 } from 'node:path';
 import { AppException } from '@/common/exceptions/app.exception';
 import { toComparable, toWin32PathKey } from '@/common/utils/path.util';
-import type { IExternalEndpoints } from '@/config/external-endpoints';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import { readRunnerFile } from '@/core/toolchain/tool/runner-tool';
 import {
   assertGlobalConfigUnchanged,

@@ -6,7 +6,7 @@ import type {
 import type { IPnpm10GlobalConfig } from '@/global-packages/interfaces/pnpm10-global.types';
 import { AppException } from '@/common/exceptions/app.exception';
 import { toWin32PathKey } from '@/common/utils/path.util';
-import { EXTERNAL_ENDPOINTS } from '@/config/external-endpoints';
+import { EXTERNAL_ENDPOINTS } from '@/config/settings/external-endpoints';
 import { win32 } from 'node:path';
 import {
   environmentFor,

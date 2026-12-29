@@ -9,7 +9,7 @@ import {
 import type {
   IPluginEntrySetting,
   PrimitiveConfigValue,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type {
@@ -25,17 +25,17 @@ import type {
   IPluginTrashItem,
   IPluginUninstallPreviewResponse,
 } from '@/plugins/interfaces/plugins.types';
-import { PluginInstallerService } from '@/plugins/plugin-installer.service';
+import { PluginInstallerService } from '@/plugins/services/plugin-installer.service';
 import {
   createDefaultPluginRegistryFs,
   PLUGIN_REGISTRY_FS,
   PluginRegistryService,
   type IPluginRegistryFs,
-} from '@/plugins/plugin-registry.service';
+} from '@/plugins/services/plugin-registry.service';
 import {
   DEFAULT_WALLPAPER_PLUGIN_ID,
   ensurePreinstalledWallpaperPlugin,
-} from '@/plugins/preinstalled-wallpaper';
+} from '@/plugins/catalog/preinstalled-wallpaper';
 import {
   PLUGIN_SETTINGS_STORE,
   type IPluginSettingsStore,

@@ -36,7 +36,7 @@ logs/
 Thumbs.db
 desktop.ini
 
-# Lockfiles from a root install with npm, pnpm or Yarn (scripts/install-apps.mjs).
+# Lockfiles from a root install with npm, pnpm or Yarn (scripts/runtime/install-apps.mjs).
 # Each app's pnpm-lock.yaml is the only tracked lockfile.
 /package-lock.json
 /pnpm-lock.yaml

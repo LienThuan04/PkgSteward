@@ -15,7 +15,7 @@ import net from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { stripFormatting } from "../../../scripts/console-ui.mjs"
+import { stripFormatting } from "../../../scripts/cli/console-ui.mjs"
 import { resolveBindPort } from "./run-next.mjs"
 
 const frontendDirectory = fileURLToPath(new URL("../", import.meta.url))
@@ -377,21 +377,28 @@ function createBrandedRunNextFixture(t, nextCliSource) {
   t.after(() => rmSync(root, { recursive: true, force: true }))
 
   const webDir = join(root, "apps", "web")
-  mkdirSync(join(root, "scripts"), { recursive: true })
+  mkdirSync(join(root, "scripts", "runtime"), { recursive: true })
+  mkdirSync(join(root, "scripts", "cli"), { recursive: true })
   mkdirSync(join(root, "apps", "api", "src", "config"), { recursive: true })
   mkdirSync(join(webDir, "scripts"), { recursive: true })
   mkdirSync(join(webDir, "lib", "config"), { recursive: true })
 
   copyFileSync(
-    new URL("../../../scripts/defaults-loader.mjs", import.meta.url),
-    join(root, "scripts", "defaults-loader.mjs")
+    new URL("../../../scripts/runtime/defaults-loader.mjs", import.meta.url),
+    join(root, "scripts", "runtime", "defaults-loader.mjs")
   )
   copyFileSync(
     new URL("../../api/src/config/pkgsteward.defaults.json", import.meta.url),
     join(root, "apps", "api", "src", "config", "pkgsteward.defaults.json")
   )
-  copyFileSync(new URL("../../../scripts/console-ui.mjs", import.meta.url), join(root, "scripts", "console-ui.mjs"))
-  copyFileSync(new URL("../../../scripts/package-manager.mjs", import.meta.url), join(root, "scripts", "package-manager.mjs"))
+  copyFileSync(
+    new URL("../../../scripts/cli/console-ui.mjs", import.meta.url),
+    join(root, "scripts", "cli", "console-ui.mjs")
+  )
+  copyFileSync(
+    new URL("../../../scripts/runtime/package-manager.mjs", import.meta.url),
+    join(root, "scripts", "runtime", "package-manager.mjs")
+  )
   copyFileSync(new URL("./run-next.mjs", import.meta.url), join(webDir, "scripts", "run-next.mjs"))
   copyFileSync(new URL("./node-runtime.mjs", import.meta.url), join(webDir, "scripts", "node-runtime.mjs"))
   copyFileSync(

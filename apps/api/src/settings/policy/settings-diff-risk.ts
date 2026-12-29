@@ -7,7 +7,7 @@ import {
   SETTINGS_SCHEMA_VERSION,
   type ISettingsDocument,
   type ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import type {
   ISettingDiffItem,
   ISettingsRisk,

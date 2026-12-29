@@ -1,7 +1,7 @@
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import {
   compareLexicalText,
   isRecord,

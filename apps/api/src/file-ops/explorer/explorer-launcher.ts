@@ -11,7 +11,7 @@ import {
   hasTraversalSegment,
   isFullyQualifiedPath,
 } from '@/common/utils/path.util';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/settings/recovery-config';
 import type { IExplorerLauncher } from '@/file-ops/interfaces/file-ops.types';
 
 export type SupportedExplorerPlatform = 'win32' | 'darwin' | 'linux';

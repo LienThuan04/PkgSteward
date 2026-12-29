@@ -4,7 +4,7 @@ import { NotFoundException } from '@/common/exceptions/app.exception';
 import {
   buildExternalEndpoints,
   createDefaultEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { DomainEventsService } from '@/core/events/domain-events.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { readProjectInput } from '@/core/toolchain/input/project-input';

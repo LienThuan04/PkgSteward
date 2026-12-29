@@ -1,4 +1,4 @@
-import type { IExternalEndpoints } from '@/config/external-endpoints';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import type {
   IRunnerFileIdentity,
   IRunnerFs,

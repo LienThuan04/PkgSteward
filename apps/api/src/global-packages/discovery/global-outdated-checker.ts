@@ -1,6 +1,6 @@
 import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
-import type { IExternalEndpoints } from '@/config/external-endpoints';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import { discoverGlobalLocation } from '@/global-packages/discovery/global-location';
 import { discoverPosixGlobalLocation } from '@/global-packages/posix/posix-global-location';
 import {

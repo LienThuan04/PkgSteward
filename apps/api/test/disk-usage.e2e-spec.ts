@@ -18,8 +18,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import request from 'supertest';
 import { AppModule } from '@/app.module';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
-import { loadAppConfig } from '@/config/config-loader';
-import { configureApp } from '@/config/configure-app';
+import { loadAppConfig } from '@/config/settings/config-loader';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { DRIVE_DETECTOR } from '@/platform/interfaces/drive-detector.interface';
 import {

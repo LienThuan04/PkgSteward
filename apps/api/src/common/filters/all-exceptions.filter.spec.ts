@@ -14,7 +14,7 @@ import {
   InternalServerException,
 } from '@/common/exceptions/app.exception';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
-import { createValidationPipe } from '@/config/validation.config';
+import { createValidationPipe } from '@/config/bootstrap/validation.config';
 
 class CreateThingDto {
   @IsString({ message: 'name must be a string' })

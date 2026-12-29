@@ -2,7 +2,7 @@ import * as semver from 'semver';
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 
 export const PROJECT_LOCK_BYTES = 32 * 1024 * 1024;
 export const PROJECT_LOCK_RECORDS = 50_000;

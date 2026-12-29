@@ -18,7 +18,7 @@ import {
 import { TtlPreviewStore } from '@/common/stores/ttl-preview.store';
 import { toPathPlatform } from '@/common/utils/path.util';
 import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
-import { resolveRecoveryConfig } from '@/config/recovery-config';
+import { resolveRecoveryConfig } from '@/config/settings/recovery-config';
 import {
   assertValidRecoveryCrossFields,
   migrateLegacyFlatSettings,
@@ -27,7 +27,7 @@ import {
   type IPluginsSettings,
   type ISettingsDocument,
   type ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';

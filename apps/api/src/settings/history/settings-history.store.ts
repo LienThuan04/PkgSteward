@@ -3,12 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import type { PathPlatform } from '@/common/utils/path.util';
 import { canonicalJson } from '@/common/utils/structured-data.util';
-import { resolveRecoveryConfig } from '@/config/recovery-config';
+import { resolveRecoveryConfig } from '@/config/settings/recovery-config';
 import {
   parseStructuredSettingsOverrides,
   SETTINGS_SCHEMA_VERSION,
   type ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import {
   isDataDirWriteError,
   wrapDataDirWriteError,

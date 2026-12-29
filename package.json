@@ -9,21 +9,21 @@
     "url": "git+https://github.com/LienThuan04/PkgSteward.git"
   },
   "scripts": {
-    "postinstall": "node scripts/install-apps.mjs",
-    "setup": "node scripts/setup-wizard.mjs",
-    "dev": "node scripts/run-apps.mjs dev",
-    "build": "node scripts/run-apps.mjs build",
-    "start": "node scripts/run-apps.mjs start",
-    "version:sync": "node scripts/sync-version.mjs",
-    "version:check": "node scripts/sync-version.mjs --check",
-    "pack:prepare": "node scripts/build-npm-package.mjs",
-    "pack:verify": "node scripts/build-npm-package.mjs --pack --verify",
-    "pack:verify:github": "node scripts/build-npm-package.mjs --registry github --pack --verify",
-    "check:tracked": "node scripts/check-tracked-files.mjs",
+    "postinstall": "node scripts/runtime/install-apps.mjs",
+    "setup": "node scripts/cli/setup-wizard.mjs",
+    "dev": "node scripts/runtime/run-apps.mjs dev",
+    "build": "node scripts/runtime/run-apps.mjs build",
+    "start": "node scripts/runtime/run-apps.mjs start",
+    "version:sync": "node scripts/release/sync-version.mjs",
+    "version:check": "node scripts/release/sync-version.mjs --check",
+    "pack:prepare": "node scripts/release/build-npm-package.mjs",
+    "pack:verify": "node scripts/release/build-npm-package.mjs --pack --verify",
+    "pack:verify:github": "node scripts/release/build-npm-package.mjs --registry github --pack --verify",
+    "check:tracked": "node scripts/ci/check-tracked-files.mjs",
     "plugin": "node apps/plugins/cli/index.mjs",
     "plugins:setup": "node apps/plugins/cli/index.mjs setup",
     "test:plugins": "node --test \"apps/plugins/__tests__/*.test.mjs\"",
-    "test:scripts": "node --test \"scripts/*.test.mjs\" \"apps/api/scripts/*.test.mjs\""
+    "test:scripts": "node --test \"scripts/*/*.test.mjs\" \"apps/api/scripts/*.test.mjs\""
   },
   "engines": {
     "node": ">=22.18"

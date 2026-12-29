@@ -2,7 +2,7 @@ import { Controller, Get, Header, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ValidationException } from '@/common/exceptions/app.exception';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/settings/recovery-config';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { AuditLogQueryDto } from '@/core/audit-log/dto/audit-log-query.dto';
 import type { IAuditLogQueryResult } from '@/core/audit-log/interfaces/audit-log.types';

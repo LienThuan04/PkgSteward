@@ -16,8 +16,8 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '@/app.module';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
-import { loadAppConfig } from '@/config/config-loader';
-import { configureApp } from '@/config/configure-app';
+import { loadAppConfig } from '@/config/settings/config-loader';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import {
   NODE_MANAGER_PROBE_RUNNER,

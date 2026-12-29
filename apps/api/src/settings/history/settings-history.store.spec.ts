@@ -14,7 +14,7 @@ import { toPathPlatform } from '@/common/utils/path.util';
 import {
   SETTINGS_SCHEMA_VERSION,
   type ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import { createSettingsFs } from '@/settings/storage/settings-fs';
 import {
   hashSettingsOverrides,

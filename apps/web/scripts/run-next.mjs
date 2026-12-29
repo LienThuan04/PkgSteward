@@ -197,8 +197,8 @@ async function runNext() {
   const require = createRequire(import.meta.url)
   const nextBin = require.resolve("next/dist/bin/next")
 
-  const ui = isRootManaged ? null : await loadOptional("../../../scripts/console-ui.mjs")
-  const pmModule = isRootManaged ? null : await loadOptional("../../../scripts/package-manager.mjs")
+  const ui = isRootManaged ? null : await loadOptional("../../../scripts/cli/console-ui.mjs")
+  const pmModule = isRootManaged ? null : await loadOptional("../../../scripts/runtime/package-manager.mjs")
   const caps = ui ? ui.detectTerminalCapabilities() : null
   const errCaps = ui ? ui.detectTerminalCapabilities({ stream: process.stderr }) : null
   const useBranded = Boolean(!isRootManaged && ui && caps?.mode === "branded")

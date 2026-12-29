@@ -18,7 +18,7 @@ import {
   PluginTrashStore,
 } from '@/plugins/storage/plugin-trash.store';
 import { resolveSafeWallpaperAssetsDir } from '@/plugins/storage/plugin-media';
-import { DEFAULT_WALLPAPER_PLUGIN_ID } from '@/plugins/preinstalled-wallpaper';
+import { DEFAULT_WALLPAPER_PLUGIN_ID } from '@/plugins/catalog/preinstalled-wallpaper';
 
 describe('PluginTrashStore', () => {
   let root: string;

@@ -19,7 +19,7 @@ import {
   toPathPlatform,
   type PathPlatform,
 } from '@/common/utils/path.util';
-import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/plugins-harness';
+import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/settings/plugins-harness';
 import {
   MAX_PLUGIN_MANIFEST_BYTES,
   PLUGIN_CAPABILITIES,
@@ -33,12 +33,12 @@ import {
   comparePluginSemver,
   normalizeStandardPluginManifest,
   sanitizeRelativeAssetRef,
-} from '@/plugins/plugin-manifest.validator';
+} from '@/plugins/validation/plugin-manifest.validator';
 import {
   MAX_PLUGIN_UNCOMPRESSED_BYTES,
   sanitizeArchiveEntryPath,
   type IExtractedArchiveFile,
-} from '@/plugins/safe-archive.util';
+} from '@/plugins/storage/safe-archive.util';
 
 export const PLUGIN_INSTALL_MARKER_FILE = '.pkgsteward-install.json';
 

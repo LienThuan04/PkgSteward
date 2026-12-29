@@ -16,7 +16,7 @@ import { toWin32PathKey } from '@/common/utils/path.util';
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { captureGlobalEnvironment } from '@/global-packages/config/global-config';
 import {
   isGlobalPackageName,
