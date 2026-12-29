@@ -274,6 +274,13 @@ describe('NpmRunner HTTP flow (real Nest, mocked IO)', () => {
     })
       .overrideProvider(NPM_RUNNER_RUNTIME)
       .useValue(f.runtime)
+      .overrideProvider(AppPathsService)
+      .useValue({
+        dataDir: 'D:\\TEST\\data',
+        appInstallDir: 'D:\\TEST\\api',
+        cacheDir: 'D:\\TEST\\data\\cache',
+        logsDir: 'D:\\TEST\\data\\logs',
+      })
       .overrideProvider(ScannerCache)
       .useValue({})
       .overrideProvider(ScannerService)
