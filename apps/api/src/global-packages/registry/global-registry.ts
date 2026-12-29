@@ -12,7 +12,7 @@ import { AppException } from '@/common/exceptions/app.exception';
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { assessGlobalRegistryPolicy } from '@/global-packages/config/global-config';
 import { isGlobalExactVersion } from '@/global-packages/execution/global-command';
 import {

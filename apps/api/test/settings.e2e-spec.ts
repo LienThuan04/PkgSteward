@@ -16,8 +16,8 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '@/app.module';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
-import { loadAppConfig } from '@/config/config-loader';
-import { configureApp } from '@/config/configure-app';
+import { loadAppConfig } from '@/config/settings/config-loader';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
@@ -31,7 +31,7 @@ import type {
   IPluginSandboxDocumentResponse,
   IPluginUninstallPreviewResponse,
 } from '@/plugins/interfaces/plugins.types';
-import { PLUGIN_MANIFEST_FILE_NAME } from '@/plugins/plugin-registry.service';
+import { PLUGIN_MANIFEST_FILE_NAME } from '@/plugins/services/plugin-registry.service';
 import type {
   ISettingsExportResponse,
   ISettingsPreviewResponse,

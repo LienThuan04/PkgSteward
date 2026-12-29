@@ -8,7 +8,7 @@ import {
   isValidShortcutCombo,
   normalizeShortcutCombo,
   SHORTCUT_ID_REGEX,
-} from '@/config/shortcuts-config';
+} from '@/config/settings/shortcuts-config';
 
 describe('shortcuts-config', () => {
   it('loads valid default bindings from pkgsteward.defaults.json without duplicate combos', () => {

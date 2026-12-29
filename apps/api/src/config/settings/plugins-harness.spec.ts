@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import {
   DEFAULT_PLUGINS_HARNESS_CONFIG,
   resolvePluginsHarnessDir,
-} from '@/config/plugins-harness';
+} from '@/config/settings/plugins-harness';
 
 describe('plugins-harness config', () => {
   let tmpRoot: string;

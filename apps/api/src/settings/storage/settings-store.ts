@@ -11,22 +11,22 @@ import {
 import {
   readRawSettingsOverrides,
   STARTUP_CORRUPT_SETTINGS_BACKUP_KEY,
-} from '@/config/config-loader';
+} from '@/config/settings/config-loader';
 import {
   createDefaultEndpointsSettings,
   EXTERNAL_ENDPOINTS_ENV_KEYS,
   resolveExternalEndpoints,
   type IEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { validateEnv } from '@/config/environment/env.validation';
-import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
+import { PLUGINS_HARNESS_ENV_KEY } from '@/config/settings/plugins-harness';
 import {
   buildRecoveryConfig,
   createDefaultRecoveryConfig,
   RECOVERY_CONFIG_ENV_KEYS,
   resolveRecoveryConfig,
   type IRecoveryConfig,
-} from '@/config/recovery-config';
+} from '@/config/settings/recovery-config';
 import {
   applyOverridesToDocument,
   createDefaultSettingsDocument,
@@ -35,7 +35,7 @@ import {
   type IRuntimeSettings,
   type ISettingsDocument,
   type ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import type { AppPathsService } from '@/core/app-paths/app-paths.service';
 import {
   isDataDirWriteError,

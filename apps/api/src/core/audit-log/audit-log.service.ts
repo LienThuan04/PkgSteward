@@ -9,7 +9,7 @@ import { lstat, open, rename, rm, stat } from 'fs/promises';
 import {
   DEFAULT_RECOVERY_CONFIG,
   type IRecoveryConfig,
-} from '@/config/recovery-config';
+} from '@/config/settings/recovery-config';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import type {

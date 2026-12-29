@@ -15,7 +15,7 @@ import {
   ConflictException,
   ValidationException,
 } from '@/common/exceptions/app.exception';
-import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings-schema';
+import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings/settings-schema';
 import type { AppPathsService } from '@/core/app-paths/app-paths.service';
 import type { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';
@@ -24,12 +24,12 @@ import type { PathGuardService } from '@/core/path-guard/path-guard.service';
 import { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import type { IDriveDetector } from '@/platform/interfaces/drive-detector.interface';
-import { PluginInstallerService } from '@/plugins/plugin-installer.service';
+import { PluginInstallerService } from '@/plugins/services/plugin-installer.service';
 import {
   createDefaultPluginRegistryFs,
   PluginRegistryService,
   type IPluginRegistryFs,
-} from '@/plugins/plugin-registry.service';
+} from '@/plugins/services/plugin-registry.service';
 import { PluginsModule } from '@/plugins/plugins.module';
 import { PluginsService } from '@/plugins/plugins.service';
 import { SettingsService } from '@/settings/settings.service';

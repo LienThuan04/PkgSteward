@@ -14,7 +14,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Server } from 'node:http';
 import request from 'supertest';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { JSON_BODY_LIMIT } from '@/config/configure-app';
+import { JSON_BODY_LIMIT } from '@/config/bootstrap/configure-app';
 import { execa } from 'execa';
 import { AppException } from '@/common/exceptions/app.exception';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';

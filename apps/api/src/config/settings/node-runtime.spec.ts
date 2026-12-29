@@ -4,7 +4,7 @@ import {
   nodeRuntimeNotice,
   SUPPORTED_NODE_MINIMUM,
   SUPPORTED_NODE_RANGE,
-} from '@/config/node-runtime';
+} from '@/config/settings/node-runtime';
 
 describe('nodeRuntimeNotice', () => {
   it('pins the officially supported Node range', () => {
@@ -37,7 +37,7 @@ describe('nodeRuntimeNotice', () => {
   });
 
   it('is the first import of main.ts, so it runs before the app loads', () => {
-    const main = readFileSync(join(__dirname, '..', 'main.ts'), 'utf8');
+    const main = readFileSync(join(__dirname, '..', '..', 'main.ts'), 'utf8');
     const firstImport = main
       .split(/\r?\n/)
       .find((line) => line.startsWith('import '));

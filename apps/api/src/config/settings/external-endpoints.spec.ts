@@ -11,7 +11,7 @@ import {
   loadDefaultExternalEndpoints,
   MAX_EXTERNAL_HOST_ENTRIES,
   resolveExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 
 describe('external-endpoints', () => {
   it('loads valid frozen defaults from pkgsteward.defaults.json', () => {

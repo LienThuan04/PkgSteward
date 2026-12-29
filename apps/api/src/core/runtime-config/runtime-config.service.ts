@@ -6,26 +6,26 @@ import {
   buildExternalEndpoints,
   EXTERNAL_ENDPOINTS_ENV_KEYS,
   resolveExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import {
   buildRecoveryConfig,
   RECOVERY_CONFIG_ENV_KEYS,
   resolveRecoveryConfig,
-} from '@/config/recovery-config';
-import type { IRecoveryConfig } from '@/config/recovery-config';
-import { PLUGINS_HARNESS_ENV_KEY } from '@/config/plugins-harness';
+} from '@/config/settings/recovery-config';
+import type { IRecoveryConfig } from '@/config/settings/recovery-config';
+import { PLUGINS_HARNESS_ENV_KEY } from '@/config/settings/plugins-harness';
 import type {
   IEndpointsSettings,
   IExternalEndpoints,
-} from '@/config/external-endpoints';
-import { STARTUP_ENV_ONLY_KEY } from '@/config/config-loader';
+} from '@/config/settings/external-endpoints';
+import { STARTUP_ENV_ONLY_KEY } from '@/config/settings/config-loader';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import type { ScanRoots } from '@/config/environment/scan-roots';
 import {
   DEFAULT_API_PORT,
   FIXED_LOOPBACK_HOST,
 } from '@/config/environment/env.validation';
-import type { IRuntimeSettings } from '@/config/settings-schema';
+import type { IRuntimeSettings } from '@/config/settings/settings-schema';
 
 export interface IRunningServerRuntimeInfo {
   host: typeof FIXED_LOOPBACK_HOST;

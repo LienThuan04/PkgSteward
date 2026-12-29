@@ -19,8 +19,8 @@ import request from 'supertest';
 import type { Response } from 'supertest';
 import { AppModule } from '@/app.module';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
-import { loadAppConfig } from '@/config/config-loader';
-import { configureApp } from '@/config/configure-app';
+import { loadAppConfig } from '@/config/settings/config-loader';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { createFileOpsFs } from '@/file-ops/deletion/file-ops-fs';
 import {

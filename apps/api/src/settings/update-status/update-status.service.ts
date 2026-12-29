@@ -23,13 +23,13 @@ import {
 import {
   EXTERNAL_ENDPOINTS,
   type IEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   parseGitHubRepoSlug,
   resolveUpdateCheckConfig,
   type IResolvedUpdateCheckConfig,
-} from '@/config/update-check-config';
+} from '@/config/settings/update-check-config';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { UPDATE_CACHE_FILE_NAME } from '@/core/app-paths/app-paths.util';
 import type {

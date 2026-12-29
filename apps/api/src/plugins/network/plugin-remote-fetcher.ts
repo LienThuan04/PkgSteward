@@ -4,8 +4,8 @@ import * as https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { basename } from 'node:path';
 import { ValidationException } from '@/common/exceptions/app.exception';
-import type { IExternalEndpoints } from '@/config/external-endpoints';
-import { MAX_PLUGIN_ARCHIVE_BYTES } from '@/plugins/safe-archive.util';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
+import { MAX_PLUGIN_ARCHIVE_BYTES } from '@/plugins/storage/safe-archive.util';
 
 const MAX_REMOTE_REDIRECTS = 5;
 const REMOTE_FETCH_TIMEOUT_MS = 20_000;

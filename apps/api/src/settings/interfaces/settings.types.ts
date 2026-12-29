@@ -3,7 +3,7 @@ import type { RiskLevel } from '@/core/risk/interfaces/risk.types';
 import type {
   ISettingsDocument,
   ISettingsOverrides,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 
 export type SettingsRiskCode =
   | 'BROAD_SCAN_ROOTS'

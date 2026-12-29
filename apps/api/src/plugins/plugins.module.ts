@@ -20,12 +20,12 @@ import {
   defaultPluginDnsLookup,
   PLUGIN_INSTALLER_DNS_LOOKUP,
   PluginInstallerService,
-} from '@/plugins/plugin-installer.service';
+} from '@/plugins/services/plugin-installer.service';
 import {
   createDefaultPluginRegistryFs,
   PLUGIN_REGISTRY_FS,
   PluginRegistryService,
-} from '@/plugins/plugin-registry.service';
+} from '@/plugins/services/plugin-registry.service';
 import { PluginsController } from '@/plugins/plugins.controller';
 import { PluginsService } from '@/plugins/plugins.service';
 import { SettingsModule } from '@/settings';

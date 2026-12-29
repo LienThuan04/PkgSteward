@@ -10,7 +10,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
 import { AppModule } from '@/app.module';
-import { configureApp } from '@/config/configure-app';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { createTestAppPaths } from './create-test-app-paths';
 

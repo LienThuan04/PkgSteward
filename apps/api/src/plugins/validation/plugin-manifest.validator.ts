@@ -1,4 +1,4 @@
-import { HEX_COLOR_REGEX } from '@/config/settings-schema';
+import { HEX_COLOR_REGEX } from '@/config/settings/settings-schema';
 import {
   PLUGIN_API_VERSION,
   PLUGIN_CAPABILITIES,

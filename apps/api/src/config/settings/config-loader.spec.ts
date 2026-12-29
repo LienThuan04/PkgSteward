@@ -14,7 +14,7 @@ import {
   readRawSettingsOverrides,
   readSettingsFile,
   STARTUP_CORRUPT_SETTINGS_BACKUP_KEY,
-} from '@/config/config-loader';
+} from '@/config/settings/config-loader';
 import {
   findPackageRoot,
   findSourceCheckoutDir,

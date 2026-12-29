@@ -5,10 +5,10 @@ import {
   createHostOriginMiddleware,
   parseAllowedOrigins,
 } from '@/common/middleware/host-origin.middleware';
-import { setupAppConfig } from '@/config/app-setup.config';
-import { setupCors } from '@/config/cors.config';
+import { setupAppConfig } from '@/config/bootstrap/app-setup.config';
+import { setupCors } from '@/config/bootstrap/cors.config';
 import SwaggerConfig from '@/config/swagger/swagger.config';
-import { validationConfig } from '@/config/validation.config';
+import { validationConfig } from '@/config/bootstrap/validation.config';
 
 // Mặc định 100 KB của Express không đủ cho lô 1.000 path của FileOps.
 export const JSON_BODY_LIMIT = '10mb';

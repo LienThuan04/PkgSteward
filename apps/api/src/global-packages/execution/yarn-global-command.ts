@@ -4,7 +4,7 @@ import { AppException } from '@/common/exceptions/app.exception';
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { SETTINGS_FILE_KEYS } from '@/config/environment/env.validation';
 import {
   isFullyQualifiedPath,

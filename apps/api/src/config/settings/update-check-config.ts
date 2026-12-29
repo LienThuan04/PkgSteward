@@ -2,7 +2,7 @@ import {
   EXTERNAL_ENDPOINTS,
   normalizeHttpsOriginString,
   type IEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import {
   PKGSTEWARD_DEFAULTS,
   readRegularJsonFileStrict,

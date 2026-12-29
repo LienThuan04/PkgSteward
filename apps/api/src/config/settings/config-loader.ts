@@ -19,8 +19,8 @@ import {
   parseStructuredSettingsOverrides,
   projectStructuredSettingsToEnvMap,
   validateLegacyFlatRecord,
-} from '@/config/settings-schema';
-import type { ISettingsOverrides } from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
+import type { ISettingsOverrides } from '@/config/settings/settings-schema';
 
 export type ConfigSource = Record<string, unknown>;
 export const STARTUP_ENV_ONLY_KEY = '__PKGSTEWARD_ENV_ONLY__';

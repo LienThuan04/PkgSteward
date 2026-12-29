@@ -3,7 +3,7 @@ import {
   EXTERNAL_ENDPOINTS,
   isAllowedAdvisoryHost,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import type {
   IProjectAnalysisDeps,
   IRegistryPackageMetadata,

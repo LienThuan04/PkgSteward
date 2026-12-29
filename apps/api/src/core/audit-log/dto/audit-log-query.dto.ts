@@ -12,7 +12,7 @@ import {
 import {
   DEFAULT_RECOVERY_CONFIG,
   RECOVERY_CONFIG_BOUNDS,
-} from '@/config/recovery-config';
+} from '@/config/settings/recovery-config';
 
 export class AuditLogQueryDto {
   @ApiPropertyOptional({

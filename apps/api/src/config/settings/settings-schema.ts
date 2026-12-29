@@ -5,8 +5,8 @@ import {
   MAX_EXTERNAL_HOST_ENTRIES,
   normalizeHostList,
   normalizeHttpsOriginString,
-} from '@/config/external-endpoints';
-import type { IEndpointsSettings } from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
+import type { IEndpointsSettings } from '@/config/settings/external-endpoints';
 import {
   IGNORED_LEGACY_SERVER_ENV_KEYS,
   SETTINGS_FILE_KEYS,
@@ -17,8 +17,8 @@ import {
   createDefaultRecoveryConfig,
   RECOVERY_CONFIG_BOUNDS,
   RECOVERY_CONFIG_ENV_KEYS,
-} from '@/config/recovery-config';
-import type { IRecoveryConfig } from '@/config/recovery-config';
+} from '@/config/settings/recovery-config';
+import type { IRecoveryConfig } from '@/config/settings/recovery-config';
 import {
   createDefaultShortcutsSettings,
   isReservedShortcutCombo,
@@ -26,10 +26,10 @@ import {
   normalizeShortcutCombo,
   SHORTCUT_ID_REGEX,
   type IShortcutsSettings,
-} from '@/config/shortcuts-config';
+} from '@/config/settings/shortcuts-config';
 
-export type { IRecoveryConfig } from '@/config/recovery-config';
-export type { IShortcutsSettings } from '@/config/shortcuts-config';
+export type { IRecoveryConfig } from '@/config/settings/recovery-config';
+export type { IShortcutsSettings } from '@/config/settings/shortcuts-config';
 
 export const SETTINGS_SCHEMA_VERSION = PKGSTEWARD_DEFAULTS.settingsLimits
   .schemaVersion as 1;

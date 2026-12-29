@@ -7,8 +7,8 @@ import {
   PLUGIN_MANIFEST_FILE_NAME,
   PluginRegistryService,
   type IPluginRegistryFs,
-} from '@/plugins/plugin-registry.service';
-import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings-schema';
+} from '@/plugins/services/plugin-registry.service';
+import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings/settings-schema';
 
 describe('PluginRegistryService', () => {
   let root: string;

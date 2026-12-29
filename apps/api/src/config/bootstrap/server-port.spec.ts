@@ -4,7 +4,7 @@ import {
   listenWithPortPolicy,
   MAX_PORT_PROBE_ATTEMPTS,
   parseApiCliArgs,
-} from '@/config/server-port';
+} from '@/config/bootstrap/server-port';
 
 const probeLoopbackPortFree = (port: number): Promise<boolean> =>
   new Promise<boolean>((resolve) => {

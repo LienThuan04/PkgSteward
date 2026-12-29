@@ -3,7 +3,7 @@ import {
   parseGitHubRepoSlug,
   resolveUpdateCheckConfig,
   UPDATE_CHECK_ENV_KEYS,
-} from '@/config/update-check-config';
+} from '@/config/settings/update-check-config';
 
 describe('update-check-config', () => {
   it('loads valid JSON defaults and env key constants', () => {

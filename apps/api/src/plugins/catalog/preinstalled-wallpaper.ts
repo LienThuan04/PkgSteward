@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import {
   findWorkspaceSiblingPluginsDir,
   resolvePluginsHarnessDir,
-} from '@/config/plugins-harness';
+} from '@/config/settings/plugins-harness';
 import type { IPluginManifest } from '@/core/plugins/plugin-catalog.types';
 import { PLUGIN_API_VERSION } from '@/core/plugins/plugin-catalog.types';
 import {
@@ -11,7 +11,7 @@ import {
   PLUGIN_INSTALL_MARKER_FILE,
   syncPreinstalledCatalogPlugins,
 } from '@/plugins/catalog/plugin-harness-catalog';
-import { comparePluginSemver } from '@/plugins/plugin-manifest.validator';
+import { comparePluginSemver } from '@/plugins/validation/plugin-manifest.validator';
 
 export const DEFAULT_WALLPAPER_PLUGIN_ID = 'wallpaper-engine';
 

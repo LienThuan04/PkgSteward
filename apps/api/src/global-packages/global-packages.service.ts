@@ -8,7 +8,7 @@ import { canonicalJson } from '@/common/utils/structured-data.util';
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { readGlobalInventory } from '@/global-packages/discovery/global-inventory';
 import { checkGlobalOutdated } from '@/global-packages/discovery/global-outdated-checker';
 import {

@@ -36,13 +36,13 @@ import {
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
-import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/plugins-harness';
-import { resolveRecoveryConfig } from '@/config/recovery-config';
+} from '@/config/settings/external-endpoints';
+import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/settings/plugins-harness';
+import { resolveRecoveryConfig } from '@/config/settings/recovery-config';
 import type {
   IPluginEntrySetting,
   IPluginsSettings,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import {
   isDataDirWriteError,
@@ -75,15 +75,15 @@ import {
   validateAndPinRemoteUrl,
   type DnsLookupFn,
 } from '@/plugins/network/plugin-remote-fetcher';
-import { PluginRegistryService } from '@/plugins/plugin-registry.service';
+import { PluginRegistryService } from '@/plugins/services/plugin-registry.service';
 import {
   DEFAULT_WALLPAPER_PLUGIN_ID,
   ensurePreinstalledWallpaperPlugin,
-} from '@/plugins/preinstalled-wallpaper';
+} from '@/plugins/catalog/preinstalled-wallpaper';
 import {
   MAX_PLUGIN_ARCHIVE_BYTES,
   type IExtractedArchiveFile,
-} from '@/plugins/safe-archive.util';
+} from '@/plugins/storage/safe-archive.util';
 import {
   hasMatchingMediaMagic,
   readSafePluginAssetBytes,

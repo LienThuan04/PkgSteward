@@ -18,7 +18,7 @@ import {
   isPublicNpmAuthKey,
   isPublicNpmRegistryUrl,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { createHash } from 'node:crypto';
 import { win32 } from 'node:path';
 import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';

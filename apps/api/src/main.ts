@@ -4,16 +4,19 @@ import { AppModule } from '@/app.module';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
-import { configureApp } from '@/config/configure-app';
+import { configureApp } from '@/config/bootstrap/configure-app';
 import {
   DEFAULT_API_PORT,
   FIXED_LOOPBACK_HOST,
 } from '@/config/environment/env.validation';
-import { listenWithPortPolicy, parseApiCliArgs } from '@/config/server-port';
+import {
+  listenWithPortPolicy,
+  parseApiCliArgs,
+} from '@/config/bootstrap/server-port';
 import {
   isVerboseRuntimeLoggingEnabled,
   resolveNestLoggerLevels,
-} from '@/config/runtime-logging';
+} from '@/config/bootstrap/runtime-logging';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 
 async function bootstrap() {

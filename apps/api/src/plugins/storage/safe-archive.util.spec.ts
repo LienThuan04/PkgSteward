@@ -3,7 +3,7 @@ import {
   extractTarGzBuffer,
   extractZipBuffer,
   sanitizeArchiveEntryPath,
-} from '@/plugins/safe-archive.util';
+} from '@/plugins/storage/safe-archive.util';
 
 function buildTestZip(
   entries: {

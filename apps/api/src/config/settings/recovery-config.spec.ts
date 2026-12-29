@@ -5,7 +5,7 @@ import {
   RECOVERY_CONFIG_BOUNDS,
   RECOVERY_CONFIG_ENV_KEYS,
   resolveRecoveryConfig,
-} from '@/config/recovery-config';
+} from '@/config/settings/recovery-config';
 
 describe('recovery-config', () => {
   it('loads frozen defaults, bounds, and env key mappings for all 9 recovery limits', () => {

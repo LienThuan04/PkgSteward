@@ -2,7 +2,7 @@ import { execa } from 'execa';
 import {
   buildExternalEndpoints,
   createDefaultEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { analyzeProject } from '@/projects/analysis/project-analysis';
 import { projectDeclarationKey } from '@/projects/locks/project-lock-common';
 import { readNpmLock } from '@/projects/locks/project-lock-npm';

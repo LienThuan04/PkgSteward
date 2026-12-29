@@ -1,7 +1,7 @@
 import {
   PLUGIN_ID_REGEX,
   type IPluginsSettings,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 
 export const PLUGIN_API_VERSION = 1 as const;
 export const MAX_PLUGIN_MANIFEST_BYTES = 64 * 1024;

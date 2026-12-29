@@ -1,4 +1,4 @@
-import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings-schema';
+import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings/settings-schema';
 import { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
 import {
   PLUGIN_API_VERSION,

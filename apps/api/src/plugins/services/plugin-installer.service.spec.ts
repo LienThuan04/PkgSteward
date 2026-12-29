@@ -41,7 +41,7 @@ import {
   toPathPlatform,
   type PathPlatform,
 } from '@/common/utils/path.util';
-import { createDefaultEndpointsSettings } from '@/config/external-endpoints';
+import { createDefaultEndpointsSettings } from '@/config/settings/external-endpoints';
 import type { AppPathsService } from '@/core/app-paths/app-paths.service';
 import type { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
@@ -52,9 +52,9 @@ import {
   hasMatchingMediaMagic,
   isForbiddenIpAddress,
   PluginInstallerService,
-} from '@/plugins/plugin-installer.service';
-import { PluginRegistryService } from '@/plugins/plugin-registry.service';
-import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings-schema';
+} from '@/plugins/services/plugin-installer.service';
+import { PluginRegistryService } from '@/plugins/services/plugin-registry.service';
+import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings/settings-schema';
 
 function makeSimpleZip(files: { name: string; content: Buffer }[]): Buffer {
   const locals: Buffer[] = [];

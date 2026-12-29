@@ -15,8 +15,8 @@ import {
 import {
   findWorkspaceSiblingPluginsDir,
   resolvePluginsHarnessDir,
-} from '@/config/plugins-harness';
-import type { IPluginsSettings } from '@/config/settings-schema';
+} from '@/config/settings/plugins-harness';
+import type { IPluginsSettings } from '@/config/settings/settings-schema';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import {
@@ -45,11 +45,11 @@ import {
   comparePluginSemver,
   normalizeStandardPluginManifest,
   sanitizeRelativeAssetRef,
-} from '@/plugins/plugin-manifest.validator';
+} from '@/plugins/validation/plugin-manifest.validator';
 import {
   DEFAULT_WALLPAPER_PLUGIN_ID,
   WALLPAPER_INSTALL_MARKER_FILE,
-} from '@/plugins/preinstalled-wallpaper';
+} from '@/plugins/catalog/preinstalled-wallpaper';
 
 export const PLUGIN_MANIFEST_FILE_NAME = 'pkgsteward.plugin.json';
 export const PLUGIN_REGISTRY_FS = Symbol('PLUGIN_REGISTRY_FS');

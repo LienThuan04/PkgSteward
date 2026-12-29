@@ -18,12 +18,12 @@ import {
   toPathPlatform,
   type PathPlatform,
 } from '@/common/utils/path.util';
-import { DEFAULT_RECOVERY_CONFIG } from '@/config/recovery-config';
+import { DEFAULT_RECOVERY_CONFIG } from '@/config/settings/recovery-config';
 import {
   DEFAULT_WALLPAPER_PLUGIN_ID,
   ensurePreinstalledWallpaperPlugin,
-} from '@/plugins/preinstalled-wallpaper';
-import { MAX_PLUGIN_ARCHIVE_BYTES } from '@/plugins/safe-archive.util';
+} from '@/plugins/catalog/preinstalled-wallpaper';
+import { MAX_PLUGIN_ARCHIVE_BYTES } from '@/plugins/storage/safe-archive.util';
 
 export const PLUGIN_IMAGE_EXTS = new Set([
   '.png',

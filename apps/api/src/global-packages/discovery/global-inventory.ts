@@ -10,7 +10,7 @@ import type {
   IGlobalPackage,
 } from '@/global-packages/interfaces/global-packages.types';
 import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
-import type { IExternalEndpoints } from '@/config/external-endpoints';
+import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import { win32 } from 'node:path';
 import { createHash } from 'node:crypto';
 import { AppException } from '@/common/exceptions/app.exception';

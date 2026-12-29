@@ -1,4 +1,4 @@
-import { loadAppConfig } from '@/config/config-loader';
+import { loadAppConfig } from '@/config/settings/config-loader';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 

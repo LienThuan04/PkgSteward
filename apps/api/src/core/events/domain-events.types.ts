@@ -1,4 +1,4 @@
-import type { IPluginsSettings } from '@/config/settings-schema';
+import type { IPluginsSettings } from '@/config/settings/settings-schema';
 
 export interface DomainEventMap {
   'file-ops.paths-deleted': {

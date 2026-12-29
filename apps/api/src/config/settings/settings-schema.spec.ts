@@ -8,7 +8,7 @@ import {
   parseStructuredSettingsDocument,
   parseStructuredSettingsOverrides,
   projectStructuredSettingsToEnvMap,
-} from '@/config/settings-schema';
+} from '@/config/settings/settings-schema';
 
 describe('settings.schema', () => {
   it('creates a valid complete default document', () => {

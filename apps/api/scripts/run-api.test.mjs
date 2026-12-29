@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { stripFormatting } from '../../../scripts/console-ui.mjs';
+import { stripFormatting } from '../../../scripts/cli/console-ui.mjs';
 
 function createRunApiFixture(t, { nestCliSource, distMainSource, includeSharedUi = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'pkgsteward-run-api-test-'));
@@ -28,10 +28,20 @@ function createRunApiFixture(t, { nestCliSource, distMainSource, includeSharedUi
   writeFileSync(join(apiDir, 'package.json'), JSON.stringify({ name: '@pkgsteward/api', version: '1.0.0' }));
 
   if (includeSharedUi) {
-    mkdirSync(join(root, 'scripts'), { recursive: true });
-    copyFileSync(new URL('../../../scripts/defaults-loader.mjs', import.meta.url), join(root, 'scripts', 'defaults-loader.mjs'));
-    copyFileSync(new URL('../../../scripts/console-ui.mjs', import.meta.url), join(root, 'scripts', 'console-ui.mjs'));
-    copyFileSync(new URL('../../../scripts/package-manager.mjs', import.meta.url), join(root, 'scripts', 'package-manager.mjs'));
+    mkdirSync(join(root, 'scripts', 'runtime'), { recursive: true });
+    mkdirSync(join(root, 'scripts', 'cli'), { recursive: true });
+    copyFileSync(
+      new URL('../../../scripts/runtime/defaults-loader.mjs', import.meta.url),
+      join(root, 'scripts', 'runtime', 'defaults-loader.mjs'),
+    );
+    copyFileSync(
+      new URL('../../../scripts/cli/console-ui.mjs', import.meta.url),
+      join(root, 'scripts', 'cli', 'console-ui.mjs'),
+    );
+    copyFileSync(
+      new URL('../../../scripts/runtime/package-manager.mjs', import.meta.url),
+      join(root, 'scripts', 'runtime', 'package-manager.mjs'),
+    );
   }
 
   if (nestCliSource !== undefined) {

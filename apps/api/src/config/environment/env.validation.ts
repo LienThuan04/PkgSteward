@@ -15,9 +15,9 @@ import type { PathPlatform } from '@/common/utils/path.util';
 import {
   EXTERNAL_ENDPOINTS_ENV_KEYS,
   resolveExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
-import { RECOVERY_CONFIG_ENV_KEYS } from '@/config/recovery-config';
+import { RECOVERY_CONFIG_ENV_KEYS } from '@/config/settings/recovery-config';
 import {
   parseScanRootPaths,
   SCAN_ALL_FIXED_DRIVES,

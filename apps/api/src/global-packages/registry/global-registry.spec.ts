@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import {
   buildExternalEndpoints,
   createDefaultEndpointsSettings,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import {
   GlobalRegistry,
   REGISTRY_FETCH_TIMEOUT_MS,

@@ -1,7 +1,7 @@
 import {
   isVerboseRuntimeLoggingEnabled,
   resolveNestLoggerLevels,
-} from '@/config/runtime-logging';
+} from '@/config/bootstrap/runtime-logging';
 
 describe('runtime-logging', () => {
   it('suppresses verbose logging in MODE=production and NODE_ENV=production', () => {

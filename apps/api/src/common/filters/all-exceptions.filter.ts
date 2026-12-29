@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { AppException } from '@/common/exceptions/app.exception';
-import { isVerboseRuntimeLoggingEnabled } from '@/config/runtime-logging';
+import { isVerboseRuntimeLoggingEnabled } from '@/config/bootstrap/runtime-logging';
 
 interface HttpExceptionBody {
   message?: string | string[];

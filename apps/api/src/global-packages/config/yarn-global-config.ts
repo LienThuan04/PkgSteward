@@ -7,7 +7,7 @@ import {
   isPublicYarnAuthKey,
   isPublicYarnRegistryUrl,
   type IExternalEndpoints,
-} from '@/config/external-endpoints';
+} from '@/config/settings/external-endpoints';
 import {
   GLOBAL_CONFIG_FILE_LIMIT,
   GLOBAL_CONFIG_TOTAL_LIMIT,

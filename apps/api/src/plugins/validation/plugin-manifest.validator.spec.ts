@@ -2,7 +2,7 @@ import {
   normalizeStandardPluginManifest,
   sanitizeRelativeAssetRef,
   validatePluginManifest,
-} from '@/plugins/plugin-manifest.validator';
+} from '@/plugins/validation/plugin-manifest.validator';
 
 describe('validatePluginManifest', () => {
   const valid = {

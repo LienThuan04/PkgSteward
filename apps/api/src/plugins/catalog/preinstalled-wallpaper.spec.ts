@@ -13,7 +13,7 @@ import {
   ensurePreinstalledWallpaperPlugin,
   PREINSTALLED_WALLPAPER_VERSION,
   WALLPAPER_INSTALL_MARKER_FILE,
-} from '@/plugins/preinstalled-wallpaper';
+} from '@/plugins/catalog/preinstalled-wallpaper';
 
 describe('preinstalled-wallpaper', () => {
   let root: string;

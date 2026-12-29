@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { noStoreMiddleware } from '@/common/middleware/no-store.middleware';
 import { NotFoundException } from '@/common/exceptions/app.exception';
 import { toPathPlatform } from '@/common/utils/path.util';
-import { EXTERNAL_ENDPOINTS } from '@/config/external-endpoints';
+import { EXTERNAL_ENDPOINTS } from '@/config/settings/external-endpoints';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type { IMutationGateService } from '@/core/mutation-gate/interfaces/mutation-gate.types';

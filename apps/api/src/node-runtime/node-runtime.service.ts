@@ -5,7 +5,7 @@ import {
   ValidationException,
 } from '@/common/exceptions/app.exception';
 import { toComparable, toPathPlatform } from '@/common/utils/path.util';
-import { nodeRuntimeNotice } from '@/config/node-runtime';
+import { nodeRuntimeNotice } from '@/config/settings/node-runtime';
 import type { IGuardedPath } from '@/core/path-guard/interfaces/path-guard.types';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import type {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { IPluginsSettings } from '@/config/settings-schema';
+import type { IPluginsSettings } from '@/config/settings/settings-schema';
 import {
   createEmptyPluginsCatalog,
   type IPluginCatalogProvider,
