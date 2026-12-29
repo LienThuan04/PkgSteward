@@ -82,6 +82,9 @@ describe('pkgsteward-defaults', () => {
     expect(PKGSTEWARD_DEFAULTS.paths.updateCacheFileName).toBe(
       'update-check.json',
     );
+    expect(PKGSTEWARD_DEFAULTS.endpoints.homepageUrl).toBe(
+      'https://pkgsteward.vercel.app/',
+    );
     expect(PKGSTEWARD_DEFAULTS.endpoints.githubPackagesRegistryOrigin).toBe(
       'https://npm.pkg.github.com',
     );
