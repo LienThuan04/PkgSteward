@@ -1,8 +1,12 @@
 import { gunzipSync, inflateRawSync } from 'node:zlib';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
-export const MAX_PLUGIN_ARCHIVE_BYTES = 25 * 1024 * 1024;
-export const MAX_PLUGIN_UNCOMPRESSED_BYTES = 35 * 1024 * 1024;
-export const MAX_PLUGIN_FILES = 200;
+export const MAX_PLUGIN_ARCHIVE_BYTES =
+  PKGSTEWARD_DEFAULTS.pluginsHarness.maxArchiveCompressedBytes;
+export const MAX_PLUGIN_UNCOMPRESSED_BYTES =
+  PKGSTEWARD_DEFAULTS.pluginsHarness.maxArchiveExtractedBytes;
+export const MAX_PLUGIN_FILES =
+  PKGSTEWARD_DEFAULTS.pluginsHarness.maxArchiveEntries;
 export const MAX_COMPRESSION_RATIO = 100;
 
 export interface IExtractedArchiveFile {

@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { methodForDeleteKind } from '@/core/file-deletion/delete-target';
 import {
   isSameOrInside,
@@ -15,29 +16,40 @@ import type {
 } from '@/file-ops/interfaces/file-ops.types';
 import type { IStoredScanResult } from '@/scanner';
 
-export const BUILD_CACHE_DIR_NAMES = [
-  '.next',
-  '.nuxt',
-  '.svelte-kit',
-  '.turbo',
-  '.parcel-cache',
-  '.angular',
-  'coverage',
-  '.nyc_output',
-  '.vite',
-  '.cache',
-  '.astro',
-  '.output',
-  '.nx',
-  '.swc',
-  '.webpack',
-] as const;
+export type BuildCacheDirName =
+  | '.next'
+  | '.nuxt'
+  | '.svelte-kit'
+  | '.turbo'
+  | '.parcel-cache'
+  | '.angular'
+  | 'coverage'
+  | '.nyc_output'
+  | '.vite'
+  | '.cache'
+  | '.astro'
+  | '.output'
+  | '.nx'
+  | '.swc'
+  | '.webpack'
+  | '.docusaurus'
+  | 'storybook-static';
 
-export type BuildCacheDirName = (typeof BUILD_CACHE_DIR_NAMES)[number];
+export const BUILD_CACHE_DIR_NAMES: readonly BuildCacheDirName[] =
+  Object.freeze(
+    PKGSTEWARD_DEFAULTS.cli.profiles.caches.targets.map(
+      (target) => target.name as BuildCacheDirName,
+    ),
+  );
 
-export const BUILD_OUTPUT_DIR_NAMES = ['dist', 'build', 'out'] as const;
+export type BuildOutputDirName = 'dist' | 'build' | 'out';
 
-export type BuildOutputDirName = (typeof BUILD_OUTPUT_DIR_NAMES)[number];
+export const BUILD_OUTPUT_DIR_NAMES: readonly BuildOutputDirName[] =
+  Object.freeze(
+    PKGSTEWARD_DEFAULTS.cli.profiles.all.targets
+      .filter((target) => target.kind === 'build_output')
+      .map((target) => target.name as BuildOutputDirName),
+  );
 
 export const methodForKind = methodForDeleteKind;
 

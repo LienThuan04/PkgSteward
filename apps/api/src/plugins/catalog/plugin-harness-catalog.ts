@@ -19,6 +19,7 @@ import {
   toPathPlatform,
   type PathPlatform,
 } from '@/common/utils/path.util';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { DEFAULT_PLUGINS_HARNESS_CONFIG } from '@/config/settings/plugins-harness';
 import {
   MAX_PLUGIN_MANIFEST_BYTES,
@@ -40,7 +41,8 @@ import {
   type IExtractedArchiveFile,
 } from '@/plugins/storage/safe-archive.util';
 
-export const PLUGIN_INSTALL_MARKER_FILE = '.pkgsteward-install.json';
+export const PLUGIN_INSTALL_MARKER_FILE =
+  PKGSTEWARD_DEFAULTS.pluginsHarness.installMarkerFileName;
 
 const IGNORED_DIR_ENTRIES = new Set([
   '.git',

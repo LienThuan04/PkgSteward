@@ -14,6 +14,7 @@ import { ApiOperation, ApiTags } from '@/common/swagger';
 import type { Request, Response } from 'express';
 import { basename } from 'node:path';
 import { DangerousOperation } from '@/common/decorators/metadata';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { ValidationException } from '@/common/exceptions/app.exception';
 import { RejectPrototypePollutionGuard } from '@/common/guards/reject-prototype-pollution.guard';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
@@ -38,7 +39,8 @@ import type {
 import { PluginsService } from '@/plugins/plugins.service';
 import type { ISettingsSnapshot } from '@/settings';
 
-export const MAX_PLUGIN_BINARY_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_PLUGIN_BINARY_UPLOAD_BYTES =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxUploadBytes;
 export const MAX_BASE64_BINARY_UPLOAD_BYTES = 7 * 1024 * 1024;
 const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 

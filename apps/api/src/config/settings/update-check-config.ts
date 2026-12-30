@@ -3,10 +3,8 @@ import {
   normalizeHttpsOriginString,
   type IEndpointsSettings,
 } from '@/config/settings/external-endpoints';
-import {
-  PKGSTEWARD_DEFAULTS,
-  readRegularJsonFileStrict,
-} from '@/config/pkgsteward-defaults';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
+import { readRegularJsonFileStrict } from '@/config/settings/regular-json-file';
 
 export const UPDATE_CHECK_ENV_KEYS = PKGSTEWARD_DEFAULTS.updateCheck.envKeys;
 

@@ -1,5 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   findWorkspaceSiblingPluginsDir,
   resolvePluginsHarnessDir,
@@ -77,6 +78,7 @@ async function isStockUpgradeableFallbackManifest(
 }
 
 export function buildPreinstalledWallpaperManifest(): IPluginManifest {
+  const wpBounds = PKGSTEWARD_DEFAULTS.settingsLimits.wallpaperBounds;
   return {
     id: DEFAULT_WALLPAPER_PLUGIN_ID,
     name: 'Live Wallpaper Engine',
@@ -99,6 +101,16 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
         defaultValue: 'off',
         description:
           'off, aurora, particles, waves, matrix, mesh, image, or video',
+        options: [
+          { value: 'off', label: 'Off' },
+          { value: 'aurora', label: 'Aurora' },
+          { value: 'particles', label: 'Particles' },
+          { value: 'waves', label: 'Waves' },
+          { value: 'matrix', label: 'Matrix' },
+          { value: 'mesh', label: 'Mesh' },
+          { value: 'image', label: 'Image' },
+          { value: 'video', label: 'Video' },
+        ],
       },
       {
         key: 'mediaSource',
@@ -106,24 +118,33 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
         type: 'string',
         defaultValue: 'local',
         description: 'local or url',
+        options: [
+          { value: 'local', label: 'Local Upload' },
+          { value: 'url', label: 'HTTPS URL' },
+        ],
       },
       {
         key: 'mediaUrl',
         label: 'Image / Video URL',
         type: 'string',
         defaultValue: '',
+        format: 'https-url',
       },
       {
         key: 'mediaAsset',
         label: 'Uploaded Local Media Asset',
         type: 'string',
         defaultValue: '',
+        format: 'path',
       },
       {
         key: 'blurPx',
         label: 'Backdrop Blur',
         type: 'number',
         defaultValue: 0,
+        min: wpBounds.blurPx.min,
+        max: wpBounds.blurPx.max,
+        integer: true,
         unit: 'px',
       },
       {
@@ -131,6 +152,9 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
         label: 'Background Dim',
         type: 'number',
         defaultValue: 30,
+        min: wpBounds.dimOpacity.min,
+        max: wpBounds.dimOpacity.max,
+        integer: true,
         unit: '%',
       },
       {
@@ -138,6 +162,9 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
         label: 'Card Surface Opacity',
         type: 'number',
         defaultValue: 86,
+        min: wpBounds.surfaceOpacity.min,
+        max: wpBounds.surfaceOpacity.max,
+        integer: true,
         unit: '%',
       },
       {
@@ -145,6 +172,9 @@ export function buildPreinstalledWallpaperManifest(): IPluginManifest {
         label: 'Animation Speed',
         type: 'number',
         defaultValue: 100,
+        min: wpBounds.speed.min,
+        max: wpBounds.speed.max,
+        integer: true,
         unit: '%',
       },
       {

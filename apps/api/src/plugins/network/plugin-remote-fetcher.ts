@@ -3,6 +3,7 @@ import * as http from 'node:http';
 import * as https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { basename } from 'node:path';
+import { isLoopbackHostname } from '@/config/pkgsteward-defaults';
 import { ValidationException } from '@/common/exceptions/app.exception';
 import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import { MAX_PLUGIN_ARCHIVE_BYTES } from '@/plugins/storage/safe-archive.util';
@@ -191,14 +192,15 @@ export async function validateAndPinRemoteUrl(
     throw new ValidationException('Plugin URLs must not contain credentials');
   }
 
-  const loopbackHost =
-    url.hostname === 'localhost'
-      ? 'localhost'
-      : url.hostname === '127.0.0.1'
-        ? '127.0.0.1'
-        : url.hostname === '[::1]'
-          ? '::1'
-          : null;
+  const hostLower = url.hostname.toLowerCase();
+  const loopbackHost: 'localhost' | '127.0.0.1' | '::1' | null =
+    isLoopbackHostname(hostLower)
+      ? hostLower === 'localhost'
+        ? 'localhost'
+        : hostLower === '127.0.0.1'
+          ? '127.0.0.1'
+          : '::1'
+      : null;
   if (
     url.protocol === 'http:' &&
     loopbackHost !== null &&

@@ -5,8 +5,10 @@ import type {
 } from '@/platform/interfaces/process-snapshot.interface';
 import { win32 } from 'node:path';
 import { execa } from 'execa';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
-export const PROCESS_SNAPSHOT_TIMEOUT_MS = 10_000;
+export const PROCESS_SNAPSHOT_TIMEOUT_MS =
+  PKGSTEWARD_DEFAULTS.platform.processSnapshotTimeoutMs;
 export const PROCESS_SNAPSHOT_SCRIPT =
   "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance -ClassName Win32_Process | Select-Object ProcessId,Name,ExecutablePath,CommandLine,ParentProcessId,CreationDate | ConvertTo-Json -Compress";
 

@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import type { IRisk } from '@/core/risk/interfaces/risk.types';
 import {
   RUN_FAILURE_CODES,
@@ -9,8 +10,9 @@ import type {
   RunStatus,
 } from '@/core/toolchain/interfaces/toolchain.types';
 
-export const GLOBAL_MANAGERS = ['npm', 'pnpm', 'yarn'] as const;
-export type GlobalManager = (typeof GLOBAL_MANAGERS)[number];
+export type GlobalManager = 'npm' | 'pnpm' | 'yarn';
+export const GLOBAL_MANAGERS = PKGSTEWARD_DEFAULTS.toolchain
+  .supportedManagers as readonly GlobalManager[];
 export const GLOBAL_DISABLED_MANAGERS: readonly GlobalManager[] = [];
 export const GLOBAL_ACTIONS = [
   'install',

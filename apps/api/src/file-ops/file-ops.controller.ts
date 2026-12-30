@@ -109,7 +109,7 @@ export class FileOpsController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
-    summary: 'Reveal an allowed directory in Windows File Explorer',
+    summary: 'Reveal an allowed directory in the system file manager',
   })
   @ApiOkResponse({ schema: envelope(OpenInExplorerEntity, 200) })
   @BadRequest('Invalid path, non-directory target, or unsupported platform')
@@ -119,7 +119,7 @@ export class FileOpsController {
   })
   @NotFound('Directory not found')
   @ApiInternalServerErrorResponse({
-    description: 'Failed to launch Windows File Explorer',
+    description: 'Failed to launch system file manager',
     schema: errorEnvelope(500, 'EXPLORER_LAUNCH_FAILED'),
   })
   @RateLimited()
@@ -139,11 +139,13 @@ export class FileOpsController {
   @Post('open-recycle-bin')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Open the Windows Recycle Bin in File Explorer' })
+  @ApiOperation({
+    summary: 'Open the system Trash or Recycle Bin in the file manager',
+  })
   @ApiOkResponse({ schema: envelope(OpenRecycleBinEntity, 200) })
   @BadRequest('Unsupported platform')
   @ApiInternalServerErrorResponse({
-    description: 'Failed to launch Windows File Explorer',
+    description: 'Failed to launch system file manager',
     schema: errorEnvelope(500, 'EXPLORER_LAUNCH_FAILED'),
   })
   @RateLimited()

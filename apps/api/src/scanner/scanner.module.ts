@@ -2,6 +2,7 @@ import { Logger, Module } from '@nestjs/common';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { DomainEventsModule } from '@/core/events/domain-events.module';
 import { DiskUsageModule } from '@/disk-usage';
 import { SCAN_WALKER, walkScan } from '@/scanner/discovery/scan-walker';
@@ -23,7 +24,10 @@ import { ScannerService } from '@/scanner/scanner.service';
       useFactory: (appPaths: AppPathsService) => {
         const logger = new Logger(ScannerCache.name);
         return new ScannerCache({
-          cacheFilePath: join(appPaths.cacheDir, 'last-scan.json'),
+          cacheFilePath: join(
+            appPaths.cacheDir,
+            PKGSTEWARD_DEFAULTS.paths.lastScanCacheFileName,
+          ),
           ensureCacheDir: () => appPaths.ensureDir('cache'),
           fs: {
             readFile: (file) => fs.readFile(file, 'utf8'),

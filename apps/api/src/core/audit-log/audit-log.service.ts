@@ -11,6 +11,7 @@ import {
   type IRecoveryConfig,
 } from '@/config/settings/recovery-config';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
 import type {
   IAuditLogEntry,
@@ -21,12 +22,16 @@ import type {
 } from '@/core/audit-log/interfaces/audit-log.types';
 import type { RiskLevel } from '@/core/risk/interfaces/risk.types';
 
-export const AUDIT_LOG_MAX_BYTES = 10 * 1024 * 1024;
-export const AUDIT_LOG_MAX_ARCHIVES = 5;
+export const AUDIT_LOG_MAX_BYTES =
+  PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxBytes;
+export const AUDIT_LOG_MAX_ARCHIVES =
+  PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxArchives;
 export const AUDIT_LOG_OPTIONS = Symbol('AUDIT_LOG_OPTIONS');
 
-const MAX_TARGETS_RETURNED = 20;
-const MAX_FIELD_CHARS = 512;
+const MAX_TARGETS_RETURNED =
+  PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxTargetsReturned;
+const MAX_FIELD_CHARS =
+  PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxFieldChars;
 const MAX_OPERATION_FILTER_CHARS = 64;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHAR_REGEX = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g;

@@ -19,6 +19,10 @@ import {
 } from '../scripts/runtime/port-resolver.mjs';
 import { PKGSTEWARD_DEFAULTS } from '../scripts/runtime/defaults-loader.mjs';
 import {
+  isLoopbackHttpUrl,
+  openLoopbackUrlInBrowser,
+} from '../scripts/runtime/loopback-browser.mjs';
+import {
   runCompletionCommand,
   runConfigCommand,
   runDiskCommand,
@@ -38,7 +42,6 @@ import {
   formatCommandHint,
   formatDuration,
   formatServicePrefix,
-  hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
   readRootVersion,
@@ -248,7 +251,7 @@ export function buildCliHelpText(version, cliName = CLI_NAME_DEFAULT) {
   return `PkgSteward v${version} — Local Node.js project, package, and workspace manager
 
 Usage:
-  npx pkgsteward [command] [options]
+  npx ${CLI_NAME_DEFAULT} [command] [options]
   ${cliName} [command] [options]
 
 Global install exposes both "${CLI_NAME_DEFAULT}" and "${CLI_ALIAS}" directly:
@@ -351,7 +354,7 @@ function printHelp(version, caps, cliName = CLI_NAME_DEFAULT) {
         '',
         `${formatCardTag('DOCS', 'docs', caps)} ${hyperlink(HOMEPAGE_URL, HOMEPAGE_URL, caps)}`,
       ],
-      footer: `Install "npm i -g pkgsteward" -> use "${CLI_ALIAS}" · "<cmd> --help"`,
+      footer: `Install "npm i -g ${CLI_NAME_DEFAULT}" -> use "${CLI_ALIAS}" · "<cmd> --help"`,
       caps,
     }),
   );
@@ -469,7 +472,7 @@ async function runSetupCommand(layout, restArgs, caps, cliName = CLI_NAME_DEFAUL
         rows: [
           `${formatCardTag('DATA', 'docs', caps)} ${payload.dataDir}`,
           `${formatCardTag('PLUG', 'web', caps)} installed: ${pluginsResult?.installed?.join(', ') || 'up to date'}`,
-          formatCommandHint(cliName, 'Start PkgSteward on 127.0.0.1', 20, caps),
+          formatCommandHint(cliName, `Start PkgSteward on ${FIXED_LOOPBACK_HOST}`, 20, caps),
         ],
         caps,
       }),
@@ -526,49 +529,23 @@ function resolveNextBin(layout) {
   return null;
 }
 
-function isLoopbackHttpUrl(rawUrl) {
-  let url;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return undefined;
-  }
-  if (
-    url.protocol !== 'http:' ||
-    url.username ||
-    url.password ||
-    !PKGSTEWARD_DEFAULTS.server.loopbackHostnames.includes(url.hostname)
-  ) {
-    return undefined;
-  }
-  return url;
-}
-
 function openInBrowser(rawUrl, caps) {
-  const url = isLoopbackHttpUrl(rawUrl);
-  if (!url) return;
-  if (!hasGraphicalSession()) {
-    if (caps.mode === 'branded') {
-      console.log(renderShutdownLine('info', `Headless Linux session detected — open ${url.href} in your browser.`, caps));
-    } else {
-      console.log(`[pkgsteward] Headless Linux session detected — open ${url.href} in your browser.`);
-    }
-    return;
-  }
-  const [opener, args] =
-    process.platform === 'win32'
-      ? ['explorer.exe', [url.href]]
-      : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url.href]];
-  if (caps.mode === 'branded') {
-    console.log(renderShutdownLine('info', `Opening ${url.href} in your browser (--no-open to skip).`, caps));
-  } else {
-    console.log(`[pkgsteward] Opening ${url.href} in your browser (pass --no-open or PKGSTEWARD_NO_BROWSER=1 to skip).`);
-  }
-  const child = spawn(opener, args, { detached: true, stdio: 'ignore', windowsHide: true, shell: false });
-  child.once('error', () => {
-    console.log(`[pkgsteward] Could not open a browser automatically; open ${url.href} manually.`);
+  openLoopbackUrlInBrowser(rawUrl, {
+    onInfo: (message, href) => {
+      const displayMsg = href ? `Opening ${href} in your browser (--no-open to skip).` : message;
+      const plainMsg = href
+        ? `Opening ${href} in your browser (pass --no-open or PKGSTEWARD_NO_BROWSER=1 to skip).`
+        : message;
+      if (caps.mode === 'branded') {
+        console.log(renderShutdownLine('info', displayMsg, caps));
+      } else {
+        console.log(`[pkgsteward] ${plainMsg}`);
+      }
+    },
+    onSpawnError: (href) => {
+      console.log(`[pkgsteward] Could not open a browser automatically; open ${href} manually.`);
+    },
   });
-  child.unref();
 }
 
 async function resolveCliRuntimeDataDir(layout) {
@@ -589,7 +566,9 @@ async function runServices(
   errCaps,
   cliName = resolveCliInvocationName(process.argv[1], process.env),
 ) {
-  const startupTimeoutMs = Number(process.env.PKGSTEWARD_STARTUP_TIMEOUT_MS ?? 120_000);
+  const startupTimeoutMs = Number(
+    process.env.PKGSTEWARD_STARTUP_TIMEOUT_MS ?? PKGSTEWARD_DEFAULTS.server.startupTimeoutMs,
+  );
   if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1 || startupTimeoutMs > 2_147_483_647) {
     console.error('[pkgsteward] PKGSTEWARD_STARTUP_TIMEOUT_MS must be an integer from 1 to 2147483647.');
     return 1;

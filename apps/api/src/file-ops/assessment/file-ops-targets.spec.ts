@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { pathApi, type PathPlatform } from '@/common/utils/path.util';
 import type {
   IGuardedPath,
@@ -12,6 +13,7 @@ import {
   matchBuildOutputName,
   methodForKind,
 } from '@/file-ops/assessment/file-ops-targets';
+import { FRAMEWORK_MARKERS } from '@/file-ops/discovery/cleanup-discovery';
 import type {
   FileOpsKind,
   FileOpsMethod,
@@ -102,24 +104,21 @@ const fixture = (platform: PathPlatform = 'win32') => {
 };
 
 describe('file-ops target policy', () => {
-  it('keeps the approved cache and output names and their discovery order', () => {
-    expect(BUILD_CACHE_DIR_NAMES).toEqual([
-      '.next',
-      '.nuxt',
-      '.svelte-kit',
-      '.turbo',
-      '.parcel-cache',
-      '.angular',
-      'coverage',
-      '.nyc_output',
-      '.vite',
-      '.cache',
-      '.astro',
-      '.output',
-      '.nx',
-      '.swc',
-      '.webpack',
-    ]);
+  it('derives cache and output names directly from PKGSTEWARD_DEFAULTS CLI profiles', () => {
+    const canonicalCaches = PKGSTEWARD_DEFAULTS.cli.profiles.caches.targets.map(
+      (target) => target.name,
+    );
+    const canonicalOutputs = PKGSTEWARD_DEFAULTS.cli.profiles.all.targets
+      .filter((target) => target.kind === 'build_output')
+      .map((target) => target.name);
+
+    expect(BUILD_CACHE_DIR_NAMES).toEqual(canonicalCaches);
+    expect(BUILD_CACHE_DIR_NAMES).toContain('.docusaurus');
+    expect(BUILD_CACHE_DIR_NAMES).toContain('storybook-static');
+    expect(Object.keys(FRAMEWORK_MARKERS).sort()).toEqual(
+      [...canonicalCaches].sort(),
+    );
+    expect(BUILD_OUTPUT_DIR_NAMES).toEqual(canonicalOutputs);
     expect(BUILD_OUTPUT_DIR_NAMES).toEqual(['dist', 'build', 'out']);
   });
 
@@ -156,6 +155,9 @@ describe('file-ops target policy', () => {
     ['.nx', 'posix', '.nx'],
     ['.swc', 'posix', '.swc'],
     ['.webpack', 'posix', '.webpack'],
+    ['.docusaurus', 'posix', '.docusaurus'],
+    ['storybook-static', 'posix', 'storybook-static'],
+    ['STORYBOOK-STATIC', 'win32', 'storybook-static'],
   ])('matches cache %s on %s as %s', (name, platform, expected) => {
     expect(matchBuildCacheName(name, platform)).toBe(expected);
   });

@@ -169,4 +169,30 @@ describe('preinstalled-wallpaper', () => {
       ),
     ).toThrow();
   });
+
+  it('keeps fallback manifest version and settingsSchema aligned with bundled wallpaper-engine manifest', () => {
+    const bundled = JSON.parse(
+      readFileSync(
+        join(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          '..',
+          'plugins',
+          'packages',
+          'wallpaper-engine',
+          'manifest.json',
+        ),
+        'utf8',
+      ),
+    ) as {
+      version: string;
+      settingsSchema: unknown[];
+    };
+    const fallback = buildPreinstalledWallpaperManifest();
+    expect(PREINSTALLED_WALLPAPER_VERSION).toBe(bundled.version);
+    expect(fallback.entry?.kind).toBe('builtin-wallpaper');
+    expect(fallback.settingsSchema).toEqual(bundled.settingsSchema);
+  });
 });

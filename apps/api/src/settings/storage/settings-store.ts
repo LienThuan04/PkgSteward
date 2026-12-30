@@ -20,6 +20,7 @@ import {
 } from '@/config/settings/external-endpoints';
 import { validateEnv } from '@/config/environment/env.validation';
 import { PLUGINS_HARNESS_ENV_KEY } from '@/config/settings/plugins-harness';
+import { SETTINGS_FILE_NAME } from '@/core/app-paths/app-paths.util';
 import {
   buildRecoveryConfig,
   createDefaultRecoveryConfig,
@@ -140,7 +141,7 @@ export class SettingsStore {
       } catch (error) {
         const backupPath = join(
           this.appPaths.dataDir,
-          `settings.json.corrupt.${Date.now()}.bak`,
+          `${SETTINGS_FILE_NAME}.corrupt.${Date.now()}.bak`,
         );
         try {
           await this.fs.rename(this.appPaths.settingsFilePath, backupPath);

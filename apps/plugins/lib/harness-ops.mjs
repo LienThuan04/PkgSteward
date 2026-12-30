@@ -16,10 +16,14 @@ import * as http from 'node:http';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
   appendOfflinePluginAuditRecord,
+  CATALOG_FILE_NAME,
   DEFAULT_API_BASE_URL,
+  INSTALL_MARKER_FILE_NAME,
   LOOPBACK_HOSTNAMES,
   readSettingsOverrides,
   resolveEffectivePluginsConfig,
+  SCHEMA_RELATIVE_PATH,
+  SETTINGS_SCHEMA_VERSION,
   writeSettingsOverridesAtomic,
 } from './data-dir.mjs';
 import {
@@ -41,7 +45,16 @@ import {
   sanitizeArchiveEntryPath,
 } from './tar-pack.mjs';
 
-export const INSTALL_MARKER_FILE = '.pkgsteward-install.json';
+export const INSTALL_MARKER_FILE = INSTALL_MARKER_FILE_NAME;
+
+function isPublicProductionCli(env = process.env) {
+  const cliName = String(env?.PKGSTEWARD_CLI_NAME ?? '').trim().toLowerCase();
+  return (
+    (cliName === 'pstw' || cliName === 'pkgsteward') &&
+    env?.PKGSTEWARD_VERBOSE !== '1' &&
+    env?.NODE_ENV !== 'development'
+  );
+}
 
 function isInsideRealDir(childPath, parentPath) {
   const normParent = process.platform === 'win32' ? parentPath.toLowerCase() : parentPath;
@@ -177,16 +190,16 @@ export function loadHarnessCatalog(harnessDir) {
     throw new Error(`Harness path must be a non-symlink directory: "${harnessDir}"`);
   }
   const harnessReal = realpathSync(harnessDir);
-  const catalogPath = join(harnessReal, 'catalog.json');
+  const catalogPath = join(harnessReal, CATALOG_FILE_NAME);
   const catalogStat = lstatSync(catalogPath);
   if (catalogStat.isSymbolicLink() || !catalogStat.isFile()) {
-    throw new Error(`Missing catalog.json inside harness directory "${harnessReal}"`);
+    throw new Error(`Missing ${CATALOG_FILE_NAME} inside harness directory "${harnessReal}"`);
   }
 
   const parsedCatalog = JSON.parse(readFileSync(catalogPath, 'utf8').replace(/^\uFEFF/, ''));
-  assertNoForbiddenKeysDeep(parsedCatalog, 'catalog.json');
-  if (!parsedCatalog || parsedCatalog.schemaVersion !== 1 || !Array.isArray(parsedCatalog.packages)) {
-    throw new Error('Invalid apps/plugins/catalog.json structure (expected schemaVersion: 1 and packages[]).');
+  assertNoForbiddenKeysDeep(parsedCatalog, CATALOG_FILE_NAME);
+  if (!parsedCatalog || parsedCatalog.schemaVersion !== SETTINGS_SCHEMA_VERSION || !Array.isArray(parsedCatalog.packages)) {
+    throw new Error(`Invalid plugin catalog structure (expected schemaVersion: ${SETTINGS_SCHEMA_VERSION} and packages[]).`);
   }
 
   const packages = [];
@@ -671,6 +684,11 @@ export async function installPlugin({
   }
 
   if (isRemote) {
+    if (isPublicProductionCli()) {
+      throw new Error(
+        `Remote URL / npm installs ("${trimmed}") are available in the PkgSteward Web UI under Settings -> Plugins so URL safety checks apply.`,
+      );
+    }
     throw new Error(
       `Remote URL / npm installs ("${trimmed}") require running the PkgSteward API server (--api-url ${DEFAULT_API_BASE_URL}) so SSRF and DNS pinning guards apply.`,
     );
@@ -1120,7 +1138,7 @@ export function doctorPlugins({ harnessDir, dataDir }) {
   let ok = true;
 
   try {
-    const schemaPath = join(harnessDir, 'schema', 'plugin-manifest.v1.schema.json');
+    const schemaPath = join(harnessDir, ...SCHEMA_RELATIVE_PATH.split('/'));
     JSON.parse(readFileSync(schemaPath, 'utf8'));
     checks.push({ scope: 'schema', status: 'ok', message: schemaPath });
   } catch (error) {

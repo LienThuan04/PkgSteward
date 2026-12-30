@@ -386,6 +386,7 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   for (const relPath of [
     'runtime/defaults-loader.mjs',
     'runtime/port-resolver.mjs',
+    'runtime/loopback-browser.mjs',
     'runtime/package-manager.mjs',
     'runtime/update-check.mjs',
     'cli/console-ui.mjs',

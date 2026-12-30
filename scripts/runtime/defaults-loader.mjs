@@ -60,6 +60,25 @@ export function loadPkgStewardDefaults(pkgRoot = defaultRootDir, { strictRoot = 
 export const PKGSTEWARD_DEFAULTS = loadPkgStewardDefaults(defaultRootDir);
 
 /**
+ * Checks whether a hostname matches the configured loopback allowlist (including bare `::1`).
+ */
+export function isLoopbackHostname(hostname, defaults = PKGSTEWARD_DEFAULTS) {
+  const normalized = String(hostname ?? '').trim().toLowerCase();
+  if (!normalized) return false;
+  const entries = Array.isArray(defaults?.server?.loopbackHostnames)
+    ? defaults.server.loopbackHostnames
+    : [];
+  for (const host of entries) {
+    const lower = String(host).trim().toLowerCase();
+    const unbracketed = lower.replace(/^\[|\]$/g, '');
+    if (normalized === lower || normalized === unbracketed) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Derives the default CORS origin (`http://localhost:<webPort>`) from canonical defaults.
  */
 export function resolveDefaultCorsOrigin(defaults = PKGSTEWARD_DEFAULTS) {

@@ -31,6 +31,15 @@ function resolvePluginCliHints() {
   };
 }
 
+function isPublicProductionPluginCli(env = process.env) {
+  const cliName = String(env.PKGSTEWARD_CLI_NAME ?? '').trim().toLowerCase();
+  return (
+    (cliName === 'pstw' || cliName === 'pkgsteward') &&
+    env.PKGSTEWARD_VERBOSE !== '1' &&
+    env.NODE_ENV !== 'development'
+  );
+}
+
 async function loadConsoleUi() {
   for (const relPath of ['../../../scripts/cli/console-ui.mjs', '../../scripts/cli/console-ui.mjs']) {
     try {
@@ -89,17 +98,30 @@ function parseCliArgs(argv) {
 
 function printPlainHelp() {
   const { cliPrefix, setupHint } = resolvePluginCliHints();
+  const hideInternal = isPublicProductionPluginCli();
+  const usageSetup = hideInternal
+    ? `${setupHint} [--restore-all] [--data-dir <dir>]`
+    : `${setupHint} [--restore-all] [--data-dir <dir>] [--api-url <url>]`;
+  const catalogDesc = hideInternal
+    ? 'List built-in catalog plugins'
+    : 'List bundled catalog plugins in apps/plugins/catalog.json';
+  const installDesc = hideInternal
+    ? 'Install from catalog ID, catalog:<id>, local dir, or .tgz/.json/.html'
+    : 'Install from catalog ID, catalog:<id>, local dir, .tgz/.json/.html, or API URL/npm:<pkg>';
+  const developerOptions = hideInternal
+    ? ''
+    : `  --harness-dir <dir>         Override apps/plugins harness directory\n  --api-url <url>             Delegate to running loopback PkgSteward API (e.g. ${DEFAULT_API_BASE_URL})\n`;
   console.log(`PkgSteward Plugin Harness CLI
 
 Usage:
-  ${setupHint} [--restore-all] [--data-dir <dir>] [--api-url <url>]
+  ${usageSetup}
   ${cliPrefix} <command> [args] [options]
 
 Commands:
   setup                       Install/sync default catalog plugins (minimal user setup)
-  catalog                     List bundled catalog plugins in apps/plugins/catalog.json
+  catalog                     ${catalogDesc}
   list                        List installed plugins & bundled catalog status
-  install <target>            Install from catalog ID, catalog:<id>, local dir, .tgz/.json/.html, or API URL/npm:<pkg>
+  install <target>            ${installDesc}
   enable <pluginId>           Enable an installed plugin in settings.json
   disable <pluginId>          Disable an installed plugin without removing files
   uninstall <pluginId>        Uninstall a plugin cleanly (core features stay unaffected)
@@ -112,9 +134,7 @@ Options:
   --ack-high-risk <codes>     Comma-separated risk codes to acknowledge
   --restore-all               Reinstall default catalog plugins even if previously removed
   --data-dir <dir>            Override PkgSteward runtime data directory
-  --harness-dir <dir>         Override apps/plugins harness directory
-  --api-url <url>             Delegate to running loopback PkgSteward API (e.g. ${DEFAULT_API_BASE_URL})
-  --json                      Output machine-readable JSON
+${developerOptions}  --json                      Output machine-readable JSON
 `);
 }
 
@@ -148,7 +168,14 @@ function printBrandedHelp(ui, caps) {
         ui.formatCommandHint(setupHint, 'Sync default bundled catalog plugins', cmdWidth, caps),
         ui.formatCommandHint(`${cliPrefix} catalog`, 'List bundled catalog packages', cmdWidth, caps),
         ui.formatCommandHint(`${cliPrefix} list`, 'List installed plugins and status', cmdWidth, caps),
-        ui.formatCommandHint(`${cliPrefix} install`, 'Install catalog, dir, .tgz, URL, or npm:<pkg>', cmdWidth, caps),
+        ui.formatCommandHint(
+          `${cliPrefix} install`,
+          isPublicProductionPluginCli()
+            ? 'Install from catalog ID, local dir, or .tgz'
+            : 'Install catalog, dir, .tgz, URL, or npm:<pkg>',
+          cmdWidth,
+          caps,
+        ),
         ui.formatCommandHint(`${cliPrefix} init`, 'Scaffold a new plugin template', cmdWidth, caps),
         ui.formatCommandHint(`${cliPrefix} pack`, 'Pack a plugin directory into a .tgz', cmdWidth, caps),
         ui.formatCommandHint(`${cliPrefix} doctor`, 'Validate catalog, schema & runtime folder', cmdWidth, caps),
@@ -335,7 +362,11 @@ async function main() {
   const useBranded = Boolean(!flags.json && ui && caps?.mode === 'branded');
 
   if (!harnessDir && command !== 'help' && command !== '--help' && command !== '-h') {
-    throw new Error('Could not locate apps/plugins/catalog.json harness directory.');
+    throw new Error(
+      isPublicProductionPluginCli()
+        ? 'Could not locate the bundled plugins catalog directory.'
+        : 'Could not locate apps/plugins/catalog.json harness directory.',
+    );
   }
 
   if (command === 'help' || command === '--help' || command === '-h') {

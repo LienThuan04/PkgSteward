@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   createHostOriginMiddleware,
   parseAllowedOrigins,
@@ -11,7 +12,7 @@ import SwaggerConfig from '@/config/swagger/swagger.config';
 import { validationConfig } from '@/config/bootstrap/validation.config';
 
 // Mặc định 100 KB của Express không đủ cho lô 1.000 path của FileOps.
-export const JSON_BODY_LIMIT = '10mb';
+export const JSON_BODY_LIMIT = PKGSTEWARD_DEFAULTS.server.jsonBodyLimit;
 
 export interface IConfiguredApp {
   globalPrefix: string;
@@ -37,7 +38,7 @@ export const configureApp = (app: INestApplication): IConfiguredApp => {
     limit: JSON_BODY_LIMIT,
   });
   (app as NestExpressApplication).useBodyParser('raw', {
-    limit: '25mb',
+    limit: PKGSTEWARD_DEFAULTS.settingsLimits.maxUploadBytes,
     type: 'application/octet-stream',
   });
 

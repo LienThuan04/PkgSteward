@@ -51,8 +51,9 @@ import {
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHAR_REGEX = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g;
-const MAX_AUDIT_TARGETS = 20;
-const MAX_AUDIT_FIELD_CHARS = 512;
+const MAX_AUDIT_TARGETS = PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxTargetsReturned;
+const MAX_AUDIT_FIELD_CHARS = PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxFieldChars;
+const AUDIT_LOG_FILE_NAME = PKGSTEWARD_DEFAULTS.paths.auditLogFileName;
 const DEFAULT_CLEAN_TOP = CLI_DEFAULTS.defaultCleanTop ?? 100;
 
 function sanitizeAuditText(raw, maxLen = MAX_AUDIT_FIELD_CHARS) {
@@ -490,7 +491,7 @@ export function renderCleanTuiFrame(state, { caps, width = 88 } = {}) {
     const hasSensitive = selectedTargets.some((t) => t.isSensitive);
     const previewRows = [
       `Selected targets: ${selectedTargets.length} (${fmtSize(selectedBytes)} reclaimable)`,
-      `Method: Permanent removal (recorded in dangerous-operations.jsonl)`,
+      `Method: Permanent removal (recorded in ${AUDIT_LOG_FILE_NAME})`,
       ...(hasSensitive ? ['WARNING: Sensitive application folder(s) included!'] : []),
       ...selectedTargets.slice(0, 10).map((t) => `  - ${t.relativePath} (${fmtSize(t.bytes)})`),
       ...(selectedTargets.length > 10 ? [`  ...and ${selectedTargets.length - 10} more target(s)`] : []),
@@ -781,7 +782,7 @@ export async function runCleanCommand({
         '  --no-tui                 Use plain Preview + [y/N] confirmation instead of TUI\n' +
         '  --include-sensitive      Display hidden home or app folders during discovery\n' +
         '  --allow-sensitive        Explicitly permit deleting sensitive folders after confirmation\n' +
-        '  --data-dir <dir>         Custom PKGSTEWARD_DATA_DIR for dangerous-operations.jsonl audit log\n' +
+        `  --data-dir <dir>         Custom PKGSTEWARD_DATA_DIR for ${AUDIT_LOG_FILE_NAME} audit log\n` +
         '  --no-size / --no-age / --no-stats   Skip size and/or age checks\n' +
         '  --plain / --json         Force plain output or emit JSON report\n' +
         '  -h, --help               Show this help message\n',

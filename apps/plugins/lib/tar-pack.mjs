@@ -1,10 +1,11 @@
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { INSTALL_MARKER_FILE_NAME, PLUGIN_HARNESS_LIMITS } from './data-dir.mjs';
 
-export const MAX_PLUGIN_ARCHIVE_BYTES = 25 * 1024 * 1024;
-export const MAX_PLUGIN_UNCOMPRESSED_BYTES = 35 * 1024 * 1024;
-export const MAX_PLUGIN_FILES = 200;
+export const MAX_PLUGIN_ARCHIVE_BYTES = PLUGIN_HARNESS_LIMITS.maxArchiveCompressedBytes;
+export const MAX_PLUGIN_UNCOMPRESSED_BYTES = PLUGIN_HARNESS_LIMITS.maxArchiveExtractedBytes;
+export const MAX_PLUGIN_FILES = PLUGIN_HARNESS_LIMITS.maxArchiveEntries;
 
 const WINDOWS_RESERVED_BASENAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
@@ -14,7 +15,7 @@ const IGNORED_NAMES = new Set([
   'node_modules',
   '.ds_store',
   'thumbs.db',
-  '.pkgsteward-install.json',
+  INSTALL_MARKER_FILE_NAME,
 ]);
 
 export function sanitizeArchiveEntryPath(rawPath) {

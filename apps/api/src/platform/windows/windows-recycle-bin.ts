@@ -1,4 +1,5 @@
 import { execa } from 'execa';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { isFullyQualifiedPath } from '@/common/utils/path.util';
 import type {
   IRecycleBin,
@@ -6,7 +7,7 @@ import type {
 } from '@/platform/interfaces/recycle-bin.interface';
 import { resolveWindowsPowerShellPath } from '@/platform/windows/windows-process-snapshot';
 
-export const RECYCLE_TIMEOUT_MS = 60_000;
+export const RECYCLE_TIMEOUT_MS = PKGSTEWARD_DEFAULTS.platform.recycleTimeoutMs;
 export const RECYCLE_MAX_PATH = 260;
 
 // Caller input is read only from env; never interpolate it into this script.

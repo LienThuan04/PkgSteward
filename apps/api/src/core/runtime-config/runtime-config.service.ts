@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import type { PathPlatform } from '@/common/utils/path.util';
 import { toPathPlatform } from '@/common/utils/path.util';
 import {
@@ -155,7 +156,11 @@ export class RuntimeConfigService {
   }
 
   setActualBoundPort(port: number): void {
-    if (Number.isSafeInteger(port) && port >= 1 && port <= 65535) {
+    if (
+      Number.isSafeInteger(port) &&
+      port >= 1 &&
+      port <= PKGSTEWARD_DEFAULTS.server.maxPort
+    ) {
       this.runningPort = port;
     }
   }

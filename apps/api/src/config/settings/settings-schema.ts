@@ -12,7 +12,10 @@ import {
   SETTINGS_FILE_KEYS,
 } from '@/config/environment/env.validation';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
-import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
+import {
+  isLoopbackHostname,
+  PKGSTEWARD_DEFAULTS,
+} from '@/config/pkgsteward-defaults';
 import {
   createDefaultRecoveryConfig,
   RECOVERY_CONFIG_BOUNDS,
@@ -1292,10 +1295,7 @@ const parsePluginsSection = (
               );
             }
             const isLocalHttp =
-              url.protocol === 'http:' &&
-              (url.hostname === 'localhost' ||
-                url.hostname === '127.0.0.1' ||
-                url.hostname === '[::1]');
+              url.protocol === 'http:' && isLoopbackHostname(url.hostname);
             if (
               (url.protocol !== 'https:' && !isLocalHttp) ||
               url.username !== '' ||

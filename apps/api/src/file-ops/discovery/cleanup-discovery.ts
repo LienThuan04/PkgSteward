@@ -47,6 +47,8 @@ export const FRAMEWORK_MARKERS: Readonly<
   '.nx': ['nx', '@nx/workspace', '@nrwl/workspace'],
   '.swc': ['@swc/core', '@swc/cli'],
   '.webpack': ['webpack'],
+  '.docusaurus': ['@docusaurus/core'],
+  'storybook-static': ['storybook', '@storybook/*'],
 };
 
 export interface ICleanupCandidate {

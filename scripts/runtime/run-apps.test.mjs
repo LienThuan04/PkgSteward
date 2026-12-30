@@ -36,6 +36,7 @@ function setupFakeLauncher(t, cliSource) {
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
   copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
   copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
+  copyFileSync(new URL('./loopback-browser.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'loopback-browser.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(cli, cliSource);
   return { launcher, cli, eventsFile };
@@ -431,6 +432,7 @@ test('root launcher installs missing app dependencies before running tasks and a
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
   copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
   copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
+  copyFileSync(new URL('./loopback-browser.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'loopback-browser.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(
     cli,
@@ -667,6 +669,7 @@ test('root dependency repair preserves supported explicit Yarn flags and ignores
     copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
     copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
     copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
+    copyFileSync(new URL('./loopback-browser.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'loopback-browser.mjs'));
     copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
     writeFileSync(
       join(root, 'apps', 'api', 'package.json'),
@@ -1405,6 +1408,7 @@ test('root launcher sets PKGSTEWARD_ROOT_MANAGED=1 across dependency repair, seq
   copyFileSync(new URL('./package-manager.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'package-manager.mjs'));
   copyFileSync(new URL('../cli/console-ui.mjs', import.meta.url), join(root, 'scripts', 'cli', 'console-ui.mjs'));
   copyFileSync(new URL('./port-resolver.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'port-resolver.mjs'));
+  copyFileSync(new URL('./loopback-browser.mjs', import.meta.url), join(root, 'scripts', 'runtime', 'loopback-browser.mjs'));
   copyFileSync(new URL('./run-apps.mjs', import.meta.url), launcher);
   writeFileSync(join(root, 'apps/api/package.json'), JSON.stringify({ dependencies: { depA: '1.0.0' } }));
   writeFileSync(join(root, 'apps/web/package.json'), '{}');

@@ -632,7 +632,7 @@ async function fetchJsonBounded(url, { fetchImpl, timeoutMs, maxResponseBytes, h
 
 function readSettingsSafe(dataDir) {
   if (!dataDir) return {};
-  const settingsPath = join(resolve(dataDir), 'settings.json');
+  const settingsPath = join(resolve(dataDir), PKGSTEWARD_DEFAULTS.paths.settingsFileName);
   try {
     const parsed = parseJsonFileSafe(settingsPath);
     return parsed && typeof parsed === 'object' ? parsed : {};
