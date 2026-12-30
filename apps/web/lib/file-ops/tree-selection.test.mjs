@@ -25,6 +25,8 @@ test("isInsidePath needs a separator boundary and either separator", () => {
   assert.equal(isInsidePath("D:\\a", "D:\\a\\b"), true)
   assert.equal(isInsidePath("D:\\a", "D:\\a/b"), true)
   assert.equal(isInsidePath("/a", "/a/b"), true)
+  assert.equal(isInsidePath("/", "/foo"), true)
+  assert.equal(isInsidePath("/", "/"), false)
   assert.equal(isInsidePath("D:\\a", "D:\\ab"), false)
   assert.equal(isInsidePath("D:\\a", "D:\\a"), false)
   assert.equal(isInsidePath("D:\\a\\b", "D:\\a"), false)

@@ -99,8 +99,12 @@ export function resolveFallbackPlatformCapabilities(platform?: string | null): P
       isMacOs: false,
       isLinux: true,
       hasDesktopSession: false,
-      fileManager: { kind: "files", openSupported: true, reason: null },
-      trash: { kind: "trash", supported: true, openSupported: true },
+      fileManager: {
+        kind: "files",
+        openSupported: false,
+        reason: "HEADLESS_ENVIRONMENT",
+      },
+      trash: { kind: "trash", supported: true, openSupported: false },
       nativeConsole: { supported: false, shells: [] },
       runner: {
         supported: true,
@@ -116,15 +120,19 @@ export function resolveFallbackPlatformCapabilities(platform?: string | null): P
     isWindows: false,
     isMacOs: false,
     isLinux: false,
-    hasDesktopSession: true,
-    fileManager: { kind: "unavailable", openSupported: true, reason: null },
-    trash: { kind: "trash", supported: true, openSupported: true },
+    hasDesktopSession: false,
+    fileManager: {
+      kind: "unavailable",
+      openSupported: false,
+      reason: "UNSUPPORTED_PLATFORM",
+    },
+    trash: { kind: "unavailable", supported: false, openSupported: false },
     nativeConsole: { supported: false, shells: [] },
     runner: {
-      supported: true,
-      mode: "streamed",
+      supported: false,
+      mode: "unsupported",
       showShellSelector: false,
-      showStreamedLogs: true,
+      showStreamedLogs: false,
     },
   }
 }

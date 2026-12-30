@@ -19,8 +19,7 @@
   },
   "homepage": "https://pkgsteward.vercel.app/",
   "engines": {
-    "node": ">=22.18",
-    "pnpm": ">=10"
+    "node": ">=22.12"
   },
   "scripts": {
     "postinstall": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-web-task.mjs postinstall",

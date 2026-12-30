@@ -36,13 +36,19 @@ function isDiskView(value: unknown): value is DiskView {
 export function normalizeDiskFavoritePath(raw: string): string {
   const trimmed = raw.trim()
   if (!trimmed) return ""
-  // Preserve drive root like "C:\" while stripping redundant trailing slashes elsewhere.
+  // Preserve drive roots like "C:\" and POSIX root "/" while stripping redundant trailing slashes elsewhere.
   if (/^[A-Za-z]:[\\/]+$/.test(trimmed)) return `${trimmed.slice(0, 2)}\\`
+  if (/^\/+$/.test(trimmed)) return "/"
   return trimmed.replace(/[\\/]+$/, "")
 }
 
 export function diskFavoriteComparisonKey(path: string, view: DiskView): string {
-  return `${normalizeDiskFavoritePath(path).replaceAll("/", "\\").toLowerCase()}::${view}`
+  const normalized = normalizeDiskFavoritePath(path)
+  const keyPath =
+    /^[A-Za-z]:/.test(normalized) || normalized.startsWith("\\\\")
+      ? normalized.replaceAll("/", "\\").toLowerCase()
+      : normalized
+  return `${keyPath}::${view}`
 }
 
 function deriveLabel(path: string, explicit?: string): string {

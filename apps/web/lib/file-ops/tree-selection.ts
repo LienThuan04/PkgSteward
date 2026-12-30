@@ -7,6 +7,7 @@ export type TreeCheckState = "checked" | "indeterminate" | "unchecked"
 export type LoadedChildren = (path: string) => readonly FileTreeEntry[] | undefined
 
 export function isInsidePath(parent: string, path: string): boolean {
+  if (parent === "/") return path.length > 1 && path.startsWith("/")
   return path.startsWith(`${parent}\\`) || path.startsWith(`${parent}/`)
 }
 

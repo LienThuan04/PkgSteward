@@ -43,8 +43,11 @@ const STATUS_PRIORITY: Record<NodeCompatibilityStatus, number> = {
 
 const MANAGER_PRIORITY: readonly NodeManagerId[] = [
   "nvm-windows",
+  "nvm",
   "fnm",
   "volta",
+  "mise",
+  "asdf",
 ]
 
 export function countNodeProjectsByStatus(
@@ -114,8 +117,10 @@ export function managerSwitchCommand(
 ): string | null {
   const clean = version.trim().replace(/^v/i, "")
   if (!SAFE_NODE_VERSION_RE.test(clean)) return null
-  if (managerId === "nvm-windows") return `nvm use ${clean}`
+  if (managerId === "nvm-windows" || managerId === "nvm") return `nvm use ${clean}`
   if (managerId === "fnm") return `fnm use ${clean}`
   if (managerId === "volta") return `volta pin node@${clean}`
+  if (managerId === "mise") return `mise use node@${clean}`
+  if (managerId === "asdf") return `asdf set nodejs ${clean}`
   return null
 }

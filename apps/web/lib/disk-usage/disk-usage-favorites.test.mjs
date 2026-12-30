@@ -3,8 +3,10 @@ import assert from "node:assert/strict"
 import {
   addDiskFavorite,
   DISK_FAVORITES_STORAGE_KEY,
+  diskFavoriteComparisonKey,
   isPathFavorited,
   MAX_DISK_FAVORITES,
+  normalizeDiskFavoritePath,
   parseStoredDiskFavorites,
   removeDiskFavorite,
   restoreDiskFavorite,
@@ -82,4 +84,17 @@ test("parseStoredDiskFavorites safely parses valid payload and discards corrupt 
   assert.deepEqual(removeDiskFavorite(parsed, "f1"), [])
   assert.deepEqual(restoreDiskFavorite([], parsed[0], 0), parsed)
   assert.deepEqual(restoreDiskFavorite(parsed, parsed[0], 0), parsed)
+})
+
+test("normalizeDiskFavoritePath preserves POSIX root and diskFavoriteComparisonKey preserves POSIX case", () => {
+  assert.equal(normalizeDiskFavoritePath("/"), "/")
+  assert.equal(normalizeDiskFavoritePath("/home/Alice/app/"), "/home/Alice/app")
+  assert.equal(
+    diskFavoriteComparisonKey("D:\\TEST\\app\\", "directory"),
+    diskFavoriteComparisonKey("d:/test/app", "directory"),
+  )
+  assert.notEqual(
+    diskFavoriteComparisonKey("/home/Alice/app", "directory"),
+    diskFavoriteComparisonKey("/home/alice/app", "directory"),
+  )
 })

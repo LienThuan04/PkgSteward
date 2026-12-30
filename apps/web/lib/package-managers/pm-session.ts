@@ -79,7 +79,16 @@ export function pmMutationSucceeded(job: PmJob): boolean {
   return job.kind === "mutation" && job.status === "completed" && job.phase === "done" && job.fileCommitted
     && job.auditWritten && !job.failureCode && !job.gateHeld && !job.refreshRequired && !job.cleanupRequired
 }
-const pathKey = (value: string): string => value.replace(/\//g, "\\").replace(/(?<!^[A-Za-z]:)\\+$/, "").toLowerCase()
+const pathKey = (value: string): string => {
+  const trimmed = value.trim()
+  if (/^[A-Za-z]:/.test(trimmed) || trimmed.startsWith("\\\\")) {
+    return trimmed
+      .replace(/\//g, "\\")
+      .replace(/(?<!^[A-Za-z]:)\\+$/, "")
+      .toLowerCase()
+  }
+  return trimmed.length > 1 ? trimmed.replace(/\/+$/, "") || "/" : trimmed
+}
 
 export function initialPmState(): PmState {
   return { phase: "idle", generation: 0, context: null, contextError: null, contextLoading: false, requestId: null,
