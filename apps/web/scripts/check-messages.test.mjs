@@ -25,7 +25,16 @@ function createFixture(t, vi = { section: { title: "Tiêu đề" } }) {
   return (en, { malformedFile } = {}) => {
     if (en !== undefined) writeFileSync(join(messages, "en.json"), JSON.stringify(en))
     if (malformedFile) writeFileSync(join(messages, malformedFile), '{"section":')
-    const result = spawnSync(process.execPath, [script], { encoding: "utf8", timeout: 5000 })
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--experimental-strip-types",
+        "--disable-warning=ExperimentalWarning",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+        script,
+      ],
+      { encoding: "utf8", timeout: 5000 },
+    )
     assert.equal(result.error, undefined)
     return result
   }
