@@ -20,9 +20,11 @@ import { ProjectScripts } from "@/components/features/project-detail/project-scr
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
+import { useSettingsOptional } from "@/components/settings/settings-provider"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { useDateFormat } from "@/hooks/use-date-format"
+import { resolveRegistryDisplayHost } from "@/lib/config/pkgsteward-defaults"
 import { useNavigationContinuity, useRouteScrollContinuity } from "@/hooks/use-navigation-continuity"
 import { useProjectAnalysis } from "@/hooks/use-project-analysis"
 import type { AnalysisSection, ProjectAnalysisJob, ProjectDetail, RunnerContext } from "@/lib/api/types"
@@ -113,6 +115,9 @@ export function ProjectDetailPanel({
   const tDisabled = useTranslations("disabledReasons")
   const format = useFormatter()
   const { formatTimestamp } = useDateFormat()
+  const registryHost = resolveRegistryDisplayHost(
+    useSettingsOptional()?.snapshot?.document.endpoints.npmRegistryOrigin
+  )
   const router = useRouter()
   const [refreshing, beginRefresh] = useTransition()
   const [dependencyFocusRequest, setDependencyFocusRequest] = useState<{
@@ -375,7 +380,7 @@ export function ProjectDetailPanel({
               <div className="space-y-1">
                 <h2 className="text-heading-md">{t("analysis.start")}</h2>
                 <p id="project-registry-notice" className="text-caption text-muted-foreground">
-                  {t("analysis.publicRegistryNotice")}
+                  {t("analysis.publicRegistryNotice", { registry: registryHost })}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

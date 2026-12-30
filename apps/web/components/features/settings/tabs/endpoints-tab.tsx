@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
+import { PKGSTEWARD_DEFAULTS } from "@/lib/config/pkgsteward-defaults"
 import {
   parseEndpointHostList,
   validateEndpointsDraftFields,
@@ -218,21 +219,28 @@ export function EndpointsTab({
               id: "ep-npm-registry",
               field: "npmRegistryOrigin",
               label: t("npmRegistryOriginLabel"),
-              hint: t("npmRegistryOriginHint"),
+              hint: t("npmRegistryOriginHint", {
+                envKey: PKGSTEWARD_DEFAULTS.endpoints.envKeys.npmRegistryOrigin,
+              }),
               placeholder: snapshot.document.endpoints.npmRegistryOrigin,
             })}
             {renderField({
               id: "ep-yarn-registry",
               field: "yarnRegistryOrigin",
               label: t("yarnRegistryOriginLabel"),
-              hint: t("yarnRegistryOriginHint"),
+              hint: t("yarnRegistryOriginHint", {
+                envKey: PKGSTEWARD_DEFAULTS.endpoints.envKeys.yarnRegistryOrigin,
+              }),
               placeholder: snapshot.document.endpoints.yarnRegistryOrigin,
             })}
             {renderField({
               id: "ep-npm-web-hosts",
               field: "npmWebHosts",
               label: t("npmWebHostsLabel"),
-              hint: t("npmWebHostsHint"),
+              hint: t("npmWebHostsHint", {
+                envKey: PKGSTEWARD_DEFAULTS.endpoints.envKeys.npmWebHosts,
+                max: PKGSTEWARD_DEFAULTS.endpoints.maxHostEntries,
+              }),
               placeholder: snapshot.document.endpoints.npmWebHosts.join(", "),
               multiline: true,
             })}
@@ -249,21 +257,28 @@ export function EndpointsTab({
               id: "ep-github-origin",
               field: "githubOrigin",
               label: t("githubOriginLabel"),
-              hint: t("githubOriginHint"),
+              hint: t("githubOriginHint", {
+                envKey: PKGSTEWARD_DEFAULTS.endpoints.envKeys.githubOrigin,
+              }),
               placeholder: snapshot.document.endpoints.githubOrigin,
             })}
             {renderField({
               id: "ep-github-codeload",
               field: "githubCodeloadOrigin",
               label: t("githubCodeloadOriginLabel"),
-              hint: t("githubCodeloadOriginHint"),
+              hint: t("githubCodeloadOriginHint", {
+                envKey: PKGSTEWARD_DEFAULTS.endpoints.envKeys.githubCodeloadOrigin,
+              }),
               placeholder: snapshot.document.endpoints.githubCodeloadOrigin,
             })}
             {renderField({
               id: "ep-advisory-hosts",
               field: "advisoryAllowedHosts",
               label: t("advisoryAllowedHostsLabel"),
-              hint: t("advisoryAllowedHostsHint"),
+              hint: t("advisoryAllowedHostsHint", {
+                envKey: PKGSTEWARD_DEFAULTS.endpoints.envKeys.advisoryAllowedHosts,
+                max: PKGSTEWARD_DEFAULTS.endpoints.maxHostEntries,
+              }),
               placeholder: snapshot.document.endpoints.advisoryAllowedHosts.join(", "),
               multiline: true,
             })}

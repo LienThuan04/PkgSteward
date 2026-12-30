@@ -14,7 +14,9 @@ import { collectVersionTags, getVersionOptionMeta, resolveProjectVersionContext 
 
 import { PmActionLabel, PmCodeMessage } from "@/components/features/package-managers/pm-messages"
 import { PmPreviewDialog } from "@/components/features/package-managers/pm-preview-dialog"
+import { useSettingsOptional } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
+import { resolveRegistryDisplayHost } from "@/lib/config/pkgsteward-defaults"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -77,6 +79,7 @@ export function ProjectManagerPanel({ path }: { path: string }) {
   const tDisabled = useTranslations("disabledReasons")
   const tConfirm = useTranslations("settings.confirmDialog")
   const tSettings = useTranslations("settings")
+  const settingsContext = useSettingsOptional()
   const { formatTimestamp } = useDateFormat()
   const id = useId()
   const { hydrated, currentUrl, entryId } = useNavigationContinuity()
@@ -477,7 +480,14 @@ export function ProjectManagerPanel({ path }: { path: string }) {
         {previewPending ? <p id={`${id}-stop`} className="text-caption text-muted-foreground">{t("stopPreviewHint")}</p> : null}
       </div>
 
-      <p className="text-caption text-muted-foreground">{t("method")} {t("registry")}</p>
+      <p className="text-caption text-muted-foreground">
+        {t("method")}{" "}
+        {t("registry", {
+          registry: resolveRegistryDisplayHost(
+            settingsContext?.snapshot?.document.endpoints.npmRegistryOrigin
+          ),
+        })}
+      </p>
 
       <AlertDialog
         open={activeRollbackPreview !== null}

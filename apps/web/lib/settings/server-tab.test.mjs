@@ -146,4 +146,23 @@ test("vi.json and en.json have the unified Updates & About keys and zero removed
       assert.doesNotMatch(value, /24681/, `${locale}.json ${keyPath} still exposes internal port 24681`)
     }
   }
+
+  const enMessages = JSON.parse(readFileSync(join(webRoot, "messages", "en.json"), "utf8"))
+  for (const field of ["description", "restartConfirmHint", "overlayUpdatingDesc", "overlayTimeoutTitle"]) {
+    const val = getByPath(enMessages, `settings.updateDialog.${field}`)
+    assert.doesNotMatch(val, /\blocal services\b|\brunning services\b|\bsame ports\b|\bServices are\b/i, field)
+  }
+
+  const settingsServerSrc = readFileSync(join(webRoot, "lib", "api", "settings", "settings.ts"), "utf8")
+  assert.match(settingsServerSrc, /sanitizeSettingsSnapshotForBrowser/)
+  assert.match(settingsServerSrc, /withSanitizedSnapshot/)
+
+  const requestSrc = readFileSync(join(webRoot, "lib", "api", "request.ts"), "utf8")
+  assert.doesNotMatch(requestSrc, /The backend is unavailable\./)
+
+  const assetRouteSrc = readFileSync(
+    join(webRoot, "app", "api", "settings", "plugins", "[pluginId]", "assets", "[...assetPath]", "route.ts"),
+    "utf8"
+  )
+  assert.doesNotMatch(assetRouteSrc, /The backend is unavailable\./)
 })

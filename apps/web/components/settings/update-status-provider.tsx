@@ -286,15 +286,20 @@ export function UpdateStatusProvider({ children }: { children: React.ReactNode }
 
     const sleep = (ms: number) =>
       new Promise<void>((resolveWait) => {
-        const timer = setTimeout(resolveWait, ms)
-        controller.signal.addEventListener(
-          "abort",
-          () => {
-            clearTimeout(timer)
-            resolveWait()
-          },
-          { once: true }
-        )
+        const onAbort = () => {
+          clearTimeout(timer)
+          resolveWait()
+        }
+        const timer = setTimeout(() => {
+          controller.signal.removeEventListener("abort", onAbort)
+          resolveWait()
+        }, ms)
+        if (controller.signal.aborted) {
+          clearTimeout(timer)
+          resolveWait()
+          return
+        }
+        controller.signal.addEventListener("abort", onAbort, { once: true })
       })
 
     const runPollLoop = async () => {

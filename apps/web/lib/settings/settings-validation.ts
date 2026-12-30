@@ -10,6 +10,8 @@ import { inferMediaKindFromUrl, normalizeWallpaperMediaUrl } from "./appearance/
 const LIMITS = PKGSTEWARD_DEFAULTS.settingsLimits
 
 export const MAX_TIMEOUT_MS = LIMITS.maxTimeoutMs
+export const MIN_TIMEOUT_MS = 1000
+export const MAX_SCAN_DEPTH_LIMIT = LIMITS.maxScanDepthLimit
 export const MAX_BACKUP_JSON_BYTES = LIMITS.maxImportJsonBytes
 export const MAX_UPLOAD_BYTES = LIMITS.maxUploadBytes
 export const MAX_CONFIG_STRING_LENGTH = LIMITS.maxPluginConfigStringLength
