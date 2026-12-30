@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@/common/swagger';
 import {
   ArrayMaxSize,
   ArrayNotEmpty,

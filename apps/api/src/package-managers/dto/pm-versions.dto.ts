@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { IsIn, IsUUID, Length } from 'class-validator';
 import { PmProjectQueryDto } from '@/package-managers/dto/pm-project-query.dto';
 import { PM_MANAGERS } from '@/package-managers/interfaces/pm.types';

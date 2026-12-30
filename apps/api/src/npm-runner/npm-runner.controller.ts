@@ -21,7 +21,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
-} from '@nestjs/swagger';
+} from '@/common/swagger';
 import type { Response } from 'express';
 import { plainToInstance } from 'class-transformer';
 import { envelope, errorEnvelope } from '@/common/swagger/api-envelope';

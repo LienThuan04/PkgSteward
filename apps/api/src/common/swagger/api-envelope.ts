@@ -1,5 +1,5 @@
 import type { Type } from '@nestjs/common';
-import { getSchemaPath } from '@nestjs/swagger';
+import { getSchemaPath } from '@/common/swagger/swagger-decorators';
 
 export const envelope = (entity: Type, statusCode = 200, nullable = false) => ({
   type: 'object' as const,

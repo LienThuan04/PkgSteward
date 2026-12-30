@@ -215,21 +215,34 @@ test("filterAndSortNodeProjects normalizes Unicode and whitespace in searchable 
   }
 })
 
-test("pickPrimaryCommand prioritizes nvm-windows -> fnm -> volta and returns null when empty", () => {
+test("pickPrimaryCommand prioritizes nvm-windows -> nvm -> fnm -> volta -> mise -> asdf and returns null when empty", () => {
   assert.equal(pickPrimaryCommand([]), null)
   const picked = pickPrimaryCommand(sampleProjects[2].commands)
   assert.equal(picked?.managerId, "nvm-windows")
   assert.equal(picked?.switchCommand, "nvm use 20.18.1")
+
+  const posixPicked = pickPrimaryCommand([
+    { managerId: "asdf", managerLabel: "asdf", targetVersion: "22.12.0", alreadyInstalled: true, installCommand: null, switchCommand: "asdf set nodejs 22.12.0" },
+    { managerId: "mise", managerLabel: "mise", targetVersion: "22.12.0", alreadyInstalled: true, installCommand: null, switchCommand: "mise use node@22.12.0" },
+    { managerId: "nvm", managerLabel: "nvm", targetVersion: "22.12.0", alreadyInstalled: true, installCommand: null, switchCommand: "nvm use 22.12.0" },
+  ])
+  assert.equal(posixPicked?.managerId, "nvm")
 })
 
-test("managerSwitchCommand validates numeric semver tokens and rejects shell-injection or symbolic aliases", () => {
+test("managerSwitchCommand validates numeric semver tokens across Windows and POSIX managers", () => {
   assert.equal(managerSwitchCommand("nvm-windows", "20.18.1"), "nvm use 20.18.1")
+  assert.equal(managerSwitchCommand("nvm", "v22.12.0"), "nvm use 22.12.0")
   assert.equal(managerSwitchCommand("fnm", "v22"), "fnm use 22")
   assert.equal(managerSwitchCommand("volta", " 22.14 "), "volta pin node@22.14")
+  assert.equal(managerSwitchCommand("mise", "22.12.0"), "mise use node@22.12.0")
+  assert.equal(managerSwitchCommand("asdf", "22.12.0"), "asdf set nodejs 22.12.0")
 
   for (const bad of ["20; rm -rf /", "lts/*", "", "  ", "20.1.2-rc1", "20.1.2 && whoami"]) {
     assert.equal(managerSwitchCommand("nvm-windows", bad), null)
+    assert.equal(managerSwitchCommand("nvm", bad), null)
     assert.equal(managerSwitchCommand("fnm", bad), null)
     assert.equal(managerSwitchCommand("volta", bad), null)
+    assert.equal(managerSwitchCommand("mise", bad), null)
+    assert.equal(managerSwitchCommand("asdf", bad), null)
   }
 })

@@ -6,6 +6,10 @@ export const toPathPlatform = (
   platform: NodeJS.Platform = process.platform,
 ): PathPlatform => (platform === 'win32' ? 'win32' : 'posix');
 
+export const isCaseInsensitivePlatform = (
+  platform: NodeJS.Platform = process.platform,
+): boolean => platform === 'win32' || platform === 'darwin';
+
 export const pathApi = (platform: PathPlatform): path.PlatformPath =>
   platform === 'win32' ? path.win32 : path.posix;
 
@@ -66,15 +70,17 @@ export const findWin32InvalidSegmentReason = (value: string): string | null => {
   return null;
 };
 
-/** Dạng để so sánh: resolve (bỏ "." và dấu "\" cuối), Windows thì chữ thường. Input phải tuyệt đối. */
+/** Dạng để so sánh: resolve (bỏ "." và dấu phân cách cuối), chữ thường trên Windows hoặc macOS APFS/HFS+. Input phải tuyệt đối. */
 export const toComparable = (
   absolutePath: string,
   platform: PathPlatform,
+  caseInsensitive: boolean = platform === 'win32',
 ): string => {
   const resolved = pathApi(platform).resolve(absolutePath);
-  return platform === 'win32'
-    ? stripWin32ExtendedPrefix(resolved).toLowerCase()
-    : resolved;
+  if (platform === 'win32') {
+    return stripWin32ExtendedPrefix(resolved).toLowerCase();
+  }
+  return caseInsensitive ? resolved.toLowerCase() : resolved;
 };
 
 /** Chuẩn hóa khóa đường dẫn Win32 (resolve + lowercase, giữ nguyên tiền tố nếu có). */

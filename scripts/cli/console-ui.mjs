@@ -1,8 +1,13 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseEnv, stripVTControlCharacters } from 'node:util';
+import * as nodeUtil from 'node:util';
 import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
+
+const stripVTControlCharacters =
+  typeof nodeUtil.stripVTControlCharacters === 'function'
+    ? nodeUtil.stripVTControlCharacters
+    : (text) => String(text ?? '').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OSC8_PATTERN = /\x1b\]8;;[^\x07\x1b]*(?:\x07|\x1b\\)/g;
@@ -976,9 +981,41 @@ export function renderTable({ columns = [], rows = [], caps, indent = '  ', maxW
   return [headerLine, dividerLine, ...bodyLines].join('\n');
 }
 
+/**
+ * Parses `.env` text safely using `node:util.parseEnv` when available, with a
+ * lightweight fallback for older Node runtimes so pre-floor warnings print cleanly.
+ */
+export function parseEnvSafe(rawText, { utilParseEnv = nodeUtil.parseEnv } = {}) {
+  const text = String(rawText ?? '');
+  if (typeof utilParseEnv === 'function') {
+    return utilParseEnv(text);
+  }
+  const result = Object.create(null);
+  for (const rawLine of text.split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIndex = trimmed.indexOf('=');
+    if (eqIndex <= 0) continue;
+    const key = trimmed.slice(0, eqIndex).replace(/^export\s+/, '').trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let val = trimmed.slice(eqIndex + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+      (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+    ) {
+      val = val.slice(1, -1);
+    } else {
+      const commentIdx = val.indexOf(' #');
+      if (commentIdx >= 0) val = val.slice(0, commentIdx).trim();
+    }
+    result[key] = val;
+  }
+  return result;
+}
+
 function readEnvFileSafe(filePath) {
   try {
-    return parseEnv(readFileSync(filePath, 'utf8'));
+    return parseEnvSafe(readFileSync(filePath, 'utf8'));
   } catch {
     return {};
   }

@@ -492,7 +492,7 @@ describe('GlobalPackagesModule runtime bindings', () => {
     }
   });
 
-  it.each(['9.15.9', '12.0.0-rc.1', '13.0.0', '10.34.9-rc.1'])(
+  it.each(['8.15.9', '9.15.9', '9.15.9-rc.1', '13.0.0', '10.34.9-rc.1'])(
     'refuses pnpm %s before registration',
     async (version) => {
       const b = bindings();

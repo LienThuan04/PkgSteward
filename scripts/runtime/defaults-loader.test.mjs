@@ -47,6 +47,13 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.caches.cleanable, true);
   assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable, false);
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.packageName, 'pkgsteward');
+  assert.equal(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum, '22.12.0');
+  assert.equal(PKGSTEWARD_DEFAULTS.runtime.supportedNodeRange, '>=22.12');
+  assert.equal(Object.isFrozen(PKGSTEWARD_DEFAULTS.toolchain), true);
+  assert.deepEqual(PKGSTEWARD_DEFAULTS.toolchain.runnerMajors, {
+    npm: [9, 10, 11, 12],
+    pnpm: [9, 10, 11, 12],
+  });
   assert.deepEqual(PKGSTEWARD_DEFAULTS.runtime.targetOs, ['win32', 'darwin', 'linux']);
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.cliAlias, 'pstw');
   assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled, true);

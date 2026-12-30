@@ -2,7 +2,10 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { lstat, realpath } from 'fs/promises';
 import { homedir, tmpdir } from 'os';
-import { toPathPlatform } from '@/common/utils/path.util';
+import {
+  isCaseInsensitivePlatform,
+  toPathPlatform,
+} from '@/common/utils/path.util';
 import type { PathPlatform } from '@/common/utils/path.util';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
@@ -24,6 +27,7 @@ import type { IDriveDetector } from '@/platform/interfaces/drive-detector.interf
 @Injectable()
 export class PathGuardService implements IPathGuardService {
   private readonly platform: PathPlatform;
+  private readonly caseInsensitive: boolean;
   private readonly denylist: IDenyEntry[];
   private readonly driveDetector: IDriveDetector;
   private readonly fsAdapter = {
@@ -39,9 +43,11 @@ export class PathGuardService implements IPathGuardService {
     @Optional() runtimeConfig?: RuntimeConfigService,
   ) {
     this.platform = toPathPlatform();
+    this.caseInsensitive = isCaseInsensitivePlatform();
     this.driveDetector = driveDetector;
     this.denylist = buildDenylist({
       platform: this.platform,
+      caseInsensitive: this.caseInsensitive,
       env: process.env,
       homeDir: homedir(),
       appInstallDir: appPaths.appInstallDir,
@@ -59,6 +65,7 @@ export class PathGuardService implements IPathGuardService {
   private buildGuard(rawScanRootPaths: string | undefined): PathGuard {
     return new PathGuard({
       platform: this.platform,
+      caseInsensitive: this.caseInsensitive,
       scanRoots: parseScanRootPaths(rawScanRootPaths, this.platform),
       driveDetector: this.driveDetector,
       denylist: this.denylist,

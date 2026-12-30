@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { Exclude, Expose, Type } from 'class-transformer';
 import type { IRisk, IRiskReason } from '@/core/risk/interfaces/risk.types';
 import {

@@ -65,7 +65,30 @@ describe('pkgsteward-defaults', () => {
       'darwin',
       'linux',
     ]);
-    expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum).toBe('22.18.0');
+    expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum).toBe('22.12.0');
+    expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeRange).toBe('>=22.12');
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.toolchain)).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.toolchain.supportedManagers).toEqual([
+      'npm',
+      'pnpm',
+      'yarn',
+    ]);
+    expect(PKGSTEWARD_DEFAULTS.toolchain.runnerMajors).toEqual({
+      npm: [9, 10, 11, 12],
+      pnpm: [9, 10, 11, 12],
+    });
+    expect(PKGSTEWARD_DEFAULTS.toolchain.runnerPrereleaseMajors).toEqual({
+      npm: [11, 12],
+      pnpm: [11, 12],
+    });
+    expect(PKGSTEWARD_DEFAULTS.toolchain.globalMajors).toEqual({
+      npm: [9, 10, 11, 12],
+      pnpm: [10, 11, 12],
+      yarn: [1],
+    });
+    expect(PKGSTEWARD_DEFAULTS.toolchain.globalPrereleaseMajors).toEqual({
+      pnpm: [11, 12],
+    });
     expect(PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled).toBe(true);
     expect(PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode).toBe(75);
     expect(PKGSTEWARD_DEFAULTS.updateCheck.selfUpdateTimeoutMs).toBe(180000);

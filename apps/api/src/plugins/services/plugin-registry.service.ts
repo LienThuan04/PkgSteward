@@ -602,11 +602,14 @@ export class PluginRegistryService implements IPluginCatalogProvider {
       }
     };
 
-    const linkRegex =
-      /<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi;
+    const linkRegex = /<link\b([^>]*)>/gi;
     const linkMatches = [...html.matchAll(linkRegex)];
     for (const match of linkMatches) {
-      const css = await readRelativeTextAsset(match[1]);
+      const attrs = match[1];
+      if (!/\brel\s*=\s*["']stylesheet["']/i.test(attrs)) continue;
+      const hrefMatch = /\bhref\s*=\s*["']([^"']+)["']/i.exec(attrs);
+      if (!hrefMatch) continue;
+      const css = await readRelativeTextAsset(hrefMatch[1]);
       if (css !== null) {
         const safeCss = css.replace(/<\/style/gi, '<\\/style');
         html = html.replace(match[0], () => `<style>\n${safeCss}\n</style>`);

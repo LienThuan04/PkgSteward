@@ -9,8 +9,13 @@ import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { parseEnv, stripVTControlCharacters } from 'node:util';
+import * as nodeUtil from 'node:util';
 import { PKGSTEWARD_DEFAULTS } from './defaults-loader.mjs';
+
+const stripVTControlCharacters =
+  typeof nodeUtil.stripVTControlCharacters === 'function'
+    ? nodeUtil.stripVTControlCharacters
+    : (text) => String(text ?? '').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
 import {
   FIXED_LOOPBACK_HOST,
   parseLauncherCliArgs,
@@ -27,6 +32,7 @@ import {
   hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
+  parseEnvSafe,
   parseManagerDisplay,
   readRootVersion,
   renderCard,
@@ -154,7 +160,7 @@ if (task.sequential) {
 
 function readApiEnvFile() {
   try {
-    return parseEnv(readFileSync(join(root, 'apps', 'api', '.env'), 'utf8'));
+    return parseEnvSafe(readFileSync(join(root, 'apps', 'api', '.env'), 'utf8'));
   } catch {
     return {};
   }

@@ -19,6 +19,7 @@ import {
   isExcludedByPatterns,
   isProtectedTargetPath,
   measureDirectoryBytesSafe,
+  normalizePathKey,
   parseDurationDays,
   parseExcludePatterns,
   parseSizeThresholdBytes,
@@ -98,6 +99,23 @@ test('path guards and sensitivity checks handle trailing-slash HOME, AppData, hi
   assert.equal(stripTrailingSlashes('/', 'posix'), '/');
   assert.equal(stripTrailingSlashes('D:\\Users\\Dev\\', 'win32'), 'D:\\Users\\Dev');
   assert.equal(stripTrailingSlashes('D:\\', 'win32'), 'D:\\');
+
+  assert.equal(
+    normalizePathKey('/Users/Alice/App/', 'darwin'),
+    normalizePathKey('/users/alice/app', 'darwin'),
+  );
+  assert.notEqual(
+    normalizePathKey('/Users/Alice/App', 'linux'),
+    normalizePathKey('/users/alice/app', 'linux'),
+  );
+  assert.notEqual(
+    isProtectedTargetPath('/users/alice/.ssh', { platform: 'darwin', homeDir: '/Users/alice' }),
+    null,
+  );
+  assert.notEqual(
+    isProtectedTargetPath('/system/library', { platform: 'darwin', homeDir: '/Users/alice' }),
+    null,
+  );
 
   assert.notEqual(
     isProtectedTargetPath('/home', { platform: 'posix', homeDir: '/home/dev/' }),

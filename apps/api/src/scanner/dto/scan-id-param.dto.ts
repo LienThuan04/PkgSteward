@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { IsUUID } from 'class-validator';
 
 export class ScanIdParamDto {

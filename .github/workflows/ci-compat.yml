@@ -16,7 +16,7 @@ jobs:
   # Install paths: pnpm 10 per app with the tracked lockfiles (the root lockfile is git-ignored, and pnpm
   # freezes lockfiles in CI), and npm at the repository root (postinstall installs both apps).
   install-compat:
-    name: Install with ${{ matrix.tool }} on Windows, Node 22
+    name: Install with ${{ matrix.tool }} on Windows, Node 22.12.0
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
@@ -30,13 +30,13 @@ jobs:
         uses: ./.github/actions/setup-pnpm-node
         with:
           pnpm-version: '10'
-          node-version: '22'
+          node-version: '22.12.0'
 
       - if: matrix.tool == 'npm'
         uses: ./.github/actions/setup-pnpm-node
         with:
           pnpm-version: ''
-          node-version: '22'
+          node-version: '22.12.0'
 
       - name: Install and build each app with pnpm 10
         if: matrix.tool == 'pnpm 10'

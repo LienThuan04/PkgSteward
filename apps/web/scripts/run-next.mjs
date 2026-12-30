@@ -6,8 +6,37 @@ import { join, resolve as resolvePath } from "node:path"
 import { performance } from "node:perf_hooks"
 import { createInterface } from "node:readline"
 import { fileURLToPath } from "node:url"
-import { parseEnv, stripVTControlCharacters } from "node:util"
+import * as nodeUtil from "node:util"
 import { nodeRuntimeNotice } from "./node-runtime.mjs"
+
+const stripVTControlCharacters =
+  typeof nodeUtil.stripVTControlCharacters === "function"
+    ? nodeUtil.stripVTControlCharacters
+    : (text) => String(text ?? "").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "")
+
+function parseDotEnvFallback(rawText) {
+  const result = Object.create(null)
+  for (const rawLine of String(rawText ?? "").split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed || trimmed.startsWith("#")) continue
+    const eqIndex = trimmed.indexOf("=")
+    if (eqIndex <= 0) continue
+    const key = trimmed.slice(0, eqIndex).replace(/^export\s+/, "").trim()
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue
+    let val = trimmed.slice(eqIndex + 1).trim()
+    if (
+      (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+      (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+    ) {
+      val = val.slice(1, -1)
+    } else {
+      const commentIdx = val.indexOf(" #")
+      if (commentIdx >= 0) val = val.slice(0, commentIdx).trim()
+    }
+    result[key] = val
+  }
+  return result
+}
 
 // JS thuần để Node cũ vẫn in cảnh báo và chạy được bước khởi động.
 const notice = nodeRuntimeNotice(process.versions.node)
@@ -103,7 +132,8 @@ const repoRoot = join(frontendDirectory, "..", "..")
 
 function readEnvironment(filename) {
   try {
-    return parseEnv(readFileSync(new URL(`../${filename}`, import.meta.url), "utf8"))
+    const raw = readFileSync(new URL(`../${filename}`, import.meta.url), "utf8")
+    return typeof nodeUtil.parseEnv === "function" ? nodeUtil.parseEnv(raw) : parseDotEnvFallback(raw)
   } catch (error) {
     if (error.code === "ENOENT") return {}
     throw new Error(`Failed to read ${filename}: ${error.message}`)

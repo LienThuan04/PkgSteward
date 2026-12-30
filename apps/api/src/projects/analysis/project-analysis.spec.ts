@@ -515,6 +515,42 @@ pkg@^2.0.0:
     );
   });
 
+  it('marks advisories on pnpm catalog: dependencies as direct: true', async () => {
+    const pnpmCatalogInput: IProjectInput = {
+      ...input('catalog:', 'pkg'),
+      manager: 'pnpm',
+      manifest: {
+        name: 'app',
+        version: '1.0.0',
+        packageManager: 'pnpm@11.0.0',
+        dependencies: [
+          {
+            name: 'pkg',
+            declarations: [{ group: 'dependencies', spec: 'catalog:' }],
+          },
+        ],
+        scripts: [],
+      },
+      lock: { name: 'pnpm-lock.yaml', text: '{}' },
+    };
+    const lock = inventory(['pkg']);
+    const f = fixture(lock);
+    f.getBulkAdvisories.mockResolvedValue({
+      pkg: [advisory()],
+    });
+    const result = await analyzeProject(
+      pnpmCatalogInput,
+      controller.signal,
+      f.deps,
+    );
+    expect(result.audit.items).toHaveLength(1);
+    expect(result.audit.items[0]).toMatchObject({
+      id: '7',
+      name: 'pkg',
+      direct: true,
+    });
+  });
+
   it('ignores an advisory whose range does not match any submitted version', async () => {
     const f = fixture();
     f.getBulkAdvisories.mockResolvedValue({

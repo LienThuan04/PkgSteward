@@ -20,7 +20,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
-} from '@nestjs/swagger';
+} from '@/common/swagger';
 import { plainToInstance } from 'class-transformer';
 import { envelope } from '@/common/swagger/api-envelope';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';

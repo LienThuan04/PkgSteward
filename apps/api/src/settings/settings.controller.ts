@@ -7,7 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@/common/swagger';
 import { DangerousOperation } from '@/common/decorators/metadata';
 import { RejectPrototypePollutionGuard } from '@/common/guards/reject-prototype-pollution.guard';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';

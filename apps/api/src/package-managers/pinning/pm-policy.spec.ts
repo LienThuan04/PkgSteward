@@ -103,6 +103,7 @@ describe('current declaration parsing', () => {
 
 describe('public target policy', () => {
   it.each([
+    ['npm', '9.9.4', '9.9.2', null],
     ['npm', '10.9.9', '10.9.4', null],
     ['npm', '11.17.0', '10.9.9', 'TARGET_VERSION_UNSUPPORTED'],
     ['npm', '10.9.9', '11.21.2', 'TARGET_VERSION_UNSUPPORTED'],
@@ -110,11 +111,13 @@ describe('public target policy', () => {
     ['npm', '12.2.2', '12.2.1', null],
     ['npm', '11.17.0', '12.2.2', 'TARGET_VERSION_UNSUPPORTED'],
     ['npm', '12.2.2', '11.21.2', 'TARGET_VERSION_UNSUPPORTED'],
+    ['pnpm', '9.15.9', '9.15.4', null],
+    ['pnpm', '9.15.9', '10.34.9', 'TARGET_VERSION_UNSUPPORTED'],
+    ['pnpm', '8.15.9', '10.34.9', 'TOOL_VERSION_MISMATCH'],
     ['pnpm', '10.34.9', '10.30.0', null],
     ['pnpm', '10.34.9', '11.22.0', 'TARGET_VERSION_UNSUPPORTED'],
     ['pnpm', '11.22.0', '10.34.9', 'TARGET_VERSION_UNSUPPORTED'],
     ['pnpm', '10.34.9', '10.35.0-rc.1', 'TARGET_VERSION_UNSUPPORTED'],
-    ['pnpm', '9.15.9', '10.34.9', 'TOOL_VERSION_MISMATCH'],
     ['pnpm', '11.22.0', '11.28.9', null],
     ['pnpm', '11.22.0', '12.18.0', 'TARGET_VERSION_UNSUPPORTED'],
     ['pnpm', '10.34.9', '12.21.0', 'TARGET_VERSION_UNSUPPORTED'],
@@ -131,7 +134,7 @@ describe('public target policy', () => {
     },
   );
   it.each([
-    '9.9.4',
+    '8.19.4',
     '13.0.0',
     '12.2.2-beta.1',
     'v12.2.2',
@@ -147,7 +150,7 @@ describe('public target policy', () => {
     );
   });
   it.each([
-    '9.15.9',
+    '8.15.9',
     '13.0.0',
     '12.21.0-beta.1',
     'v12.21.0',
@@ -195,8 +198,12 @@ describe('public target policy', () => {
     expect(getPmTargetReason('npm', null, '11.20.0', false)).toBe(
       'TOOL_NOT_FOUND',
     );
-    expect(getPmTargetReason('npm', '9.9.4', '11.20.0', false)).toBe(
+    expect(getPmTargetReason('npm', '8.19.4', '11.20.0', false)).toBe(
       'TOOL_VERSION_MISMATCH',
+    );
+    expect(getPmTargetReason('npm', '9.9.4', '9.9.2', false)).toBeNull();
+    expect(getPmTargetReason('npm', '9.9.4', '11.20.0', false)).toBe(
+      'TARGET_VERSION_UNSUPPORTED',
     );
     for (const version of ['10.9.0', '12.0.0', '11.23.0-beta.1', 'v11.20.0'])
       expect(getPmTargetReason('npm', '11.22.0', version, false)).toBe(

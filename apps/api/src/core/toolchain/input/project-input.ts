@@ -547,7 +547,7 @@ export async function readProjectInput(
         if (
           patterns !== null &&
           rel &&
-          matchesWorkspacePattern(rel, patterns)
+          matchesWorkspacePattern(rel, patterns, deps.platform)
         ) {
           workspaceRoot = at;
           workspaceManifestFile = ancestorManifest;

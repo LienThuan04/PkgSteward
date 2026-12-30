@@ -687,7 +687,7 @@ class PnpmInventoryReader {
     dependencies: Record<string, string>,
   ): Record<string, string> {
     if (
-      !['9', '9.0'].includes(String(lock.lockfileVersion)) ||
+      !/^9(?:\.\d+)?$/.test(String(lock.lockfileVersion)) ||
       !record(lock.importers) ||
       Object.keys(lock.importers).length !== 1 ||
       !record(lock.importers['.'])

@@ -1,9 +1,11 @@
 import * as semver from 'semver';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 
-export const SUPPORTED_RUNNER_MAJORS = {
-  npm: [10, 11, 12],
-  pnpm: [10, 11, 12],
-} as const;
+export const SUPPORTED_RUNNER_MAJORS =
+  PKGSTEWARD_DEFAULTS.toolchain.runnerMajors;
+
+const RUNNER_PRERELEASE_MAJORS =
+  PKGSTEWARD_DEFAULTS.toolchain.runnerPrereleaseMajors;
 
 /** Pure installed-runner policy; pin targets apply their stricter checks too. */
 export function isSupportedRunnerVersion(
@@ -16,9 +18,10 @@ export function isSupportedRunnerVersion(
   const canonical =
     parsed.version + (parsed.build.length ? `+${parsed.build.join('.')}` : '');
   if (canonical !== version) return false;
+  const majors: readonly number[] = SUPPORTED_RUNNER_MAJORS[manager];
+  const preMajors: readonly number[] = RUNNER_PRERELEASE_MAJORS[manager];
   return (
-    SUPPORTED_RUNNER_MAJORS[manager].some((major) => major === parsed.major) &&
-    // Prereleases stay accepted only for major 11 (existing behavior); every other major is stable-only.
-    !(parsed.prerelease.length > 0 && parsed.major !== 11)
+    majors.includes(parsed.major) &&
+    (parsed.prerelease.length === 0 || preMajors.includes(parsed.major))
   );
 }

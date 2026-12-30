@@ -442,7 +442,9 @@ async function readPmProjectInput(
     input.identities.some((item) => api.basename(item.path) === '.yarnrc.yml')
   )
     reason = 'CONFIG_UNSUPPORTED';
-  const devEnginesPresent = Object.hasOwn(raw, 'devEngines');
+  const devEnginesPresent =
+    isProjectRecord(raw.devEngines) &&
+    Object.hasOwn(raw.devEngines, 'packageManager');
   if (devEnginesPresent) reason = 'DEV_ENGINES_NOT_MANAGED';
   const identities = input.identities.map((item) =>
     compare(item.path) === compare(manifestPath) ? initial.identity : item,

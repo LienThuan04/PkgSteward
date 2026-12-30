@@ -460,3 +460,35 @@ test('openParentFolderSafe skips spawning xdg-open on headless Linux and opens f
   assert.equal(spawned[0].cmd, 'xdg-open');
   assert.deepEqual(spawned[0].args, [dir]);
 });
+
+test('deleteCleanTargetSafe rejects symlinked parentDir and checks canonical join(realParent, basename)', (t) => {
+  const root = makeTempDir(t, 'pkgsteward-clean-parent-');
+  const fakeHome = join(root, 'home');
+  const realProject = join(root, 'real-project');
+  const realTarget = join(realProject, '.cache');
+  const linkParent = join(root, 'via-link');
+  mkdirSync(fakeHome, { recursive: true });
+  mkdirSync(realTarget, { recursive: true });
+  writeFileSync(join(realTarget, 'keep.txt'), 'keep');
+
+  let linkCreated = false;
+  try {
+    symlinkSync(realProject, linkParent, process.platform === 'win32' ? 'junction' : 'dir');
+    linkCreated = true;
+  } catch (err) {
+    if (err?.code !== 'EPERM') throw err;
+  }
+
+  if (linkCreated) {
+    const res = deleteCleanTargetSafe(
+      { path: join(linkParent, '.cache') },
+      {
+        scanRoot: root,
+        allowedTargetNames: ['.cache'],
+        homeDir: fakeHome,
+      },
+    );
+    assert.deepEqual(res, { status: 'failed', errorCode: 'ACCESS_DENIED', mayBePartial: false });
+    assert.equal(existsSync(join(realTarget, 'keep.txt')), true);
+  }
+});

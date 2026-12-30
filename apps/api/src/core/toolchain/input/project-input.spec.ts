@@ -865,7 +865,8 @@ describe('readProjectInput', () => {
       [null, 'ambiguous', null, ['LOCKFILE_MISMATCH']],
       ['npm@11.17.0', 'npm', 'npm-shrinkwrap.json', []],
       ['npm@13.0.0', 'npm', 'npm-shrinkwrap.json', []],
-      ['npm@12.2.2-pre.0', 'npm', 'npm-shrinkwrap.json', []],
+      ['npm@10.9.0-pre.0', 'npm', 'npm-shrinkwrap.json', []],
+      ['npm@12.2.2-pre.0', 'npm', 'package-lock.json', []],
       [
         'npm@12',
         'ambiguous',

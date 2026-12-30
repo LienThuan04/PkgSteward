@@ -19,18 +19,17 @@
   },
   "homepage": "https://pkgsteward.vercel.app/",
   "engines": {
-    "node": ">=22.18",
-    "pnpm": ">=10"
+    "node": ">=22.12"
   },
   "scripts": {
     "postinstall": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-web-task.mjs postinstall",
     "dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-next.mjs dev",
     "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-web-task.mjs build",
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-next.mjs start",
-    "test": "node --test \"lib/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"lib/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
     "lint": "eslint",
     "theme:check": "node scripts/check-theme-contrast.mjs",
-    "i18n:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-messages.mjs"
+    "i18n:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-messages.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

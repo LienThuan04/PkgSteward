@@ -34,10 +34,19 @@ function makeTempDir(t, prefix) {
   return dir;
 }
 
-test('mergeRuntimeDependencies merges API + Web dependencies and rejects conflicts or node-pty', () => {
+test('mergeRuntimeDependencies merges API + Web dependencies, strips build-only UI deps, and rejects conflicts or forbidden packages', () => {
   const merged = mergeRuntimeDependencies(
     { dependencies: { semver: '^7.8.6', execa: '^10.2.1' } },
-    { dependencies: { react: '19.3.1', next: '16.5.1' } },
+    {
+      dependencies: {
+        react: '19.3.1',
+        next: '16.5.1',
+        'next-intl': '^4.17.4',
+        'lucide-react': '^1.94.0',
+        'radix-ui': '^1.9.1',
+        sonner: '^2.0.8',
+      },
+    },
   );
   assert.deepEqual(merged, {
     execa: '^10.2.1',
@@ -55,14 +64,24 @@ test('mergeRuntimeDependencies merges API + Web dependencies and rejects conflic
     /Conflicting runtime dependency/,
   );
 
-  assert.throws(
-    () =>
-      mergeRuntimeDependencies(
-        { dependencies: { 'node-pty': '^1.0.0' } },
-        { dependencies: {} },
-      ),
-    /node-pty/,
-  );
+  for (const forbidden of [
+    'node-pty',
+    '@nestjs/swagger',
+    'swagger-ui-dist',
+    '@scarf/scarf',
+    '@parcel/watcher',
+    '@swc/core',
+    'next-intl',
+  ]) {
+    assert.throws(
+      () =>
+        mergeRuntimeDependencies(
+          { dependencies: { [forbidden]: '^1.0.0' } },
+          { dependencies: {} },
+        ),
+      new RegExp(forbidden.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    );
+  }
 });
 
 test('buildPublishedPackageManifest configures single pkgsteward npm package with cross-OS beta policy', () => {
@@ -424,6 +443,12 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-commands.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-clean.mjs')), true);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'config', 'pkgsteward.defaults.json')), true);
+  assert.equal(existsSync(join(outDir, 'web', 'next.config.mjs')), true);
+  assert.equal(existsSync(join(outDir, 'web', 'next.config.ts')), false);
+  const prodNextConfig = readFileSync(join(outDir, 'web', 'next.config.mjs'), 'utf8');
+  assert.doesNotMatch(prodNextConfig, /next-intl/);
+  assert.match(prodNextConfig, /frame-ancestors 'none'/);
+  assert.match(prodNextConfig, /X-Frame-Options/);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.js.map')), false);
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'main.d.ts')), false);
   assert.equal(existsSync(join(outDir, 'web', '.next', 'dev')), false);

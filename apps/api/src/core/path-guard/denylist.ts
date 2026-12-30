@@ -38,6 +38,7 @@ const POSIX_USER_SELF_DIRS =
 
 export interface IDenylistSources {
   platform: PathPlatform;
+  caseInsensitive?: boolean;
   env: Record<string, string | undefined>; // Windows: truyền thẳng process.env (không phân biệt hoa thường)
   homeDir: string;
   appInstallDir: string;
@@ -50,6 +51,7 @@ export interface IDenylistSources {
 // D10: denylist cứng, không cấu hình tắt được.
 export const buildDenylist = (sources: IDenylistSources): IDenyEntry[] => {
   const { platform } = sources;
+  const caseInsensitive = sources.caseInsensitive ?? platform === 'win32';
   const entries: IDenyEntry[] = [];
   const seen = new Set<string>();
   const add = (
@@ -58,7 +60,7 @@ export const buildDenylist = (sources: IDenylistSources): IDenyEntry[] => {
     reason: string,
   ) => {
     if (!value || !isFullyQualifiedPath(value, platform)) return;
-    const comparable = toComparable(value, platform);
+    const comparable = toComparable(value, platform, caseInsensitive);
     const key = `${comparable}\0${scope}`;
     if (seen.has(key)) return;
     seen.add(key);

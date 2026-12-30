@@ -50,8 +50,8 @@ function saveFlagForGroup(
 export function pnpmPrefixArgs(major: number, cwd: string): string[] | null {
   // pnpm 11.22 (RT1) & pnpm 12.21 (P12-0): the version switch is pm-on-fail, default "download" when a pin exists.
   if (major === 11 || major === 12) return ['--dir', cwd, '--pm-on-fail=warn'];
-  // pnpm 10.34.9: "--pm-on-fail" is an unknown option; without this key it downloads the pin.
-  if (major === 10)
+  // pnpm 9.x & 10.x: "--pm-on-fail" is unsupported; manage-package-manager-versions=false disables switching.
+  if (major === 9 || major === 10)
     return ['--dir', cwd, '--config.manage-package-manager-versions=false'];
   return null;
 }

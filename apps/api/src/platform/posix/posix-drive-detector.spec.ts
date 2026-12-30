@@ -156,10 +156,11 @@ describe('PosixDriveDetector (darwin)', () => {
       volumes: [
         'Macintosh HD',
         '.timemachine',
-        'Recovery',
-        'Preboot',
-        'VM',
+        'recovery',
+        'PREBOOT',
+        'vm',
         'Update',
+        'macintosh hd - data',
         'WorkSSD',
       ],
       entries: {
@@ -176,6 +177,21 @@ describe('PosixDriveDetector (darwin)', () => {
     await expect(detector.listFixedDrives()).resolves.toEqual([
       '/Users/alice',
       '/Volumes/WorkSSD',
+    ]);
+
+    // Mixed-case parent of $HOME on case-insensitive macOS is rejected
+    const mixedHomeParentDetector = new PosixDriveDetector('darwin', {
+      homeDir: '/Users/alice',
+      fs: makeMockFs({
+        volumes: ['UsersAlias'],
+        entries: {
+          '/Users/alice': { kind: 'dir' },
+          '/Volumes/UsersAlias': { kind: 'dir', realPath: '/users' },
+        },
+      }),
+    });
+    await expect(mixedHomeParentDetector.listFixedDrives()).resolves.toEqual([
+      '/Users/alice',
     ]);
   });
 

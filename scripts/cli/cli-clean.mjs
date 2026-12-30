@@ -171,25 +171,32 @@ export function deleteCleanTargetSafe(
   }
 
   const parentDir = pathMod.dirname(targetPath);
+  let parentStat;
   let realParent;
   let realRoot;
   try {
+    parentStat = lstatSync(parentDir);
+    if (parentStat.isSymbolicLink() || !parentStat.isDirectory()) {
+      return { status: 'failed', errorCode: 'ACCESS_DENIED', mayBePartial: false };
+    }
     realParent = pathMod.resolve(realpathSync(parentDir));
     realRoot = pathMod.resolve(realpathSync(scanRoot));
   } catch {
     return { status: 'failed', errorCode: 'ACCESS_DENIED', mayBePartial: false };
   }
 
+  const canonicalTarget = pathMod.join(realParent, baseName);
   if (
     !isSameOrInsidePath(realParent, realRoot, platform) ||
     isProtectedTargetPath(realParent, { platform, env, homeDir }) !== null ||
+    isProtectedTargetPath(canonicalTarget, { platform, env, homeDir }) !== null ||
     isProtectedTargetPath(targetPath, { platform, env, homeDir }) !== null
   ) {
     return { status: 'failed', errorCode: 'ACCESS_DENIED', mayBePartial: false };
   }
 
   try {
-    rmImpl(targetPath, { recursive: true, force: false, maxRetries: 0 });
+    rmImpl(canonicalTarget, { recursive: true, force: false, maxRetries: 0 });
     return { status: 'success', errorCode: null, mayBePartial: false };
   } catch (err) {
     const code = err && typeof err === 'object' ? err.code : undefined;

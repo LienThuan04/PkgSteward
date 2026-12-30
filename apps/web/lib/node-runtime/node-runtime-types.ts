@@ -1,4 +1,10 @@
-export type NodeManagerId = "nvm-windows" | "fnm" | "volta"
+export type NodeManagerId =
+  | "nvm-windows"
+  | "nvm"
+  | "fnm"
+  | "volta"
+  | "mise"
+  | "asdf"
 
 export type NodeRequirementSource = ".nvmrc" | ".node-version" | "package.json#engines.node"
 

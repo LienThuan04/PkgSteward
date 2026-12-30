@@ -684,33 +684,30 @@ describe.each(TEST_NPM_VERSIONS)('verified location (npm %s)', (v) => {
     expect(h.spawn).not.toHaveBeenCalled();
   });
 
-  it.each([
-    '9.15.9',
-    '12.0.0-alpha.1',
-    '12.21.0-rc.1',
-    '13.0.0',
-    '10.34.9-rc.1',
-  ])('refuses unsupported pnpm %s before any config reads', async (version) => {
-    const h = setupPnpm();
-    jest
-      .mocked(runnerTools.resolveRunnerTool)
-      .mockImplementation((manager) =>
-        Promise.resolve(
-          manager === 'pnpm' && version.startsWith('12.')
-            ? pnpm12Tool(version)
-            : testTool(
-                manager as 'npm' | 'pnpm',
-                manager === 'pnpm' ? version : undefined,
-              ),
-        ),
+  it.each(['8.15.9', '9.15.9', '9.15.9-rc.1', '13.0.0', '10.34.9-rc.1'])(
+    'refuses unsupported pnpm %s before any config reads',
+    async (version) => {
+      const h = setupPnpm();
+      jest
+        .mocked(runnerTools.resolveRunnerTool)
+        .mockImplementation((manager) =>
+          Promise.resolve(
+            manager === 'pnpm' && version.startsWith('12.')
+              ? pnpm12Tool(version)
+              : testTool(
+                  manager as 'npm' | 'pnpm',
+                  manager === 'pnpm' ? version : undefined,
+                ),
+          ),
+        );
+      await expectGlobalReason(
+        () => discoverGlobalLocation('pnpm', h.deps),
+        'TOOL_VERSION_MISMATCH',
       );
-    await expectGlobalReason(
-      () => discoverGlobalLocation('pnpm', h.deps),
-      'TOOL_VERSION_MISMATCH',
-    );
-    expect(h.spawn).not.toHaveBeenCalled();
-    expect(h.open).not.toHaveBeenCalled();
-  });
+      expect(h.spawn).not.toHaveBeenCalled();
+      expect(h.open).not.toHaveBeenCalled();
+    },
+  );
 
   function setup10(patch: NodeJS.ProcessEnv = {}) {
     const h = setup();

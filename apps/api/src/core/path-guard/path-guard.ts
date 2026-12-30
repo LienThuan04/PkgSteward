@@ -32,6 +32,7 @@ import type { IDriveDetector } from '@/platform/interfaces/drive-detector.interf
 
 export interface IPathGuardDeps {
   platform: PathPlatform;
+  caseInsensitive?: boolean;
   scanRoots: ScanRoots;
   driveDetector: IDriveDetector;
   denylist: IDenyEntry[];
@@ -221,7 +222,11 @@ export class PathGuard {
         ? await this.allowedRoots(() => Promise.resolve([]))
         : [];
     return (absolutePath) => {
-      const target = toComparable(absolutePath, platform);
+      const target = toComparable(
+        absolutePath,
+        platform,
+        this.deps.caseInsensitive ?? platform === 'win32',
+      );
       const effectiveEntries = this.filterDenylistForTarget(
         target,
         roots,
@@ -237,10 +242,10 @@ export class PathGuard {
   }
 
   async findDenyReason(absolutePath: string): Promise<string | null> {
-    const { platform } = this.deps;
+    const { platform, caseInsensitive } = this.deps;
     const denylist = await this.effectiveDenylist();
     return findDenyMatch(
-      toComparable(absolutePath, platform),
+      toComparable(absolutePath, platform, caseInsensitive),
       denylist,
       platform,
     );
@@ -253,8 +258,8 @@ export class PathGuard {
     suffix: string,
     tempRoots: string[],
   ): PathCheckFailure | null {
-    const { platform } = this.deps;
-    const target = toComparable(absolutePath, platform);
+    const { platform, caseInsensitive } = this.deps;
+    const target = toComparable(absolutePath, platform, caseInsensitive);
     const effectiveEntries = this.filterDenylistForTarget(
       target,
       roots,
@@ -363,11 +368,15 @@ export class PathGuard {
 
   // Bảo vệ cả đích thật của junction để không thể truy cập vòng qua tên khác.
   private async effectiveDenylist(): Promise<IDenyEntry[]> {
-    const { denylist, fs, platform } = this.deps;
+    const { denylist, fs, platform, caseInsensitive } = this.deps;
     const result = [...denylist];
     for (const entry of denylist) {
       try {
-        const realPath = toComparable(await fs.realpath(entry.path), platform);
+        const realPath = toComparable(
+          await fs.realpath(entry.path),
+          platform,
+          caseInsensitive,
+        );
         if (realPath !== entry.path) result.push({ ...entry, path: realPath });
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
@@ -392,16 +401,18 @@ export class PathGuard {
   private async allowedRoots(
     listDrives: () => Promise<string[]>,
   ): Promise<string[]> {
-    const { scanRoots, fs, platform } = this.deps;
+    const { scanRoots, fs, platform, caseInsensitive } = this.deps;
     const roots =
       scanRoots.kind === 'all-fixed-drives'
         ? await listDrives()
         : scanRoots.paths;
     const result = new Set<string>();
     for (const root of roots) {
-      result.add(toComparable(root, platform));
+      result.add(toComparable(root, platform, caseInsensitive));
       try {
-        result.add(toComparable(await fs.realpath(root), platform));
+        result.add(
+          toComparable(await fs.realpath(root), platform, caseInsensitive),
+        );
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         // D5: chỉ bỏ qua gốc không tồn tại; lỗi khác phải chặn kiểm tra.

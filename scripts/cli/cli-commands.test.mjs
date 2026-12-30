@@ -102,12 +102,40 @@ test('suggestClosestToken, checkNodeEngineCompat, and detectPackageManagers beha
   assert.equal(suggestClosestToken('scna', ['doctor', 'inspect', 'scan', 'disk']), 'scan');
   assert.equal(suggestClosestToken('xyz123', ['doctor', 'inspect', 'scan', 'disk']), null);
 
-  assert.equal(checkNodeEngineCompat('24.1.0', '>=22.18').status, 'compatible');
-  assert.equal(checkNodeEngineCompat('20.11.0', '>=22.18').status, 'incompatible');
+  assert.equal(checkNodeEngineCompat('24.1.0', '>=22.12').status, 'compatible');
+  assert.equal(checkNodeEngineCompat('20.11.0', '>=22.12').status, 'incompatible');
+  assert.equal(checkNodeEngineCompat('22.12.0-rc.1', '>=22.12').status, 'incompatible');
+  assert.equal(checkNodeEngineCompat('24.0.0-rc.1', '>=22.12').status, 'compatible');
   assert.equal(checkNodeEngineCompat('24.1.0', 'v24').status, 'compatible');
-  assert.equal(checkNodeEngineCompat('22.19.0', '^22.18.0 || ^24.0.0').status, 'compatible');
-  assert.equal(checkNodeEngineCompat('23.0.0', '^22.18.0 || ^24.0.0').status, 'incompatible');
+  assert.equal(checkNodeEngineCompat('22.12.0', '^22.12.0 || ^24.0.0').status, 'compatible');
+  assert.equal(checkNodeEngineCompat('23.0.0', '^22.12.0 || ^24.0.0').status, 'incompatible');
+  const rcFloor = checkNodeEngineCompat('24.0.0-rc.1', '>=24.0.0');
+  assert.equal(rcFloor.status, 'incompatible');
+  assert.match(rcFloor.reason, /24\.0\.0-rc\.1/);
+  assert.equal(checkNodeEngineCompat('24.0.0-rc.1', '>=24.0.0-rc.0').status, 'compatible');
+  assert.equal(checkNodeEngineCompat('24.1.0-rc.1', '>=24.0.0').status, 'compatible');
+  assert.equal(checkNodeEngineCompat('24.1.0-rc.1', '^24.0.0').status, 'compatible');
+  assert.equal(checkNodeEngineCompat('24.0.1-rc.1', '~24.0.0').status, 'compatible');
+  assert.equal(checkNodeEngineCompat('23.0.0-rc.1', '>=24.0.0').status, 'incompatible');
+  assert.equal(checkNodeEngineCompat('24.0.0-rc.1', '>=24.0.0-rc.2').status, 'incompatible');
   assert.equal(checkNodeEngineCompat('24.1.0', 'lts/*').status, 'unknown');
+
+  const spawnCalls = [];
+  const fakeDetected = detectPackageManagers({
+    platform: 'linux',
+    env: { PATH: '/usr/local/bin' },
+    spawnImpl: (cmd, args, opts) => {
+      spawnCalls.push({ cmd, args, opts });
+      return { error: null, status: 0, stdout: '10.9.0\n' };
+    },
+  });
+  assert.equal(fakeDetected.length, 3);
+  for (const call of spawnCalls) {
+    assert.equal(call.opts.cwd, tmpdir());
+    assert.equal(call.opts.env.COREPACK_ENABLE_NETWORK, '0');
+    assert.equal(call.opts.env.COREPACK_ENABLE_DOWNLOAD_PROMPT, '0');
+    assert.equal(call.opts.env.COREPACK_ENABLE_AUTO_PIN, '0');
+  }
 
   const managers = detectPackageManagers();
   assert.ok(Array.isArray(managers));

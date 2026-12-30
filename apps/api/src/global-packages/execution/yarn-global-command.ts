@@ -1,6 +1,7 @@
 import { win32 } from 'node:path';
 import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   EXTERNAL_ENDPOINTS,
   type IExternalEndpoints,
@@ -114,9 +115,11 @@ export function isYarnGlobalVersion(version: string): boolean {
   if (!parsed) return false;
   const canonical =
     parsed.version + (parsed.build.length ? `+${parsed.build.join('.')}` : '');
+  const allowedMajors: readonly number[] =
+    PKGSTEWARD_DEFAULTS.toolchain.globalMajors.yarn;
   return (
     canonical === version &&
-    parsed.major === 1 &&
+    allowedMajors.includes(parsed.major) &&
     parsed.prerelease.length === 0
   );
 }

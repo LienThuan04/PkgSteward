@@ -368,7 +368,7 @@ describe.each(TEST_NPM_VERSIONS)('global argv (npm %s; RT pending)', (v) => {
 });
 
 describe('global npm version gate', () => {
-  it.each(['9.9.4', '13.0.0', '12.0.0-pre.1', 'v12.2.2', 'invalid'])(
+  it.each(['8.19.4', '13.0.0', '12.0.0-pre.1', 'v12.2.2', 'invalid'])(
     'rejects %s in queries and both mutations',
     async (version) => {
       const location = testLocation('npm', version);
@@ -398,6 +398,28 @@ describe('global npm version gate', () => {
         );
     },
   );
+  it('accepts npm 9.9.4 in queries and mutations', () => {
+    const location = testLocation('npm', '9.9.4');
+    expect(
+      buildGlobalQuery({
+        manager: 'npm',
+        tool: location.tool,
+        cwd: P.cwd,
+        query: 'list',
+        environment: {},
+        captured: {},
+      }).args,
+    ).toContain('--global');
+    expect(
+      buildGlobalCommand(
+        input('npm', {
+          location,
+          action: 'remove',
+          exactVersion: null,
+        }),
+      ).args,
+    ).toContain('uninstall');
+  });
 });
 
 describe.each(TEST_NPM_VERSIONS)('read-only query vectors (npm %s)', (v) => {
@@ -707,13 +729,7 @@ describe('pnpm 11 command boundary', () => {
     );
   });
 
-  it.each([
-    '9.15.9',
-    '10.34.9-rc.1',
-    '12.0.0-alpha.1',
-    '12.22.0-rc.1',
-    '13.0.0',
-  ])(
+  it.each(['8.15.9', '9.15.9', '9.15.9-rc.1', '10.34.9-rc.1', '13.0.0'])(
     'rejects unsupported major or prerelease %s without fallback/probe',
     async (version) => {
       expect(isPnpmGlobalVersion(version)).toBe(false);
@@ -839,9 +855,12 @@ describe('pnpm 11 command boundary', () => {
 });
 
 describe('pnpm 12 native command boundary', () => {
-  it.each(['12.0.0', '12.21.0'])('accepts stable pnpm %s', (version) => {
-    expect(isPnpmGlobalVersion(version)).toBe(true);
-  });
+  it.each(['10.34.9', '12.0.0', '12.0.0-alpha.1', '12.21.0', '12.22.0-rc.1'])(
+    'accepts pnpm %s',
+    (version) => {
+      expect(isPnpmGlobalVersion(version)).toBe(true);
+    },
+  );
 
   it('pins pnpm 12 change argv with --config.* flags (no --global-bin-dir) and native pnpm.exe', () => {
     const command = buildGlobalCommand(

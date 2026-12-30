@@ -952,24 +952,46 @@ export async function discoverPosixGlobalLocation(
       signal,
       'PNPM_GLOBAL_NOT_CONFIGURED',
     );
+    const major = semver.parse(tool.version)?.major ?? 11;
+    let defaultBinDir = pnpmHome;
+    if (
+      !isSafePosixPath(environment.pnpm_config_global_bin_dir) &&
+      major >= 11
+    ) {
+      const binSub = posix.join(pnpmHome, 'bin');
+      try {
+        const binStat = await fs.lstat(binSub);
+        if (binStat.isDirectory?.() && !binStat.isSymbolicLink()) {
+          defaultBinDir = binSub;
+        }
+      } catch {
+        // Older or single-bin PNPM_HOME setups keep bins directly in pnpmHome.
+      }
+    }
     const binDir = await resolveOptionalPosixDir(
       isSafePosixPath(environment.pnpm_config_global_bin_dir)
         ? posix.resolve(environment.pnpm_config_global_bin_dir)
-        : pnpmHome,
+        : defaultBinDir,
       fs,
       signal,
       'PNPM_GLOBAL_NOT_CONFIGURED',
     );
-    const major = semver.parse(tool.version)?.major ?? 11;
-    const rootCandidates = [
-      posix.join(globalDir, '5', 'node_modules'),
-      posix.join(globalDir, 'v11', 'node_modules'),
-      posix.join(globalDir, 'node_modules'),
-    ];
+    const rootCandidates =
+      major >= 11
+        ? [
+            posix.join(globalDir, 'v11'),
+            posix.join(globalDir, '5', 'node_modules'),
+            posix.join(globalDir, 'v11', 'node_modules'),
+            posix.join(globalDir, 'node_modules'),
+          ]
+        : [
+            posix.join(globalDir, '5', 'node_modules'),
+            posix.join(globalDir, 'node_modules'),
+          ];
     let globalRoot =
-      major >= 10
-        ? posix.join(globalDir, '5', 'node_modules')
-        : posix.join(globalDir, 'node_modules');
+      major >= 11
+        ? posix.join(globalDir, 'v11')
+        : posix.join(globalDir, '5', 'node_modules');
     for (const candidate of rootCandidates) {
       try {
         const stat = await fs.lstat(candidate);

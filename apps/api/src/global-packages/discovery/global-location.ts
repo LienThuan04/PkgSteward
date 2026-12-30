@@ -5,6 +5,7 @@ import type {
   IGlobalResolvedLocation,
   IGlobalTool,
 } from '@/global-packages/interfaces/global-packages.runtime';
+import * as semver from 'semver';
 import type { GlobalManager } from '@/global-packages/interfaces/global-packages.types';
 import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
 import type { IRunnerFs } from '@/core/toolchain/interfaces/toolchain.types';
@@ -750,9 +751,9 @@ async function discoverPnpmGlobalLocation(
     checkDirectory: (path: string) =>
       assertGlobalDirectory(path, fs, signal, true),
   };
-  const pnpm10 = tool.version.startsWith('10.')
-    ? await readPnpm10GlobalConfig(configDeps)
-    : undefined;
+  const parsedMajor = semver.parse(tool.version)?.major ?? 11;
+  const pnpm10 =
+    parsedMajor === 10 ? await readPnpm10GlobalConfig(configDeps) : undefined;
   const pnpm11 = pnpm10 ? undefined : await readPnpmGlobalConfig(configDeps);
   const pnpm = (pnpm10 ?? pnpm11)!;
   for (const path of [

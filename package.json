@@ -30,6 +30,6 @@
     "test:scripts": "node --test \"scripts/*/*.test.mjs\" \"apps/api/scripts/*.test.mjs\""
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.12"
   }
 }

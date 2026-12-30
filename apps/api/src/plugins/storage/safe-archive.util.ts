@@ -85,18 +85,15 @@ export function stripSingleRootWrapper(
   files: IExtractedArchiveFile[],
 ): IExtractedArchiveFile[] {
   if (files.length === 0) return files;
-  const firstSegments = files.map((file) => file.relativePath.split('/')[0]);
-  const sharedRoot = firstSegments[0];
-  const allInsideSharedWrapper =
-    files.every((file) => file.relativePath.startsWith(`${sharedRoot}/`)) &&
-    files.every((file) => firstSegments[files.indexOf(file)] === sharedRoot);
-
-  if (!allInsideSharedWrapper) {
+  const firstSlash = files[0].relativePath.indexOf('/');
+  if (firstSlash <= 0) return files;
+  const sharedPrefix = files[0].relativePath.slice(0, firstSlash + 1);
+  if (!files.every((file) => file.relativePath.startsWith(sharedPrefix))) {
     return files;
   }
 
   const stripped = files.map((file) => ({
-    relativePath: file.relativePath.slice(sharedRoot.length + 1),
+    relativePath: file.relativePath.slice(sharedPrefix.length),
     content: file.content,
   }));
 
@@ -307,6 +304,37 @@ function readTarString(buf: Buffer): string {
   return buf.toString('utf8').replace(/\0.*$/g, '');
 }
 
+function parsePaxPathRecord(payload: Buffer): string | null {
+  let cursor = 0;
+  let paxPath: string | null = null;
+  while (cursor < payload.length) {
+    const spaceIdx = payload.indexOf(32, cursor);
+    if (spaceIdx <= cursor) break;
+    const len = Number.parseInt(
+      payload.subarray(cursor, spaceIdx).toString('ascii'),
+      10,
+    );
+    if (
+      !Number.isSafeInteger(len) ||
+      len <= 0 ||
+      cursor + len > payload.length ||
+      cursor + len <= spaceIdx + 1
+    ) {
+      break;
+    }
+    const record = payload
+      .subarray(spaceIdx + 1, cursor + len)
+      .toString('utf8')
+      .replace(/\n$/, '');
+    const eqIdx = record.indexOf('=');
+    if (eqIdx > 0 && record.slice(0, eqIdx) === 'path') {
+      paxPath = record.slice(eqIdx + 1);
+    }
+    cursor += len;
+  }
+  return paxPath;
+}
+
 export function extractTarGzBuffer(buffer: unknown): IExtractedArchiveFile[] {
   if (typeof buffer !== 'object' || !Buffer.isBuffer(buffer)) {
     throw new Error('Archive input must be a Buffer');
@@ -326,6 +354,7 @@ export function extractTarGzBuffer(buffer: unknown): IExtractedArchiveFile[] {
   let offset = 0;
   let cumulativeBytes = 0;
   let pendingLongName: string | null = null;
+  let pendingPaxPath: string | null = null;
 
   while (offset + 512 <= tarBuffer.length) {
     const header = tarBuffer.subarray(offset, offset + 512);
@@ -362,12 +391,18 @@ export function extractTarGzBuffer(buffer: unknown): IExtractedArchiveFile[] {
       pendingLongName = readTarString(payload);
       continue;
     }
-    if (typeflag === 'x' || typeflag === 'g') {
+    if (typeflag === 'x') {
+      const paxPath = parsePaxPathRecord(payload);
+      if (paxPath !== null) pendingPaxPath = paxPath;
+      continue;
+    }
+    if (typeflag === 'g') {
       continue;
     }
 
-    const effectiveName = pendingLongName ?? headerName;
+    const effectiveName = pendingPaxPath ?? pendingLongName ?? headerName;
     pendingLongName = null;
+    pendingPaxPath = null;
 
     if (typeflag === '1' || typeflag === '2') {
       throw new Error(`TAR archive contains forbidden link: ${effectiveName}`);

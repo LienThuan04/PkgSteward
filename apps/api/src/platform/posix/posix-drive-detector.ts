@@ -54,7 +54,9 @@ const LINUX_IGNORED_FS_PREFIXES =
 const LINUX_IGNORED_MOUNT_PREFIXES =
   PKGSTEWARD_DEFAULTS.posixPlatform.linuxIgnoredMountPrefixes;
 const DARWIN_IGNORED_VOLUME_NAMES = new Set(
-  PKGSTEWARD_DEFAULTS.posixPlatform.darwinIgnoredVolumeNames,
+  PKGSTEWARD_DEFAULTS.posixPlatform.darwinIgnoredVolumeNames.map((value) =>
+    value.toLowerCase(),
+  ),
 );
 
 const DEFAULT_PROC_MOUNTS_PATH = '/proc/mounts';
@@ -83,27 +85,29 @@ export function unescapeProcMountsField(raw: string): string | null {
 function isProtectedPosixRootCandidate(
   candidatePath: string,
   normalizedHome: string | null,
+  caseInsensitive = false,
 ): boolean {
-  const normalized = path.posix.resolve(candidatePath);
+  const norm = (value: string) => {
+    const resolved = path.posix.resolve(value);
+    return caseInsensitive ? resolved.toLowerCase() : resolved;
+  };
+  const normalized = norm(candidatePath);
+  const compHome = normalizedHome !== null ? norm(normalizedHome) : null;
   if (normalized === '/') return true;
-  if (
-    POSIX_EXACT_PROTECTED_ROOTS.some(
-      (exact) => path.posix.resolve(exact) === normalized,
-    )
-  ) {
+  if (POSIX_EXACT_PROTECTED_ROOTS.some((exact) => norm(exact) === normalized)) {
     return true;
   }
   if (
     POSIX_PROTECTED_SUBTREES.some((subtree) =>
-      isSameOrInside(normalized, path.posix.resolve(subtree), 'posix'),
+      isSameOrInside(normalized, norm(subtree), 'posix'),
     )
   ) {
     return true;
   }
   if (
-    normalizedHome !== null &&
-    normalized !== normalizedHome &&
-    isSameOrInside(normalizedHome, normalized, 'posix')
+    compHome !== null &&
+    normalized !== compHome &&
+    isSameOrInside(compHome, normalized, 'posix')
   ) {
     return true;
   }
@@ -207,7 +211,12 @@ export class PosixDriveDetector implements IDriveDetector {
     }
 
     return collapseRedundantRoots(roots).filter(
-      (root) => !isProtectedPosixRootCandidate(root, safeHome),
+      (root) =>
+        !isProtectedPosixRootCandidate(
+          root,
+          safeHome,
+          this.platform === 'darwin',
+        ),
     );
   }
 
@@ -218,15 +227,16 @@ export class PosixDriveDetector implements IDriveDetector {
     ) {
       return null;
     }
+    const ci = this.platform === 'darwin';
     const resolvedLexical = path.posix.resolve(this.homeDir);
-    if (isProtectedPosixRootCandidate(resolvedLexical, null)) {
+    if (isProtectedPosixRootCandidate(resolvedLexical, null, ci)) {
       return null;
     }
     try {
       const realHome = path.posix.resolve(
         await this.fs.realpath(resolvedLexical),
       );
-      if (isProtectedPosixRootCandidate(realHome, null)) {
+      if (isProtectedPosixRootCandidate(realHome, null, ci)) {
         return null;
       }
       const stat = await this.fs.lstat(realHome);
@@ -246,13 +256,14 @@ export class PosixDriveDetector implements IDriveDetector {
     ) {
       return null;
     }
+    const ci = this.platform === 'darwin';
     const lexical = path.posix.resolve(candidatePath);
-    if (isProtectedPosixRootCandidate(lexical, safeHome)) {
+    if (isProtectedPosixRootCandidate(lexical, safeHome, ci)) {
       return null;
     }
     try {
       const realTarget = path.posix.resolve(await this.fs.realpath(lexical));
-      if (isProtectedPosixRootCandidate(realTarget, safeHome)) {
+      if (isProtectedPosixRootCandidate(realTarget, safeHome, ci)) {
         return null;
       }
       const stat = await this.fs.lstat(realTarget);
@@ -287,9 +298,9 @@ export class PosixDriveDetector implements IDriveDetector {
     const candidates: string[] = [];
     for (const entry of entries) {
       if (!entry.name || entry.name.startsWith('.')) continue;
-      if (DARWIN_IGNORED_VOLUME_NAMES.has(entry.name)) continue;
+      if (DARWIN_IGNORED_VOLUME_NAMES.has(entry.name.toLowerCase())) continue;
       const fullPath = path.posix.join(this.volumesDir, entry.name);
-      if (!isProtectedPosixRootCandidate(fullPath, safeHome)) {
+      if (!isProtectedPosixRootCandidate(fullPath, safeHome, true)) {
         candidates.push(fullPath);
       }
     }

@@ -341,7 +341,7 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       `open:${key(path.join(overlay, 'package.json'))}`,
     );
   });
-  it.each(['12.0.0-pre.1', '13.0.0'])(
+  it.each(['8.19.4', '10.9.0-pre.1', '13.0.0'])(
     'refuses sibling npm %s without trying an overlay',
     async (version) => {
       const f = setupNpm12();
@@ -351,6 +351,11 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       });
     },
   );
+  it('resolves sibling npm 12.0.0-pre.1 when Node engines match', async () => {
+    const f = setupNpm12();
+    f.installTool('npm', '12.0.0-pre.1');
+    expect((await f.resolve()).version).toBe('12.0.0-pre.1');
+  });
   it('resolves stable pnpm 12.21.0 native pnpm.exe directly without Node engines', async () => {
     const f = setup('pnpm');
     const installed = f.installTool('pnpm', '12.21.0');
@@ -464,7 +469,7 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       details: { reason: 'TOOL_NOT_FOUND' },
     });
   });
-  it.each(['12.0.0-rc.1', '12.21.0-alpha.1+TEST', 'v12.21.0', '13.0.0'])(
+  it.each(['8.15.0', '10.0.0-rc.1', 'v12.21.0', '13.0.0'])(
     'refuses unsupported pnpm version %s',
     async (version) => {
       const f = setup('pnpm');
@@ -474,6 +479,11 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       });
     },
   );
+  it('resolves supported pnpm 12 prerelease version 12.0.0-rc.1', async () => {
+    const f = setup('pnpm');
+    f.installTool('pnpm', '12.0.0-rc.1');
+    expect((await f.resolve()).version).toBe('12.0.0-rc.1');
+  });
   it('detects pnpm 12 executable replacement during resolution', async () => {
     const f = setup('pnpm');
     const installed = f.installTool('pnpm', '12.21.0');
@@ -894,16 +904,21 @@ if (!args.length && !isGlobalInstall && !ignoreScripts) {}`,
       });
     },
   );
-  it('refuses unsupported major metadata', async () => {
+  it('refuses unsupported major metadata and resolves npm 9.9.4', async () => {
     const f = setup();
     f.installTool('npm');
     f.put(
       path.join(npmDir, 'package.json'),
-      '{"name":"npm","version":"9.9.4","bin":{"npm":"bin/npm-cli.js"}}',
+      '{"name":"npm","version":"8.19.4","bin":{"npm":"bin/npm-cli.js"}}',
     );
     await expect(f.resolve()).rejects.toMatchObject({
       details: { reason: 'TOOL_VERSION_MISMATCH' },
     });
+    f.put(
+      path.join(npmDir, 'package.json'),
+      '{"name":"npm","version":"9.9.4","bin":{"npm":"bin/npm-cli.js"}}',
+    );
+    expect((await f.resolve()).version).toBe('9.9.4');
   });
   it('bounds metadata reads before opening oversized files', async () => {
     const f = setup();

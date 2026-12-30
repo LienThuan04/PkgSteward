@@ -78,15 +78,27 @@ async function collectPackageDirs(
   globalRoot: string,
   fs: IRunnerFs & Partial<IGlobalDirectoryAccess>,
   signal: AbortSignal,
-): Promise<{ packageName: string; path: string; truncated: boolean }[]> {
+): Promise<
+  {
+    packageName: string;
+    path: string;
+    truncated: boolean;
+    virtualStore: string;
+  }[]
+> {
   const verifiedRoot = await assertOptionalRegularDir(globalRoot, fs, signal);
   if (!verifiedRoot) return [];
 
   const rootNames = await readGlobalDirectory(fs, verifiedRoot, signal);
   const truncated = rootNames.length > DIRECTORY_ENTRY_LIMIT;
+  const virtualStore = posix.join(verifiedRoot, '.pnpm');
 
-  const results: { packageName: string; path: string; truncated: boolean }[] =
-    [];
+  const results: {
+    packageName: string;
+    path: string;
+    truncated: boolean;
+    virtualStore: string;
+  }[] = [];
   for (const name of rootNames.slice(0, DIRECTORY_ENTRY_LIMIT)) {
     signal.throwIfAborted();
     if (name.startsWith('.')) continue;
@@ -104,6 +116,7 @@ async function collectPackageDirs(
             packageName: fullName,
             path: posix.join(entryPath, child),
             truncated,
+            virtualStore,
           });
         }
       } catch {
@@ -112,7 +125,55 @@ async function collectPackageDirs(
       continue;
     }
     if (!isGlobalPackageName(name)) continue;
-    results.push({ packageName: name, path: entryPath, truncated });
+    results.push({
+      packageName: name,
+      path: entryPath,
+      truncated,
+      virtualStore,
+    });
+  }
+  return results;
+}
+
+async function collectPnpmV11PackageDirs(
+  globalRoot: string,
+  fs: IRunnerFs & Partial<IGlobalDirectoryAccess>,
+  signal: AbortSignal,
+): Promise<
+  {
+    packageName: string;
+    path: string;
+    truncated: boolean;
+    virtualStore: string;
+  }[]
+> {
+  const verifiedRoot = await assertOptionalRegularDir(globalRoot, fs, signal);
+  if (!verifiedRoot) return [];
+
+  const installBuckets = await readGlobalDirectory(fs, verifiedRoot, signal);
+  const truncated = installBuckets.length > DIRECTORY_ENTRY_LIMIT;
+  const results: {
+    packageName: string;
+    path: string;
+    truncated: boolean;
+    virtualStore: string;
+  }[] = [];
+
+  for (const bucket of installBuckets.slice(0, DIRECTORY_ENTRY_LIMIT)) {
+    signal.throwIfAborted();
+    if (bucket.startsWith('.')) continue;
+    const bucketPath = posix.join(verifiedRoot, bucket);
+    try {
+      const bucketStat = await fs.lstat(bucketPath);
+      if (bucketStat.isSymbolicLink() || !bucketStat.isDirectory?.()) continue;
+      const installNm = posix.join(bucketPath, 'node_modules');
+      const bucketEntries = await collectPackageDirs(installNm, fs, signal);
+      for (const entry of bucketEntries) {
+        results.push({ ...entry, truncated: entry.truncated || truncated });
+      }
+    } catch {
+      continue;
+    }
   }
   return results;
 }
@@ -144,11 +205,14 @@ export async function readPosixGlobalInventory(
   }
 
   const globalRoot = posix.resolve(location.globalRoot);
-  const dirs = await collectPackageDirs(globalRoot, fs, signal);
+  const isPnpmV11Layout =
+    location.manager === 'pnpm' && posix.basename(globalRoot) === 'v11';
+  const dirs = isPnpmV11Layout
+    ? await collectPnpmV11PackageDirs(globalRoot, fs, signal)
+    : await collectPackageDirs(globalRoot, fs, signal);
   const packages: IGlobalPackage[] = [];
   const facts: IGlobalPackageFacts[] = [];
   const resolvedPackageRoots = new Map<string, string>();
-  const pnpmVirtualStore = posix.join(globalRoot, '.pnpm');
 
   for (const entry of dirs) {
     signal.throwIfAborted();
@@ -168,7 +232,7 @@ export async function readPosixGlobalInventory(
           signal.throwIfAborted();
           if (
             resolvedLink &&
-            isSameOrInside(resolvedLink, pnpmVirtualStore, 'posix')
+            isSameOrInside(resolvedLink, entry.virtualStore, 'posix')
           ) {
             const linkStat = await fs.lstat(resolvedLink);
             signal.throwIfAborted();

@@ -1,5 +1,5 @@
 import { Controller, Get, Header, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@/common/swagger';
 import { ValidationException } from '@/common/exceptions/app.exception';
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
 import { DEFAULT_RECOVERY_CONFIG } from '@/config/settings/recovery-config';

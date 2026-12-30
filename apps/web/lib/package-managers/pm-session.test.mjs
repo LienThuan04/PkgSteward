@@ -350,3 +350,33 @@ test("pmError promotes details.reason on generic 400/403/404/409 and preserves s
   assert.deepEqual(pmError(new ApiError(400, "TEST", "bad-code")), { code: "UNKNOWN", statusCode: 400 })
   assert.deepEqual(pmError(new Error("private")), { code: "UNKNOWN" })
 })
+
+test("ours path comparison keeps Windows case-insensitivity while staying case-sensitive on POSIX paths", async () => {
+  const winSession = harness()
+  winSession.queue.get.push(done({ path: "d:/test/app", versions: { manager: "pnpm", versions: [], tags: {}, asOf: T, stale: false } }))
+  await winSession.session.loadVersions("pnpm")
+  await flush(); await flush()
+  assert.equal(winSession.state().pollError, null)
+
+  let posixState = null
+  const posixSession = createPmSession({
+    path: "/home/Alice/app",
+    onChange: s => { posixState = s },
+    onMutated: () => {},
+    uuid: () => "TEST-1",
+    clock: { now: () => NOW, setTimeout: () => 1, clearTimeout: () => {} },
+    visibility: { isVisible: () => true, subscribe: () => () => {} },
+    api: {
+      context: async () => context({ path: "/home/Alice/app" }),
+      versions: async input => ({ jobId: "TEST-job", requestId: input.requestId, previewId: null, status: "running" }),
+      preview: async () => { throw new Error("unused") },
+      execute: async () => { throw new Error("unused") },
+      latest: async () => null,
+      get: async () => done({ path: "/home/alice/app", versions: { manager: "pnpm", versions: [], tags: {}, asOf: T, stale: false } }),
+      cancel: async () => done(),
+    },
+  })
+  await posixSession.loadVersions("pnpm")
+  await flush(); await flush()
+  assert.equal(posixState?.pollError, "INVALID_RESPONSE")
+})

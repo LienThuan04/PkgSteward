@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { Equals, IsNotEmpty, IsString, IsUUID, Length } from 'class-validator';
 
 export class PmRollbackPreviewDto {

@@ -3,8 +3,8 @@ import { join } from 'path';
 import { Logger } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { OpenAPIObject } from '@nestjs/swagger';
+import { loadOptionalSwagger } from '@/common/swagger';
 import { AppPathsService } from '@/core/app-paths/app-paths.service';
 
 // Swagger JSON is a development export next to the backend installation.
@@ -29,6 +29,14 @@ export const exportSwaggerJson = (
 
 export default class SwaggerConfig {
   public static setup = (app: INestApplication): void => {
+    const swagger = loadOptionalSwagger();
+    if (!swagger) {
+      new Logger('SwaggerConfig').debug(
+        '@nestjs/swagger is not installed; skipping Swagger setup.',
+      );
+      return;
+    }
+    const { DocumentBuilder, SwaggerModule } = swagger;
     const configService: ConfigService = app.get(ConfigService);
     const config = new DocumentBuilder()
       .setTitle('PkgSteward API')
