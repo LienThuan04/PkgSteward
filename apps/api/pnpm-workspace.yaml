@@ -6,4 +6,4 @@ allowBuilds:
   unrs-resolver: true
 overrides:
   'glob@<=14.0.5': '^14.0.9'
-  'minimatch@>=7.4.0 <=11.0.9': '^11.0.10'
+  'minimatch@>=7.4.0 <11.0.25': '^11.0.25'

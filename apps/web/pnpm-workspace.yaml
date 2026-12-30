@@ -3,3 +3,5 @@ allowBuilds:
   '@swc/core': false
   sharp: false
   unrs-resolver: false
+overrides:
+  'minimatch@>=11.0.0 <11.0.25': '^11.0.25'
