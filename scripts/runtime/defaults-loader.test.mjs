@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  isLoopbackHostname,
   loadPkgStewardDefaults,
   PKGSTEWARD_DEFAULTS,
   resolveDefaultApiBaseUrl,
@@ -73,6 +74,13 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   );
   assert.equal(resolveDefaultCorsOrigin(), 'http://localhost:24680');
   assert.equal(resolveDefaultApiBaseUrl(), 'http://127.0.0.1:24681/api/v1');
+  assert.equal(isLoopbackHostname('localhost'), true);
+  assert.equal(isLoopbackHostname('LOCALHOST'), true);
+  assert.equal(isLoopbackHostname('127.0.0.1'), true);
+  assert.equal(isLoopbackHostname('[::1]'), true);
+  assert.equal(isLoopbackHostname('::1'), true);
+  assert.equal(isLoopbackHostname('example.com'), false);
+  assert.equal(isLoopbackHostname(''), false);
 });
 
 test('loadPkgStewardDefaults resolves both monorepo and packaged layouts strictly and rejects symlinks', (t) => {

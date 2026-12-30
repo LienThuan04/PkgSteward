@@ -1,11 +1,8 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   DEFAULT_API_BASE_URL,
   DEFAULT_CORS_ORIGIN,
+  isLoopbackHostname,
   PKGSTEWARD_DEFAULTS,
-  readRegularJsonFileStrict,
 } from '@/config/pkgsteward-defaults';
 
 describe('pkgsteward-defaults', () => {
@@ -60,6 +57,29 @@ describe('pkgsteward-defaults', () => {
     expect(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable).toBe(false);
 
     expect(PKGSTEWARD_DEFAULTS.runtime.packageName).toBe('pkgsteward');
+    expect(PKGSTEWARD_DEFAULTS.runtime.defaultScanRootPaths).toBe('*');
+    expect(PKGSTEWARD_DEFAULTS.runtime.defaultMaxScanDepth).toBe(0);
+    expect(PKGSTEWARD_DEFAULTS.runtime.defaultLocale).toBe('vi');
+    expect(PKGSTEWARD_DEFAULTS.runtime.envKeys.scanRootPaths).toBe(
+      'SCAN_ROOT_PATHS',
+    );
+    expect(PKGSTEWARD_DEFAULTS.server.startupTimeoutMs).toBe(120000);
+    expect(PKGSTEWARD_DEFAULTS.server.jsonBodyLimit).toBe('10mb');
+    expect(PKGSTEWARD_DEFAULTS.paths.lastScanCacheFileName).toBe(
+      'last-scan.json',
+    );
+    expect(PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxBytes).toBe(
+      10 * 1024 * 1024,
+    );
+    expect(PKGSTEWARD_DEFAULTS.recovery.defaults.auditLogMaxArchives).toBe(5);
+    expect(PKGSTEWARD_DEFAULTS.pluginsHarness.installMarkerFileName).toBe(
+      '.pkgsteward-install.json',
+    );
+    expect(PKGSTEWARD_DEFAULTS.pluginsHarness.maxManifestBytes).toBe(64 * 1024);
+    expect(PKGSTEWARD_DEFAULTS.pluginsHarness.maxArchiveEntries).toBe(200);
+    expect(PKGSTEWARD_DEFAULTS.platform.driveDetectTimeoutMs).toBe(10000);
+    expect(PKGSTEWARD_DEFAULTS.platform.recycleTimeoutMs).toBe(60000);
+    expect(PKGSTEWARD_DEFAULTS.platform.processSnapshotTimeoutMs).toBe(10000);
     expect(PKGSTEWARD_DEFAULTS.runtime.targetOs).toEqual([
       'win32',
       'darwin',
@@ -124,27 +144,13 @@ describe('pkgsteward-defaults', () => {
     ).toBeGreaterThanOrEqual(40);
   });
 
-  it('reads regular UTF-8/BOM JSON files strictly and rejects directories or symlinks', () => {
-    const tempDir = mkdtempSync(join(tmpdir(), 'pkgsteward-strict-json-'));
-    try {
-      const bomFile = join(tempDir, 'with-bom.json');
-      writeFileSync(bomFile, '\uFEFF{"ok":true}', 'utf8');
-      expect(readRegularJsonFileStrict(bomFile)).toEqual({ ok: true });
-      expect(() => readRegularJsonFileStrict(tempDir)).toThrow(/non-regular/);
-
-      const linkPath = join(tempDir, 'sym.json');
-      let linkCreated = false;
-      try {
-        symlinkSync(bomFile, linkPath, 'file');
-        linkCreated = true;
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code !== 'EPERM') throw err;
-      }
-      if (linkCreated) {
-        expect(() => readRegularJsonFileStrict(linkPath)).toThrow(/symlinked/);
-      }
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
+  it('recognizes configured loopback hostnames and bare IPv6 loopback', () => {
+    expect(isLoopbackHostname('localhost')).toBe(true);
+    expect(isLoopbackHostname('LOCALHOST')).toBe(true);
+    expect(isLoopbackHostname('127.0.0.1')).toBe(true);
+    expect(isLoopbackHostname('[::1]')).toBe(true);
+    expect(isLoopbackHostname('::1')).toBe(true);
+    expect(isLoopbackHostname('example.com')).toBe(false);
+    expect(isLoopbackHostname('')).toBe(false);
   });
 });

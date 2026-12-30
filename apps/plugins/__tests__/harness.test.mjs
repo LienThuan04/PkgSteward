@@ -531,3 +531,72 @@ test('plugin CLI renders branded Style C output when PKGSTEWARD_CONSOLE_UI=brand
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('public production plugin CLI hides internal API ports, routes, and monorepo paths while sharing SSOT limits', async () => {
+  const root = makeTempDir('pkgsteward-cli-prod-hide-');
+  const dataDir = join(root, 'data');
+  try {
+    const prodPlainEnv = {
+      ...process.env,
+      PKGSTEWARD_CLI_NAME: 'pstw',
+      PKGSTEWARD_CONSOLE_UI: 'plain',
+      NODE_ENV: 'production',
+    };
+    delete prodPlainEnv.PKGSTEWARD_VERBOSE;
+
+    const helpPlain = spawnSync(process.execPath, [cliPath, '--help'], {
+      env: prodPlainEnv,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(helpPlain.status, 0, helpPlain.stderr);
+    assert.doesNotMatch(helpPlain.stdout, /24681/);
+    assert.doesNotMatch(helpPlain.stdout, /\/api\/v1/);
+    assert.doesNotMatch(helpPlain.stdout, /apps\/plugins/);
+    assert.doesNotMatch(helpPlain.stdout, /--api-url/);
+
+    const remoteFail = spawnSync(
+      process.execPath,
+      [cliPath, 'install', 'https://example.com/plugin.tgz', '--data-dir', dataDir],
+      {
+        env: prodPlainEnv,
+        encoding: 'utf8',
+        timeout: 5000,
+      },
+    );
+    assert.equal(remoteFail.status, 1);
+    assert.doesNotMatch(remoteFail.stderr, /24681/);
+    assert.doesNotMatch(remoteFail.stderr, /\/api\/v1/);
+    assert.doesNotMatch(remoteFail.stderr, /--api-url/);
+    assert.match(remoteFail.stderr, /Settings -> Plugins/);
+
+    const devHelp = spawnSync(process.execPath, [cliPath, '--help'], {
+      env: { ...process.env, PKGSTEWARD_CLI_NAME: 'pnpm', PKGSTEWARD_CONSOLE_UI: 'plain' },
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    assert.equal(devHelp.status, 0);
+    assert.match(devHelp.stdout, /--api-url/);
+
+    const defaults = JSON.parse(
+      readFileSync(join(dirname(harnessDir), 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
+    );
+    const dataDirMod = await import('../lib/data-dir.mjs');
+    const validatorMod = await import('../lib/manifest-validator.mjs');
+    const tarPackMod = await import('../lib/tar-pack.mjs');
+
+    assert.equal(dataDirMod.CATALOG_FILE_NAME, defaults.pluginsHarness.catalogFileName);
+    assert.equal(dataDirMod.SCHEMA_RELATIVE_PATH, defaults.pluginsHarness.schemaRelativePath);
+    assert.equal(dataDirMod.PLUGINS_HARNESS_ENV_KEY, defaults.pluginsHarness.envKey);
+    assert.equal(dataDirMod.INSTALL_MARKER_FILE_NAME, defaults.pluginsHarness.installMarkerFileName);
+    assert.equal(dataDirMod.SETTINGS_SCHEMA_VERSION, defaults.settingsLimits.schemaVersion);
+    assert.equal(validatorMod.PLUGIN_API_VERSION, defaults.pluginsHarness.pluginApiVersion);
+    assert.equal(validatorMod.MAX_PLUGIN_MANIFEST_BYTES, defaults.pluginsHarness.maxManifestBytes);
+    assert.equal(validatorMod.MAX_SCHEMA_FIELDS, defaults.pluginsHarness.maxSchemaFields);
+    assert.equal(tarPackMod.MAX_PLUGIN_ARCHIVE_BYTES, defaults.pluginsHarness.maxArchiveCompressedBytes);
+    assert.equal(tarPackMod.MAX_PLUGIN_UNCOMPRESSED_BYTES, defaults.pluginsHarness.maxArchiveExtractedBytes);
+    assert.equal(tarPackMod.MAX_PLUGIN_FILES, defaults.pluginsHarness.maxArchiveEntries);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

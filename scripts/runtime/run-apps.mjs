@@ -22,6 +22,10 @@ import {
   resolveLauncherPorts,
 } from './port-resolver.mjs';
 import {
+  isLoopbackHttpUrl,
+  openLoopbackUrlInBrowser,
+} from './loopback-browser.mjs';
+import {
   createLogRingBuffer,
   createSpinner,
   detectTerminalCapabilities,
@@ -29,7 +33,6 @@ import {
   formatCommandHint,
   formatDuration,
   formatServicePrefix,
-  hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
   parseEnvSafe,
@@ -117,9 +120,11 @@ const { manager, managerVersion, cli, isScript, command } = context;
 const installArgs = buildInstallArgs(manager, isScript, cli);
 const runArgs = (script) => buildRunArgs(script, isScript, cli);
 
-let startupTimeoutMs = 120_000;
+let startupTimeoutMs = PKGSTEWARD_DEFAULTS.server.startupTimeoutMs;
 if (!task.sequential) {
-  startupTimeoutMs = Number(process.env.PKGSTEWARD_STARTUP_TIMEOUT_MS ?? 120_000);
+  startupTimeoutMs = Number(
+    process.env.PKGSTEWARD_STARTUP_TIMEOUT_MS ?? PKGSTEWARD_DEFAULTS.server.startupTimeoutMs,
+  );
   if (!Number.isInteger(startupTimeoutMs) || startupTimeoutMs < 1 || startupTimeoutMs > 2_147_483_647) {
     console.error('[run-apps] PKGSTEWARD_STARTUP_TIMEOUT_MS must be an integer from 1 to 2147483647.');
     process.exit(1);
@@ -746,19 +751,6 @@ function printLiveDashboard({ apiUrl, swaggerUrl, webUrl, bootElapsed, openBrows
   console.log('');
 }
 
-function isLoopbackHttpUrl(rawUrl) {
-  let url;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return undefined;
-  }
-  if (url.protocol !== 'http:' || !PKGSTEWARD_DEFAULTS.server.loopbackHostnames.includes(url.hostname)) {
-    return undefined;
-  }
-  return url;
-}
-
 function deriveLoopbackSwaggerUrl(apiUrl) {
   const parsed = isLoopbackHttpUrl(apiUrl);
   if (!parsed) return undefined;
@@ -767,43 +759,35 @@ function deriveLoopbackSwaggerUrl(apiUrl) {
 
 // Opens only the loopback http URL that Next.js printed, without a shell.
 function openInBrowser(rawUrl) {
-  const url = isLoopbackHttpUrl(rawUrl);
-  if (!url) {
-    const readyCopy = exposeInternalServices
-      ? 'Both apps are ready; open the web UI in your browser.'
-      : 'PkgSteward is ready; open the workspace in your browser.';
-    if (caps.mode === 'branded') {
-      console.log(renderShutdownLine('info', readyCopy, caps));
-    } else {
-      console.log(`[run-apps] ${readyCopy}`);
-    }
-    return;
-  }
-  if (!hasGraphicalSession()) {
-    const headlessCopy = `Headless Linux session detected — open ${url.href} in your browser.`;
-    if (caps.mode === 'branded') {
-      console.log(renderShutdownLine('info', headlessCopy, caps));
-    } else {
-      console.log(`[run-apps] ${headlessCopy}`);
-    }
-    return;
-  }
-  const [opener, args] =
-    process.platform === 'win32'
-      ? ['explorer.exe', [url.href]]
-      : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url.href]];
-  if (caps.mode === 'branded') {
-    console.log(renderShutdownLine('info', `Opening ${url.href} in your browser (PKGSTEWARD_NO_BROWSER=1 to skip).`, caps));
-  } else {
-    console.log(`[run-apps] Opening ${url.href} in your browser (set PKGSTEWARD_NO_BROWSER=1 to skip this).`);
-  }
-  const child = spawn(opener, args, { detached: true, stdio: 'ignore', windowsHide: true });
-  child.once('error', () => {
-    if (caps.mode === 'branded') {
-      console.log(renderShutdownLine('warn', `Could not open a browser; open ${url.href} yourself.`, caps));
-    } else {
-      console.log(`[run-apps] Could not open a browser; open ${url.href} yourself.`);
-    }
+  openLoopbackUrlInBrowser(rawUrl, {
+    onInvalid: () => {
+      const readyCopy = exposeInternalServices
+        ? 'Both apps are ready; open the web UI in your browser.'
+        : 'PkgSteward is ready; open the workspace in your browser.';
+      if (caps.mode === 'branded') {
+        console.log(renderShutdownLine('info', readyCopy, caps));
+      } else {
+        console.log(`[run-apps] ${readyCopy}`);
+      }
+    },
+    onInfo: (message, href) => {
+      const msg = href
+        ? caps.mode === 'branded'
+          ? `Opening ${href} in your browser (PKGSTEWARD_NO_BROWSER=1 to skip).`
+          : `Opening ${href} in your browser (set PKGSTEWARD_NO_BROWSER=1 to skip this).`
+        : message;
+      if (caps.mode === 'branded') {
+        console.log(renderShutdownLine('info', msg, caps));
+      } else {
+        console.log(`[run-apps] ${msg}`);
+      }
+    },
+    onSpawnError: (href) => {
+      if (caps.mode === 'branded') {
+        console.log(renderShutdownLine('warn', `Could not open a browser; open ${href} yourself.`, caps));
+      } else {
+        console.log(`[run-apps] Could not open a browser; open ${href} yourself.`);
+      }
+    },
   });
-  child.unref();
 }

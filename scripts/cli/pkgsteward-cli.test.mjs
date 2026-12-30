@@ -401,7 +401,7 @@ test('bin/pkgsteward.mjs boots packaged stub API -> Web sequentially with synced
 
   cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
   cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-  for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
+  for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/loopback-browser.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
     const dst = join(fixture, 'scripts', relPath);
     mkdirSync(dirname(dst), { recursive: true });
     cpSync(join(repoRoot, 'scripts', relPath), dst);
@@ -563,7 +563,7 @@ test('bin/pkgsteward.mjs suppresses routine post-ready stdout in production whil
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
     cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-    for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
+    for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/loopback-browser.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
       const dst = join(fixture, 'scripts', relPath);
       mkdirSync(dirname(dst), { recursive: true });
       cpSync(join(repoRoot, 'scripts', relPath), dst);
@@ -820,7 +820,7 @@ test('bin/pkgsteward.mjs handles exit code 75 control requests securely and reje
 
     cpSync(binPath, join(fixture, 'bin', 'pkgsteward.mjs'));
     cpSync(pstwBinPath, join(fixture, 'bin', 'pstw.mjs'));
-    for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
+    for (const relPath of ['runtime/defaults-loader.mjs', 'runtime/port-resolver.mjs', 'runtime/loopback-browser.mjs', 'runtime/package-manager.mjs', 'runtime/update-check.mjs', 'runtime/self-update.mjs', 'cli/console-ui.mjs', 'cli/setup-wizard.mjs', 'cli/cli-workspace.mjs', 'cli/cli-commands.mjs', 'cli/cli-clean.mjs']) {
       const dst = join(fixture, 'scripts', relPath);
       mkdirSync(dirname(dst), { recursive: true });
       cpSync(join(repoRoot, 'scripts', relPath), dst);

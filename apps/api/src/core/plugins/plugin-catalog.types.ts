@@ -1,11 +1,15 @@
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import {
   PLUGIN_ID_REGEX,
   type IPluginsSettings,
 } from '@/config/settings/settings-schema';
 
-export const PLUGIN_API_VERSION = 1 as const;
-export const MAX_PLUGIN_MANIFEST_BYTES = 64 * 1024;
-export const MAX_DISCOVERED_PLUGINS = 100;
+export const PLUGIN_API_VERSION = PKGSTEWARD_DEFAULTS.pluginsHarness
+  .pluginApiVersion as 1;
+export const MAX_PLUGIN_MANIFEST_BYTES =
+  PKGSTEWARD_DEFAULTS.pluginsHarness.maxManifestBytes;
+export const MAX_DISCOVERED_PLUGINS =
+  PKGSTEWARD_DEFAULTS.settingsLimits.maxPluginEntries;
 export { PLUGIN_ID_REGEX };
 
 export const PLUGIN_MANIFEST_FILENAMES = [

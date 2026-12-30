@@ -1,4 +1,5 @@
 import { execa } from 'execa';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { InternalServerException } from '@/common/exceptions/app.exception';
 import type { IDriveDetector } from '@/platform/interfaces/drive-detector.interface';
 import { resolveWindowsPowerShellPath } from '@/platform/windows/windows-process-snapshot';
@@ -6,7 +7,8 @@ import { resolveWindowsPowerShellPath } from '@/platform/windows/windows-process
 // D9: lệnh hằng — KHÔNG BAO GIỜ ghép input người dùng vào đây.
 export const FIXED_DRIVES_COMMAND =
   'Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Object { $_.DeviceID }';
-export const DRIVE_DETECT_TIMEOUT_MS = 10_000;
+export const DRIVE_DETECT_TIMEOUT_MS =
+  PKGSTEWARD_DEFAULTS.platform.driveDetectTimeoutMs;
 
 export const parseFixedDrives = (stdout: string): string[] => {
   const drives = stdout

@@ -279,6 +279,19 @@ export function buildBrowserPluginAssetUrl(pluginId: string, assetPath: string):
   return `/api${pluginAssetPath(pluginId, assetPath)}`
 }
 
+export async function fetchBrowserPluginAssetText(
+  pluginId: string,
+  assetPath: string,
+  signal?: AbortSignal
+): Promise<{ ok: boolean; status: number; text: string }> {
+  const res = await fetch(buildBrowserPluginAssetUrl(pluginId, assetPath), {
+    cache: "no-store",
+    signal,
+  })
+  const text = res.ok ? await res.text() : ""
+  return { ok: res.ok, status: res.status, text }
+}
+
 export async function getBrowserUpdateStatus(
   signal?: AbortSignal,
   timeoutMs: number | null = 10_000

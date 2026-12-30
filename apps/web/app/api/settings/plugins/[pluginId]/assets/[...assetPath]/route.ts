@@ -62,7 +62,7 @@ export async function GET(
     const wrapped =
       error instanceof ApiError
         ? error
-        : new ApiError(503, "The backend is unavailable.", "BACKEND_UNAVAILABLE")
+        : new ApiError(503, "Could not reach the local PkgSteward service.", "BACKEND_UNAVAILABLE")
     const { body, status } = toApiErrorResponse(wrapped, new URL(request.url).pathname)
     return Response.json(body, { status, headers: { "Cache-Control": "no-store" } })
   }

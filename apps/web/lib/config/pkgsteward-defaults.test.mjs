@@ -1,11 +1,19 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { DEFAULT_API_BASE_URL, PKGSTEWARD_DEFAULTS } from "./pkgsteward-defaults.ts"
+import { DEFAULT_API_BASE_URL, PKGSTEWARD_DEFAULTS, resolveRegistryDisplayHost } from "./pkgsteward-defaults.ts"
 import { DEFAULT_FRONTEND_HOST, DEFAULT_FRONTEND_PORT, MAX_PORT_PROBE_ATTEMPTS } from "./server-address.mjs"
 import { MAX_SHORTCUT_COMBO_LENGTH, getReservedShortcutReason, normalizeShortcutCombo } from "../shortcuts/shortcut-keys.ts"
 import { SHORTCUT_DEFINITIONS, DEFAULT_SHORTCUTS_SETTINGS } from "../shortcuts/shortcut-registry.ts"
-import { DEFAULT_BEHAVIOR } from "../settings/appearance/appearance-prefs.ts"
+import {
+  DEFAULT_BEHAVIOR,
+  SURFACE_BLUR_BOUNDS,
+  SURFACE_OPACITY_BOUNDS,
+  SURFACE_SATURATION_BOUNDS,
+  TEXT_OUTLINE_WIDTH_BOUNDS,
+  TEXT_SHADOW_BLUR_BOUNDS,
+  TEXT_SHADOW_OPACITY_BOUNDS,
+} from "../settings/appearance/appearance-prefs.ts"
 import {
   MAX_BACKUP_JSON_BYTES,
   MAX_TIMEOUT_MS,
@@ -50,4 +58,14 @@ test("frontend SSOT constants match apps/api/src/config/pkgsteward.defaults.json
   assert.deepEqual(WALLPAPER_BOUNDS, rawDefaults.settingsLimits.wallpaperBounds)
   assert.deepEqual(SURFACE_GLASS_BOUNDS, rawDefaults.settingsLimits.surfaceGlassBounds)
   assert.deepEqual(TEXT_READABILITY_BOUNDS, rawDefaults.settingsLimits.textReadabilityBounds)
+  assert.deepEqual(SURFACE_OPACITY_BOUNDS, rawDefaults.settingsLimits.surfaceGlassBounds.surfaceOpacity)
+  assert.deepEqual(SURFACE_BLUR_BOUNDS, rawDefaults.settingsLimits.surfaceGlassBounds.surfaceBlurPx)
+  assert.deepEqual(SURFACE_SATURATION_BOUNDS, rawDefaults.settingsLimits.surfaceGlassBounds.surfaceSaturation)
+  assert.deepEqual(TEXT_SHADOW_BLUR_BOUNDS, rawDefaults.settingsLimits.textReadabilityBounds.textShadowBlurPx)
+  assert.deepEqual(TEXT_SHADOW_OPACITY_BOUNDS, rawDefaults.settingsLimits.textReadabilityBounds.textShadowOpacity)
+  assert.deepEqual(TEXT_OUTLINE_WIDTH_BOUNDS, rawDefaults.settingsLimits.textReadabilityBounds.textOutlineWidthPx)
+
+  assert.equal(resolveRegistryDisplayHost(), "registry.npmjs.org")
+  assert.equal(resolveRegistryDisplayHost("https://npm.mirror.local:4873/"), "npm.mirror.local:4873")
+  assert.equal(resolveRegistryDisplayHost("not a url"), "registry.npmjs.org")
 })

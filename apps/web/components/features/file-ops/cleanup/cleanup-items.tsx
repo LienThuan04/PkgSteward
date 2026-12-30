@@ -266,6 +266,7 @@ export function CleanupItems({
   const locale = useLocale()
   const format = useFormatter()
   const anchorRef = useRef<string | null>(null)
+  const pendingCheckboxShiftRef = useRef(false)
   const [sortAnnouncement, setSortAnnouncement] = useState("")
 
   const referenceNowMs = useMemo(() => {
@@ -395,7 +396,15 @@ export function CleanupItems({
                           checked={isSelected}
                           disabled={!canPick}
                           aria-label={t("actions.selectTarget", { path: target.path })}
-                          onCheckedChange={() => handleTargetClick(target.path, false)}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            pendingCheckboxShiftRef.current = event.shiftKey
+                          }}
+                          onCheckedChange={() => {
+                            const shiftKey = pendingCheckboxShiftRef.current
+                            pendingCheckboxShiftRef.current = false
+                            handleTargetClick(target.path, shiftKey)
+                          }}
                         />
                         <TargetIdentity target={target} compact />
                       </div>
@@ -488,7 +497,15 @@ export function CleanupItems({
                       checked={isSelected}
                       disabled={!canPick}
                       aria-label={t("actions.selectTarget", { path: target.path })}
-                      onCheckedChange={() => handleTargetClick(target.path, false)}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        pendingCheckboxShiftRef.current = event.shiftKey
+                      }}
+                      onCheckedChange={() => {
+                        const shiftKey = pendingCheckboxShiftRef.current
+                        pendingCheckboxShiftRef.current = false
+                        handleTargetClick(target.path, shiftKey)
+                      }}
                     />
                   </TableCell>
                   <TableCell className="max-w-md whitespace-normal align-top">
@@ -536,7 +553,8 @@ export function CleanupItems({
               key={target.path}
               onClick={(event) => {
                 if (!canPick || isInteractiveElement(event.target)) return
-                handleTargetClick(target.path, false)
+                if (event.shiftKey) event.preventDefault()
+                handleTargetClick(target.path, event.shiftKey)
               }}
               className={cn(
                 "flex min-w-0 flex-col gap-3 rounded-md border p-4 text-body-sm transition-colors",
@@ -550,7 +568,15 @@ export function CleanupItems({
                   checked={isSelected}
                   disabled={!canPick}
                   aria-label={t("actions.selectTarget", { path: target.path })}
-                  onCheckedChange={() => handleTargetClick(target.path, false)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    pendingCheckboxShiftRef.current = event.shiftKey
+                  }}
+                  onCheckedChange={() => {
+                    const shiftKey = pendingCheckboxShiftRef.current
+                    pendingCheckboxShiftRef.current = false
+                    handleTargetClick(target.path, shiftKey)
+                  }}
                 />
                 <div className="min-w-0 flex-1">
                   <TargetIdentity target={target} />

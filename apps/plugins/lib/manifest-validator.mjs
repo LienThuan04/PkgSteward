@@ -1,6 +1,14 @@
-export const PLUGIN_API_VERSION = 1;
-export const MAX_PLUGIN_MANIFEST_BYTES = 64 * 1024;
-export const MAX_SCHEMA_FIELDS = 25;
+import {
+  assertNoForbiddenKeysDeep,
+  FORBIDDEN_SETTING_KEYS as FORBIDDEN_KEYS,
+  PLUGIN_HARNESS_LIMITS,
+} from './data-dir.mjs';
+
+export { assertNoForbiddenKeysDeep };
+
+export const PLUGIN_API_VERSION = PLUGIN_HARNESS_LIMITS.pluginApiVersion;
+export const MAX_PLUGIN_MANIFEST_BYTES = PLUGIN_HARNESS_LIMITS.maxManifestBytes;
+export const MAX_SCHEMA_FIELDS = PLUGIN_HARNESS_LIMITS.maxSchemaFields;
 export const PLUGIN_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 export const ECOSYSTEM_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 export const FIELD_KEY_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
@@ -64,7 +72,6 @@ export const PLUGIN_FIELD_FORMATS = Object.freeze([
 ]);
 
 const CLEANUP_CATEGORIES = new Set(['dependency_store', 'cache', 'build_output']);
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MANIFEST_KEYS = new Set([
   '$schema',
   'id',
@@ -101,22 +108,6 @@ const CONTRIBUTES_KEYS = new Set(['projectDetectors', 'cleanupTargets', 'registr
 
 const isRecord = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-export function assertNoForbiddenKeysDeep(value, scope = 'manifest', depth = 0) {
-  if (depth > 12 || value === null || typeof value !== 'object') return;
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i += 1) {
-      assertNoForbiddenKeysDeep(value[i], `${scope}[${i}]`, depth + 1);
-    }
-    return;
-  }
-  for (const key of Object.getOwnPropertyNames(value)) {
-    if (FORBIDDEN_KEYS.has(key)) {
-      throw new Error(`Forbidden key "${key}" in ${scope}`);
-    }
-    assertNoForbiddenKeysDeep(value[key], `${scope}.${key}`, depth + 1);
-  }
-}
 
 function assertSafeKeys(obj, allowed, scope) {
   for (const key of Object.getOwnPropertyNames(obj)) {

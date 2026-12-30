@@ -1,8 +1,10 @@
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import type { IRisk } from '@/core/risk/interfaces/risk.types';
 import type { RunFailureCode } from '@/core/toolchain/interfaces/toolchain.types';
 
-export const PM_MANAGERS = ['npm', 'pnpm', 'yarn'] as const;
-export type PmManager = (typeof PM_MANAGERS)[number];
+export type PmManager = 'npm' | 'pnpm' | 'yarn';
+export const PM_MANAGERS = PKGSTEWARD_DEFAULTS.toolchain
+  .supportedManagers as readonly PmManager[];
 export const PM_WRITABLE_MANAGERS = ['npm', 'pnpm'] as const;
 export type PmWritableManager = (typeof PM_WRITABLE_MANAGERS)[number];
 export const PM_JOB_KINDS = ['versions', 'preview', 'mutation'] as const;

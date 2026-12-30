@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes THIRD_PARTY_NOTICES.md at the repository root from `pnpm licenses list --prod --json`
 // of each app. Run from anywhere after installing both apps: node scripts/release/third-party-notices.mjs
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,15 +33,16 @@ const ATTENTION_NOTES = [
 
 const oneLine = (value) => String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
 
-function describeListingFailure(error) {
+const describeListingFailure = (result) => {
   try {
-    const message = JSON.parse(error.stdout)?.error?.message;
+    const message = JSON.parse(result.stdout ?? '')?.error?.message;
     if (typeof message === 'string' && message.trim()) return oneLine(message);
   } catch {
     // Older pnpm versions and shell failures may not provide structured output.
   }
-  return typeof error.status === 'number' ? `exit code ${error.status}` : oneLine(error.message);
-}
+  if (typeof result.status === 'number') return `exit code ${result.status}`;
+  return oneLine(result.error?.message ?? 'unknown failure');
+};
 
 function failListing(dir, reason) {
   // Write before exiting even when stderr is piped.
@@ -83,21 +84,21 @@ function validateLicenseReport(dir, report) {
 }
 
 const listLicenses = (dir) => {
-  let out;
-  try {
-    // Constant command, no user input: shell is only needed to resolve pnpm.cmd on Windows.
-    out = execSync('pnpm licenses list --prod --json', {
-      cwd: join(root, dir),
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  } catch (error) {
-    failListing(dir, `pnpm license listing failed: ${describeListingFailure(error)}`);
+  const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+  const result = spawnSync(pnpmCmd, ['licenses', 'list', '--prod', '--json'], {
+    cwd: join(root, dir),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+    maxBuffer: 64 * 1024 * 1024,
+    // Constant command + fixed args only: needed on Windows so `.cmd`/`.bat` shims execute cleanly.
+    shell: process.platform === 'win32',
+  });
+  if (result.error || result.status !== 0) {
+    failListing(dir, `pnpm license listing failed: ${describeListingFailure(result)}`);
   }
   let parsed;
   try {
-    parsed = JSON.parse(out);
+    parsed = JSON.parse(result.stdout);
   } catch {
     failListing(dir, 'pnpm license listing returned invalid JSON.');
   }

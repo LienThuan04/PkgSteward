@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
+import { PKGSTEWARD_DEFAULTS } from "@/lib/config/pkgsteward-defaults"
 import { exportBrowserSettings } from "@/lib/api/settings/settings-browser"
 import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
 import {
@@ -183,7 +184,7 @@ export function BackupTab({
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement("a")
       anchor.href = url
-      anchor.download = "pkgsteward-settings.json"
+      anchor.download = `${PKGSTEWARD_DEFAULTS.runtime.packageName}-${PKGSTEWARD_DEFAULTS.paths.settingsFileName}`
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useSettings } from "@/components/settings/settings-provider"
-import { buildBrowserPluginAssetUrl } from "@/lib/api/settings/settings-browser"
+import { fetchBrowserPluginAssetText } from "@/lib/api/settings/settings-browser"
 import {
   buildSafePluginThemeStyleText,
   parseSafePluginCssTokens,
@@ -60,10 +60,7 @@ export function PluginThemeSlot() {
 
     const applyThemeStyles = async () => {
       try {
-        const res = await fetch(buildBrowserPluginAssetUrl(pluginId, assetPath), {
-          cache: "no-store",
-          signal: controller.signal,
-        })
+        const res = await fetchBrowserPluginAssetText(pluginId, assetPath, controller.signal)
         if (!res.ok) {
           appliedKeyRef.current = null
           removePluginThemeStyleElement()
@@ -74,7 +71,7 @@ export function PluginThemeSlot() {
           }
           return
         }
-        const rawCss = await res.text()
+        const rawCss = res.text
         if (cancelled || controller.signal.aborted) return
 
         const styleText = buildSafePluginThemeStyleText(parseSafePluginCssTokens(rawCss))
@@ -120,7 +117,7 @@ export function PluginThemeSlot() {
         retryTimerRef.current = null
       }
     }
-  }, [assetPath, pluginId, pluginVersion, retryState, snapshot])
+  }, [assetPath, pluginId, pluginVersion, retryState])
 
   useEffect(() => {
     return () => {

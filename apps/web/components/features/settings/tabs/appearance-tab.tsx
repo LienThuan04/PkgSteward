@@ -74,6 +74,7 @@ import {
   THEME_MODES,
   THEME_PRESET_IDS,
 } from "@/lib/settings/appearance/appearance-prefs"
+import { WALLPAPER_BOUNDS } from "@/lib/settings/settings-validation"
 import type { ScheduleUpdateOptions } from "@/lib/settings/preferences-coordinator"
 import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
 import {
@@ -418,11 +419,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
           <UnitNumberInput
             id="wp-blur"
             type="number"
-            min={0}
-            max={32}
+            min={WALLPAPER_BOUNDS.blurPx.min}
+            max={WALLPAPER_BOUNDS.blurPx.max}
             step={1}
             unit="px"
-            hint="0–32 px"
+            hint={`${WALLPAPER_BOUNDS.blurPx.min}–${WALLPAPER_BOUNDS.blurPx.max} px`}
             value={blurValue}
             onFocus={() => {
               setBlurDraft(String(savedBlur))
@@ -432,7 +433,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
               const raw = e.target.value
               setBlurDraft(raw)
               const parsed = Number(raw.trim())
-              if (Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 32) {
+              if (
+                Number.isSafeInteger(parsed) &&
+                parsed >= WALLPAPER_BOUNDS.blurPx.min &&
+                parsed <= WALLPAPER_BOUNDS.blurPx.max
+              ) {
                 onSave(buildCurrentTuning({ blurPx: parsed }), { debounceMs: 250 })
               }
             }}
@@ -448,11 +453,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
           <UnitNumberInput
             id="wp-dim"
             type="number"
-            min={0}
-            max={85}
+            min={WALLPAPER_BOUNDS.dimOpacity.min}
+            max={WALLPAPER_BOUNDS.dimOpacity.max}
             step={1}
             unit="%"
-            hint="0–85 %"
+            hint={`${WALLPAPER_BOUNDS.dimOpacity.min}–${WALLPAPER_BOUNDS.dimOpacity.max} %`}
             value={dimValue}
             onFocus={() => {
               setDimDraft(String(savedDim))
@@ -462,7 +467,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
               const raw = e.target.value
               setDimDraft(raw)
               const parsed = Number(raw.trim())
-              if (Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= 85) {
+              if (
+                Number.isSafeInteger(parsed) &&
+                parsed >= WALLPAPER_BOUNDS.dimOpacity.min &&
+                parsed <= WALLPAPER_BOUNDS.dimOpacity.max
+              ) {
                 onSave(buildCurrentTuning({ dimOpacity: parsed }), { debounceMs: 250 })
               }
             }}
@@ -478,11 +487,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
           <UnitNumberInput
             id="wp-surface"
             type="number"
-            min={45}
-            max={100}
+            min={WALLPAPER_BOUNDS.surfaceOpacity.min}
+            max={WALLPAPER_BOUNDS.surfaceOpacity.max}
             step={1}
             unit="%"
-            hint="45–100 %"
+            hint={`${WALLPAPER_BOUNDS.surfaceOpacity.min}–${WALLPAPER_BOUNDS.surfaceOpacity.max} %`}
             value={surfaceValue}
             onFocus={() => {
               setSurfaceDraft(String(savedSurface))
@@ -492,7 +501,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
               const raw = e.target.value
               setSurfaceDraft(raw)
               const parsed = Number(raw.trim())
-              if (Number.isSafeInteger(parsed) && parsed >= 45 && parsed <= 100) {
+              if (
+                Number.isSafeInteger(parsed) &&
+                parsed >= WALLPAPER_BOUNDS.surfaceOpacity.min &&
+                parsed <= WALLPAPER_BOUNDS.surfaceOpacity.max
+              ) {
                 onSave(buildCurrentTuning({ surfaceOpacity: parsed }), { debounceMs: 250 })
               }
             }}
@@ -508,11 +521,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
           <UnitNumberInput
             id="wp-speed"
             type="number"
-            min={25}
-            max={250}
+            min={WALLPAPER_BOUNDS.speed.min}
+            max={WALLPAPER_BOUNDS.speed.max}
             step={1}
             unit="%"
-            hint="25–250 %"
+            hint={`${WALLPAPER_BOUNDS.speed.min}–${WALLPAPER_BOUNDS.speed.max} %`}
             value={speedValue}
             onFocus={() => {
               setSpeedDraft(String(savedSpeed))
@@ -522,7 +535,11 @@ const WallpaperTuningForm = memo(function WallpaperTuningForm({
               const raw = e.target.value
               setSpeedDraft(raw)
               const parsed = Number(raw.trim())
-              if (Number.isSafeInteger(parsed) && parsed >= 25 && parsed <= 250) {
+              if (
+                Number.isSafeInteger(parsed) &&
+                parsed >= WALLPAPER_BOUNDS.speed.min &&
+                parsed <= WALLPAPER_BOUNDS.speed.max
+              ) {
                 onSave(buildCurrentTuning({ speed: parsed }), { debounceMs: 250 })
               }
             }}
@@ -813,7 +830,7 @@ const SurfaceMaterialCard = memo(function SurfaceMaterialCard({
                   max={SURFACE_OPACITY_BOUNDS.max}
                   step={1}
                   unit="%"
-                  hint="35–100 %"
+                  hint={`${SURFACE_OPACITY_BOUNDS.min}–${SURFACE_OPACITY_BOUNDS.max} %`}
                   disabled={isSolid}
                   value={opacityInput}
                   onFocus={() => {
@@ -852,7 +869,7 @@ const SurfaceMaterialCard = memo(function SurfaceMaterialCard({
                   max={SURFACE_BLUR_BOUNDS.max}
                   step={1}
                   unit="px"
-                  hint="0–40 px"
+                  hint={`${SURFACE_BLUR_BOUNDS.min}–${SURFACE_BLUR_BOUNDS.max} px`}
                   disabled={isSolid}
                   value={blurInput}
                   onFocus={() => {
@@ -919,7 +936,7 @@ const SurfaceMaterialCard = memo(function SurfaceMaterialCard({
                   max={SURFACE_SATURATION_BOUNDS.max}
                   step={5}
                   unit="%"
-                  hint="100–220 %"
+                  hint={`${SURFACE_SATURATION_BOUNDS.min}–${SURFACE_SATURATION_BOUNDS.max} %`}
                   disabled={isSolid}
                   value={saturationInput}
                   onFocus={() => {
@@ -1547,7 +1564,7 @@ const TextReadabilityCard = memo(function TextReadabilityCard({
                       max={TEXT_SHADOW_BLUR_BOUNDS.max}
                       step={1}
                       unit="px"
-                      hint="0–24 px"
+                      hint={`${TEXT_SHADOW_BLUR_BOUNDS.min}–${TEXT_SHADOW_BLUR_BOUNDS.max} px`}
                       value={blurInput}
                       onFocus={() => {
                         setBlurDraft(String(blurNum))
@@ -1622,7 +1639,7 @@ const TextReadabilityCard = memo(function TextReadabilityCard({
                       max={TEXT_SHADOW_OPACITY_BOUNDS.max}
                       step={1}
                       unit="%"
-                      hint="0–100 %"
+                      hint={`${TEXT_SHADOW_OPACITY_BOUNDS.min}–${TEXT_SHADOW_OPACITY_BOUNDS.max} %`}
                       value={opacityInput}
                       onFocus={() => {
                         setOpacityDraft(String(opacityNum))
@@ -1699,7 +1716,7 @@ const TextReadabilityCard = memo(function TextReadabilityCard({
                       max={TEXT_OUTLINE_WIDTH_BOUNDS.max}
                       step={1}
                       unit="px"
-                      hint="0–3 px"
+                      hint={`${TEXT_OUTLINE_WIDTH_BOUNDS.min}–${TEXT_OUTLINE_WIDTH_BOUNDS.max} px`}
                       value={outlineInput}
                       onFocus={() => {
                         setOutlineDraft(String(outlineNum))

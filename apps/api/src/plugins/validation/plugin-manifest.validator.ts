@@ -1,3 +1,4 @@
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { HEX_COLOR_REGEX } from '@/config/settings/settings-schema';
 import {
   PLUGIN_API_VERSION,
@@ -82,7 +83,7 @@ const ECOSYSTEM_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,31}$/;
 const FIELD_KEY_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const MAX_CAPABILITIES = 6;
 const MAX_PERMISSIONS = 6;
-const MAX_SCHEMA_FIELDS = 25;
+const MAX_SCHEMA_FIELDS = PKGSTEWARD_DEFAULTS.pluginsHarness.maxSchemaFields;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -11,7 +11,24 @@ import {
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertNoForbiddenKeysDeep } from './manifest-validator.mjs';
+
+export const FORBIDDEN_SETTING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function assertNoForbiddenKeysDeep(value, scope = 'manifest', depth = 0) {
+  if (depth > 12 || value === null || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      assertNoForbiddenKeysDeep(value[i], `${scope}[${i}]`, depth + 1);
+    }
+    return;
+  }
+  for (const key of Object.getOwnPropertyNames(value)) {
+    if (FORBIDDEN_SETTING_KEYS.has(key)) {
+      throw new Error(`Forbidden key "${key}" in ${scope}`);
+    }
+    assertNoForbiddenKeysDeep(value[key], `${scope}.${key}`, depth + 1);
+  }
+}
 
 function loadSharedDefaults() {
   const candidates = [
@@ -37,6 +54,8 @@ function loadSharedDefaults() {
 const SHARED_DEFAULTS = loadSharedDefaults();
 const SHARED_SERVER = SHARED_DEFAULTS.server;
 const SHARED_PATHS = SHARED_DEFAULTS.paths;
+const SHARED_HARNESS = SHARED_DEFAULTS.pluginsHarness;
+const SHARED_LIMITS = SHARED_DEFAULTS.settingsLimits;
 
 export const CO_LOCATED_DATA_DIR_NAME = SHARED_PATHS.coLocatedDataDirName;
 export const APP_DATA_DIR_NAME = SHARED_PATHS.appDataDirName;
@@ -44,6 +63,19 @@ export const PORTABLE_FLAG_FILE_NAME = SHARED_PATHS.portableFlagFileName;
 export const SETTINGS_FILE_NAME = SHARED_PATHS.settingsFileName;
 export const AUDIT_LOG_FILE_NAME = SHARED_PATHS.auditLogFileName;
 export const PLUGINS_DIR_NAME = SHARED_PATHS.pluginsDirName;
+export const CATALOG_FILE_NAME = SHARED_HARNESS.catalogFileName;
+export const SCHEMA_RELATIVE_PATH = SHARED_HARNESS.schemaRelativePath;
+export const PLUGINS_HARNESS_ENV_KEY = SHARED_HARNESS.envKey;
+export const INSTALL_MARKER_FILE_NAME = SHARED_HARNESS.installMarkerFileName;
+export const SETTINGS_SCHEMA_VERSION = SHARED_LIMITS.schemaVersion;
+export const PLUGIN_HARNESS_LIMITS = Object.freeze({
+  pluginApiVersion: SHARED_HARNESS.pluginApiVersion,
+  maxManifestBytes: SHARED_HARNESS.maxManifestBytes,
+  maxSchemaFields: SHARED_HARNESS.maxSchemaFields,
+  maxArchiveCompressedBytes: SHARED_HARNESS.maxArchiveCompressedBytes,
+  maxArchiveExtractedBytes: SHARED_HARNESS.maxArchiveExtractedBytes,
+  maxArchiveEntries: SHARED_HARNESS.maxArchiveEntries,
+});
 export const LOOPBACK_HOSTNAMES = SHARED_SERVER.loopbackHostnames;
 export const DEFAULT_API_BASE_URL = `http://${SHARED_SERVER.loopbackHost}:${SHARED_SERVER.apiPort}/${SHARED_SERVER.apiPrefix}/v${SHARED_SERVER.apiVersion}`;
 
@@ -53,7 +85,7 @@ function nonBlank(value) {
 
 export function findHarnessDir(startDir) {
   const pkgRoot = resolve(startDir, '..');
-  if (existsSync(join(pkgRoot, 'catalog.json'))) {
+  if (existsSync(join(pkgRoot, CATALOG_FILE_NAME))) {
     return pkgRoot;
   }
   return null;
@@ -117,7 +149,7 @@ export function resolveRuntimeDataDir({ explicitDataDir, env = process.env, harn
 export function readSettingsOverrides(dataDir) {
   const settingsPath = join(dataDir, SETTINGS_FILE_NAME);
   if (!existsSync(settingsPath)) {
-    return { settingsPath, exists: false, overrides: { schemaVersion: 1 } };
+    return { settingsPath, exists: false, overrides: { schemaVersion: SETTINGS_SCHEMA_VERSION } };
   }
   const st = lstatSync(settingsPath);
   if (st.isSymbolicLink() || !st.isFile()) {
@@ -128,15 +160,19 @@ export function readSettingsOverrides(dataDir) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Invalid settings.json format at "${settingsPath}"`);
   }
-  assertNoForbiddenKeysDeep(parsed, 'settings.json');
-  return { settingsPath, exists: true, overrides: { schemaVersion: 1, ...parsed } };
+  assertNoForbiddenKeysDeep(parsed, SETTINGS_FILE_NAME);
+  return {
+    settingsPath,
+    exists: true,
+    overrides: { schemaVersion: SETTINGS_SCHEMA_VERSION, ...parsed },
+  };
 }
 
 export function writeSettingsOverridesAtomic(dataDir, nextOverrides) {
   mkdirSync(dataDir, { recursive: true });
   const settingsPath = join(dataDir, SETTINGS_FILE_NAME);
   const tempPath = join(dataDir, `.settings.tmp-${randomUUID()}.json`);
-  const payload = { ...nextOverrides, schemaVersion: 1 };
+  const payload = { ...nextOverrides, schemaVersion: SETTINGS_SCHEMA_VERSION };
   writeFileSync(tempPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   renameSync(tempPath, settingsPath);
   return settingsPath;
@@ -149,7 +185,7 @@ export function resolveEffectivePluginsConfig(dataDir, env = process.env) {
   const harnessOverride =
     typeof rawPlugins.harnessDirectory === 'string' && rawPlugins.harnessDirectory.trim()
       ? rawPlugins.harnessDirectory.trim()
-      : nonBlank(env.PKGSTEWARD_PLUGINS_HARNESS_DIR) ?? null;
+      : nonBlank(env[PLUGINS_HARNESS_ENV_KEY]) ?? null;
 
   return {
     overrides,

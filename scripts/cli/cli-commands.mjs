@@ -2027,13 +2027,17 @@ export function runConfigCommand({
     isTruthyEnvFlag(env[PKGSTEWARD_DEFAULTS.updateCheck.envKeys.disabled]) ||
     isTruthyEnvFlag(env.CI);
 
+  const rtEnv = PKGSTEWARD_DEFAULTS.runtime.envKeys;
+  const defaultScanRootPaths = PKGSTEWARD_DEFAULTS.runtime.defaultScanRootPaths;
+  const defaultMaxScanDepth = PKGSTEWARD_DEFAULTS.runtime.defaultMaxScanDepth;
+  const defaultLocale = PKGSTEWARD_DEFAULTS.runtime.defaultLocale;
   const effective = {
-    scanRootPaths: resolveField(rt.scanRootPaths, 'SCAN_ROOT_PATHS', '*'),
-    maxScanDepth: resolveField(rt.maxScanDepth, 'MAX_SCAN_DEPTH', 0),
-    scanTimeoutMs: resolveField(rt.scanTimeoutMs, 'SCAN_TIMEOUT_MS', null),
-    npmCommandTimeoutMs: resolveField(rt.npmCommandTimeoutMs, 'NPM_COMMAND_TIMEOUT_MS', null),
+    scanRootPaths: resolveField(rt.scanRootPaths, rtEnv.scanRootPaths, defaultScanRootPaths),
+    maxScanDepth: resolveField(rt.maxScanDepth, rtEnv.maxScanDepth, defaultMaxScanDepth),
+    scanTimeoutMs: resolveField(rt.scanTimeoutMs, rtEnv.scanTimeoutMs, null),
+    npmCommandTimeoutMs: resolveField(rt.npmCommandTimeoutMs, rtEnv.npmCommandTimeoutMs, null),
     locale: {
-      value: bh.locale === 'en' ? 'en' : 'vi',
+      value: bh.locale === 'en' ? 'en' : defaultLocale,
       source: bh.locale ? 'settings.json' : 'default',
     },
     checkForUpdates: {

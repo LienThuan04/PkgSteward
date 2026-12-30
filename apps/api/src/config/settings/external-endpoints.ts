@@ -1,8 +1,8 @@
 import {
   DEFAULT_CORS_ORIGIN,
   PKGSTEWARD_DEFAULTS,
-  readRegularJsonFileStrict,
 } from '@/config/pkgsteward-defaults';
+import { readRegularJsonFileStrict } from '@/config/settings/regular-json-file';
 
 export const MAX_EXTERNAL_HOST_ENTRIES =
   PKGSTEWARD_DEFAULTS.endpoints.maxHostEntries;

@@ -141,6 +141,7 @@ export const FORBIDDEN_PUBLISHED_DEPENDENCIES = new Set([
 const RUNTIME_SCRIPTS = [
   'runtime/defaults-loader.mjs',
   'runtime/port-resolver.mjs',
+  'runtime/loopback-browser.mjs',
   'runtime/package-manager.mjs',
   'runtime/update-check.mjs',
   'runtime/self-update.mjs',
@@ -562,7 +563,7 @@ export function assembleNpmPackage({
   const pluginsSrc = join(resolvedRoot, 'apps', 'plugins');
   const pluginsDst = join(resolvedOut, 'plugins');
   mkdirSync(pluginsDst, { recursive: true });
-  for (const item of ['catalog.json', 'cli', 'lib', 'packages', 'schema']) {
+  for (const item of [PKGSTEWARD_DEFAULTS.pluginsHarness.catalogFileName, 'cli', 'lib', 'packages', 'schema']) {
     const src = join(pluginsSrc, item);
     if (!existsSync(src)) continue;
     if (statSync(src).isFile()) {

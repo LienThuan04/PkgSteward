@@ -1,7 +1,9 @@
 import "server-only"
 
+import { headers } from "next/headers"
 import { apiFetchEnvelope } from "../client.ts"
 import { pluginSandboxDocumentPath, settingsPaths } from "./settings-paths.ts"
+import { sanitizeSettingsSnapshotForBrowser } from "@/lib/settings/sanitize-settings-snapshot"
 import type { ApiResponse } from "@/lib/api/types"
 import type {
   BundledCatalogPlugin,
@@ -28,12 +30,38 @@ const jsonInit = (method: "POST" | "PATCH", body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-export function getSettings(signal?: AbortSignal): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.root, { method: "GET", signal })
+async function withSanitizedSnapshot(
+  promise: Promise<ApiResponse<SettingsSnapshot>>,
+  workspaceHost?: string | null
+): Promise<ApiResponse<SettingsSnapshot>> {
+  const resolvedHost =
+    workspaceHost !== undefined
+      ? workspaceHost
+      : (await headers().catch(() => null))?.get("host") ?? null
+  const envelope = await promise
+  if (!envelope.data) {
+    return envelope
+  }
+  return {
+    ...envelope,
+    data: sanitizeSettingsSnapshotForBrowser(envelope.data, resolvedHost),
+  }
+}
+
+export function getSettings(
+  signal?: AbortSignal,
+  workspaceHost?: string | null
+): Promise<ApiResponse<SettingsSnapshot>> {
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.root, { method: "GET", signal }),
+    workspaceHost
+  )
 }
 
 export function updatePreferences(input: PreferencesPatch): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.preferences, jsonInit("PATCH", input))
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.preferences, jsonInit("PATCH", input))
+  )
 }
 
 export function previewSettingsUpdate(input: PrivilegedSettingsPatch): Promise<ApiResponse<SettingsPreviewResponse>> {
@@ -45,7 +73,9 @@ export function executeSettingsUpdate(input: {
   confirm: boolean
   acknowledgedRisks?: string[]
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.root, jsonInit("PATCH", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.root, jsonInit("PATCH", input), null)
+  )
 }
 
 export function exportSettings(signal?: AbortSignal): Promise<ApiResponse<SettingsExportResponse>> {
@@ -61,7 +91,9 @@ export function executeSettingsImport(input: {
   confirm: boolean
   acknowledgedRisks?: string[]
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.importExecute, jsonInit("POST", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.importExecute, jsonInit("POST", input), null)
+  )
 }
 
 export function previewSettingsReset(scope: SettingsResetScope): Promise<ApiResponse<SettingsPreviewResponse>> {
@@ -73,19 +105,25 @@ export function executeSettingsReset(input: {
   confirm: boolean
   acknowledgedRisks?: string[]
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.resetExecute, jsonInit("POST", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.resetExecute, jsonInit("POST", input), null)
+  )
 }
 
 export function undoSettings(input: {
   expectedCurrentHash: string
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.undo, jsonInit("POST", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.undo, jsonInit("POST", input), null)
+  )
 }
 
 export function redoSettings(input: {
   expectedCurrentHash: string
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.redo, jsonInit("POST", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.redo, jsonInit("POST", input), null)
+  )
 }
 
 export function getPluginsCatalog(signal?: AbortSignal): Promise<ApiResponse<PluginsCatalog>> {
@@ -138,7 +176,9 @@ export function executePluginInstall(input: {
   confirm: boolean
   acknowledgedRisks?: string[]
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsInstallExecute, jsonInit("POST", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsInstallExecute, jsonInit("POST", input), null)
+  )
 }
 
 export function previewPluginUninstall(input: { pluginId: string }): Promise<ApiResponse<PluginUninstallPreviewResponse>> {
@@ -149,7 +189,9 @@ export function executePluginUninstall(input: {
   previewId: string
   confirm: boolean
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsUninstallExecute, jsonInit("POST", input), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsUninstallExecute, jsonInit("POST", input), null)
+  )
 }
 
 export function listPluginTrash(signal?: AbortSignal): Promise<ApiResponse<PluginTrashItem[]>> {
@@ -169,25 +211,31 @@ export function executePluginRollback(input: {
   previewId: string
   confirm: boolean
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(
-    settingsPaths.pluginsRollbackExecute,
-    jsonInit("POST", { previewId: input.previewId, confirm: input.confirm }),
-    null
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(
+      settingsPaths.pluginsRollbackExecute,
+      jsonInit("POST", { previewId: input.previewId, confirm: input.confirm }),
+      null
+    )
   )
 }
 
 export function restoreDefaultPlugins(): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsRestoreDefaults, jsonInit("POST", {}), null)
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(settingsPaths.pluginsRestoreDefaults, jsonInit("POST", {}), null)
+  )
 }
 
 export function uploadWallpaperMediaJson(input: {
   fileName: string
   contentBase64: string
 }): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(
-    settingsPaths.pluginsWallpaperMedia,
-    jsonInit("POST", input),
-    null
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(
+      settingsPaths.pluginsWallpaperMedia,
+      jsonInit("POST", input),
+      null
+    )
   )
 }
 
@@ -195,17 +243,19 @@ export function uploadWallpaperMediaBinary(
   fileNameHeader: string,
   bytes: ArrayBuffer
 ): Promise<ApiResponse<SettingsSnapshot>> {
-  return apiFetchEnvelope<SettingsSnapshot>(
-    settingsPaths.pluginsWallpaperMedia,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/octet-stream",
-        "x-plugin-filename": fileNameHeader,
+  return withSanitizedSnapshot(
+    apiFetchEnvelope<SettingsSnapshot>(
+      settingsPaths.pluginsWallpaperMedia,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "x-plugin-filename": fileNameHeader,
+        },
+        body: bytes,
       },
-      body: bytes,
-    },
-    null
+      null
+    )
   )
 }
 

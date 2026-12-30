@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useCallback, useEffect, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { useSettingsWallpaperOptional } from "@/components/settings/settings-provider"
 import { getBrowserPluginSandboxDocument } from "@/lib/api/settings/settings-browser"
@@ -26,21 +26,19 @@ function readCssToken(name: string, fallback: string): string {
   return value || fallback
 }
 
+const subscribeReducedMotion = (onStoreChange: () => void) => {
+  if (typeof window === "undefined") return () => {}
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+  mq.addEventListener("change", onStoreChange)
+  return () => mq.removeEventListener("change", onStoreChange)
+}
+
 function usePrefersReducedMotion(): boolean {
-  const [prefers, setPrefers] = useState(() =>
-    typeof window !== "undefined"
-      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : false
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false
   )
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const onChange = (event: MediaQueryListEvent) => setPrefers(event.matches)
-    mq.addEventListener("change", onChange)
-    return () => mq.removeEventListener("change", onChange)
-  }, [])
-
-  return prefers
 }
 
 function BuiltinWallpaperCanvas({
@@ -66,12 +64,23 @@ function BuiltinWallpaperCanvas({
     let height = window.innerHeight
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
+    const matrixColWidth = 22
+    const drops: number[] = []
+    const syncMatrixCols = () => {
+      const targetCols = Math.max(1, Math.ceil(width / matrixColWidth))
+      while (drops.length < targetCols) {
+        const idx = drops.length
+        drops.push((idx * 7) % 40)
+      }
+    }
+
     const resize = () => {
       width = window.innerWidth
       height = window.innerHeight
       canvas.width = Math.max(1, Math.floor(width * dpr))
       canvas.height = Math.max(1, Math.floor(height * dpr))
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      syncMatrixCols()
     }
     resize()
     window.addEventListener("resize", resize)
@@ -88,10 +97,6 @@ function BuiltinWallpaperCanvas({
       vy: ((((idx * 3) % 7) - 3) * 0.22 || -0.15) * speedFactor,
       radius: 1.5 + (idx % 4) * 0.9,
     }))
-
-    const matrixColWidth = 22
-    const matrixCols = Math.max(1, Math.ceil(width / matrixColWidth))
-    const drops = Array.from({ length: matrixCols }, (_, i) => (i * 7) % 40)
 
     let animId = 0
     let tick = 0

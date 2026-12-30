@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as nodeUtil from 'node:util';
-import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
+import { isLoopbackHostname, PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 
 const stripVTControlCharacters =
   typeof nodeUtil.stripVTControlCharacters === 'function'
@@ -1032,9 +1032,8 @@ function pickEnvValue(sources, key) {
 function normalizeLoopbackHost(raw, fallback = PKGSTEWARD_DEFAULTS.server.loopbackHost) {
   if (!raw) return fallback;
   const trimmed = raw.trim().replace(/^\[|\]$/g, '').toLowerCase();
-  if (trimmed === '127.0.0.1' || trimmed === 'localhost') return trimmed;
-  if (trimmed === '::1') return '[::1]';
-  return fallback;
+  if (!isLoopbackHostname(trimmed)) return fallback;
+  return trimmed === '::1' ? '[::1]' : trimmed;
 }
 
 function normalizePort(raw, fallback) {
@@ -1051,7 +1050,7 @@ function validateLoopbackBaseUrl(rawUrl) {
   } catch {
     return undefined;
   }
-  if (parsed.protocol !== 'http:' || !PKGSTEWARD_DEFAULTS.server.loopbackHostnames.includes(parsed.hostname)) {
+  if (parsed.protocol !== 'http:' || parsed.username || parsed.password || !isLoopbackHostname(parsed.hostname)) {
     return undefined;
   }
   const cleanPath = parsed.pathname.replace(/\/+$/, '');

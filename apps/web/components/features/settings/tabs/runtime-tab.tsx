@@ -31,7 +31,9 @@ import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
 import {
   formatDurationHintMs,
   inferScanRootMode,
+  MAX_SCAN_DEPTH_LIMIT,
   MAX_TIMEOUT_MS,
+  MIN_TIMEOUT_MS,
   validateMaxDepthInput,
   validateScanRootInput,
   validateTimeoutInput,
@@ -465,13 +467,13 @@ export function RuntimeTab({
                 id="max-scan-depth"
                 type="number"
                 min={0}
-                max={20}
+                max={MAX_SCAN_DEPTH_LIMIT}
                 step={1}
                 unit={t("depthUnit")}
                 value={maxScanDepth}
                 onChange={(e) => setMaxScanDepth(e.target.value)}
                 error={depthError ? tVal(depthError) : null}
-                hint={t("maxScanDepthHint")}
+                hint={t("maxScanDepthHint", { max: MAX_SCAN_DEPTH_LIMIT })}
                 containerClassName="max-w-56"
               />
             </div>
@@ -492,7 +494,7 @@ export function RuntimeTab({
                 <UnitNumberInput
                   id="scan-timeout-ms"
                   type="number"
-                  min={1000}
+                  min={MIN_TIMEOUT_MS}
                   max={MAX_TIMEOUT_MS}
                   step={1000}
                   unit="ms"
@@ -521,7 +523,7 @@ export function RuntimeTab({
                 <UnitNumberInput
                   id="npm-timeout-ms"
                   type="number"
-                  min={1000}
+                  min={MIN_TIMEOUT_MS}
                   max={MAX_TIMEOUT_MS}
                   step={1000}
                   unit="ms"

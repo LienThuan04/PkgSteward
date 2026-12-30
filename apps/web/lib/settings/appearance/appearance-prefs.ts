@@ -58,9 +58,9 @@ export const SURFACE_STYLES: readonly SettingsSurfaceStyle[] = [
   "crystal",
 ]
 
-export const SURFACE_OPACITY_BOUNDS = { min: 35, max: 100 } as const
-export const SURFACE_BLUR_BOUNDS = { min: 0, max: 40 } as const
-export const SURFACE_SATURATION_BOUNDS = { min: 100, max: 220 } as const
+export const SURFACE_OPACITY_BOUNDS = PKGSTEWARD_DEFAULTS.settingsLimits.surfaceGlassBounds.surfaceOpacity
+export const SURFACE_BLUR_BOUNDS = PKGSTEWARD_DEFAULTS.settingsLimits.surfaceGlassBounds.surfaceBlurPx
+export const SURFACE_SATURATION_BOUNDS = PKGSTEWARD_DEFAULTS.settingsLimits.surfaceGlassBounds.surfaceSaturation
 
 export const SURFACE_STYLE_PRESETS: Readonly<
   Record<
@@ -118,9 +118,9 @@ export const TEXT_SHADOW_STRENGTHS: readonly SettingsTextShadowStrength[] = [
 ]
 export const TEXT_EFFECT_SCOPES: readonly SettingsTextEffectScope[] = ["wallpaper-only", "always"]
 
-export const TEXT_SHADOW_BLUR_BOUNDS = { min: 0, max: 24 } as const
-export const TEXT_SHADOW_OPACITY_BOUNDS = { min: 0, max: 100 } as const
-export const TEXT_OUTLINE_WIDTH_BOUNDS = { min: 0, max: 3 } as const
+export const TEXT_SHADOW_BLUR_BOUNDS = PKGSTEWARD_DEFAULTS.settingsLimits.textReadabilityBounds.textShadowBlurPx
+export const TEXT_SHADOW_OPACITY_BOUNDS = PKGSTEWARD_DEFAULTS.settingsLimits.textReadabilityBounds.textShadowOpacity
+export const TEXT_OUTLINE_WIDTH_BOUNDS = PKGSTEWARD_DEFAULTS.settingsLimits.textReadabilityBounds.textOutlineWidthPx
 export const DEFAULT_CUSTOM_TEXT_COLOR = "#f8fafc"
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 

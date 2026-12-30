@@ -566,7 +566,7 @@ export function resolveTargetRules({ profileRaw, targetRaw, mode = 'disk' } = {}
             exitCode: 2,
             message:
               `Target ${JSON.stringify(name)} cannot be removed permanently via CLI. ` +
-              `Allowed regenerable clean targets: ${[...cleanableAllowed].join(', ')}. Use the browser workspace for Recycle Bin removal.`,
+              `Allowed regenerable clean targets: ${[...cleanableAllowed].join(', ')}. Use the browser workspace for system Trash / Recycle Bin removal.`,
           };
         }
         if (!seen.has(name)) {

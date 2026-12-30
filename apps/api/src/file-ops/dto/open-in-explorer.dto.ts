@@ -5,7 +5,7 @@ import { MAX_PATH_LENGTH } from '@/file-ops/dto/delete-preview.dto';
 export class OpenInExplorerDto {
   @ApiProperty({
     maxLength: MAX_PATH_LENGTH,
-    description: 'Allowed directory path to reveal in Windows File Explorer',
+    description: 'Allowed directory path to reveal in the system file manager',
   })
   @IsString({ message: 'path must be a string' })
   @IsNotEmpty({ message: 'path must not be empty' })

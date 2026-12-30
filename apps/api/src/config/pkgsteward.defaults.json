@@ -4,7 +4,16 @@
     "cliAlias": "pstw",
     "supportedNodeMinimum": "22.12.0",
     "supportedNodeRange": ">=22.12",
-    "targetOs": ["win32", "darwin", "linux"]
+    "targetOs": ["win32", "darwin", "linux"],
+    "defaultScanRootPaths": "*",
+    "defaultMaxScanDepth": 0,
+    "defaultLocale": "vi",
+    "envKeys": {
+      "scanRootPaths": "SCAN_ROOT_PATHS",
+      "maxScanDepth": "MAX_SCAN_DEPTH",
+      "scanTimeoutMs": "SCAN_TIMEOUT_MS",
+      "npmCommandTimeoutMs": "NPM_COMMAND_TIMEOUT_MS"
+    }
   },
   "toolchain": {
     "supportedManagers": ["npm", "pnpm", "yarn"],
@@ -33,6 +42,8 @@
     "minPort": 1024,
     "maxPort": 65535,
     "maxPortProbeAttempts": 20,
+    "startupTimeoutMs": 120000,
+    "jsonBodyLimit": "10mb",
     "apiPrefix": "api",
     "apiVersion": "1"
   },
@@ -41,6 +52,7 @@
     "coLocatedDataDirName": "PkgStewardLog",
     "portableFlagFileName": "portable.flag",
     "settingsFileName": "settings.json",
+    "lastScanCacheFileName": "last-scan.json",
     "auditLogFileName": "dangerous-operations.jsonl",
     "updateCacheFileName": "update-check.json",
     "pluginsDirName": "plugins"
@@ -110,6 +122,10 @@
       "auditLogDefaultLimit": 50,
       "auditLogMaxLimit": 200,
       "auditLogTailReadBytes": 524288,
+      "auditLogMaxBytes": 10485760,
+      "auditLogMaxArchives": 5,
+      "auditLogMaxTargetsReturned": 20,
+      "auditLogMaxFieldChars": 512,
       "explorerLaunchTimeoutMs": 5000
     },
     "bounds": {
@@ -169,6 +185,13 @@
     "defaultHarnessRelativeDir": "apps/plugins",
     "catalogFileName": "catalog.json",
     "schemaRelativePath": "schema/plugin-manifest.v1.schema.json",
+    "installMarkerFileName": ".pkgsteward-install.json",
+    "pluginApiVersion": 1,
+    "maxManifestBytes": 65536,
+    "maxSchemaFields": 25,
+    "maxArchiveCompressedBytes": 26214400,
+    "maxArchiveExtractedBytes": 36700160,
+    "maxArchiveEntries": 200,
     "maxLocalDirectoryFiles": 250
   },
   "shortcuts": {
@@ -336,6 +359,11 @@
       "Music"
     ]
   },
+  "platform": {
+    "driveDetectTimeoutMs": 10000,
+    "recycleTimeoutMs": 60000,
+    "processSnapshotTimeoutMs": 10000
+  },
   "posixPlatform": {
     "driveDetectTimeoutMs": 10000,
     "recycleTimeoutMs": 60000,
@@ -501,15 +529,15 @@
           { "name": ".turbo", "kind": "build_cache", "nextTo": ["turbo.json", "turbo.jsonc", "package.json"] },
           { "name": ".parcel-cache", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": ".angular", "kind": "build_cache", "nextTo": ["angular.json", "package.json"] },
+          { "name": "coverage", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".nyc_output", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": ".vite", "kind": "build_cache", "nextTo": ["package.json"] },
+          { "name": ".cache", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": ".astro", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": ".output", "kind": "build_cache", "nextTo": ["package.json", "nuxt.config.ts", "nuxt.config.js", "nitro.config.ts"] },
           { "name": ".nx", "kind": "build_cache", "nextTo": ["nx.json", "package.json"] },
           { "name": ".swc", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": ".webpack", "kind": "build_cache", "nextTo": ["package.json"] },
-          { "name": ".cache", "kind": "build_cache", "nextTo": ["package.json"] },
-          { "name": "coverage", "kind": "build_cache", "nextTo": ["package.json"] },
-          { "name": ".nyc_output", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": ".docusaurus", "kind": "build_cache", "nextTo": ["package.json"] },
           { "name": "storybook-static", "kind": "build_cache", "nextTo": [".storybook", "package.json"] }
         ]
