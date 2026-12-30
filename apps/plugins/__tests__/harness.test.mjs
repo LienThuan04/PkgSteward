@@ -15,6 +15,8 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  assertLoopbackApiUrl,
+  callLoopbackApi,
   doctorPlugins,
   initPluginTemplate,
   installPlugin,
@@ -211,6 +213,32 @@ test('tar-pack packs and extracts plugin packages cleanly and rejects symlinks',
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('assertLoopbackApiUrl rejects embedded credentials or missing ports and callLoopbackApi bounds response size', async () => {
+  assert.throws(
+    () => assertLoopbackApiUrl('http://user:pass@127.0.0.1:24681/api/v1'),
+    /credentials/i,
+  );
+  assert.throws(
+    () => assertLoopbackApiUrl('http://127.0.0.1/api/v1'),
+    /explicit port/i,
+  );
+
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(Buffer.alloc(6 * 1024 * 1024, 97));
+  });
+  await new Promise((resolvePromise) => server.listen(0, '127.0.0.1', resolvePromise));
+  const { port } = server.address();
+  try {
+    await assert.rejects(
+      callLoopbackApi(`http://127.0.0.1:${port}/api/v1`, 'GET', '/oversized'),
+      /exceeded maximum response size/i,
+    );
+  } finally {
+    await new Promise((resolvePromise) => server.close(resolvePromise));
   }
 });
 

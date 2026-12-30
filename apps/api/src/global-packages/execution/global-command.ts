@@ -25,6 +25,7 @@ import {
 } from '@/global-packages/policy/global-policy';
 import type { GlobalReasonCode } from '@/global-packages/interfaces/global-packages.types';
 import { buildRunnerEnvironment } from '@/core/toolchain/environment/runner-environment';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { isSupportedRunnerVersion } from '@/core/toolchain/tool/runner-version-policy';
 import type { IPnpmGlobalConfig } from '@/global-packages/interfaces/pnpm-global.types';
 import type {
@@ -76,17 +77,33 @@ export const isGlobalExactVersion = (value: unknown): value is string =>
   semver.valid(value) !== null;
 
 /**
- * pnpm 10, 11 and 12 layouts have global adapters. pnpm 11 keeps its earlier
- * gate (prereleases included, as in the runner policy); pnpm 10 and 12 are
- * stable-only.
+ * Checks whether an installed npm version is supported by global package adapters
+ * per canonical `PKGSTEWARD_DEFAULTS.toolchain` policy (stable releases only).
+ */
+export const isNpmGlobalVersion = (version: string): boolean => {
+  const parsed = semver.parse(version);
+  if (!parsed || parsed.version !== version || parsed.prerelease.length > 0) {
+    return false;
+  }
+  const majors: readonly number[] =
+    PKGSTEWARD_DEFAULTS.toolchain.globalMajors.npm;
+  return majors.includes(parsed.major);
+};
+
+/**
+ * Checks whether an installed pnpm version is supported by global package adapters
+ * per canonical `PKGSTEWARD_DEFAULTS.toolchain` policy.
  */
 export const isPnpmGlobalVersion = (version: string): boolean => {
   const parsed = semver.parse(version);
+  if (!parsed) return false;
+  const majors: readonly number[] =
+    PKGSTEWARD_DEFAULTS.toolchain.globalMajors.pnpm;
+  const preMajors: readonly number[] =
+    PKGSTEWARD_DEFAULTS.toolchain.globalPrereleaseMajors.pnpm;
   return (
-    !!parsed &&
-    (parsed.major === 11 ||
-      ((parsed.major === 10 || parsed.major === 12) &&
-        parsed.prerelease.length === 0))
+    majors.includes(parsed.major) &&
+    (parsed.prerelease.length === 0 || preMajors.includes(parsed.major))
   );
 };
 
@@ -123,6 +140,7 @@ export function assertGlobalLauncher(
     tool.manager !== manager ||
     !isGlobalExactVersion(tool.version) ||
     !isSupportedRunnerVersion(manager, tool.version) ||
+    (manager === 'npm' && !isNpmGlobalVersion(tool.version)) ||
     (manager === 'pnpm' && !isPnpmGlobalVersion(tool.version))
   )
     return fail('TOOL_VERSION_MISMATCH');
@@ -233,7 +251,7 @@ export function buildGlobalQuery(input: IGlobalQueryInput): IGlobalCommand {
   assertLauncher(manager, tool, cwd);
   if (manager === 'yarn') return fail('CONFIG_UNSUPPORTED');
   if (manager === 'pnpm')
-    return semver.parse(tool.version)?.major === 10
+    return (semver.parse(tool.version)?.major ?? 0) <= 10
       ? buildPnpm10GlobalQuery(input)
       : buildPnpmGlobalQuery(input);
   const captured = captureGlobalEnvironment(input.captured);
@@ -306,7 +324,7 @@ export function buildGlobalCommand(
     );
   }
   if (manager === 'pnpm')
-    return semver.parse(tool.version)?.major === 10
+    return (semver.parse(tool.version)?.major ?? 0) <= 10
       ? buildPnpm10GlobalCommand(input)
       : buildPnpmGlobalCommand(input);
   const paths = [

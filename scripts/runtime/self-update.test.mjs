@@ -38,11 +38,15 @@ test('detectInstallMode distinguishes dev, npx/dlx, and global packaged layouts'
   const base = makeTempDir(t, 'pkgsteward-mode-');
   const npxRoot = join(base, '_npx', '12345', 'node_modules', 'pkgsteward');
   const dlxRoot = join(base, 'pnpm-dlx', 'abc', 'node_modules', 'pkgsteward');
+  const bunxCacheRoot = join(base, '.bun', 'install', 'cache', 'pkgsteward@0.6.0-beta.4');
+  const bunxDirRoot = join(base, 'bunx-1000-pkgsteward', 'node_modules', 'pkgsteward');
   const globalRoot = join(base, 'global-prefix', 'node_modules', 'pkgsteward');
-  for (const dir of [npxRoot, dlxRoot, globalRoot]) mkdirSync(dir, { recursive: true });
+  for (const dir of [npxRoot, dlxRoot, bunxCacheRoot, bunxDirRoot, globalRoot]) mkdirSync(dir, { recursive: true });
 
   assert.equal(detectInstallMode({ kind: 'packaged', pkgRoot: npxRoot }), 'npx');
   assert.equal(detectInstallMode({ kind: 'packaged', pkgRoot: dlxRoot }), 'npx');
+  assert.equal(detectInstallMode({ kind: 'packaged', pkgRoot: bunxCacheRoot }), 'npx');
+  assert.equal(detectInstallMode({ kind: 'packaged', pkgRoot: bunxDirRoot }), 'npx');
   assert.equal(detectInstallMode({ kind: 'packaged', pkgRoot: globalRoot }), 'global');
 });
 
@@ -242,6 +246,41 @@ test('resolveBundledNpmCli and buildSelfUpdateInvocation construct non-shell arg
     '24681',
     '--no-open',
   ]);
+
+  // Global installs owned by pnpm or yarn instruct the owning package manager instead of calling npm install -g
+  assert.throws(
+    () =>
+      buildSelfUpdateInvocation({
+        installMode: 'global',
+        packageName: 'pkgsteward',
+        targetVersion: '0.6.0-beta.5',
+        pkgRoot: '/home/dev/.local/share/pnpm/global/5/node_modules/.pnpm/pkgsteward@0.6.0/node_modules/pkgsteward',
+        webPort: 24680,
+        apiPort: 24681,
+        env: {},
+        platform: 'linux',
+        nodeExecPath: '/usr/local/bin/node',
+        exists: () => false,
+      }),
+    /pnpm add -g pkgsteward@0\.6\.0-beta\.5/,
+  );
+
+  assert.throws(
+    () =>
+      buildSelfUpdateInvocation({
+        installMode: 'global',
+        packageName: 'pkgsteward',
+        targetVersion: '0.6.0-beta.5',
+        pkgRoot: '/home/dev/.config/yarn/global/node_modules/pkgsteward',
+        webPort: 24680,
+        apiPort: 24681,
+        env: {},
+        platform: 'linux',
+        nodeExecPath: '/usr/local/bin/node',
+        exists: () => false,
+      }),
+    /yarn global add pkgsteward@0\.6\.0-beta\.5/,
+  );
 });
 
 test('readAndConsumeRestartRequest verifies token, validates payload, unlinks once, and rejects symlinks/tampering', (t) => {

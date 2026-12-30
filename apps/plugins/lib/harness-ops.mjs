@@ -50,30 +50,50 @@ function isInsideRealDir(childPath, parentPath) {
   return rel !== '' && rel.split(/[\\/]/)[0] !== '..' && !isAbsolute(rel);
 }
 
-function assertLoopbackApiUrl(rawApiUrl) {
+export const MAX_API_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+export function assertLoopbackApiUrl(rawApiUrl) {
   let parsed;
   try {
     parsed = new URL(rawApiUrl);
   } catch {
     throw new Error(`Invalid API URL "${rawApiUrl}"`);
   }
+  if (parsed.username !== '' || parsed.password !== '') {
+    throw new Error('CLI --api-url must not embed URL credentials.');
+  }
   const host = parsed.hostname.toLowerCase();
   const isLoopback = LOOPBACK_HOSTNAMES.includes(host) || host === '::1';
   if (parsed.protocol !== 'http:' || !isLoopback) {
     throw new Error('CLI --api-url only accepts local http:// loopback endpoints (127.0.0.1, localhost, ::1).');
   }
+  if (!parsed.port) {
+    throw new Error('CLI --api-url must specify an explicit port.');
+  }
   return parsed.toString().replace(/\/+$/, '');
 }
 
-async function callLoopbackApi(apiBase, method, routePath, body) {
+export async function callLoopbackApi(apiBase, method, routePath, body) {
   const target = new URL(`${assertLoopbackApiUrl(apiBase)}${routePath}`);
   const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
 
   return new Promise((resolvePromise, rejectPromise) => {
+    let settled = false;
+    const rejectOnce = (err) => {
+      if (settled) return;
+      settled = true;
+      rejectPromise(err);
+    };
+    const resolveOnce = (value) => {
+      if (settled) return;
+      settled = true;
+      resolvePromise(value);
+    };
+
     const req = http.request(
       {
         hostname: target.hostname.replace(/^\[|\]$/g, ''),
-        port: target.port || 80,
+        port: Number(target.port),
         path: `${target.pathname}${target.search}`,
         method,
         timeout: 15_000,
@@ -90,8 +110,21 @@ async function callLoopbackApi(apiBase, method, routePath, body) {
       },
       (res) => {
         const chunks = [];
-        res.on('data', (chunk) => chunks.push(chunk));
+        let totalBytes = 0;
+        res.on('data', (chunk) => {
+          totalBytes += chunk.byteLength;
+          if (totalBytes > MAX_API_RESPONSE_BYTES) {
+            const err = new Error(
+              `API response exceeded maximum response size of ${MAX_API_RESPONSE_BYTES} bytes.`,
+            );
+            req.destroy(err);
+            rejectOnce(err);
+            return;
+          }
+          chunks.push(chunk);
+        });
         res.on('end', () => {
+          if (settled) return;
           const text = Buffer.concat(chunks).toString('utf8');
           let json;
           try {
@@ -101,15 +134,15 @@ async function callLoopbackApi(apiBase, method, routePath, body) {
           }
           if ((res.statusCode ?? 500) >= 400) {
             const msg = json?.message || `HTTP ${res.statusCode}`;
-            rejectPromise(new Error(`API request failed (${res.statusCode}): ${msg}`));
+            rejectOnce(new Error(`API request failed (${res.statusCode}): ${msg}`));
             return;
           }
-          resolvePromise(json?.data ?? json);
+          resolveOnce(json?.data ?? json);
         });
       },
     );
     req.on('timeout', () => req.destroy(new Error('Timed out calling PkgSteward API')));
-    req.on('error', (err) => rejectPromise(err));
+    req.on('error', (err) => rejectOnce(err));
     if (payload) req.write(payload);
     req.end();
   });

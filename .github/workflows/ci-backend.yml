@@ -94,7 +94,7 @@ jobs:
       matrix:
         include:
           - node: '22'
-            version: '22.18.0'
+            version: '22.12.0'
           - node: '24'
             version: '24'
     defaults:
@@ -112,6 +112,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Lint
+        if: matrix.node == '24'
         shell: bash
         run: |
           pnpm lint

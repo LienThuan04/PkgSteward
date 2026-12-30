@@ -174,4 +174,30 @@ describe('safe-archive.util', () => {
     ]);
     expect(() => extractTarGzBuffer(symlinkTgz)).toThrow(/forbidden link/);
   });
+
+  it('parses PAX extended header (typeflag "x") long UTF-8 path records accurately', () => {
+    const longUtf8Name = `bundle-wrapper/tài-liệu/${'segment-'.repeat(14)}style.css`;
+    expect(Buffer.byteLength(longUtf8Name, 'utf8')).toBeGreaterThan(110);
+    const body = `path=${longUtf8Name}\n`;
+    const totalLen = Buffer.byteLength(`${body.length + 3} ${body}`, 'utf8');
+    const paxRecord = Buffer.from(`${totalLen} ${body}`, 'utf8');
+    expect(paxRecord.length).toBe(totalLen);
+
+    const tgz = buildTestTarGz([
+      {
+        name: 'bundle-wrapper/short-fallback',
+        content: paxRecord,
+        typeflag: 'x',
+      },
+      {
+        name: 'bundle-wrapper/truncated-placeholder',
+        content: Buffer.from('body { color: inherit; }'),
+        typeflag: '0',
+      },
+    ]);
+    const files = extractTarGzBuffer(tgz);
+    expect(files.map((f) => f.relativePath)).toEqual([
+      `tài-liệu/${'segment-'.repeat(14)}style.css`,
+    ]);
+  });
 });

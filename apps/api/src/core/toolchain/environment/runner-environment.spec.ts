@@ -518,4 +518,24 @@ describe('POSIX runner and shell environment', () => {
     expect(env.CI).toBe('1');
     expect(env.pnpm_config_verify_deps_before_run).toBe('false');
   });
+
+  it('injects npm_config_verify_deps_before_run and update notifier for pnpm 9 and 10', () => {
+    for (const version of ['9.15.9', '10.34.9']) {
+      const env = buildRunnerEnvironment(
+        { HOME: '/home/dev', PATH: '/usr/local/bin' },
+        {
+          ...tool('pnpm', version),
+          file: '/usr/local/bin/node',
+          entry: '/home/dev/.local/share/pnpm/node_modules/pnpm/bin/pnpm.mjs',
+          packageDir: '/home/dev/.local/share/pnpm/node_modules/pnpm',
+        },
+        'pnpm',
+        'install_all',
+        'posix',
+      );
+      expect(env.npm_config_verify_deps_before_run).toBe('false');
+      expect(env.npm_config_update_notifier).toBe('false');
+      expect(env.pnpm_config_verify_deps_before_run).toBe('false');
+    }
+  });
 });

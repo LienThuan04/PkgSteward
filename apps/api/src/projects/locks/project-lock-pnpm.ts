@@ -9,6 +9,7 @@ import {
   emptyInventory,
   isLocalWorkspaceSpec,
   isLockedVersion,
+  isPnpmCatalogSpec,
   isProjectRecord,
   isRegistryPackageName,
   normalizeInventory,
@@ -134,8 +135,10 @@ export async function readPnpmLock(
   for (const doc of parsedDocs) {
     if (!isProjectRecord(doc) || !Object.hasOwn(doc, 'lockfileVersion'))
       return unavailableInventory('INVALID_LOCKFILE');
-    if (doc.lockfileVersion !== '9.0' && doc.lockfileVersion !== 9)
-      return unavailableInventory('UNSUPPORTED_LOCKFILE');
+    const ver = doc.lockfileVersion;
+    const isSupportedV9 =
+      ver === 9 || (typeof ver === 'string' && /^9\.\d+$/.test(ver));
+    if (!isSupportedV9) return unavailableInventory('UNSUPPORTED_LOCKFILE');
     records.push(doc);
   }
   if (records.length === 2 && !isPnpmConfigHeaderDoc(records[0]))
@@ -193,7 +196,10 @@ export async function readPnpmLock(
     const dependency = manifest.dependencies[index];
     for (const declaration of dependency.declarations) {
       if (isLocalWorkspaceSpec(declaration.spec)) continue;
-      const target = registryTarget(dependency.name, declaration.spec);
+      const isCatalog = isPnpmCatalogSpec(declaration.spec);
+      const target = isCatalog
+        ? null
+        : registryTarget(dependency.name, declaration.spec);
       const peer = declaration.group === 'peerDependencies';
       const group = root[peer ? 'dependencies' : declaration.group];
       const declarationValue = isProjectRecord(group)
@@ -206,25 +212,46 @@ export async function readPnpmLock(
       )
         continue;
       if (
-        target.registryName &&
+        (isCatalog || target?.registryName) &&
         isProjectRecord(declarationValue) &&
         typeof declarationValue.version === 'string' &&
         isLocalWorkspaceSpec(declarationValue.version)
       )
         continue;
+      if (isCatalog) {
+        const resolved = directReference(
+          isProjectRecord(declarationValue) ? declarationValue.version : null,
+          dependency.name,
+        );
+        if (!resolved || resolved.name !== dependency.name) {
+          partialInventory(result);
+          continue;
+        }
+        if (!pairs.has(`${resolved.name}\0${resolved.version}`)) {
+          partialInventory(result);
+          continue;
+        }
+        recordDirectResolution(
+          result,
+          dependency.name,
+          declaration.spec,
+          resolved.version,
+        );
+        continue;
+      }
       const resolved = directReference(
         isProjectRecord(declarationValue) ? declarationValue.version : null,
-        target.registryName ?? '',
+        target!.registryName ?? '',
       );
       if (
-        !target.registryName ||
+        !target!.registryName ||
         !resolved ||
-        resolved.name !== target.registryName
+        resolved.name !== target!.registryName
       ) {
         partialInventory(result);
         continue;
       }
-      if (!versionMatchesTarget(resolved.version, target))
+      if (!versionMatchesTarget(resolved.version, target!))
         return unavailableInventory('LOCKFILE_MISMATCH');
       if (!pairs.has(`${resolved.name}\0${resolved.version}`)) {
         partialInventory(result);
@@ -239,5 +266,5 @@ export async function readPnpmLock(
     }
   }
   signal.throwIfAborted();
-  return normalizeInventory(result, manifest);
+  return normalizeInventory(result, manifest, true);
 }

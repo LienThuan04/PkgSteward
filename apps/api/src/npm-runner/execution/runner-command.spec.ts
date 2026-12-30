@@ -169,7 +169,14 @@ describe('runner command grammar and fixed argv', () => {
         );
     },
   );
-  it.each([9, 13, 0, NaN])('gives pnpm major %p no arguments', (major) => {
+  it('uses --config.manage-package-manager-versions=false for pnpm 9 prefix arguments', () => {
+    expect(pnpmPrefixArgs(9, 'D:\\TEST\\project')).toEqual([
+      '--dir',
+      'D:\\TEST\\project',
+      '--config.manage-package-manager-versions=false',
+    ]);
+  });
+  it.each([8, 13, 0, NaN])('gives pnpm major %p no arguments', (major) => {
     expect(pnpmPrefixArgs(major, 'D:\\TEST\\project')).toBeNull();
   });
   it('uses --pm-on-fail=warn for pnpm 12 prefix arguments', () => {
@@ -447,19 +454,25 @@ describe('runner command grammar and fixed argv', () => {
       expect(() => buildRunCommand(context, request('install_all'))).toThrow();
     }
   });
-  it('refuses an unavailable tool and an unsupported installed major', () => {
+  it('refuses an unavailable tool and an unsupported installed major while accepting npm 9+', () => {
     const context = runnerInput();
     context.tool = null;
     expect(() => buildRunCommand(context, request('install_all'))).toThrow();
-    context.tool = { ...tool(), version: '9.9.4' };
+    context.tool = { ...tool(), version: '8.19.4' };
     expect(() => buildRunCommand(context, request('install_all'))).toThrow();
+    context.tool = { ...tool(), version: '9.9.4' };
+    expect(buildRunCommand(context, request('install_all')).cwd).toBe(
+      context.path,
+    );
   });
   it.each([
+    ['npm', '8.19.4'],
+    ['npm', '10.9.0-rc.1'],
     ['npm', '13.0.0'],
-    ['npm', '12.2.2-rc.1'],
     ['npm', 'invalid'],
+    ['pnpm', '8.15.0'],
+    ['pnpm', '10.0.0-rc.1'],
     ['pnpm', '13.0.0'],
-    ['pnpm', '12.21.0-rc.1'],
   ] as const)('refuses a forged %s %s context', (manager, version) => {
     const context = runnerInput(manager);
     context.tool = tool(manager, version);
@@ -472,6 +485,20 @@ describe('runner command grammar and fixed argv', () => {
           details: { reason: 'TOOL_VERSION_MISMATCH' },
         });
       }
+    }
+  });
+  it.each([
+    ['npm', '9.9.4'],
+    ['npm', '12.2.2-rc.1'],
+    ['pnpm', '9.15.0'],
+    ['pnpm', '12.21.0-rc.1'],
+  ] as const)('accepts %s %s context across actions', (manager, version) => {
+    const context = runnerInput(manager);
+    context.tool = tool(manager, version);
+    for (const [action, extra] of rows) {
+      expect(buildRunCommand(context, request(action, extra)).cwd).toBe(
+        context.path,
+      );
     }
   });
   it('keeps npm 12 workspace mutation and script boundaries', () => {

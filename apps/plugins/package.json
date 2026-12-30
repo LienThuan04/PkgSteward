@@ -20,6 +20,6 @@
     "cli": "node cli/index.mjs"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.12"
   }
 }

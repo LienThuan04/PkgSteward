@@ -229,6 +229,17 @@ describe('M9 guarded static project input', () => {
     expect(facts.context.devEnginesPresent).toBe(true);
     expect(facts.context.reason).toBe('DEV_ENGINES_NOT_MANAGED');
     expect(facts.context.warnings).toContain('DEV_ENGINES_NOT_MANAGED');
+
+    f.put(
+      f.manifest,
+      '{"name":"TEST-runtime-only","devEngines":{"runtime":{"name":"node","version":"^22.12.0"}}}',
+    );
+    const runtimeOnlyFacts = await f.read();
+    expect(runtimeOnlyFacts.context.devEnginesPresent).toBe(false);
+    expect(runtimeOnlyFacts.context.reason).toBeNull();
+    expect(runtimeOnlyFacts.context.warnings).not.toContain(
+      'DEV_ENGINES_NOT_MANAGED',
+    );
   });
   it('classifies missing directory, missing manifest, invalid JSON, symlinked root, and ancestor config drift', async () => {
     const f1 = setup();

@@ -177,16 +177,16 @@ describe('pnpm 10 pinned commands', () => {
     expect(buildGlobalQuery(query)).toEqual(buildPnpm10GlobalQuery(query));
   });
   it.each([
+    ['9.15.9', false],
     ['10.34.9', true],
     ['11.22.0', true],
     ['12.0.0', true],
     ['12.21.0', true],
-    ['9.15.9', false],
+    ['8.15.9', false],
+    ['9.15.9-rc.1', false],
     ['13.0.0', false],
     ['10.34.9-rc.1', false],
-    ['12.0.0-rc.1', false],
-    // pnpm 11 keeps its pre-VC4 global gate (major 11, prereleases included),
-    // matching the runner policy; pnpm 10 and 12 are stable-only.
+    ['12.0.0-rc.1', true],
     ['11.23.0-rc.1', true],
   ])('shares the global version gate %s', (version, accepted) => {
     expect(isPnpmGlobalVersion(String(version))).toBe(accepted);

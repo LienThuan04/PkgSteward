@@ -37,7 +37,7 @@ const reason = (run: () => unknown, expected: string) => {
 };
 
 describe('npm-self target policy', () => {
-  it.each(['10.9.4', '11.21.2', '12.2.2'])(
+  it.each(['9.9.4', '10.9.4', '11.21.2', '12.2.2'])(
     'accepts supported exact %s',
     (version) => {
       expect(() =>
@@ -46,7 +46,7 @@ describe('npm-self target policy', () => {
     },
   );
   it.each<Partial<IGlobalTargetFacts>>([
-    { version: '9.9.4' },
+    { version: '8.19.4' },
     { version: '10.0.0-pre.1' },
     { version: '13.0.0' },
     { version: '12.0.0-beta.1' },

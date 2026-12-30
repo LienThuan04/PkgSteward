@@ -10,6 +10,7 @@ import { buildRunnerEnvironment } from '@/core/toolchain/environment/runner-envi
 import type { IRunnerTool } from '@/core/toolchain/interfaces/toolchain.types';
 import {
   isGlobalExactVersion,
+  isNpmGlobalVersion,
   isPnpmGlobalVersion,
   UNSAFE_CHILD_ENVIRONMENT,
   type IGlobalMutationInput,
@@ -91,6 +92,9 @@ export function assertPosixLauncher(
     return;
   }
 
+  if (!isNpmGlobalVersion(tool.version)) {
+    commandFail('TOOL_VERSION_MISMATCH');
+  }
   if (
     !isNodeBinary(baseFile) ||
     !tool.entry ||
@@ -307,15 +311,18 @@ export function buildPosixGlobalCommand(
               ...(isWrite
                 ? [`--config.global-bin-dir=${location.binDir}`]
                 : []),
+              ...(location.storeDir ? ['--store-dir', location.storeDir] : []),
+              verb,
+              '--global',
             ]
           : [
+              verb,
+              '--global',
               '--global-dir',
               globalDir,
               ...(isWrite ? ['--global-bin-dir', location.binDir] : []),
+              ...(location.storeDir ? ['--store-dir', location.storeDir] : []),
             ]),
-        ...(location.storeDir ? ['--store-dir', location.storeDir] : []),
-        verb,
-        '--global',
         ...(isWrite ? ['--registry', npmRegistryOrigin] : []),
         '--reporter=append-only',
         '--',

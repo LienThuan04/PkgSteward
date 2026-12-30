@@ -48,7 +48,7 @@ export function stripTrailingSlashes(p, platform = process.platform) {
  */
 export function normalizePathKey(p, platform = process.platform) {
   const cleaned = stripTrailingSlashes(p, platform);
-  return platform === 'win32' ? cleaned.toLowerCase() : cleaned;
+  return platform === 'win32' || platform === 'darwin' ? cleaned.toLowerCase() : cleaned;
 }
 
 /**

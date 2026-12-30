@@ -1,6 +1,14 @@
 import { execa } from 'execa';
+import { randomBytes } from 'node:crypto';
 import type { Stats } from 'node:fs';
-import { lstat, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import {
+  link,
+  lstat,
+  mkdir,
+  rename,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
 import {
@@ -32,8 +40,10 @@ export interface IPosixRecycleFs {
     data: string,
     options: { encoding: 'utf8'; flag: 'wx'; mode: number },
   ): Promise<void>;
+  /** Optional hardlink used on macOS to reserve unique file names without overwriting existing Trash entries. */
+  link?(existingPath: string, newPath: string): Promise<void>;
   rename(oldPath: string, newPath: string): Promise<void>;
-  /** Used ONLY to remove our newly written `.trashinfo` file on rollback; never called on targets. */
+  /** Used to remove `.trashinfo` on rollback, or source file ONLY after `link()` succeeds on macOS. */
   unlink(filePath: string): Promise<void>;
 }
 
@@ -68,6 +78,7 @@ const DEFAULT_FS: IPosixRecycleFs = {
   lstat: (targetPath) => lstat(targetPath),
   mkdir: (dirPath, options) => mkdir(dirPath, options),
   writeFile: (filePath, data, options) => writeFile(filePath, data, options),
+  link: (existingPath, newPath) => link(existingPath, newPath),
   rename: (oldPath, newPath) => rename(oldPath, newPath),
   unlink: (filePath) => unlink(filePath),
 };
@@ -262,6 +273,24 @@ export class PosixRecycleBin implements IRecycleBin {
         message: 'Cannot locate macOS ~/.Trash directory without valid HOME',
       };
     }
+    let targetStat: Pick<Stats, 'isDirectory' | 'isSymbolicLink'>;
+    try {
+      targetStat = await this.fs.lstat(targetPath);
+    } catch {
+      return {
+        status: 'failed',
+        code: 'RECYCLE_UNAVAILABLE',
+        message: 'Target no longer exists on disk',
+      };
+    }
+    if (targetStat.isSymbolicLink()) {
+      return {
+        status: 'failed',
+        code: 'RECYCLE_UNAVAILABLE',
+        message: 'Refusing to recycle symbolic link',
+      };
+    }
+
     const trashDir = path.posix.join(
       path.posix.resolve(this.homeDir),
       '.Trash',
@@ -276,12 +305,44 @@ export class PosixRecycleBin implements IRecycleBin {
 
     const baseName = path.posix.basename(targetPath);
     const stamp = this.now().getTime();
+    const candidateName = (attempt: number) =>
+      attempt === 0
+        ? baseName
+        : attempt === 1
+          ? `${baseName}.${stamp}.1`
+          : `${baseName}.${stamp}.${attempt}.${randomBytes(3).toString('hex')}`;
+
+    if (!targetStat.isDirectory() && typeof this.fs.link === 'function') {
+      for (let attempt = 0; attempt < MAX_COLLISION_ATTEMPTS; attempt += 1) {
+        const destPath = path.posix.join(trashDir, candidateName(attempt));
+        try {
+          await this.fs.link(targetPath, destPath);
+        } catch (error) {
+          if (errnoCode(error) === 'EEXIST') continue;
+          return this.mapRenameFailure(error, 'volumes');
+        }
+        try {
+          await this.fs.unlink(targetPath);
+          return { status: 'recycled' };
+        } catch (error) {
+          try {
+            await this.fs.unlink(destPath);
+          } catch {
+            // Best-effort cleanup of newly created Trash link if source unlink failed.
+          }
+          return this.mapRenameFailure(error, 'volumes');
+        }
+      }
+      return {
+        status: 'failed',
+        code: 'RECYCLE_FAILED',
+        message: 'Could not allocate a unique filename in ~/.Trash',
+      };
+    }
+
     let destPath: string | null = null;
     for (let attempt = 0; attempt < MAX_COLLISION_ATTEMPTS; attempt += 1) {
-      const candidate =
-        attempt === 0
-          ? path.posix.join(trashDir, baseName)
-          : path.posix.join(trashDir, `${baseName}.${stamp}.${attempt}`);
+      const candidate = path.posix.join(trashDir, candidateName(attempt));
       if (await this.targetMissing(candidate)) {
         destPath = candidate;
         break;

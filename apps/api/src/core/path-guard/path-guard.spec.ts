@@ -1425,20 +1425,24 @@ describe('PathGuard POSIX security & usability matrix', () => {
     scanRoots = ALL,
     drives = [homeDir],
     fs = makeFs(),
+    caseInsensitive = false,
   }: {
     homeDir?: string;
     scanRoots?: ScanRoots;
     drives?: string[];
     fs?: ReturnType<typeof makeFs>;
+    caseInsensitive?: boolean;
   } = {}) =>
     new PathGuard({
       platform: 'posix',
+      caseInsensitive,
       scanRoots,
       driveDetector: {
         listFixedDrives: jest.fn(() => Promise.resolve(drives)),
       },
       denylist: buildDenylist({
         platform: 'posix',
+        caseInsensitive,
         env: {},
         homeDir,
         appInstallDir: '/opt/pkgsteward/apps/api',
@@ -1601,5 +1605,43 @@ describe('PathGuard POSIX security & usability matrix', () => {
     expect(matcher('/var/www')).toBe(false);
     expect(matcher('/opt/homebrew')).toBe(false);
     expect(matcher('/private/var/folders/ab/cd/T')).toBe(false);
+  });
+
+  it('enforces case-insensitive denylist matching on darwin while preserving case sensitivity on linux', async () => {
+    const macGuard = makePosixGuard({
+      homeDir: '/Users/Alice',
+      scanRoots: ALL,
+      drives: ['/Users/Alice'],
+      caseInsensitive: true,
+      fs: makeFs({}, ['/system/library/foo']),
+    });
+    await expect(macGuard.check('/system/library/foo')).resolves.toMatchObject({
+      allowed: false,
+      code: 'DENYLISTED',
+    });
+    await expect(
+      macGuard.check('/users/alice/.ssh/id_rsa'),
+    ).resolves.toMatchObject({ allowed: false, code: 'DENYLISTED' });
+    await expect(macGuard.check('/users/alice/desktop')).resolves.toMatchObject(
+      { allowed: false, code: 'DENYLISTED' },
+    );
+    await expect(
+      macGuard.check('/users/alice/.local/share/pkgsteward/settings.json'),
+    ).resolves.toMatchObject({ allowed: false, code: 'DENYLISTED' });
+    await expect(
+      macGuard.check('/users/alice/Projects/app'),
+    ).resolves.toMatchObject({ allowed: true });
+
+    const linuxGuard = makePosixGuard({
+      homeDir: '/home/Alice',
+      scanRoots: { kind: 'paths', paths: ['/home/Alice'] },
+      caseInsensitive: false,
+    });
+    await expect(
+      linuxGuard.check('/home/Alice/.ssh/id_rsa'),
+    ).resolves.toMatchObject({ allowed: false, code: 'DENYLISTED' });
+    await expect(
+      linuxGuard.check('/home/Alice/.SSH/id_rsa'),
+    ).resolves.toMatchObject({ allowed: true });
   });
 });

@@ -18,6 +18,7 @@ import {
   hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
+  parseEnvSafe,
   renderBar,
   renderCard,
   renderDivider,
@@ -740,4 +741,16 @@ test('hasGraphicalSession detects desktop sessions on non-Linux hosts and requir
   assert.equal(hasGraphicalSession('linux', { DISPLAY: '   ', WAYLAND_DISPLAY: '' }), false);
   assert.equal(hasGraphicalSession('linux', { DISPLAY: ':0' }), true);
   assert.equal(hasGraphicalSession('linux', { WAYLAND_DISPLAY: 'wayland-0' }), true);
+});
+
+test('parseEnvSafe parses .env content safely even when falling back without node:util parseEnv', () => {
+  const sample = '# comment\nHOST=127.0.0.1\r\nPORT="24690"\nQUOTED=\'single=val\'\nEMPTY=\n';
+  assert.deepEqual(
+    { ...parseEnvSafe(sample) },
+    { HOST: '127.0.0.1', PORT: '24690', QUOTED: 'single=val', EMPTY: '' },
+  );
+  assert.deepEqual(
+    { ...parseEnvSafe(sample, { utilParseEnv: null }) },
+    { HOST: '127.0.0.1', PORT: '24690', QUOTED: 'single=val', EMPTY: '' },
+  );
 });

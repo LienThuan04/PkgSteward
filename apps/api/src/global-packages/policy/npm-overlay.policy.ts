@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { win32 } from 'node:path';
 import * as semver from 'semver';
 import { AppException } from '@/common/exceptions/app.exception';
+import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { toWin32PathKey } from '@/common/utils/path.util';
 import { NPM_SHIM_NAMES } from '@/global-packages/interfaces/global-packages.runtime';
 import type {
@@ -53,10 +54,12 @@ export function assertNpmTarget(
   terminalVersion: string | null,
 ): void {
   const parsed = parseExactNpmVersion(target.version);
+  const allowedMajors: readonly number[] =
+    PKGSTEWARD_DEFAULTS.toolchain.globalMajors.npm;
   if (
     target.name !== 'npm' ||
     !parsed ||
-    ![10, 11, 12].includes(parsed.major) ||
+    !allowedMajors.includes(parsed.major) ||
     parsed.prerelease.length ||
     target.deprecated !== false ||
     !isNpmBins(target.bins)

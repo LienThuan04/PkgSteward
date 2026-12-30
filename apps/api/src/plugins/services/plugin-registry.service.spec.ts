@@ -356,9 +356,14 @@ describe('PluginRegistryService', () => {
       join(pluginDir, 'scripts', 'app.js'),
       'window.__testTag = "</script><script>alert(1)</script>"; window.__dollar = "$&$\'";',
     );
+    mkdirSync(join(pluginDir, 'styles'), { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'styles', 'theme.css'),
+      '.reversed { opacity: 1; }',
+    );
     writeFileSync(
       join(pluginDir, 'index.html'),
-      '<!-- <head> --><script>evilEarly()</script><head></head><body><script src="scripts/app.js"></script></body>',
+      '<!-- <head> --><script>evilEarly()</script><head><link href="styles/theme.css" rel="stylesheet"></head><body><script src="scripts/app.js"></script></body>',
     );
 
     const enabledSettings = {
@@ -382,6 +387,7 @@ describe('PluginRegistryService', () => {
     expect(doc.html).toContain('<\\/script>');
     expect(doc.html).toContain('window.__dollar = "$&$\'";');
     expect(doc.html).toContain('pkgsteward:applyUserProperties');
+    expect(doc.html).toContain('.reversed { opacity: 1; }');
     expect(doc.html).not.toContain('pkgsteward-wallpaper-config');
 
     const safeAsset = await service.resolveSafeAssetPath(

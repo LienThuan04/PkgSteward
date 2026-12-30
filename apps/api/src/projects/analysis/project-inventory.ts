@@ -64,7 +64,7 @@ export async function buildProjectInventory(
         ));
   signal.throwIfAborted();
   // Parser record limits and this deduplicated audit-pair cap are independent.
-  normalizeInventory(result, input.manifest);
+  normalizeInventory(result, input.manifest, manager === 'pnpm');
   if (result.packages.length > 10_000) {
     result.packages = result.packages.slice(0, 10_000);
     partialInventory(result, 'LIMIT_EXCEEDED');

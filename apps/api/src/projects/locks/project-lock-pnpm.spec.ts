@@ -506,4 +506,58 @@ describe('readPnpmLock', () => {
       failureCode: 'LOCKFILE_MISMATCH',
     });
   });
+
+  it('accepts lockfileVersion 9.x minor bumps and pnpm catalog: specifiers cleanly', async () => {
+    const input: IManifestInput = {
+      name: 'TEST-catalog',
+      version: '1.0.0',
+      packageManager: 'pnpm@11.0.0',
+      scripts: [],
+      dependencies: [
+        {
+          name: 'alpha',
+          declarations: [{ group: 'dependencies', spec: 'catalog:' }],
+        },
+        {
+          name: 'beta',
+          declarations: [{ group: 'devDependencies', spec: 'catalog:tooling' }],
+        },
+      ],
+    };
+    const lock = [
+      "lockfileVersion: '9.1'",
+      'importers:',
+      '  .:',
+      '    dependencies:',
+      '      alpha:',
+      "        specifier: 'catalog:'",
+      '        version: 1.2.0',
+      '    devDependencies:',
+      '      beta:',
+      "        specifier: 'catalog:tooling'",
+      '        version: 2.0.1',
+      'packages:',
+      '  alpha@1.2.0:',
+      '    resolution: {integrity: sha512-TEST}',
+      '  beta@2.0.1:',
+      '    resolution: {integrity: sha512-TEST}',
+      '',
+    ].join('\n');
+    const result = await read(lock, input);
+    expect(result).toMatchObject({
+      coverage: 'complete',
+      warningCodes: [],
+      failureCode: null,
+    });
+    expect(result.direct).toEqual(
+      new Map([
+        ['alpha', ['1.2.0']],
+        ['beta', ['2.0.1']],
+      ]),
+    );
+    expect(result.packages).toEqual([
+      { name: 'alpha', version: '1.2.0', direct: true },
+      { name: 'beta', version: '2.0.1', direct: true },
+    ]);
+  });
 });

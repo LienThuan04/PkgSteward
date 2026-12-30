@@ -66,5 +66,8 @@ describe('workspace-patterns', () => {
       matchesWorkspacePattern('packages/core/fixtures/demo', patterns),
     ).toBe(false);
     expect(matchesWorkspacePattern('other/pkg', patterns)).toBe(false);
+
+    expect(matchesWorkspacePattern('Apps\\Web', patterns, 'win32')).toBe(true);
+    expect(matchesWorkspacePattern('Apps/Web', patterns, 'posix')).toBe(false);
   });
 });

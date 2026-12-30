@@ -544,10 +544,12 @@ describe('runner npm 12 policy and shrinkwrap refusal', () => {
     expect((await f.read()).reason).toBe('TOOL_VERSION_MISMATCH');
   });
   it.each([
+    ['npm', '8.19.4', 'npm@8.19.4'],
+    ['npm', '10.9.0-rc.1', 'npm@10.9.0-rc.1'],
     ['npm', '13.0.0', 'npm@13.0.0'],
-    ['npm', '12.2.2-rc.1', 'npm@12.2.2-rc.1'],
+    ['pnpm', '8.15.0', 'pnpm@8.15.0'],
+    ['pnpm', '10.30.0-rc.1', 'pnpm@10.30.0-rc.1'],
     ['pnpm', '13.0.0', 'pnpm@13.0.0'],
-    ['pnpm', '12.21.0-rc.1', 'pnpm@12.21.0-rc.1'],
   ] as const)(
     'refuses forged installed %s %s even with matching pin %s',
     async (manager, version, packageManager) => {
@@ -555,6 +557,20 @@ describe('runner npm 12 policy and shrinkwrap refusal', () => {
       f.resolveTool.mockResolvedValue(tool(manager, version));
       f.put(path.join(root, 'package.json'), manifest({ packageManager }));
       expect((await f.read()).reason).toBe('TOOL_VERSION_MISMATCH');
+    },
+  );
+  it.each([
+    ['npm', '9.9.4', 'npm@9.9.4'],
+    ['npm', '12.2.2-rc.1', 'npm@12.2.2-rc.1'],
+    ['pnpm', '9.15.9', 'pnpm@9.15.9'],
+    ['pnpm', '12.21.0-rc.1', 'pnpm@12.21.0-rc.1'],
+  ] as const)(
+    'accepts matching installed %s %s and pin %s under Wave A policy',
+    async (manager, version, packageManager) => {
+      const f = setup();
+      f.resolveTool.mockResolvedValue(tool(manager, version));
+      f.put(path.join(root, 'package.json'), manifest({ packageManager }));
+      expect((await f.read()).reason).toBeNull();
     },
   );
   describe.each([false, true])('package-lock present=%s', (packageLock) => {

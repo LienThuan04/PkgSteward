@@ -165,10 +165,91 @@ describe('buildPosixGlobalCommand', () => {
     expect(pnpmCmd.args).toContain('remove');
     expect(pnpmCmd.args).toContain('--global-dir');
     expect(pnpmCmd.args).not.toContain('--global-bin-dir');
+    expect(pnpmCmd.args.indexOf('remove')).toBeLessThan(
+      pnpmCmd.args.indexOf('--global-dir'),
+    );
     expect(pnpmCmd.env.PNPM_HOME).toBe('/home/dev/.local/share/pnpm');
     expect(pnpmCmd.env.pnpm_config_global_dir).toBe(
       '/home/dev/.local/share/pnpm/global',
     );
+
+    const pnpm10Loc = makePosixLocation('pnpm');
+    pnpm10Loc.tool.version = '10.34.9';
+    const pnpm10Cmd = buildPosixGlobalCommand({
+      location: pnpm10Loc,
+      environment: noisyEnv,
+      action: 'install',
+      packageName: 'tsx',
+      exactVersion: '4.19.2',
+      publicRegistry: true,
+    });
+    expect(pnpm10Cmd.args).toContain(
+      '--config.manage-package-manager-versions=false',
+    );
+    expect(pnpm10Cmd.args.indexOf('add')).toBeLessThan(
+      pnpm10Cmd.args.indexOf('--global-dir'),
+    );
+    expect(pnpm10Cmd.args.indexOf('--global-bin-dir')).toBeGreaterThan(
+      pnpm10Cmd.args.indexOf('add'),
+    );
+
+    const badPnpm9Loc = makePosixLocation('pnpm');
+    badPnpm9Loc.tool.version = '9.15.9';
+    expectReason(
+      () =>
+        buildPosixGlobalCommand({
+          location: badPnpm9Loc,
+          environment: noisyEnv,
+          action: 'install',
+          packageName: 'tsx',
+          exactVersion: '4.19.2',
+          publicRegistry: true,
+        }),
+      'TOOL_VERSION_MISMATCH',
+    );
+
+    const badNpmLoc = makePosixLocation('npm');
+    badNpmLoc.tool.version = '8.19.4';
+    expectReason(
+      () =>
+        buildPosixGlobalCommand({
+          location: badNpmLoc,
+          environment: noisyEnv,
+          action: 'install',
+          packageName: 'tsx',
+          exactVersion: '4.19.2',
+          publicRegistry: true,
+        }),
+      'TOOL_VERSION_MISMATCH',
+    );
+
+    const preNpmLoc = makePosixLocation('npm');
+    preNpmLoc.tool.version = '12.0.0-pre.1';
+    expectReason(
+      () =>
+        buildPosixGlobalCommand({
+          location: preNpmLoc,
+          environment: noisyEnv,
+          action: 'install',
+          packageName: 'tsx',
+          exactVersion: '4.19.2',
+          publicRegistry: true,
+        }),
+      'TOOL_VERSION_MISMATCH',
+    );
+
+    const npm9Loc = makePosixLocation('npm');
+    npm9Loc.tool.version = '9.9.4';
+    expect(
+      buildPosixGlobalCommand({
+        location: npm9Loc,
+        environment: noisyEnv,
+        action: 'install',
+        packageName: 'tsx',
+        exactVersion: '4.19.2',
+        publicRegistry: true,
+      }).args,
+    ).toContain('tsx@4.19.2');
 
     const yarnCmd = buildPosixGlobalCommand({
       location: makePosixLocation('yarn'),

@@ -140,9 +140,9 @@ describe('format-preserving project pin plan', () => {
   });
   it.each([
     'latest',
-    'npm@9.9.4',
+    'npm@8.19.4',
     'npm@13.0.0',
-    'pnpm@9.15.9',
+    'pnpm@8.15.9',
     'pnpm@13.0.0',
     'pnpm@12.21.0-beta.1',
     'pnpm@v12.21.0',
@@ -160,6 +160,9 @@ describe('format-preserving project pin plan', () => {
     expectPmAppError(() => planPinEdit(Buffer.from('{}'), pin), {
       details: { reason: 'TARGET_VERSION_UNSUPPORTED' },
     });
+  });
+  it.each(['npm@9.9.4', 'pnpm@9.15.9'])('accepts 9.x declaration %p', (pin) => {
+    expect(planPinEdit(Buffer.from('{}'), pin).bytes.toString()).toContain(pin);
   });
   it.each([null, false, 1, {}, 'pnpm@latest', 'npm@11.1.0+build'])(
     'never overwrites an inert current declaration %p',

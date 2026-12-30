@@ -172,11 +172,21 @@ test('parsePkgStewardCliArgs parses subcommands, launch flags, and rejects inval
   assert.match(typoCmd.message, /Did you mean "doctor"/);
 });
 
-test('checkNodeRuntimeNotice enforces 22.18.0 floor and buildCliHelpText documents CLI flags', () => {
-  assert.equal(checkNodeRuntimeNotice('22.18.0'), null);
+test('checkNodeRuntimeNotice enforces 22.12.0 floor and buildCliHelpText documents CLI flags', () => {
+  assert.equal(checkNodeRuntimeNotice('22.12.0'), null);
   assert.equal(checkNodeRuntimeNotice('24.0.0'), null);
-  assert.match(checkNodeRuntimeNotice('20.11.0'), /22\.18\.0/);
-  assert.match(checkNodeRuntimeNotice('22.18.0-rc.1'), /22\.18\.0/);
+  assert.match(checkNodeRuntimeNotice('20.11.0'), /22\.12\.0/);
+  assert.match(checkNodeRuntimeNotice('22.11.9'), /22\.12\.0/);
+  assert.match(checkNodeRuntimeNotice('22.12.0-rc.1'), /22\.12\.0/);
+
+  for (const rel of [
+    join('scripts', 'cli', 'console-ui.mjs'),
+    join('scripts', 'runtime', 'run-apps.mjs'),
+    join('apps', 'web', 'scripts', 'run-next.mjs'),
+  ]) {
+    const src = readFileSync(join(repoRoot, rel), 'utf8');
+    assert.doesNotMatch(src, /import\s*\{[^}]*\bparseEnv\b[^}]*\}\s*from\s*['"]node:util['"]/, rel);
+  }
 
   const help = buildCliHelpText('0.6.0-beta.1');
   assert.match(help, /PkgSteward v0\.6\.0-beta\.1/);

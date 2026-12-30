@@ -6,6 +6,7 @@ import {
   readFileSync,
   realpathSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -62,7 +63,7 @@ import {
 
 export { measureDirectoryBytesSafe };
 
-const PROBE_MANAGERS = Object.freeze(['npm', 'pnpm', 'yarn']);
+const PROBE_MANAGERS = PKGSTEWARD_DEFAULTS.toolchain.supportedManagers;
 const LOCKFILE_TO_MANAGER = Object.freeze([
   ['pnpm-lock.yaml', 'pnpm'],
   ['package-lock.json', 'npm'],
@@ -284,6 +285,12 @@ export function checkNodeEngineCompat(activeVersion, rawSpec) {
     return { status: 'unknown', reason: `Unrecognized constraint "${trimmed}"` };
   }
 
+  const activeLabel = toSemverString(
+    activeParsed.major,
+    activeParsed.minor,
+    activeParsed.patch,
+    activeParsed.prerelease.join('.'),
+  );
   let parsedAnyBranch = false;
   for (const branch of branches) {
     // Handle `A - B` hyphen range cleanly
@@ -311,7 +318,7 @@ export function checkNodeEngineCompat(activeVersion, rawSpec) {
     if (branchValid) {
       parsedAnyBranch = true;
       if (branchMatch) {
-        return { status: 'compatible', reason: `v${activeParsed.major}.${activeParsed.minor}.${activeParsed.patch} satisfies "${trimmed}"` };
+        return { status: 'compatible', reason: `v${activeLabel} satisfies "${trimmed}"` };
       }
     }
   }
@@ -321,19 +328,31 @@ export function checkNodeEngineCompat(activeVersion, rawSpec) {
   }
   return {
     status: 'incompatible',
-    reason: `Node v${activeParsed.major}.${activeParsed.minor}.${activeParsed.patch} does not match "${trimmed}"`,
+    reason: `Node v${activeLabel} does not match "${trimmed}"`,
   };
 }
 
 /**
  * Probes installed package managers from the closed allowlist (`npm`, `pnpm`, `yarn`) safely.
  */
-export function detectPackageManagers({ platform = process.platform, env = process.env } = {}) {
+export function detectPackageManagers({
+  platform = process.platform,
+  env = process.env,
+  cwd = tmpdir(),
+  spawnImpl = spawnSync,
+} = {}) {
+  const probeEnv = {
+    ...env,
+    COREPACK_ENABLE_NETWORK: '0',
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: '0',
+    COREPACK_ENABLE_AUTO_PIN: '0',
+  };
   const detected = [];
   for (const tool of PROBE_MANAGERS) {
     if (platform === 'win32') {
-      const whereRes = spawnSync('where.exe', [tool], {
-        env,
+      const whereRes = spawnImpl('where.exe', [tool], {
+        cwd,
+        env: probeEnv,
         encoding: 'utf8',
         shell: false,
         windowsHide: true,
@@ -346,15 +365,17 @@ export function detectPackageManagers({ platform = process.platform, env = proce
         .filter(Boolean);
       const exePath = candidates.find((p) => p.toLowerCase().endsWith('.exe'));
       const verRes = exePath
-        ? spawnSync(exePath, ['--version'], {
-            env,
+        ? spawnImpl(exePath, ['--version'], {
+            cwd,
+            env: probeEnv,
             encoding: 'utf8',
             shell: false,
             windowsHide: true,
             timeout: 3000,
           })
-        : spawnSync(env.ComSpec || 'cmd.exe', ['/d', '/c', `${tool}.cmd`, '--version'], {
-            env,
+        : spawnImpl(probeEnv.ComSpec || 'cmd.exe', ['/d', '/c', `${tool}.cmd`, '--version'], {
+            cwd,
+            env: probeEnv,
             encoding: 'utf8',
             shell: false,
             windowsHide: true,
@@ -367,8 +388,9 @@ export function detectPackageManagers({ platform = process.platform, env = proce
       continue;
     }
 
-    const res = spawnSync(tool, ['--version'], {
-      env,
+    const res = spawnImpl(tool, ['--version'], {
+      cwd,
+      env: probeEnv,
       encoding: 'utf8',
       shell: false,
       timeout: 3000,

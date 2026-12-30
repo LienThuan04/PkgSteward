@@ -398,6 +398,55 @@ describe('discoverPosixGlobalLocation', () => {
     expect(loc.posix?.readOnly).toBe(false);
   });
 
+  it('prefers pnpm v11 isolated global root and bin subdirectory on POSIX for pnpm 11 and 12 when present', async () => {
+    const mem = posixMemoryFs({ currentUid: 1000 });
+    const node = '/usr/local/bin/node';
+    const pnpmPkg = '/home/dev/.local/share/pnpm/node_modules/pnpm';
+    mem.put(node, { text: 'node' });
+    mem.putDir('/home/dev/.local/share/pnpm/bin', { uid: 1000 });
+    mem.put('/home/dev/.local/share/pnpm/bin/pnpm', {
+      link: true,
+      real: `${pnpmPkg}/bin/pnpm.mjs`,
+    });
+    mem.put(`${pnpmPkg}/package.json`, {
+      text: JSON.stringify({
+        name: 'pnpm',
+        version: '12.21.0',
+        bin: { pnpm: 'bin/pnpm.mjs' },
+      }),
+    });
+    mem.put(`${pnpmPkg}/bin/pnpm.mjs`, { text: '// pnpm' });
+    mem.putDir('/home/dev/.local/share/pnpm/global/v11/abc-hash/node_modules', {
+      uid: 1000,
+    });
+
+    const loc = await discoverPosixGlobalLocation('pnpm', {
+      platform: 'linux',
+      fs: mem.fs,
+      environment: {
+        HOME: '/home/dev',
+        PATH: '/home/dev/.local/share/pnpm/bin:/usr/local/bin',
+      },
+      execPath: node,
+      paths: {
+        cacheDir: '/home/dev/.cache/pkgsteward',
+        appInstallDir: '/opt/pkgsteward/apps/api',
+        sourceCheckoutDir: null,
+        dataDir: '/home/dev/.local/share/pkgsteward',
+      },
+      scannedProjectPaths: [],
+      signal: new AbortController().signal,
+      spawn: jest.fn(),
+      makeDirectory: () => Promise.resolve(),
+      getuid: () => 1000,
+    });
+
+    expect(loc.globalDir).toBe('/home/dev/.local/share/pnpm/global');
+    expect(loc.globalRoot).toBe('/home/dev/.local/share/pnpm/global/v11');
+    expect(loc.binDir).toBe('/home/dev/.local/share/pnpm/bin');
+    expect(loc.posix?.readOnly).toBe(false);
+  });
+
   it('discovers yarn 1.x POSIX global location with XDG_CONFIG_HOME', async () => {
     const mem = posixMemoryFs({ currentUid: 1000 });
     const node = '/home/dev/.nvm/versions/node/v24.19.0/bin/node';

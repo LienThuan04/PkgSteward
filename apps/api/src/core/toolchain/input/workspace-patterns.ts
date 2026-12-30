@@ -1,4 +1,5 @@
 import { parseDocument } from 'yaml';
+import type { PathPlatform } from '@/common/utils/path.util';
 import { isProjectRecord } from '@/common/utils/structured-data.util';
 
 const MAX_PATTERN_COUNT = 4096;
@@ -77,6 +78,7 @@ export function parseWorkspacePatterns(
 export function matchesWorkspacePattern(
   relativePath: string,
   patterns: readonly string[],
+  platform: PathPlatform = 'win32',
 ): boolean {
   let included = false;
   let excluded = false;
@@ -85,7 +87,11 @@ export function matchesWorkspacePattern(
     if (--steps < 0) throw new Error('Workspace pattern match limit exceeded');
   };
 
-  const parts = relativePath.replaceAll('\\', '/').toLowerCase().split('/');
+  const normalize = (value: string) =>
+    platform === 'win32'
+      ? value.replaceAll('\\', '/').toLowerCase()
+      : value.replaceAll('\\', '/');
+  const parts = normalize(relativePath).split('/');
   const matchPart = (text: string, pattern: string): boolean => {
     let t = 0;
     let p = 0;
@@ -119,10 +125,9 @@ export function matchesWorkspacePattern(
   try {
     for (const pattern of patterns) {
       const negative = pattern.startsWith('!');
-      const glob = (negative ? pattern.slice(1) : pattern)
-        .replaceAll('\\', '/')
-        .replace(/\/$/, '')
-        .toLowerCase();
+      const glob = normalize(
+        (negative ? pattern.slice(1) : pattern).replace(/\/$/, ''),
+      );
       const segments = glob.split('/');
       let previous = Array<boolean>(parts.length + 1).fill(false);
       previous[0] = true;

@@ -158,10 +158,7 @@ describe('buildProjectInventory', () => {
       });
     },
   );
-  it.each([
-    ['npm', 'package-lock.json', 'unsupported/npm-v1.json'],
-    ['yarn', 'yarn.lock', 'unsupported/yarn-berry.lock'],
-  ] as const)(
+  it.each([['npm', 'package-lock.json', 'unsupported/npm-v1.json']] as const)(
     'keeps outdated targets when %s lock %s is unsupported',
     async (manager, name, fixture) => {
       const value = input(name, fixtureText(fixture));
@@ -173,6 +170,18 @@ describe('buildProjectInventory', () => {
       expect(getProjectOutdatedTargets(value.manifest)).toHaveLength(1);
     },
   );
+  it('parses Yarn Berry yarn.lock cleanly and keeps outdated targets', async () => {
+    const value = input(
+      'yarn.lock',
+      fixtureText('unsupported/yarn-berry.lock'),
+    );
+    value.manager = 'yarn';
+    expect(await build(value)).toMatchObject({
+      coverage: 'complete',
+      failureCode: null,
+    });
+    expect(getProjectOutdatedTargets(value.manifest)).toHaveLength(1);
+  });
   it('propagates root manifest/lock mismatch without manufacturing locked versions', async () => {
     const value = input();
     value.manifest.dependencies[0].declarations[0].spec = '^9.0.0';
@@ -483,5 +492,42 @@ describe('getProjectOutdatedTargets', () => {
     const npmResult = await build(npmWs);
     expect(npmResult.coverage).toBe('complete');
     expect(npmResult.direct).toEqual(new Map([['alpha', ['1.2.0']]]));
+  });
+  it('preserves direct: true for pnpm catalog: dependencies in buildProjectInventory', async () => {
+    const lockText = [
+      "lockfileVersion: '9.0'",
+      'importers:',
+      '  .:',
+      '    dependencies:',
+      '      alpha:',
+      "        specifier: 'catalog:'",
+      '        version: 1.2.0',
+      'packages:',
+      '  alpha@1.2.0:',
+      '    resolution: {integrity: sha512-TEST}',
+      '',
+    ].join('\n');
+    const pnpmCatalog: IProjectInput = {
+      ...input('pnpm-lock.yaml', lockText),
+      manager: 'pnpm',
+      manifest: {
+        name: 'TEST',
+        version: '1.0.0',
+        packageManager: null,
+        dependencies: [
+          {
+            name: 'alpha',
+            declarations: [{ group: 'dependencies', spec: 'catalog:' }],
+          },
+        ],
+        scripts: [],
+      },
+    };
+    const res = await build(pnpmCatalog);
+    expect(res.coverage).toBe('complete');
+    expect(res.packages).toEqual([
+      { name: 'alpha', version: '1.2.0', direct: true },
+    ]);
+    expect(res.direct).toEqual(new Map([['alpha', ['1.2.0']]]));
   });
 });

@@ -501,7 +501,10 @@ export async function analyzeProject(
       if (++pairs % 256 === 0) await yieldProjectBatch(signal);
     }
     const batches = await advisoryBatches(versions, signal);
-    const direct = directRegistryNames(input.manifest);
+    const direct = directRegistryNames(
+      input.manifest,
+      input.manager === 'pnpm',
+    );
     let succeeded = 0;
     let failed = false;
     for (const body of batches) {

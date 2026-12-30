@@ -65,7 +65,7 @@ function isValidPortNumber(port) {
 export function detectInstallMode(layout) {
   if (!layout || layout.kind !== 'packaged') return 'dev';
   const normalizedRoot = normalizeSlashes(realpathOrResolve(layout.pkgRoot));
-  if (/(?:^|\/)(?:_npx|pnpm-dlx|dlx-[^/]+)\//i.test(normalizedRoot)) {
+  if (/(?:^|\/)(?:_npx|pnpm-dlx|dlx-[^/]+|\.bun\/install\/cache|bunx-[^/]+)\//i.test(normalizedRoot)) {
     return 'npx';
   }
   return 'global';
@@ -300,6 +300,17 @@ export function buildSelfUpdateInvocation({
   const portArgs = ['--port', String(webPort), '--api-port', String(apiPort), '--no-open'];
 
   if (installMode === 'global') {
+    const normalizedPkgRoot = pkgRoot ? normalizeSlashes(pkgRoot) : '';
+    if (/(?:^|\/)(?:\.pnpm|pnpm\/global|Library\/pnpm\/global|pnpm-global)(?:\/|$)/i.test(normalizedPkgRoot)) {
+      throw new Error(
+        `PkgSteward is installed globally via pnpm; self-update only automates npm global installs. Run manually: pnpm add -g ${spec}`,
+      );
+    }
+    if (/(?:^|\/)(?:\.yarn\/global|yarn\/global|Config\/Yarn\/global)(?:\/|$)/i.test(normalizedPkgRoot)) {
+      throw new Error(
+        `PkgSteward is installed globally via Yarn; self-update only automates npm global installs. Run manually: yarn global add ${spec}`,
+      );
+    }
     const detectedPrefix =
       explicitPrefix ??
       (pkgRoot ? detectGlobalPrefixFromPkgRoot(pkgRoot, packageName, platform) : null);

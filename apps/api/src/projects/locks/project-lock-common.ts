@@ -41,6 +41,9 @@ export {
 export const isLocalWorkspaceSpec = (spec: string): boolean =>
   spec.startsWith('workspace:') || spec.startsWith('link:');
 
+export const isPnpmCatalogSpec = (spec: string): boolean =>
+  spec === 'catalog:' || /^catalog:[A-Za-z0-9._-]+$/.test(spec);
+
 export const projectDeclarationKey = (name: string, spec: string): string =>
   JSON.stringify([name, spec]);
 
@@ -200,10 +203,17 @@ export function rootSpecsMatch(
   return true;
 }
 
-export function directRegistryNames(manifest: IManifestInput): Set<string> {
+export function directRegistryNames(
+  manifest: IManifestInput,
+  includeCatalog = false,
+): Set<string> {
   const names = new Set<string>();
   for (const dependency of manifest.dependencies) {
     for (const declaration of dependency.declarations) {
+      if (includeCatalog && isPnpmCatalogSpec(declaration.spec)) {
+        if (isRegistryPackageName(dependency.name)) names.add(dependency.name);
+        continue;
+      }
       const target = registryTarget(dependency.name, declaration.spec);
       if (target.registryName) names.add(target.registryName);
     }
@@ -214,8 +224,9 @@ export function directRegistryNames(manifest: IManifestInput): Set<string> {
 export function normalizeInventory(
   result: ILockInventory,
   manifest: IManifestInput,
+  includeCatalog = false,
 ): ILockInventory {
-  const directNames = directRegistryNames(manifest);
+  const directNames = directRegistryNames(manifest, includeCatalog);
   const unique = new Map<string, ILockPackage>();
   for (const entry of result.packages) {
     unique.set(`${entry.name}\0${entry.version}`, {

@@ -261,11 +261,145 @@ describe('readYarnLock', () => {
       failureCode: 'LOCKFILE_MISMATCH',
     });
   });
-  it('rejects Berry metadata explicitly', async () => {
-    expect(await read(fixture('unsupported/yarn-berry.lock'))).toMatchObject({
-      coverage: 'unavailable',
-      failureCode: 'UNSUPPORTED_LOCKFILE',
+  it('parses read-only Yarn Berry YAML lockfiles with __metadata safely and detects mismatches', async () => {
+    const berry = [
+      '__metadata:',
+      '  version: 8',
+      '  cacheKey: 10c0',
+      '',
+      '"alpha@npm:^1.0.0, alpha@npm:~1.2.0":',
+      '  version: 1.2.0',
+      '  resolution: "alpha@npm:1.2.0"',
+      '  checksum: 10/deadbeef',
+      '',
+      '"@scope/devtool@npm:^2.0.0":',
+      '  version: 2.3.4',
+      '  resolution: "@scope/devtool@npm:2.3.4"',
+      '',
+      '"workspace-pkg@workspace:packages/workspace-pkg":',
+      '  version: 0.0.0-use.local',
+      '  resolution: "workspace-pkg@workspace:packages/workspace-pkg"',
+      '',
+    ].join('\n');
+    const berryInput: IManifestInput = {
+      name: 'TEST-berry',
+      version: '1.0.0',
+      packageManager: 'yarn@4.5.1',
+      scripts: [],
+      dependencies: [
+        {
+          name: 'alpha',
+          declarations: [{ group: 'dependencies', spec: '^1.0.0' }],
+        },
+        {
+          name: '@scope/devtool',
+          declarations: [{ group: 'devDependencies', spec: '^2.0.0' }],
+        },
+        {
+          name: 'workspace-pkg',
+          declarations: [{ group: 'dependencies', spec: 'workspace:*' }],
+        },
+      ],
+    };
+    const res = await read(berry, berryInput);
+    expect(res).toMatchObject({
+      coverage: 'complete',
+      warningCodes: [],
+      failureCode: null,
     });
+    expect(res.direct).toEqual(
+      new Map([
+        ['@scope/devtool', ['2.3.4']],
+        ['alpha', ['1.2.0']],
+      ]),
+    );
+    expect(res.packages).toEqual([
+      { name: '@scope/devtool', version: '2.3.4', direct: true },
+      { name: 'alpha', version: '1.2.0', direct: true },
+    ]);
+
+    const simpleFixture = await read(fixture('unsupported/yarn-berry.lock'));
+    expect(simpleFixture).toMatchObject({
+      coverage: 'complete',
+      failureCode: null,
+    });
+    expect(simpleFixture.direct.get('alpha')).toEqual(['1.2.0']);
+
+    const mismatchedInput = manifest();
+    mismatchedInput.dependencies[0].declarations[0].spec = '^9.0.0';
+    expect(await read(berry, mismatchedInput)).toMatchObject({
+      coverage: 'unavailable',
+      failureCode: 'LOCKFILE_MISMATCH',
+    });
+
+    const hostileAlias = [
+      '__metadata:',
+      '  version: 8',
+      'base: &a',
+      '  version: 1.0.0',
+      '"alpha@npm:^1.0.0": *a',
+      '',
+    ].join('\n');
+    expect(await read(hostileAlias, manifest())).toMatchObject({
+      coverage: 'unavailable',
+      failureCode: 'INVALID_LOCKFILE',
+    });
+
+    const aliasAndPatchBerry = [
+      '__metadata:',
+      '  version: 8',
+      '',
+      '"lodash-alias@npm:lodash":',
+      '  version: 4.17.21',
+      '  resolution: "lodash@npm:4.17.21"',
+      '',
+      '"lodash-pinned@npm:lodash@^4.17.0":',
+      '  version: 4.17.21',
+      '  resolution: "lodash@npm:4.17.21"',
+      '',
+      '"alpha@npm:^1.0.0":',
+      '  version: 1.2.0',
+      '  resolution: "alpha@npm:1.2.0"',
+      '',
+    ].join('\n');
+    const aliasInput: IManifestInput = {
+      name: 'TEST',
+      version: '1.0.0',
+      packageManager: 'yarn@4.5.0',
+      dependencies: [
+        {
+          name: 'alpha',
+          declarations: [{ group: 'dependencies', spec: '^1.0.0' }],
+        },
+        {
+          name: 'lodash-alias',
+          declarations: [{ group: 'dependencies', spec: 'npm:lodash' }],
+        },
+        {
+          name: 'lodash-pinned',
+          declarations: [{ group: 'dependencies', spec: 'npm:lodash@^4.17.0' }],
+        },
+        {
+          name: 'patched-dep',
+          declarations: [
+            {
+              group: 'dependencies',
+              spec: 'patch:pkg@npm%3A^1.0.0#./fix.patch',
+            },
+          ],
+        },
+      ],
+      scripts: [],
+    };
+    const aliasRes = await read(aliasAndPatchBerry, aliasInput);
+    expect(aliasRes).toMatchObject({
+      coverage: 'partial',
+      warningCodes: ['UNSUPPORTED_SPEC'],
+      failureCode: null,
+    });
+    expect(aliasRes.direct.get('lodash-alias')).toEqual(['4.17.21']);
+    expect(aliasRes.direct.get('lodash-pinned')).toEqual(['4.17.21']);
+    expect(aliasRes.direct.get('alpha')).toEqual(['1.2.0']);
   });
   it('rejects conflict parser state', async () => {
     expect(await read(fixture('hostile/yarn-conflict.lock'))).toMatchObject({

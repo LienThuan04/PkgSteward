@@ -29,6 +29,13 @@ function makeVirtualFs(initial: Record<string, IVirtualEntry> = {}) {
     entries.delete(filePath);
     return Promise.resolve();
   });
+  const linkMock = jest.fn((existingPath: string, newPath: string) => {
+    const entry = entries.get(existingPath);
+    if (!entry) return Promise.reject(errno('ENOENT'));
+    if (entries.has(newPath)) return Promise.reject(errno('EEXIST'));
+    entries.set(newPath, { ...entry });
+    return Promise.resolve();
+  });
   const fs: IPosixRecycleFs = {
     lstat: jest.fn((targetPath: string) => {
       const entry = entries.get(targetPath);
@@ -57,10 +64,11 @@ function makeVirtualFs(initial: Record<string, IVirtualEntry> = {}) {
         return Promise.resolve();
       },
     ),
+    link: linkMock,
     rename: renameMock,
     unlink: unlinkMock,
   };
-  return { fs, entries, renameMock, unlinkMock };
+  return { fs, entries, linkMock, renameMock, unlinkMock };
 }
 
 describe('FreeDesktop trashinfo formatting helpers', () => {
@@ -265,8 +273,60 @@ describe('PosixRecycleBin (darwin)', () => {
       status: 'recycled',
     });
     expect(entries.has('/Users/alice/projects/app')).toBe(false);
-    expect(entries.has('/Users/alice/.Trash/app.1798435200000.1')).toBe(true);
+    expect(
+      [...entries.keys()].some((k) =>
+        k.startsWith('/Users/alice/.Trash/app.1798435200000.1'),
+      ),
+    ).toBe(true);
     expect(runCommand).not.toHaveBeenCalled();
+  });
+
+  it('uses atomic hardlink + unlink on darwin regular files so existing ~/.Trash entries are never overwritten', async () => {
+    const { fs, entries, linkMock, renameMock, unlinkMock } = makeVirtualFs({
+      '/Users/alice/projects/secret.txt': {
+        kind: 'file',
+        content: 'new-file',
+      },
+      '/Users/alice/.Trash': { kind: 'dir' },
+      '/Users/alice/.Trash/secret.txt': { kind: 'file', content: 'existing' },
+    });
+
+    const bin = new PosixRecycleBin({
+      platform: 'darwin',
+      homeDir: '/Users/alice',
+      now: () => new Date(1798435200000),
+      fs,
+    });
+
+    await expect(
+      bin.recycle('/Users/alice/projects/secret.txt', 8),
+    ).resolves.toEqual({ status: 'recycled' });
+    expect(linkMock).toHaveBeenCalled();
+    expect(renameMock).not.toHaveBeenCalled();
+    expect(entries.get('/Users/alice/.Trash/secret.txt')?.content).toBe(
+      'existing',
+    );
+    expect(unlinkMock).toHaveBeenCalledWith('/Users/alice/projects/secret.txt');
+  });
+
+  it('fails closed on darwin hardlink EXDEV without unlinking regular file target', async () => {
+    const { fs, entries, linkMock, unlinkMock } = makeVirtualFs({
+      '/Volumes/ExternalSSD/secret.txt': { kind: 'file', content: 'keep' },
+      '/Users/alice/.Trash': { kind: 'dir' },
+    });
+    linkMock.mockRejectedValueOnce(errno('EXDEV'));
+
+    const bin = new PosixRecycleBin({
+      platform: 'darwin',
+      homeDir: '/Users/alice',
+      fs,
+    });
+
+    await expect(
+      bin.recycle('/Volumes/ExternalSSD/secret.txt', 4),
+    ).resolves.toMatchObject({ status: 'failed', code: 'RECYCLE_FAILED' });
+    expect(entries.has('/Volumes/ExternalSSD/secret.txt')).toBe(true);
+    expect(unlinkMock).not.toHaveBeenCalled();
   });
 
   it('strictly fails closed with RECYCLE_FAILED on EXDEV cross-volume rename without unlinking target', async () => {
