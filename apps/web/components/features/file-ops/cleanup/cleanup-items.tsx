@@ -15,6 +15,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { RiskBadge, RiskReasons } from "@/components/features/file-ops/risk-badge"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
 import { Badge } from "@/components/ui/badge"
@@ -24,6 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useDateFormat } from "@/hooks/use-date-format"
 import type { FileOpsTarget } from "@/lib/api/types"
 import { safeParseDate } from "@/lib/ui/format-date-safe"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import {
   defaultCleanupSortDirection,
   fileManagerHref,
@@ -53,6 +55,9 @@ function withReturnTo(href: string, returnTo: string): string {
 
 function TargetSizeCell({ target, maxBytes }: { target: FileOpsTarget; maxBytes: number }) {
   const t = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const format = useFormatter()
   const { size, method } = target
   if (size.status !== "done") {
@@ -72,7 +77,7 @@ function TargetSizeCell({ target, maxBytes }: { target: FileOpsTarget; maxBytes:
         </div>
       ) : null}
       <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-caption text-muted-foreground">
-        {method === "recycle" ? <span>{t("targets.onEmptyBin")}</span> : null}
+        {method === "recycle" ? <span>{t("targets.onEmptyBin", { trash })}</span> : null}
         {size.sharedBytes !== null && size.sharedBytes > 0 ? (
           <span>
             <DiskSize bytes={size.sharedBytes} /> {t("targets.shared")}
@@ -107,6 +112,9 @@ function TargetActivityCell({ isoDate, referenceNowMs }: { isoDate: string | nul
 
 function TargetIdentity({ target, compact = false }: { target: FileOpsTarget; compact?: boolean }) {
   const t = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const displayName = targetDisplayName(target)
   return (
     <div className="min-w-0 space-y-1.5">
@@ -116,7 +124,7 @@ function TargetIdentity({ target, compact = false }: { target: FileOpsTarget; co
       <p className="font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">{target.path}</p>
       <div className="flex flex-wrap items-center gap-1.5">
         {target.kind ? <Badge variant="secondary">{t(`kinds.${target.kind}`)}</Badge> : null}
-        {target.method ? <Badge variant="outline">{t(`method.${target.method}`)}</Badge> : null}
+        {target.method ? <Badge variant="outline">{t(`method.${target.method}`, { trash })}</Badge> : null}
         {target.hasLockfile === true ? (
           <Badge variant="success">
             <LockIcon aria-hidden="true" />

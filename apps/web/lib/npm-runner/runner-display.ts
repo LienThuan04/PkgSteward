@@ -44,9 +44,14 @@ export function runnerDisplay(state: RunnerState, selection: RunnerSelection, se
         sessionResult: job.nativeSession.sessionResult ?? null,
       }
     : null
+  const showShellSelector = state.context?.executionMode !== "streamed"
+  const showStreamedLogs = state.context?.executionMode === "streamed"
+    || Boolean(job && !job.nativeSession && (state.logs.chunks.length > 0 || job.endCursor > 0 || job.spawned))
   return {
     busy,
     shellDisabled,
+    showShellSelector,
+    showStreamedLogs,
     recoveryHold: Boolean(state.recoveryHold?.active),
     nativeSession,
     blockedReason,

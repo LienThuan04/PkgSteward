@@ -4,9 +4,11 @@ import { CheckCircle2Icon, HardDriveIcon, LayersIcon, TriangleAlertIcon } from "
 import { useFormatter, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import type { CleanupKind } from "@/lib/api/types"
 import type { CleanupMetrics } from "@/lib/file-ops/file-ops-list"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { cn } from "@/lib/utils"
 
 const KIND_ORDER: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache", "build_output"]
@@ -27,6 +29,9 @@ export function CleanupKpiStrip({
   onToggleAttention: () => void
 }) {
   const t = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const tDisabled = useTranslations("disabledReasons")
   const format = useFormatter()
   const activeKinds = KIND_ORDER.filter((kind) => metrics.byKind[kind].count > 0)
@@ -80,7 +85,7 @@ export function CleanupKpiStrip({
               </span>
               {metrics.selected.recycleBytes > 0 ? (
                 <span>
-                  · {t("selection.recycle")} <strong className="text-foreground"><DiskSize bytes={metrics.selected.recycleBytes} /></strong>
+                  · {t("selection.recycle", { trash })} <strong className="text-foreground"><DiskSize bytes={metrics.selected.recycleBytes} /></strong>
                 </span>
               ) : null}
             </>

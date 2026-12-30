@@ -359,3 +359,22 @@ test("shouldAutoStartProjectAnalysis triggers once per project snapshot and resp
     true,
   )
 })
+
+test("resolveProjectPackageMutationBlock permits streamed POSIX mode when nativeConsoleAvailable is false", () => {
+  const streamedReady = {
+    available: true,
+    reason: null,
+    nativeConsoleAvailable: false,
+    executionMode: "streamed",
+    workspace: { kind: "standalone", root: null },
+  }
+  assert.equal(resolveProjectPackageMutationBlock(streamedReady, null, false), null)
+  assert.equal(
+    resolveProjectPackageMutationBlock(
+      { ...streamedReady, executionMode: "native_console" },
+      null,
+      false,
+    ),
+    "NATIVE_CONSOLE_UNAVAILABLE",
+  )
+})

@@ -8,6 +8,7 @@ import {
 } from "./settings-error.ts"
 
 test("resolveSettingsErrorCodeKey and resolveSettingsErrorKey map known codes without exposing raw messages", () => {
+  assert.ok(SETTINGS_ERROR_CODE_KEYS.includes("HEADLESS_ENVIRONMENT"))
   for (const code of SETTINGS_ERROR_CODE_KEYS) {
     const err = new ApiError(400, "Raw English error text", code)
     assert.equal(resolveSettingsErrorCodeKey(err), `errorCodes.${code}`)

@@ -316,6 +316,18 @@
     "loading": "Đang tải…",
     "back": "Quay lại",
     "retry": "Thử lại",
+    "platform": {
+      "fileManager": {
+        "explorer": "File Explorer",
+        "finder": "Finder",
+        "files": "Files",
+        "generic": "Trình quản lý tệp"
+      },
+      "trash": {
+        "recycleBin": "Thùng rác",
+        "trash": "Thùng rác"
+      }
+    },
     "pathActions": {
       "copyPath": "Sao chép đường dẫn",
       "copyPathAria": "Sao chép đường dẫn {path}",
@@ -323,17 +335,22 @@
       "copiedToast": "Đã sao chép đường dẫn vào bảng tạm.",
       "copyFailed": "Không thể sao chép đường dẫn. Vui lòng bôi đen để sao chép thủ công.",
       "openInExplorer": "Mở thư mục",
-      "openInExplorerAria": "Mở {path} trong File Explorer",
+      "openInExplorerAria": "Mở {path} trong {app}",
       "openingInExplorer": "Đang mở thư mục…",
-      "openedInExplorer": "Đã mở thư mục trong File Explorer.",
+      "openedInExplorer": "Đã mở thư mục trong {app}.",
+      "openInExplorerDisabled": {
+        "HEADLESS_ENVIRONMENT": "Không khả dụng trong phiên Linux headless chưa có môi trường đồ hoạ.",
+        "UNSUPPORTED_PLATFORM": "Không hỗ trợ mở {app} trên nền tảng này."
+      },
       "openInExplorerErrors": {
         "FORBIDDEN": "Đường dẫn này được bảo vệ hoặc nằm ngoài phạm vi thư mục gốc được phép quét.",
-        "UNSUPPORTED_PLATFORM": "Mở File Explorer chỉ hỗ trợ trên Windows.",
+        "UNSUPPORTED_PLATFORM": "Không hỗ trợ mở {app} trên nền tảng này.",
+        "HEADLESS_ENVIRONMENT": "Không thể mở trình quản lý tệp vì phiên Linux chưa kích hoạt môi trường đồ hoạ.",
         "NOT_FOUND": "Thư mục này không còn tồn tại trên đĩa.",
-        "EXPLORER_LAUNCH_FAILED": "Không thể khởi chạy File Explorer cho thư mục này.",
+        "EXPLORER_LAUNCH_FAILED": "Không thể khởi chạy {app} cho thư mục này.",
         "VALIDATION_ERROR": "Đường dẫn này không phải là thư mục hợp lệ.",
         "BACKEND_UNAVAILABLE": "Không kết nối được tới dịch vụ PkgSteward cục bộ.",
-        "fallback": "Không thể mở thư mục này trong File Explorer."
+        "fallback": "Không thể mở thư mục này trong {app}."
       }
     }
   },
@@ -978,7 +995,7 @@
     },
     "method": {
       "permanent": "Xoá vĩnh viễn",
-      "recycle": "Vào Thùng rác"
+      "recycle": "Vào {trash}"
     },
     "riskLevel": {
       "low": "Rủi ro thấp",
@@ -1014,7 +1031,7 @@
       "startOver": "Làm lại từ đầu",
       "toProjects": "Về danh sách dự án",
       "deleteNodeModules": "Xoá node_modules",
-      "deleteProject": "Xoá project (vào Thùng rác)",
+      "deleteProject": "Xoá project (vào {trash})",
       "backToTree": "Quay lại cây thư mục",
       "expand": "Mở {name}",
       "collapse": "Thu gọn {name}",
@@ -1054,20 +1071,20 @@
       "measuring": "Đang đo…",
       "failed": "Không đo được",
       "cancelled": "Đã dừng đo",
-      "onEmptyBin": "Giải phóng khi dọn Thùng rác",
+      "onEmptyBin": "Giải phóng khi dọn {trash}",
       "noData": "Chưa có số liệu",
       "shared": "dùng chung"
     },
     "selection": {
       "count": "Đã chọn {formattedCount} mục",
       "reclaimable": "Giải phóng ước tính:",
-      "recycle": "Giải phóng khi dọn Thùng rác:",
+      "recycle": "Giải phóng khi dọn {trash}:",
       "estimateHint": "Ước tính chỉ tính file không còn liên kết nào ngoài các mục được xoá, nên file dùng chung với pnpm store không được tính.",
       "tooMany": "Mỗi lần xoá tối đa {formattedLimit} mục. Bỏ bớt mục đã chọn."
     },
     "dialog": {
       "title": "Xoá {formattedCount} mục?",
-      "description": "Kiểm tra từng mục trước khi xác nhận. Mục xoá vĩnh viễn không thể khôi phục; mục vào Thùng rác có thể khôi phục trong Windows.",
+      "description": "Kiểm tra từng mục trước khi xác nhận. Mục xoá vĩnh viễn không thể khôi phục; mục vào {trash} có thể khôi phục trên hệ thống.",
       "acknowledge": "Xác nhận từng rủi ro",
       "understand": "Tôi hiểu: {reason}",
       "listLabel": "Các mục sẽ bị xoá",
@@ -1090,9 +1107,13 @@
       },
       "reclaimed": "Đã giải phóng ước tính:",
       "estimateHint": "Con số lấy từ bản xem trước, không phải đo lại sau khi xoá.",
-      "recycledHint": "{formattedCount} mục đã vào Thùng rác và có thể khôi phục trong Windows; dung lượng chỉ trống lại khi dọn Thùng rác.",
-      "openRecycleBinCta": "Mở Thùng rác",
-      "openRecycleBinFailed": "Không mở được Thùng rác Windows.",
+      "recycledHint": "{formattedCount} mục đã vào {trash} và có thể khôi phục trên hệ thống; dung lượng chỉ trống lại khi dọn {trash}.",
+      "openRecycleBinCta": "Mở {trash}",
+      "openRecycleBinFailed": "Không mở được {trash}.",
+      "openRecycleBinDisabled": {
+        "HEADLESS_ENVIRONMENT": "Không khả dụng trong phiên Linux headless chưa có môi trường đồ hoạ.",
+        "UNSUPPORTED_PLATFORM": "Không hỗ trợ mở {trash} trên nền tảng này."
+      },
       "mayBePartial": "Mục này có thể đã bị xoá một phần, có thể cần cài lại.",
       "status": {
         "success": "Thành công",
@@ -1688,7 +1709,7 @@
       "npmTerminal": "npm trong terminal",
       "npmApp": "npm của PkgSteward",
       "npmAppValue": "{version}, không đổi",
-      "repairWarning": "Các mục dưới đây bị xoá vĩnh viễn, không vào Thùng rác và không hoàn tác được. Đóng mọi terminal đang chạy npm trước khi sửa. Sau khi sửa, terminal dùng lại npm đi kèm Node.",
+      "repairWarning": "Các mục dưới đây bị xoá vĩnh viễn, không vào {trash} và không hoàn tác được. Đóng mọi terminal đang chạy npm trước khi sửa. Sau khi sửa, terminal dùng lại npm đi kèm Node.",
       "repairTargets": "Mục sẽ bị xoá",
       "sharedPackages": "Các gói khác trong cùng dự án global",
       "linkedPackage": "Gói liên kết"
@@ -2170,8 +2191,9 @@
       "INPUT_CHANGED": "Cấu hình nguồn đã thay đổi bên ngoài. Vui lòng làm mới và tạo lại bản xem trước.",
       "NOTHING_TO_UNDO": "Không có thay đổi cài đặt nào để hoàn tác.",
       "NOTHING_TO_REDO": "Không có thay đổi cài đặt nào để làm lại.",
-      "UNSUPPORTED_PLATFORM": "Thao tác này chỉ hỗ trợ trên Windows.",
-      "EXPLORER_LAUNCH_FAILED": "Không thể mở Windows File Explorer.",
+      "UNSUPPORTED_PLATFORM": "Thao tác này không hỗ trợ trên hệ điều hành hiện tại.",
+      "EXPLORER_LAUNCH_FAILED": "Không thể mở trình quản lý tệp của hệ thống.",
+      "HEADLESS_ENVIRONMENT": "Không thể mở trình quản lý tệp hoặc thùng rác trong môi trường Linux headless không có giao diện đồ hoạ.",
       "PAYLOAD_TOO_LARGE": "Dữ liệu hoặc tệp tải lên vượt quá giới hạn dung lượng cho phép.",
       "INVALID_RESPONSE": "Dịch vụ cục bộ trả về dữ liệu không hợp lệ.",
       "REQUEST_TIMEOUT": "Yêu cầu cục bộ đã quá thời gian chờ.",
@@ -2779,7 +2801,7 @@
       "previewResetCta": "Xem trước khôi phục",
       "recoveryLimits": {
         "title": "Giới hạn khôi phục & Nhật ký",
-        "description": "Tùy chỉnh số bản lưu lịch sử, dung lượng thùng rác plugin, bộ nhớ đệm rollback PM, giới hạn nhật ký kiểm toán và thời gian chờ mở File Explorer. Ưu tiên: settings.json → .env → mặc định.",
+        "description": "Tùy chỉnh số bản lưu lịch sử, dung lượng thùng rác plugin, bộ nhớ đệm rollback PM, giới hạn nhật ký kiểm toán và thời gian chờ mở trình quản lý tệp. Ưu tiên: settings.json → .env → mặc định.",
         "hotReloadBadge": "Áp dụng ngay",
         "rangeHint": "Khoảng cho phép: {min} – {max}",
         "resetDraftCta": "Hoàn nguyên nháp",
@@ -2791,9 +2813,9 @@
             "description": "Số bước lịch sử cài đặt tối đa giữ lại cho Ctrl+Z / Ctrl+Y."
           },
           "explorerLaunchTimeoutMs": {
-            "label": "Thời gian chờ mở File Explorer",
+            "label": "Thời gian chờ mở trình quản lý tệp",
             "unit": "ms",
-            "description": "Giới hạn thời gian chờ tiến trình explorer.exe phản hồi khi mở thư mục hoặc Thùng rác."
+            "description": "Giới hạn thời gian chờ trình quản lý tệp của hệ thống phản hồi khi mở thư mục hoặc thùng rác."
           },
           "pluginTrashMaxEntries": {
             "label": "Số mục tối đa trong thùng rác plugin",
@@ -2837,8 +2859,8 @@
       "title": "Lịch sử thao tác & Khôi phục",
       "description": "Danh sách chỉ đọc các thao tác nguy hiểm gần nhất được ghi trong nhật ký kiểm toán cục bộ.",
       "refreshCta": "Làm mới lịch sử",
-      "openRecycleBinCta": "Mở Thùng rác",
-      "openRecycleBinFailed": "Không mở được Thùng rác Windows.",
+      "openRecycleBinCta": "Mở {trash}",
+      "openRecycleBinFailed": "Không mở được {trash}.",
       "loadFailed": "Không tải được lịch sử thao tác gần đây.",
       "empty": "Chưa có thao tác kiểm toán nào được ghi lại.",
       "nonUndoableNotice": "Các lệnh trình quản lý gói và thao tác gói global không thể hoàn tác tự động. Hãy xem nhật ký bên dưới và thao tác trực tiếp bằng trình quản lý gói nếu cần đảo ngược thủ công.",
@@ -3002,7 +3024,7 @@
       "copyAria": "{label} lệnh {command}",
       "copied": "Đã sao chép lệnh: {command}",
       "copyFailed": "Không thể sao chép vào bảng tạm. Vui lòng bôi đen lệnh để sao chép thủ công.",
-      "noManagerDetected": "Chưa phát hiện nvm-windows, fnm hoặc Volta trên PATH để gợi ý lệnh.",
+      "noManagerDetected": "Chưa phát hiện trình quản lý phiên bản Node được hỗ trợ (nvm, fnm, mise, asdf hoặc Volta) để gợi ý lệnh.",
       "noCommandAvailable": "Yêu cầu phiên bản hiện tại không tạo được số phiên bản cụ thể để gợi ý lệnh chuyển tự động."
     },
     "errors": {

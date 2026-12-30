@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { RiskBadge } from "@/components/features/file-ops/risk-badge"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import {
   AlertDialog,
@@ -24,6 +25,7 @@ import {
   canConfirm, confirmationKey, requiredAcknowledgements, requiresTypedText, type ConfirmationInput,
 } from "@/lib/file-ops/confirmation"
 import { deleteConfirmDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { restoreOrReveal } from "@/lib/ui/navigation/reveal-region"
 
 interface DeleteConfirmDialogProps {
@@ -45,6 +47,8 @@ function ConfirmBody({ summary, targets, pending, errorMessage, onConfirm }: Con
   const t = useTranslations("fileOps")
   const tDisabled = useTranslations("disabledReasons")
   const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const format = useFormatter()
   const baseId = useId()
   const [acknowledged, setAcknowledged] = useState<ReadonlySet<RiskCode>>(() => new Set())
@@ -105,7 +109,7 @@ function ConfirmBody({ summary, targets, pending, errorMessage, onConfirm }: Con
           ) : null}
           {summary.totals.recycleBytes > 0 ? (
             <div className="min-w-0">
-              <dt className="text-muted-foreground">{t("selection.recycle")}</dt>
+              <dt className="text-muted-foreground">{t("selection.recycle", { trash })}</dt>
               <dd className="text-heading-md"><DiskSize bytes={summary.totals.recycleBytes} /></dd>
             </div>
           ) : null}
@@ -119,7 +123,7 @@ function ConfirmBody({ summary, targets, pending, errorMessage, onConfirm }: Con
               <li key={path} className="min-w-0 space-y-1">
                 <p className="font-mono text-caption text-foreground [overflow-wrap:anywhere]">{path}</p>
                 <div className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">
-                  {target?.method ? <span className="font-semibold text-foreground">{t(`method.${target.method}`)}</span> : null}
+                  {target?.method ? <span className="font-semibold text-foreground">{t(`method.${target.method}`, { trash })}</span> : null}
                   {target?.risk.level === "high" ? <RiskBadge level="high" /> : null}
                 </div>
                 {target && target.nestedProjects.length > 0 ? (
@@ -172,6 +176,9 @@ function ConfirmBody({ summary, targets, pending, errorMessage, onConfirm }: Con
  */
 export function DeleteConfirmDialog({ previewId, returnFocusRef, revealRef, onCancel, ...body }: DeleteConfirmDialogProps) {
   const t = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const format = useFormatter()
   const { summary, pending } = body
   const count = summary.paths.length
@@ -188,7 +195,7 @@ export function DeleteConfirmDialog({ previewId, returnFocusRef, revealRef, onCa
         }}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("dialog.title", { count, formattedCount: format.number(count) })}</AlertDialogTitle>
-          <AlertDialogDescription>{t("dialog.description")}</AlertDialogDescription>
+          <AlertDialogDescription>{t("dialog.description", { trash })}</AlertDialogDescription>
         </AlertDialogHeader>
         <ConfirmBody key={confirmationKey(previewId, summary)} {...body} />
       </AlertDialogContent>

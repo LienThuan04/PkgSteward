@@ -120,3 +120,98 @@ test("native shell open keeps status running after initial exit 0; recovery hold
   assert.equal(runnerDisplay({ ...state(), startUnknown: true }, selection).shellDisabled, true)
   assert.equal(runnerDisplay({ ...state(), cancelUnknown: true }, selection).shellDisabled, true)
 })
+
+test("runnerDisplay hides shell selector and enables streamed log view on POSIX streamed runs", () => {
+  const streamedContext = {
+    requestPath: "/workspace/demo",
+    path: "/workspace/demo",
+    scanId: "scan-1",
+    inputHash: "a".repeat(64),
+    manager: "npm",
+    version: "11.0.0",
+    available: true,
+    platform: "linux",
+    executionMode: "streamed",
+    nativeConsoleAvailable: false,
+    reason: null,
+    scripts: [],
+    warnings: [],
+    workspace: { kind: "standalone", root: null },
+  }
+  const streamedState = {
+    ...initialRunnerState(streamedContext),
+    logs: {
+      jobId: null,
+      chunks: [{ seq: 1, stream: "stdout", text: "ok\n", at: "2026-12-30T00:00:00.000Z" }],
+      nextCursor: 1,
+      droppedChunks: 0,
+      localDroppedBytes: 0,
+      serverDroppedBytes: 0,
+      truncated: false,
+      closed: false,
+      endCursor: 1,
+    },
+  }
+  const streamedDisplay = runnerDisplay(streamedState, { action: "install_all" })
+  assert.equal(streamedDisplay.showShellSelector, false)
+  assert.equal(streamedDisplay.showStreamedLogs, true)
+
+  const nativeDisplay = runnerDisplay(
+    {
+      ...initialRunnerState({
+        ...streamedContext,
+        platform: "win32",
+        executionMode: "native_console",
+        nativeConsoleAvailable: true,
+      }),
+    },
+    { action: "install_all" },
+  )
+  assert.equal(nativeDisplay.showShellSelector, true)
+  assert.equal(nativeDisplay.showStreamedLogs, false)
+
+  const windowsStreamedFallback = runnerDisplay(
+    {
+      ...streamedState,
+      context: {
+        ...streamedContext,
+        platform: "win32",
+        executionMode: "native_console",
+        nativeConsoleAvailable: true,
+      },
+      job: {
+        jobId: "j-1",
+        requestId: "r-1",
+        requestPath: "/workspace/demo",
+        path: "/workspace/demo",
+        scanId: "scan-1",
+        action: "install_all",
+        manager: "npm",
+        version: "11.0.0",
+        package: null,
+        script: null,
+        status: "completed",
+        phase: "done",
+        startedAt: "2026-12-30T00:00:00.000Z",
+        finishedAt: "2026-12-30T00:00:01.000Z",
+        spawned: true,
+        exitCode: 0,
+        signal: null,
+        failureCode: null,
+        stopReason: null,
+        terminationVerified: true,
+        mayHaveChanged: false,
+        gateHeld: false,
+        auditWritten: true,
+        refreshRequired: false,
+        warningCodes: [],
+        firstCursor: 0,
+        endCursor: 1,
+        droppedBytes: 0,
+        nativeSession: null,
+      },
+    },
+    { action: "install_all" },
+  )
+  assert.equal(windowsStreamedFallback.showStreamedLogs, true)
+})

@@ -5,7 +5,11 @@ import { useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { UnitNumberInput } from "@/components/features/settings/unit-number-input"
-import { useSettingsActions, useSettingsBehavior } from "@/components/settings/settings-provider"
+import {
+  usePlatformCapabilities,
+  useSettingsActions,
+  useSettingsBehavior,
+} from "@/components/settings/settings-provider"
 import { clearNavigationViewStateByPrefix } from "@/lib/ui/navigation/navigation-store"
 import {
   AlertDialog,
@@ -74,6 +78,7 @@ export function RuntimeTab({
   const tVal = useTranslations("settings.validation")
   const tCommon = useTranslations("common")
   const locale = useLocale() === "en" ? "en" : "vi"
+  const capabilities = usePlatformCapabilities()
   const behavior = useSettingsBehavior()
   const { updatePreferences } = useSettingsActions()
   const initial = snapshot.document.runtime
@@ -529,34 +534,36 @@ export function RuntimeTab({
       )}
       </form>
 
-      <Card data-settings-section="runtime.shell">
-        <CardHeader>
-          <CardTitle>{t("shellTitle")}</CardTitle>
-          <CardDescription>{t("shellDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2">
-            <Label>{t("defaultShellLabel")}</Label>
-            <ToggleGroup
-              type="single"
-              value={behavior.defaultConsoleShell}
-              onValueChange={(val) => {
-                if (val && SHELLS.includes(val as SettingsConsoleShell)) {
-                  clearNavigationViewStateByPrefix("npmRunner:consoleShell::")
-                  void updatePreferences({ behavior: { defaultConsoleShell: val as SettingsConsoleShell } })
-                }
-              }}
-            >
-              {SHELLS.map((shell) => (
-                <ToggleGroupItem key={shell} value={shell} className="font-mono">
-                  {t(`shells.${shell}`)}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <p className="text-caption text-muted-foreground">{t("defaultShellHint")}</p>
-          </div>
-        </CardContent>
-      </Card>
+      {capabilities.nativeConsole.supported ? (
+        <Card data-settings-section="runtime.shell">
+          <CardHeader>
+            <CardTitle>{t("shellTitle")}</CardTitle>
+            <CardDescription>{t("shellDescription")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <Label>{t("defaultShellLabel")}</Label>
+              <ToggleGroup
+                type="single"
+                value={behavior.defaultConsoleShell}
+                onValueChange={(val) => {
+                  if (val && SHELLS.includes(val as SettingsConsoleShell)) {
+                    clearNavigationViewStateByPrefix("npmRunner:consoleShell::")
+                    void updatePreferences({ behavior: { defaultConsoleShell: val as SettingsConsoleShell } })
+                  }
+                }}
+              >
+                {SHELLS.map((shell) => (
+                  <ToggleGroupItem key={shell} value={shell} className="font-mono">
+                    {t(`shells.${shell}`)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <p className="text-caption text-muted-foreground">{t("defaultShellHint")}</p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <AlertDialog open={wildcardConfirmOpen} onOpenChange={setWildcardConfirmOpen}>
         <AlertDialogContent>

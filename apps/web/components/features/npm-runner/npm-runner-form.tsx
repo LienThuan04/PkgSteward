@@ -35,6 +35,7 @@ export function NpmRunnerForm({
   selection,
   blockedReason,
   shellDisabled = false,
+  showShellSelector = true,
   packageInputRef,
   runButtonRef,
   onChange,
@@ -45,6 +46,7 @@ export function NpmRunnerForm({
   selection: RunnerSelection
   blockedReason: string | null
   shellDisabled?: boolean
+  showShellSelector?: boolean
   packageInputRef?: RefObject<HTMLInputElement | null>
   runButtonRef?: RefObject<HTMLButtonElement | null>
   onChange(selection: RunnerSelection): void
@@ -98,30 +100,32 @@ export function NpmRunnerForm({
           </Select>
         </div>
 
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor={`${id}-shell`}>{t("shells.label")}</Label>
-          <Select
-            value={currentShell}
-            disabled={shellDisabled}
-            onValueChange={shell => {
-              if (CONSOLE_SHELLS.some(value => value === shell)) {
-                onChange({ ...withoutConsoleShell(selection), consoleShell: shell as ConsoleShell })
-              }
-            }}
-          >
-            <DisabledTooltip
-              reason={shellDisabled ? tDisabled("shellLockedWhileRunning") : null}
-              className="w-full"
+        {showShellSelector ? (
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor={`${id}-shell`}>{t("shells.label")}</Label>
+            <Select
+              value={currentShell}
+              disabled={shellDisabled}
+              onValueChange={shell => {
+                if (CONSOLE_SHELLS.some(value => value === shell)) {
+                  onChange({ ...withoutConsoleShell(selection), consoleShell: shell as ConsoleShell })
+                }
+              }}
             >
-              <SelectTrigger id={`${id}-shell`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-            </DisabledTooltip>
-            <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
-              {CONSOLE_SHELLS.map(shell => (
-                <SelectItem key={shell} value={shell}>{t(`shells.${shell}`)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+              <DisabledTooltip
+                reason={shellDisabled ? tDisabled("shellLockedWhileRunning") : null}
+                className="w-full"
+              >
+                <SelectTrigger id={`${id}-shell`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+              </DisabledTooltip>
+              <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
+                {CONSOLE_SHELLS.map(shell => (
+                  <SelectItem key={shell} value={shell}>{t(`shells.${shell}`)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
 
         {runnerUsesPackage(selection.action) ? (
           <div className="min-w-0 space-y-2 md:col-span-2 lg:col-span-1">

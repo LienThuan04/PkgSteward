@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { useFormatter, useTranslations } from "next-intl"
 
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
+import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,6 +17,7 @@ import { getBrowserAuditLog } from "@/lib/api/audit-log/audit-log-browser"
 import { openBrowserRecycleBin } from "@/lib/api/file-ops/file-ops-browser"
 import type { AuditLogEntry } from "@/lib/api/types"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import {
   AUDIT_HISTORY_FILTERS,
   countAuditHistoryByFilter,
@@ -71,6 +74,13 @@ export function ActivityHistoryCard({
     Number.isSafeInteger(defaultLimit) && defaultLimit >= 1 ? defaultLimit : 50
   const t = useTranslations("settings.activityHistory")
   const tSettings = useTranslations("settings")
+  const tFileOps = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
+  const openBinDisabledReason = !capabilities.trash.openSupported
+    ? tFileOps(`results.openRecycleBinDisabled.${capabilities.fileManager.reason ?? "UNSUPPORTED_PLATFORM"}`, { trash })
+    : null
   const tConfirm = useTranslations("settings.confirmDialog")
   const format = useFormatter()
   const { formatTimestamp } = useDateFormat()
@@ -133,12 +143,13 @@ export function ActivityHistoryCard({
   }, [effectiveLimit, ready, t, tSettings])
 
   const handleOpenRecycleBin = async () => {
+    if (openingBin || openBinDisabledReason) return
     setOpeningBin(true)
     try {
       await openBrowserRecycleBin()
     } catch (error) {
       const codeKey = resolveSettingsErrorCodeKey(error)
-      toast.error(codeKey ? tSettings(codeKey) : t("openRecycleBinFailed"))
+      toast.error(codeKey ? tSettings(codeKey) : t("openRecycleBinFailed", { trash }))
     } finally {
       setOpeningBin(false)
     }
@@ -153,16 +164,18 @@ export function ActivityHistoryCard({
             <CardTitle>{t("title")}</CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              disabled={openingBin}
-              onClick={() => void handleOpenRecycleBin()}
-            >
-              <Trash2Icon className="size-4" aria-hidden />
-              {t("openRecycleBinCta")}
-            </Button>
+            <DisabledTooltip reason={openBinDisabledReason}>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={openingBin || Boolean(openBinDisabledReason)}
+                onClick={() => void handleOpenRecycleBin()}
+              >
+                <Trash2Icon className="size-4" aria-hidden />
+                {t("openRecycleBinCta", { trash })}
+              </Button>
+            </DisabledTooltip>
             <Button
               type="button"
               size="sm"
@@ -287,16 +300,18 @@ export function ActivityHistoryCard({
                       {recovery && (
                         <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           {recovery.kind === "recycle-bin" ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              disabled={openingBin}
-                              onClick={() => void handleOpenRecycleBin()}
-                            >
-                              <Trash2Icon className="size-3.5" aria-hidden />
-                              {t("openRecycleBinCta")}
-                            </Button>
+                            <DisabledTooltip reason={openBinDisabledReason}>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                disabled={openingBin || Boolean(openBinDisabledReason)}
+                                onClick={() => void handleOpenRecycleBin()}
+                              >
+                                <Trash2Icon className="size-3.5" aria-hidden />
+                                {t("openRecycleBinCta", { trash })}
+                              </Button>
+                            </DisabledTooltip>
                           ) : (
                             <Link
                               href={projectDetailHref(recovery.projectPath)}

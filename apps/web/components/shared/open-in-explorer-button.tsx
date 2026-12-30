@@ -5,7 +5,9 @@ import { FolderOpenIcon, Loader2Icon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { Button } from "@/components/ui/button"
+import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import {
   Tooltip,
   TooltipContent,
@@ -13,11 +15,13 @@ import {
 } from "@/components/ui/tooltip"
 import { extractApiReason } from "@/lib/api/error-reason"
 import { openBrowserPathInExplorer } from "@/lib/api/file-ops/file-ops-browser"
+import { getFileManagerLabelKey } from "@/lib/ui/platform/platform-ui"
 import { cn } from "@/lib/utils"
 
 type ExplorerErrorKey =
   | "FORBIDDEN"
   | "UNSUPPORTED_PLATFORM"
+  | "HEADLESS_ENVIRONMENT"
   | "NOT_FOUND"
   | "EXPLORER_LAUNCH_FAILED"
   | "VALIDATION_ERROR"
@@ -27,6 +31,7 @@ type ExplorerErrorKey =
 const KNOWN_EXPLORER_ERROR_KEYS = new Set<string>([
   "FORBIDDEN",
   "UNSUPPORTED_PLATFORM",
+  "HEADLESS_ENVIRONMENT",
   "NOT_FOUND",
   "EXPLORER_LAUNCH_FAILED",
   "VALIDATION_ERROR",
@@ -60,18 +65,26 @@ export function OpenInExplorerButton({
   className,
 }: OpenInExplorerButtonProps) {
   const t = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const app = t(`platform.fileManager.${getFileManagerLabelKey(capabilities)}`)
+  const unsupportedReason = !capabilities.fileManager.openSupported
+    ? t(
+        `pathActions.openInExplorerDisabled.${capabilities.fileManager.reason ?? "UNSUPPORTED_PLATFORM"}`,
+        { app },
+      )
+    : null
   const [opening, setOpening] = useState(false)
 
   async function handleOpen(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation()
-    if (opening) return
+    if (opening || unsupportedReason) return
     setOpening(true)
     try {
       await openBrowserPathInExplorer(path)
-      toast.success(t("pathActions.openedInExplorer"))
+      toast.success(t("pathActions.openedInExplorer", { app }))
     } catch (error) {
       const errorKey = resolveExplorerErrorKey(error)
-      toast.error(t(`pathActions.openInExplorerErrors.${errorKey}`))
+      toast.error(t(`pathActions.openInExplorerErrors.${errorKey}`, { app }))
     } finally {
       setOpening(false)
     }
@@ -86,10 +99,10 @@ export function OpenInExplorerButton({
       type="button"
       variant={variant}
       size={size}
-      disabled={opening}
+      disabled={opening || Boolean(unsupportedReason)}
       aria-busy={opening || undefined}
       className={cn("shrink-0", className)}
-      aria-label={t("pathActions.openInExplorerAria", { path })}
+      aria-label={t("pathActions.openInExplorerAria", { path, app })}
       onClick={(event) => {
         void handleOpen(event)
       }}
@@ -102,6 +115,14 @@ export function OpenInExplorerButton({
       {iconOnly ? null : <span>{label}</span>}
     </Button>
   )
+
+  if (unsupportedReason) {
+    return (
+      <DisabledTooltip reason={unsupportedReason}>
+        {button}
+      </DisabledTooltip>
+    )
+  }
 
   if (!iconOnly) return button
 

@@ -19,6 +19,7 @@ import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { CleanupItems } from "@/components/features/file-ops/cleanup/cleanup-items"
 import { CleanupKpiStrip } from "@/components/features/file-ops/cleanup/cleanup-kpi-strip"
 import { RiskBadge } from "@/components/features/file-ops/risk-badge"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
 import {
@@ -62,6 +63,7 @@ import {
 import { MAX_DELETE_PATHS } from "@/lib/file-ops/tree-selection"
 import { fileSelectionActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { cn } from "@/lib/utils"
 
 const NOTHING_SELECTED: ReadonlySet<string> = new Set()
@@ -105,6 +107,9 @@ function ReviewSelection({
   actionRef: RefObject<HTMLButtonElement | null>
 }) {
   const t = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const tDisabled = useTranslations("disabledReasons")
   const d = useTranslations("listDiscovery")
   const format = useFormatter()
@@ -576,7 +581,7 @@ function ReviewSelection({
               ) : null}
               {metrics.selected.recycleBytes > 0 ? (
                 <span className="tabular-nums text-muted-foreground">
-                  {t("selection.recycle")} <strong className="text-foreground"><DiskSize bytes={metrics.selected.recycleBytes} /></strong>
+                  {t("selection.recycle", { trash })} <strong className="text-foreground"><DiskSize bytes={metrics.selected.recycleBytes} /></strong>
                 </span>
               ) : null}
               {metrics.selectedHighestRisk ? <RiskBadge level={metrics.selectedHighestRisk} /> : null}

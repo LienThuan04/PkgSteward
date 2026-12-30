@@ -40,7 +40,10 @@ import {
 import { ShortcutsTab } from "@/components/features/settings/tabs/shortcuts-tab"
 import { IS_DEV_ENVIRONMENT } from "@/components/layout/nav-items"
 import { Container } from "@/components/layout/container"
-import { useSettings } from "@/components/settings/settings-provider"
+import {
+  usePlatformCapabilities,
+  useSettings,
+} from "@/components/settings/settings-provider"
 import { SHORTCUT_COMMAND_MESSAGE_KEYS } from "@/components/shortcuts/shortcut-i18n"
 import {
   ShortcutTooltip,
@@ -177,7 +180,15 @@ export function SettingsWorkspace({
   const highlightTimerRef = useRef<number | null>(null)
   const jumpTokenRef = useRef(0)
 
+  const capabilities = usePlatformCapabilities()
   const searchSections = useSettingsSearchSections()
+  const visibleSearchSections = useMemo(
+    () =>
+      capabilities.nativeConsole.supported
+        ? searchSections
+        : searchSections.filter((section) => section.id !== "runtime.shell"),
+    [capabilities.nativeConsole.supported, searchSections]
+  )
   const includeDevOnly = IS_DEV_ENVIRONMENT && behavior.showDesignSystemInNav
   const shortcutSearchEntries = useMemo(() => {
     const resolved = resolveShortcuts(shortcuts, { includeDevOnly })
@@ -196,11 +207,11 @@ export function SettingsWorkspace({
     () =>
       searchSettings({
         query: searchQuery,
-        sections: searchSections,
+        sections: visibleSearchSections,
         shortcuts: shortcutSearchEntries,
         categoryFilter: searchCategoryFilter,
       }),
-    [searchCategoryFilter, searchQuery, searchSections, shortcutSearchEntries]
+    [searchCategoryFilter, searchQuery, shortcutSearchEntries, visibleSearchSections]
   )
   const hasSearchQuery = searchQuery.trim().length > 0
   const clampedActiveIndex =

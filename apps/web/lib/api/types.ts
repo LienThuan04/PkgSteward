@@ -377,6 +377,8 @@ export interface RunnerContext {
   manager: ProjectManager
   version: string | null
   available: boolean
+  platform?: string
+  executionMode?: "native_console" | "streamed"
   nativeConsoleAvailable?: boolean
   recoveryHold?: RunRecoveryHold | null
   reason: RunFailureCode | null

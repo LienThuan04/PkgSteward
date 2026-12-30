@@ -29,6 +29,10 @@ import {
   type PreferencesCoordinator,
   type ScheduleUpdateOptions,
 } from "@/lib/settings/preferences-coordinator"
+import {
+  resolveCapabilitiesFromSystemPaths,
+  type PlatformCapabilities,
+} from "@/lib/ui/platform/platform-ui"
 import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
 import type { SettingsCategoryId } from "@/lib/settings/settings-registry"
 import {
@@ -561,4 +565,10 @@ export function useSettings(): SettingsContextValue {
   const ctx = useContext(SettingsContext)
   if (!ctx) throw new Error("useSettings must be used inside SettingsProvider")
   return ctx
+}
+
+export function usePlatformCapabilities(): PlatformCapabilities {
+  const settings = useSettingsOptional()
+  const systemPaths = settings?.snapshot?.systemPaths ?? null
+  return useMemo(() => resolveCapabilitiesFromSystemPaths(systemPaths), [systemPaths])
 }

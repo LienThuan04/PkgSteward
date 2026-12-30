@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox"
 import { useDateFormat } from "@/hooks/use-date-format"
 import type { SettingsSnapshot, UpdateStatusResponse } from "@/lib/settings/types"
+import { formatPlatformDisplayName } from "@/lib/ui/platform/platform-ui"
 import {
   deriveTrustedReleaseHosts,
   isSafeExternalReleaseUrl,
@@ -104,7 +105,7 @@ export function ServerTab({
     ...(paths.sourceCheckoutDir
       ? [[t("paths.sourceCheckoutDir"), paths.sourceCheckoutDir] as [string, string]]
       : []),
-    [t("paths.runtimeEnv"), paths.platform],
+    [t("paths.runtimeEnv"), formatPlatformDisplayName(paths.platform)],
   ]
 
   const effectiveState = updateStatus?.status ?? (autoCheckSetting ? "unchecked" : "disabled")
