@@ -117,6 +117,27 @@ export function resolveRepoGithubUrls(rootDir = defaultRootDir, rootManifestOver
   };
 }
 
+export const WEB_BUILD_BUNDLED_DEPENDENCIES = new Set([
+  'class-variance-authority',
+  'cn',
+  'lucide-react',
+  'next-intl',
+  'next-themes',
+  'radix-ui',
+  'sonner',
+  'tw-animate-css',
+]);
+
+export const FORBIDDEN_PUBLISHED_DEPENDENCIES = new Set([
+  'node-pty',
+  '@nestjs/swagger',
+  'swagger-ui-dist',
+  '@scarf/scarf',
+  'next-intl',
+  '@parcel/watcher',
+  '@swc/core',
+]);
+
 const RUNTIME_SCRIPTS = [
   'runtime/defaults-loader.mjs',
   'runtime/port-resolver.mjs',
@@ -159,17 +180,25 @@ function escapeRegExp(value) {
 }
 
 /**
- * Merges runtime dependencies from API and Web manifests, rejecting version conflicts or native PTY additions.
+ * Merges runtime dependencies from API and Web manifests, omitting Web packages already bundled at build time
+ * into `.next/`, rejecting version conflicts, and blocking build-time/telemetry/native PTY packages.
  */
 export function mergeRuntimeDependencies(apiManifest, webManifest) {
   const merged = new Map();
-  for (const [label, source] of [
-    ['apps/api', apiManifest?.dependencies ?? {}],
-    ['apps/web', webManifest?.dependencies ?? {}],
-  ]) {
+  const sources = [
+    ['apps/api', apiManifest?.dependencies ?? {}, new Set()],
+    ['apps/web', webManifest?.dependencies ?? {}, WEB_BUILD_BUNDLED_DEPENDENCIES],
+  ];
+  for (const [label, source, bundled] of sources) {
     for (const [pkg, version] of Object.entries(source)) {
       if (pkg === 'node-pty') {
         throw new Error(`${label} declares "node-pty" in hard dependencies; move it to optionalDependencies.`);
+      }
+      if (bundled.has(pkg)) continue;
+      if (FORBIDDEN_PUBLISHED_DEPENDENCIES.has(pkg)) {
+        throw new Error(
+          `${label} declares forbidden runtime dependency "${pkg}" for published CLI packaging.`,
+        );
       }
       if (merged.has(pkg) && merged.get(pkg) !== version) {
         throw new Error(
@@ -302,7 +331,7 @@ export function buildPublishedPackageManifest({
     ...(hasWebPublic ? ['web/public/'] : []),
     'web/messages/',
     'web/i18n/',
-    'web/next.config.ts',
+    'web/next.config.mjs',
     'plugins/',
     'LICENSE',
     'README.md',
@@ -494,12 +523,34 @@ export function assembleNpmPackage({
     }
   }
 
-  // 5. Web runtime config, i18n, messages, and optional public assets
-  for (const rel of ['messages', 'i18n', 'next.config.ts']) {
+  // 5. Web runtime config (production security headers without build-time next-intl/plugin), i18n, messages, and optional public assets
+  for (const rel of ['messages', 'i18n']) {
     const src = join(resolvedRoot, 'apps', 'web', rel);
     if (existsSync(src)) {
       cpSync(src, join(webDst, rel), { recursive: true });
     }
+  }
+  if (existsSync(join(resolvedRoot, 'apps', 'web', 'next.config.ts'))) {
+    writeFileSync(
+      join(webDst, 'next.config.mjs'),
+      [
+        'export default {',
+        '  async headers() {',
+        '    return [',
+        '      {',
+        '        source: "/:path*",',
+        '        headers: [',
+        '          { key: "Content-Security-Policy", value: "frame-ancestors \'none\'" },',
+        '          { key: "X-Frame-Options", value: "DENY" },',
+        '        ],',
+        '      },',
+        '    ];',
+        '  },',
+        '};',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
   }
   const webPublicSrc = join(resolvedRoot, 'apps', 'web', 'public');
   const hasWebPublic = existsSync(webPublicSrc) && readdirSync(webPublicSrc).length > 0;

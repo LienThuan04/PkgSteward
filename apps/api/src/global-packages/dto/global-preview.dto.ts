@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@/common/swagger';
 import { IsIn, ValidateBy } from 'class-validator';
 import type { ValidationArguments } from 'class-validator';
 import { GlobalVersionsDto } from '@/global-packages/dto/global-activity.dto';

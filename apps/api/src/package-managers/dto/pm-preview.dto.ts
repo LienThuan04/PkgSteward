@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { IsIn, ValidateBy } from 'class-validator';
 import { PmVersionsDto } from '@/package-managers/dto/pm-versions.dto';
 import { PM_WRITABLE_MANAGERS } from '@/package-managers/interfaces/pm.types';

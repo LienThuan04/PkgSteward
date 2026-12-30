@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { IsIn, IsUUID, Length, ValidateBy } from 'class-validator';
 import { GLOBAL_MANAGERS } from '@/global-packages/interfaces/global-packages.types';
 import type {

@@ -10,7 +10,7 @@ import {
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@/common/swagger';
 import type { Request, Response } from 'express';
 import { basename } from 'node:path';
 import { DangerousOperation } from '@/common/decorators/metadata';

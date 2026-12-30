@@ -17,7 +17,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-} from '@nestjs/swagger';
+} from '@/common/swagger';
 import { plainToInstance } from 'class-transformer';
 import { envelope, errorEnvelope } from '@/common/swagger/api-envelope';
 import { PollingEndpoint } from '@/common/decorators/throttle.decorator';

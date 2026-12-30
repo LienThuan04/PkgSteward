@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@/common/swagger';
 import { IsIn, IsOptional } from 'class-validator';
 import { GLOBAL_MANAGERS } from '@/global-packages/interfaces/global-packages.types';
 import type {

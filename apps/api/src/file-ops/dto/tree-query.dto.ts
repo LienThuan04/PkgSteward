@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@/common/swagger';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { MAX_PATH_LENGTH } from '@/file-ops/dto/delete-preview.dto';
 
