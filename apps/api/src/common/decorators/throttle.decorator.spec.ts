@@ -14,7 +14,7 @@ import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import {
   THROTTLER_NAMES,
   ThrottlerConfigModule,
-} from '@/core/throttler-config.module';
+} from '@/core/throttling/throttler-config.module';
 
 @Controller('t')
 class ProbeController {

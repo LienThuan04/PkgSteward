@@ -24,7 +24,7 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import type { IApiResponse } from '@/common/interceptors/transform.interceptor';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { DiskUsageService } from '@/disk-usage/disk-usage.service';
 import { ScannerCache } from '@/scanner/cache/scanner-cache';
 import { ScannerService } from '@/scanner/scanner.service';

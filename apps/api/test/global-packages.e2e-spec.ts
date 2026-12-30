@@ -27,7 +27,7 @@ import { AppPathsService } from '@/core/app-paths/app-paths.service';
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { ScannerService } from '@/scanner/scanner.service';
 import { ScannerCache } from '@/scanner/cache/scanner-cache';
 import { GlobalPackagesModule } from '@/global-packages/global-packages.module';

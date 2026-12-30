@@ -1,7 +1,7 @@
 import { SetMetadata } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { applyMethodDecorators } from '@/common/decorators/apply-method-decorators';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 
 export const POLLING_ENDPOINT_KEY = 'isPollingEndpoint';
 

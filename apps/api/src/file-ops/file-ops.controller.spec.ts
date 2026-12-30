@@ -7,7 +7,7 @@ import { validate } from 'class-validator';
 import { IS_DANGEROUS_OPERATION_KEY } from '@/common/decorators/metadata';
 import { POLLING_ENDPOINT_KEY } from '@/common/decorators/throttle.decorator';
 import { AppException } from '@/common/exceptions/app.exception';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { CleanupPreviewDto } from '@/file-ops/dto/cleanup-preview.dto';
 import { DeleteExecuteDto } from '@/file-ops/dto/delete-execute.dto';
 import { DeletePreviewDto } from '@/file-ops/dto/delete-preview.dto';

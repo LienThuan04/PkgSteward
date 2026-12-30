@@ -11,7 +11,7 @@ import { instanceToPlain } from 'class-transformer';
 import { AppException } from '@/common/exceptions/app.exception';
 import { IS_DANGEROUS_OPERATION_KEY } from '@/common/decorators/metadata';
 import { POLLING_ENDPOINT_KEY } from '@/common/decorators/throttle.decorator';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { GlobalPackagesController } from '@/global-packages/global-packages.controller';
 import { GlobalPackagesService } from '@/global-packages/global-packages.service';
 import type {

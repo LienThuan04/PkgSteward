@@ -138,7 +138,7 @@ export const FORBIDDEN_PUBLISHED_DEPENDENCIES = new Set([
   '@swc/core',
 ]);
 
-const RUNTIME_SCRIPTS = [
+export const RUNTIME_SCRIPTS = Object.freeze([
   'runtime/defaults-loader.mjs',
   'runtime/port-resolver.mjs',
   'runtime/loopback-browser.mjs',
@@ -149,8 +149,16 @@ const RUNTIME_SCRIPTS = [
   'cli/setup-wizard.mjs',
   'cli/cli-workspace.mjs',
   'cli/cli-commands.mjs',
+  'cli/commands/shared.mjs',
+  'cli/commands/doctor.mjs',
+  'cli/commands/inspect.mjs',
+  'cli/commands/scan.mjs',
+  'cli/commands/disk.mjs',
+  'cli/commands/config.mjs',
+  'cli/commands/update.mjs',
+  'cli/commands/completion.mjs',
   'cli/cli-clean.mjs',
-];
+]);
 
 const API_SKIP_FILES_RE = /(?:\.map|\.d\.ts|\.tsbuildinfo|\.test\.[^/]+|\.spec\.[^/]+)$/i;
 const WEB_SKIP_TOP_DIRS = new Set(['dev', 'cache', 'types', 'diagnostics', 'build']);
