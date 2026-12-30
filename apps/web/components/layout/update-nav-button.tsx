@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { useUpdateStatusOptional } from "@/components/settings/update-status-provider"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { shouldShowProactiveUpdateButton } from "@/lib/settings/update-status"
+import { shouldShowProactiveUpdateButton } from "@/lib/settings/runtime/update-status"
 import { cn } from "@/lib/utils"
 
 /** Nút thông báo bản cập nhật mới ngay ngoài giao diện chính; mở hộp thoại cập nhật. */

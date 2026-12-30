@@ -21,8 +21,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useDateFormat } from "@/hooks/use-date-format"
 import type { ProjectAnalysisJob, ProjectDetail } from "@/lib/api/types"
-import { projectAuditIsClean } from "@/lib/projects/project-detail-list"
-import type { ProjectDetailMetrics } from "@/lib/projects/project-metrics"
+import { projectAuditIsClean } from "@/lib/projects/detail/project-detail-list"
+import type { ProjectDetailMetrics } from "@/lib/projects/list/project-metrics"
 
 interface ProjectDetailHeaderProps {
   detail: ProjectDetail

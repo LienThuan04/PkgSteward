@@ -3,6 +3,8 @@ import { respondWithEnvelope } from "@/lib/api/route-response"
 import { getPluginSandboxDocument } from "@/lib/api/settings/settings"
 import { PLUGIN_ID_REGEX } from "@/lib/settings/types"
 
+export const dynamic = "force-dynamic"
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ pluginId: string }> }

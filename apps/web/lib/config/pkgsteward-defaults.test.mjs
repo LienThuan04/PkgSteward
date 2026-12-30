@@ -21,7 +21,7 @@ import {
   SURFACE_GLASS_BOUNDS,
   TEXT_READABILITY_BOUNDS,
   WALLPAPER_BOUNDS,
-} from "../settings/settings-validation.ts"
+} from "../settings/validation/settings-validation.ts"
 import { SUPPORTED_NODE_MINIMUM } from "../../scripts/node-runtime.mjs"
 
 const rawDefaults = JSON.parse(

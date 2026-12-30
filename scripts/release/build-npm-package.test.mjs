@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import {
   DEFAULT_GITHUB_PACK_OUT_REL,
+  RUNTIME_SCRIPTS,
   SUPPORTED_PUBLISH_REGISTRIES,
   TARGET_ENGINES,
   TARGET_OS,
@@ -383,18 +384,7 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   writeFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
   writeFileSync(join(repo, 'bin', 'pkgsteward.mjs'), '#!/usr/bin/env node\nconsole.log("ok");\n');
   writeFileSync(join(repo, 'bin', 'pstw.mjs'), '#!/usr/bin/env node\nconsole.log("pstw");\n');
-  for (const relPath of [
-    'runtime/defaults-loader.mjs',
-    'runtime/port-resolver.mjs',
-    'runtime/loopback-browser.mjs',
-    'runtime/package-manager.mjs',
-    'runtime/update-check.mjs',
-    'cli/console-ui.mjs',
-    'cli/setup-wizard.mjs',
-    'cli/cli-workspace.mjs',
-    'cli/cli-commands.mjs',
-    'cli/cli-clean.mjs',
-  ]) {
+  for (const relPath of RUNTIME_SCRIPTS) {
     const dst = join(repo, 'scripts', relPath);
     mkdirSync(dirname(dst), { recursive: true });
     writeFileSync(dst, `export const ok = true; // ${relPath}\n`);
@@ -440,9 +430,9 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'setup-wizard.mjs')), true);
   assert.equal(existsSync(join(outDir, 'scripts', 'runtime', 'update-check.mjs')), true);
   assert.equal(existsSync(join(outDir, 'bin', 'pstw.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-workspace.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-commands.mjs')), true);
-  assert.equal(existsSync(join(outDir, 'scripts', 'cli', 'cli-clean.mjs')), true);
+  for (const relPath of RUNTIME_SCRIPTS) {
+    assert.equal(existsSync(join(outDir, 'scripts', relPath)), true);
+  }
   assert.equal(existsSync(join(outDir, 'api', 'dist', 'config', 'pkgsteward.defaults.json')), true);
   assert.equal(existsSync(join(outDir, 'web', 'next.config.mjs')), true);
   assert.equal(existsSync(join(outDir, 'web', 'next.config.ts')), false);

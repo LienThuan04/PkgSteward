@@ -28,7 +28,7 @@ import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { ScannerService } from '@/scanner/scanner.service';
 import { ScannerCache } from '@/scanner/cache/scanner-cache';
 import { NPM_RUNNER_RUNTIME } from '@/npm-runner/interfaces/npm-runner.runtime';

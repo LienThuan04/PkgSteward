@@ -16,7 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { isPreviewExpired } from "@/lib/settings/dialog-guards"
+import { isPreviewExpired } from "@/lib/settings/state/dialog-guards"
 import type { SettingsPreviewResponse } from "@/lib/settings/types"
 import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 

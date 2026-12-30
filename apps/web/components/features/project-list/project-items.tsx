@@ -32,8 +32,8 @@ import { refreshBrowserProject } from "@/lib/api/scans/scan-browser"
 import { useDateFormat } from "@/hooks/use-date-format"
 import { useNavigationContinuity } from "@/hooks/use-navigation-continuity"
 import { diskRowBarWidthPercent } from "@/lib/disk-usage/disk-usage-metrics"
-import { projectDisplayName } from "@/lib/projects/project-list"
-import { projectDetailHref } from "@/lib/projects/project-detail-list"
+import { projectDisplayName } from "@/lib/projects/list/project-list"
+import { projectDetailHref } from "@/lib/projects/detail/project-detail-list"
 import { appendReturnContext } from "@/lib/ui/navigation/navigation-targets"
 
 interface ProjectItemsProps {

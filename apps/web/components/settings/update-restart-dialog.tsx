@@ -32,7 +32,7 @@ import {
   isSafeExternalReleaseUrl,
   resolveInstallModeKey,
   resolveSelfUpdateUnavailableKey,
-} from "@/lib/settings/update-status"
+} from "@/lib/settings/runtime/update-status"
 
 export function UpdateRestartDialog() {
   const updateCtx = useUpdateStatusOptional()

@@ -8,7 +8,7 @@ import { plainToInstance, instanceToPlain } from 'class-transformer';
 import { validate } from 'class-validator';
 import { NotFoundException } from '@/common/exceptions/app.exception';
 import { POLLING_ENDPOINT_KEY } from '@/common/decorators/throttle.decorator';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import { DRIVE_DETECTOR } from '@/platform/interfaces/drive-detector.interface';
 import { SCAN_WALKER } from '@/scanner/discovery/scan-walker';

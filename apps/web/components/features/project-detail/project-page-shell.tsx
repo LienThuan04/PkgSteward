@@ -16,8 +16,8 @@ import { useNpmRunner } from "@/hooks/use-npm-runner"
 import type { DiskUsageActiveJob, ProjectDetail, RunJob, RunnerContext, ScannedProject } from "@/lib/api/types"
 import { runnerDisplay } from "@/lib/npm-runner/runner-display"
 import type { RunnerSelection } from "@/lib/npm-runner/runner-policy"
-import { resolveProjectDriftState } from "@/lib/projects/project-drift"
-import { reconcileRunnerSelectionAfterMutation, shouldAutoRecheckProjectAfterMutation } from "@/lib/projects/project-runner-handoff"
+import { resolveProjectDriftState } from "@/lib/projects/list/project-drift"
+import { reconcileRunnerSelectionAfterMutation, shouldAutoRecheckProjectAfterMutation } from "@/lib/projects/detail/project-runner-handoff"
 import {
   PROJECT_DETAIL_TABS,
   makeViewStateKey,

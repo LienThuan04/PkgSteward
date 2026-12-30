@@ -16,7 +16,7 @@ import {
 import {
   type PluginValidationCode,
   resolvePluginFieldUnit,
-} from "@/lib/settings/settings-validation"
+} from "@/lib/settings/validation/settings-validation"
 import type { DiscoveredPlugin } from "@/lib/settings/types"
 
 const HEX_SWATCH_REGEX = /^#[0-9a-fA-F]{6}$/

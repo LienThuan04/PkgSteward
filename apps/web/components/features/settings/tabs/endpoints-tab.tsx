@@ -14,7 +14,7 @@ import { PKGSTEWARD_DEFAULTS } from "@/lib/config/pkgsteward-defaults"
 import {
   parseEndpointHostList,
   validateEndpointsDraftFields,
-} from "@/lib/settings/settings-validation"
+} from "@/lib/settings/validation/settings-validation"
 import type {
   ExternalEndpointsSettings,
   PrivilegedSettingsPatch,

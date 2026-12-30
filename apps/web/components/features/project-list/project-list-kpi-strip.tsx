@@ -13,7 +13,7 @@ import { useFormatter, useTranslations } from "next-intl"
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Button } from "@/components/ui/button"
-import type { ProjectListMetrics, ProjectQuickView } from "@/lib/projects/project-metrics"
+import type { ProjectListMetrics, ProjectQuickView } from "@/lib/projects/list/project-metrics"
 import { cn } from "@/lib/utils"
 
 interface ProjectListKpiStripProps {

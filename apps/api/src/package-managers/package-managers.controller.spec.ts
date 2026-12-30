@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common/constants';
 import { IS_DANGEROUS_OPERATION_KEY } from '@/common/decorators/metadata';
 import { POLLING_ENDPOINT_KEY } from '@/common/decorators/throttle.decorator';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { PackageManagersController } from '@/package-managers/package-managers.controller';
 import { PackageManagersService } from '@/package-managers/package-managers.service';
 import {

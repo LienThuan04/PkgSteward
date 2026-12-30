@@ -5,9 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
 import { cancelBrowserProjectAnalysis, pollBrowserProjectAnalysis, startBrowserProjectAnalysis } from "@/lib/api/projects/projects-browser"
 import type { ProjectAnalysisJob, ProjectDetail } from "@/lib/api/types"
-import { initialAnalysisState } from "@/lib/projects/project-analysis-policy"
-import { createProjectAnalysisSession } from "@/lib/projects/project-analysis-session"
-import type { ProjectAnalysisSession } from "@/lib/projects/project-analysis-session"
+import { initialAnalysisState } from "@/lib/projects/analysis/project-analysis-policy"
+import { createProjectAnalysisSession } from "@/lib/projects/analysis/project-analysis-session"
+import type { ProjectAnalysisSession } from "@/lib/projects/analysis/project-analysis-session"
 import { isProjectAnalysisLeaveGuardActive } from "@/lib/ui/navigation/leave-guard-state"
 
 export function useProjectAnalysis(detail: ProjectDetail | null, initialSnapshot: ProjectAnalysisJob | null = null) {

@@ -47,13 +47,13 @@ import {
   PROJECT_MANAGER_OPTIONS,
   PROJECT_NODE_MODULES_OPTIONS,
   selectProjects,
-} from "@/lib/projects/project-list"
+} from "@/lib/projects/list/project-list"
 import {
   computeProjectListMetrics,
   filterProjectsByQuickView,
   PROJECT_QUICK_VIEWS,
   type ProjectQuickView,
-} from "@/lib/projects/project-metrics"
+} from "@/lib/projects/list/project-metrics"
 import {
   clampSearchQuery,
   createEnumCodec,

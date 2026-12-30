@@ -7,11 +7,11 @@ import {
   startBrowserGlobalPreview, executeBrowserGlobalPackage, getBrowserLatestGlobalJob,
   pollBrowserGlobalJob, getBrowserGlobalLogs, cancelBrowserGlobalJob,
 } from "@/lib/api/global-packages/global-packages-browser"
-import { createGlobalSession, initialGlobalState } from "@/lib/global-packages/global-session"
-import { getDefaultDismissedGlobalPreviews } from "@/lib/global-packages/global-dismissed-previews"
-import type { GlobalSession, GlobalState } from "@/lib/global-packages/global-session"
+import { createGlobalSession, initialGlobalState } from "@/lib/global-packages/session/global-session"
+import { getDefaultDismissedGlobalPreviews } from "@/lib/global-packages/session/global-dismissed-previews"
+import type { GlobalSession, GlobalState } from "@/lib/global-packages/session/global-session"
 import type { GlobalJob, GlobalSnapshot, GlobalVersionsRequest } from "@/lib/global-packages/global-types"
-import type { GlobalConsent, GlobalSelection } from "@/lib/global-packages/global-preview-form"
+import type { GlobalConsent, GlobalSelection } from "@/lib/global-packages/preview/global-preview-form"
 import { isGlobalPackagesLeaveGuardActive } from "@/lib/ui/navigation/leave-guard-state"
 import { invalidateNavigationSnapshots } from "@/lib/ui/navigation/navigation-store"
 

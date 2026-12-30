@@ -10,7 +10,7 @@ import { ShortcutKeycaps } from "@/components/ui/kbd"
 import {
   SETTINGS_CATEGORIES,
   type SettingsCategoryId,
-} from "@/lib/settings/settings-registry"
+} from "@/lib/settings/search/settings-registry"
 import {
   getHighlightSegments,
   groupSettingsResults,
@@ -18,7 +18,7 @@ import {
   type ResolvedSettingsSection,
   type SettingsSearchResult,
   type SettingsSearchSectionId,
-} from "@/lib/settings/settings-search"
+} from "@/lib/settings/search/settings-search"
 import { cn } from "@/lib/utils"
 
 function HighlightedText({ text, query }: { text: string; query: string }) {

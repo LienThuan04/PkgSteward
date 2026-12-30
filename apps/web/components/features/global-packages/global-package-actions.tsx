@@ -9,10 +9,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { GlobalVersionPicker } from "@/components/features/global-packages/global-version-picker"
 import { GlobalActionLabel } from "@/components/features/global-packages/global-package-job"
-import { globalActionPending } from "@/lib/global-packages/global-session"
+import { globalActionPending } from "@/lib/global-packages/session/global-session"
 import { globalActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import type { GlobalController } from "@/components/features/global-packages/global-packages-panel"
-import type { GlobalSelection } from "@/lib/global-packages/global-preview-form"
+import type { GlobalSelection } from "@/lib/global-packages/preview/global-preview-form"
 import type { GlobalManager, GlobalPackage } from "@/lib/global-packages/global-types"
 
 export function GlobalPackageActions({ manager, pkg, latestVersion = null, controller, blocked, onPreview }: {

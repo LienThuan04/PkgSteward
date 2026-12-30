@@ -3,6 +3,8 @@ import { ApiError, toApiErrorResponse } from "@/lib/api/response"
 import { pluginAssetPath } from "@/lib/api/settings/settings-paths"
 import { PLUGIN_ID_REGEX } from "@/lib/settings/types"
 
+export const dynamic = "force-dynamic"
+
 function hasUnsafeAssetSegment(segment: string): boolean {
   return (
     !segment ||

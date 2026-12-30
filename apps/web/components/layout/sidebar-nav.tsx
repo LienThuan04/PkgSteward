@@ -15,7 +15,7 @@ import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { ModeToggle } from "@/components/theme/mode-toggle"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { shouldShowProactiveUpdateButton } from "@/lib/settings/update-status"
+import { shouldShowProactiveUpdateButton } from "@/lib/settings/runtime/update-status"
 import { cn } from "@/lib/utils"
 
 /** Thanh điều hướng dọc kiểu ứng dụng desktop (có thu gọn). */

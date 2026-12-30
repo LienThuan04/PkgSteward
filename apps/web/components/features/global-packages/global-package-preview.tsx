@@ -7,7 +7,7 @@ import { RiskBadge } from "@/components/features/file-ops/risk-badge"
 import { GlobalActionLabel, GlobalActionName, GlobalCodeMessage } from "@/components/features/global-packages/global-package-job"
 import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
-import { globalActionPending } from "@/lib/global-packages/global-session"
+import { globalActionPending } from "@/lib/global-packages/session/global-session"
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { globalConsentError, globalPreviewWarningCodes } from "@/lib/global-packages/global-preview-form"
+import { globalConsentError, globalPreviewWarningCodes } from "@/lib/global-packages/preview/global-preview-form"
 import { consentConfirmDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { safeFormatDateTime } from "@/lib/ui/format-date-safe"

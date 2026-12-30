@@ -13,7 +13,7 @@ import {
   defaultIncludePrerelease,
   filterGlobalVersionPicker,
   VERSION_PICKER_PAGE_SIZE,
-} from "@/lib/global-packages/version-picker"
+} from "@/lib/global-packages/versions/version-picker"
 import { cn } from "@/lib/utils"
 
 interface GlobalVersionPickerProps {

@@ -38,7 +38,7 @@ import {
   validateScanRootInput,
   validateTimeoutInput,
   willWildcardReplaceCustomPaths,
-} from "@/lib/settings/settings-validation"
+} from "@/lib/settings/validation/settings-validation"
 import type {
   PrivilegedSettingsPatch,
   SettingsConsoleShell,

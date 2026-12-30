@@ -28,7 +28,7 @@ import {
   resolveUpdateBadgeVariant,
   resolveUpdateErrorKey,
   shouldShowUpgradeCommand,
-} from "@/lib/settings/update-status"
+} from "@/lib/settings/runtime/update-status"
 
 const emptySubscribe = () => () => {}
 

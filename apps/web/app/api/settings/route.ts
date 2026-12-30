@@ -1,6 +1,8 @@
 import { readJsonBody, respondWithEnvelope } from "@/lib/api/route-response"
 import { executeSettingsUpdate, getSettings } from "@/lib/api/settings/settings"
 
+export const dynamic = "force-dynamic"
+
 export async function GET(request: Request): Promise<Response> {
   return respondWithEnvelope(request, () => getSettings(request.signal))
 }

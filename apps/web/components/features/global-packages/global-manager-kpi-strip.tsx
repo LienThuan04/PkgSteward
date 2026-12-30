@@ -5,8 +5,8 @@ import { useFormatter, useTranslations } from "next-intl"
 
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { isGlobalKpiFilterActive, type GlobalKpiFilterTarget } from "@/lib/global-packages/global-outdated"
-import type { GlobalManagerMetrics } from "@/lib/global-packages/global-metrics"
+import { isGlobalKpiFilterActive, type GlobalKpiFilterTarget } from "@/lib/global-packages/discovery/global-outdated"
+import type { GlobalManagerMetrics } from "@/lib/global-packages/discovery/global-metrics"
 import type { GlobalPackage } from "@/lib/global-packages/global-types"
 
 export function GlobalManagerKpiStrip({

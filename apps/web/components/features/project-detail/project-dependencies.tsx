@@ -13,10 +13,10 @@ import {
   DEPENDENCY_STATUS_FILTERS,
   selectDependencies,
   createDependencyStatusReader,
-} from "@/lib/projects/detail-filters"
+} from "@/lib/projects/detail/detail-filters"
 
 type DependencyStatusFilter = (typeof DEPENDENCY_STATUS_FILTERS)[number]
-import { DEPENDENCY_DISCOVERY, dependencyDiscoveryCodec } from "@/lib/projects/detail-discovery-state"
+import { DEPENDENCY_DISCOVERY, dependencyDiscoveryCodec } from "@/lib/projects/detail/detail-discovery-state"
 import type { RunnerSelection } from "@/lib/npm-runner/runner-policy"
 
 import { Badge } from "@/components/ui/badge"
@@ -25,12 +25,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { ProjectAnalysisCode, ProjectAnalysisJob, ProjectDependency, ProjectOutdated, RunnerContext } from "@/lib/api/types"
-import { createProjectDependencyBadgeReader, createProjectDependencyRowsReader } from "@/lib/projects/project-detail-list"
+import { createProjectDependencyBadgeReader, createProjectDependencyRowsReader } from "@/lib/projects/detail/project-detail-list"
 import {
   canUpgradeDependency,
   resolveProjectPackageMutationBlock,
   summarizeOutdatedBatch,
-} from "@/lib/projects/project-runner-handoff"
+} from "@/lib/projects/detail/project-runner-handoff"
 import type messages from "@/messages/vi.json"
 
 function DependencyName({ dependency, badges }: {

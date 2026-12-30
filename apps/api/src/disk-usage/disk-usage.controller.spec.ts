@@ -9,7 +9,7 @@ import {
   NotFoundException,
 } from '@/common/exceptions/app.exception';
 import { POLLING_ENDPOINT_KEY } from '@/common/decorators/throttle.decorator';
-import { THROTTLER_NAMES } from '@/core/throttler-config.module';
+import { THROTTLER_NAMES } from '@/core/throttling/throttler-config.module';
 import { DiskUsageController } from '@/disk-usage/disk-usage.controller';
 import { DiskUsageService } from '@/disk-usage/disk-usage.service';
 import { StartDiskUsageDto } from '@/disk-usage/dto/start-disk-usage.dto';

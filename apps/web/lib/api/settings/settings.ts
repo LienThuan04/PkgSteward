@@ -3,7 +3,7 @@ import "server-only"
 import { headers } from "next/headers"
 import { apiFetchEnvelope } from "../client.ts"
 import { pluginSandboxDocumentPath, settingsPaths } from "./settings-paths.ts"
-import { sanitizeSettingsSnapshotForBrowser } from "@/lib/settings/sanitize-settings-snapshot"
+import { sanitizeSettingsSnapshotForBrowser } from "@/lib/settings/runtime/sanitize-settings-snapshot"
 import type { ApiResponse } from "@/lib/api/types"
 import type {
   BundledCatalogPlugin,
