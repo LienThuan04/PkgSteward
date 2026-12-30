@@ -28,7 +28,7 @@ describe('createDriveDetector', () => {
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(InternalServerException);
     expect((error as Error).message).toMatch(
-      /only supported on Windows.*freebsd/,
+      /only supported on Windows, macOS, and Linux.*freebsd/,
     );
   });
 });

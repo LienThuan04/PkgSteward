@@ -65,11 +65,34 @@ export function buildRunArgs(script, isScript, cli) {
 /**
  * Terminates a spawned package-manager child and any nested wrapper subtree.
  */
-export function stopProcessTree(child) {
-  if (!child || child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return;
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-  } else {
-    child.kill('SIGTERM');
+export function stopProcessTree(
+  child,
+  {
+    platform = process.platform,
+    killImpl = process.kill,
+    spawnSyncImpl = spawnSync,
+  } = {},
+) {
+  if (
+    !child ||
+    child.exitCode !== null ||
+    child.signalCode !== null ||
+    !Number.isSafeInteger(child.pid) ||
+    child.pid <= 0
+  ) {
+    return;
+  }
+  if (platform === 'win32') {
+    spawnSyncImpl('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    return;
+  }
+  try {
+    killImpl(-child.pid, 'SIGTERM');
+  } catch {
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // Child process already exited.
+    }
   }
 }

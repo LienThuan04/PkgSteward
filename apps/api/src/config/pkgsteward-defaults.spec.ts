@@ -60,6 +60,11 @@ describe('pkgsteward-defaults', () => {
     expect(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable).toBe(false);
 
     expect(PKGSTEWARD_DEFAULTS.runtime.packageName).toBe('pkgsteward');
+    expect(PKGSTEWARD_DEFAULTS.runtime.targetOs).toEqual([
+      'win32',
+      'darwin',
+      'linux',
+    ]);
     expect(PKGSTEWARD_DEFAULTS.runtime.supportedNodeMinimum).toBe('22.18.0');
     expect(PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled).toBe(true);
     expect(PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode).toBe(75);

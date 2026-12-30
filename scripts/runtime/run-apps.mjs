@@ -24,6 +24,7 @@ import {
   formatCommandHint,
   formatDuration,
   formatServicePrefix,
+  hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
   parseManagerDisplay,
@@ -460,6 +461,7 @@ function runServices(apps, openBrowser, startupTimeoutMs, portPlan, resolvedApiB
       cwd: join(root, 'apps', app),
       env: envForApp(app),
       stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
       windowsHide: true,
     });
     running.add(child);
@@ -768,6 +770,15 @@ function openInBrowser(rawUrl) {
       console.log(renderShutdownLine('info', readyCopy, caps));
     } else {
       console.log(`[run-apps] ${readyCopy}`);
+    }
+    return;
+  }
+  if (!hasGraphicalSession()) {
+    const headlessCopy = `Headless Linux session detected — open ${url.href} in your browser.`;
+    if (caps.mode === 'branded') {
+      console.log(renderShutdownLine('info', headlessCopy, caps));
+    } else {
+      console.log(`[run-apps] ${headlessCopy}`);
     }
     return;
   }

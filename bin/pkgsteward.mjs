@@ -38,6 +38,7 @@ import {
   formatCommandHint,
   formatDuration,
   formatServicePrefix,
+  hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
   readRootVersion,
@@ -546,6 +547,14 @@ function isLoopbackHttpUrl(rawUrl) {
 function openInBrowser(rawUrl, caps) {
   const url = isLoopbackHttpUrl(rawUrl);
   if (!url) return;
+  if (!hasGraphicalSession()) {
+    if (caps.mode === 'branded') {
+      console.log(renderShutdownLine('info', `Headless Linux session detected — open ${url.href} in your browser.`, caps));
+    } else {
+      console.log(`[pkgsteward] Headless Linux session detected — open ${url.href} in your browser.`);
+    }
+    return;
+  }
   const [opener, args] =
     process.platform === 'win32'
       ? ['explorer.exe', [url.href]]
@@ -804,6 +813,7 @@ async function runServices(
         cwd: spec.cwd,
         env: spec.env,
         stdio: ['ignore', 'pipe', 'pipe'],
+        detached: process.platform !== 'win32',
         windowsHide: true,
         shell: false,
       });

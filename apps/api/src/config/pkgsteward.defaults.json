@@ -4,7 +4,7 @@
     "cliAlias": "pstw",
     "supportedNodeMinimum": "22.18.0",
     "supportedNodeRange": ">=22.18",
-    "targetOs": ["win32"]
+    "targetOs": ["win32", "darwin", "linux"]
   },
   "server": {
     "loopbackHost": "127.0.0.1",

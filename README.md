@@ -83,7 +83,7 @@ Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `upd
 
 - **Workspace & dependency discovery:** Scan configured roots (or all local fixed drives) from either `pstw scan` or the browser workspace to inspect dependencies, lockfile status (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), outdated releases, and security advisories across projects and workspaces.
 - **Disk usage & safe cleanup:** Measure true unique byte sizes for `node_modules` and build caches via read-only `pstw disk` or the workspace UI, and bulk-clean unused artifacts behind mandatory **preview → confirm → audit log** checks.
-- **Native Windows command runner:** Run install, update, uninstall, or project scripts (`npm` / `pnpm` 10–12) in dedicated CMD or PowerShell windows with tracked process trees and recovery holds.
+- **Cross-OS command runner:** Run install, update, uninstall, or project scripts (`npm` / `pnpm` 10–12) in dedicated CMD or PowerShell windows on Windows, or in detached background processes with live streamed logs and process-group cancellation on Linux and macOS.
 - **Global packages & manager pinning:** Inspect, install, update, switch, or repair global packages (`npm` 10–12, `pnpm` 10–12, `Yarn Classic 1.x`), pin `packageManager` cleanly in `package.json`, and roll back the previous pin in one step.
 - **Node.js compatibility inspector:** Compare installed Node.js runtimes against `.nvmrc`, `.node-version`, and `engines.node` declarations via `pstw inspect` or in the workspace (read-only with copyable terminal commands).
 - **Customizable workspace:** Light/dark themes, Vietnamese/English UI, global **Shortcuts** (`Ctrl+K` Settings Search, `Shift+?` cheatsheet), scoped Undo/Redo, activity history, and optional sandboxed UI/wallpaper plugins.
@@ -96,16 +96,16 @@ Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `upd
 
 | Platform | Beta support tier | Status |
 |---|---|---|
-| **Windows 11** | **Primary** | Supported in current `0.x` beta (`"os": ["win32"]`) |
-| **Linux** | In progress (cross-OS beta) | Filesystem guards, drives, trash, runtime probes, and global adapters ready; verification & cross-OS release upcoming |
-| **macOS** | In progress (cross-OS beta) | Developing alongside Linux verification |
+| **Windows 11** | **Primary** | Supported in `0.x` beta (Recycle Bin, File Explorer, native CMD/PowerShell console runner, drive detection, `nvm-windows`) |
+| **Linux** | **Supported (Beta)** | FreeDesktop Trash, `xdg-open` with headless session guard, streamed command runner (`-pgid` cancel), POSIX runtime probes (`nvm`, `mise`, `asdf`), and read-only system global prefix guard |
+| **macOS** | **Supported (Beta)** | Trash (`~/.Trash`), Finder opener, streamed command runner (`-pgid` cancel), POSIX runtime probes (`nvm`, `mise`, `asdf`), `⌘`/`⌥`/`⇧` shortcuts, and read-only system global prefix guard |
 
 ### Package manager support matrix
 
 | Manager | Scan & dependency analysis | Global packages | Command runner | `packageManager` pin |
 |---|---|---|---|---|
-| **npm 10–12** | Supported (`package-lock.json` v2/v3; `npm-shrinkwrap.json` rules apply for npm 12) | Supported (install, change, remove, outdated, npm self-switch/restore/repair) | Supported (CMD / PowerShell) | Supported |
-| **pnpm 10–12** | Supported (`pnpm-lock.yaml` v9, including pnpm 12 two-document lockfiles) | Supported (requires `pnpm setup` & `PNPM_HOME`) | Supported (CMD / PowerShell) | Supported |
+| **npm 10–12** | Supported (`package-lock.json` v2/v3; `npm-shrinkwrap.json` rules apply for npm 12) | Supported (install, change, remove, outdated, npm self-switch/restore/repair) | Supported (CMD / PowerShell on Windows; streamed runner on Linux & macOS) | Supported |
+| **pnpm 10–12** | Supported (`pnpm-lock.yaml` v9, including pnpm 12 two-document lockfiles) | Supported (requires `pnpm setup` & `PNPM_HOME`) | Supported (CMD / PowerShell on Windows; streamed runner on Linux & macOS) | Supported |
 | **Yarn Classic 1.x** | Supported (`yarn.lock` Classic) | Supported (requires global bin on `PATH` or explicit `prefix`) | Read-only only | Read-only |
 | **Yarn Berry (2+)** | Manifest read-only (audit unavailable) | Not supported (`yarn global` removed upstream) | Not supported | Read-only |
 
@@ -145,11 +145,11 @@ Optional environment variables:
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `24680` | Loopback UI listen port (`1024`–`65535`); CLI `--port` takes precedence |
-| `SCAN_ROOT_PATHS` | `*` | Comma-separated absolute folders to scan (e.g. `D:\Projects`), or `*` for all fixed drives |
+| `SCAN_ROOT_PATHS` | `*` | Comma-separated absolute folders to scan (e.g. `D:\Projects` or `/home/user/projects`), or `*` for all detected fixed drives or scan locations |
 | `MAX_SCAN_DEPTH` | `0` | Maximum scan folder depth below each scan root (`0` = unlimited) |
 | `SCAN_TIMEOUT_MS` | *(none)* | Optional scan time limit in milliseconds (minimum `1000`) |
 | `NPM_COMMAND_TIMEOUT_MS` | *(none)* | Optional timeout for npm/pnpm commands in milliseconds (minimum `1000`) |
-| `PKGSTEWARD_DATA_DIR` | OS user data dir | Stores `settings.json`, logs, cache, and plugins (defaults to `%LOCALAPPDATA%\PkgSteward` on Windows, or `PkgStewardLog` when `portable.flag` / `PORTABLE_EXECUTABLE_DIR` is used) |
+| `PKGSTEWARD_DATA_DIR` | OS user data dir | Stores `settings.json`, logs, cache, and plugins (defaults to `%LOCALAPPDATA%\PkgSteward` on Windows, `~/Library/Application Support/PkgSteward` on macOS, `$XDG_DATA_HOME/PkgSteward` / `~/.local/share/PkgSteward` on Linux, or `PkgStewardLog` in portable mode) |
 | `PKGSTEWARD_NO_BROWSER` | *(unset)* | Set to `1` to skip automatic browser launch on startup |
 | `PKGSTEWARD_NO_UPDATE_CHECK` | *(unset)* | Set to `1` to disable startup and workspace update checks completely |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Set to `branded` or `plain` (`CI`, non-TTY, and `NO_COLOR` auto-switch to `plain`) |

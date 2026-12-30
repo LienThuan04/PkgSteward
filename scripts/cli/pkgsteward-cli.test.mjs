@@ -716,6 +716,54 @@ process.stdout.write = function (chunk, ...args) {
     assert.doesNotMatch(crashRes.stderr, /Backend service|Web interface/);
   }
 
+  // 2b. Headless Linux skips xdg-open automatically when --no-open is omitted
+  {
+    const { fixture, interruptPreload } = createPackagedFixture('headless-linux');
+    const dataDir = makeTempDir(t, 'pkgsteward-quiet-data-2b-');
+    const openerPreload = join(fixture, 'headless-opener.cjs');
+    const openerLog = join(fixture, 'opener.log');
+    writeFileSync(
+      openerPreload,
+      `const cp = require('node:child_process');
+const fs = require('node:fs');
+const { syncBuiltinESMExports } = require('node:module');
+Object.defineProperty(process, 'platform', { value: 'linux', configurable: true });
+const origSpawn = cp.spawn;
+cp.spawn = function (cmd, args, opts) {
+  if (['explorer.exe', 'open', 'xdg-open'].includes(cmd)) {
+    fs.appendFileSync(${JSON.stringify(openerLog)}, JSON.stringify({ cmd, args }) + '\\n');
+  }
+  return origSpawn.call(this, cmd, args, opts);
+};
+syncBuiltinESMExports();
+`,
+    );
+    writeFileSync(openerLog, '');
+    const pair2b = await findPair();
+    const headlessRes = spawnSync(
+      process.execPath,
+      ['--require', openerPreload, '--require', interruptPreload, join(fixture, 'bin', 'pkgsteward.mjs'), '--port', String(pair2b.webPort), '--api-port', String(pair2b.apiPort)],
+      {
+        cwd: tmpdir(),
+        env: {
+          ...process.env,
+          PKGSTEWARD_CONSOLE_UI: 'plain',
+          PKGSTEWARD_NO_UPDATE_CHECK: '1',
+          PKGSTEWARD_STARTUP_TIMEOUT_MS: '10000',
+          PKGSTEWARD_DATA_DIR: dataDir,
+          DISPLAY: '',
+          WAYLAND_DISPLAY: '',
+          TEST_READY_MARKER: '[pkgsteward] Ready:',
+        },
+        encoding: 'utf8',
+        timeout: 10000,
+      },
+    );
+    assert.equal(headlessRes.status, 0, headlessRes.stderr);
+    assert.equal(readFileSync(openerLog, 'utf8'), '');
+    assert.match(headlessRes.stdout, new RegExp(`Headless Linux session detected — open http://127\\.0\\.0\\.1:${pair2b.webPort}/ in your browser\\.`));
+  }
+
   // 3. --mode development and PKGSTEWARD_VERBOSE=1 both stream runtime stdout and expose internal service URLs
   for (const [label, extraArgs, extraEnv] of [
     ['dev-mode', ['--mode', 'development'], {}],

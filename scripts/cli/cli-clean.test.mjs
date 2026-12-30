@@ -19,6 +19,7 @@ import {
   createCleanTuiState,
   deleteCleanTargetSafe,
   getVisibleCleanTuiItems,
+  openParentFolderSafe,
   renderCleanTuiFrame,
   runCleanCommand,
 } from './cli-clean.mjs';
@@ -441,4 +442,21 @@ test('runCleanCommand enforces dry-run, non-TTY gate, --yes audit-logged cleanup
     }),
     2,
   );
+});
+
+test('openParentFolderSafe skips spawning xdg-open on headless Linux and opens folders when a desktop session exists', (t) => {
+  const dir = makeTempDir(t, 'pkgsteward-clean-open-');
+  const spawned = [];
+  const fakeSpawn = (cmd, args, opts) => {
+    spawned.push({ cmd, args, opts });
+    return { once() {}, unref() {} };
+  };
+
+  assert.equal(openParentFolderSafe(dir, { platform: 'linux', env: {}, spawnImpl: fakeSpawn }), false);
+  assert.equal(spawned.length, 0);
+
+  assert.equal(openParentFolderSafe(dir, { platform: 'linux', env: { DISPLAY: ':0' }, spawnImpl: fakeSpawn }), true);
+  assert.equal(spawned.length, 1);
+  assert.equal(spawned[0].cmd, 'xdg-open');
+  assert.deepEqual(spawned[0].args, [dir]);
 });

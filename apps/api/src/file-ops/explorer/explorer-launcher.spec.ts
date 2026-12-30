@@ -3,6 +3,7 @@ import {
   createExplorerLauncher,
   isSupportedExplorerPlatform,
   PosixExplorerLauncher,
+  UnsupportedExplorerLauncher,
   WindowsExplorerLauncher,
 } from '@/file-ops/explorer/explorer-launcher';
 
@@ -296,11 +297,26 @@ describe('PosixExplorerLauncher & createExplorerLauncher', () => {
     expect(createExplorerLauncher('linux')).toBeInstanceOf(
       PosixExplorerLauncher,
     );
-    await expect(
-      createExplorerLauncher('freebsd').openDirectory('/tmp/app'),
-    ).rejects.toMatchObject({
+    const unsupported = createExplorerLauncher('freebsd');
+    expect(unsupported).toBeInstanceOf(UnsupportedExplorerLauncher);
+    const dirErr: unknown = await unsupported
+      .openDirectory('/tmp/app')
+      .catch((e: unknown) => e);
+    expect(dirErr).toBeInstanceOf(AppException);
+    expect(dirErr).toMatchObject({
       statusCode: 400,
       code: 'UNSUPPORTED_PLATFORM',
     });
+    expect((dirErr as Error).message).toContain('Windows, macOS, and Linux');
+
+    const binErr: unknown = await unsupported
+      .openRecycleBin()
+      .catch((e: unknown) => e);
+    expect(binErr).toBeInstanceOf(AppException);
+    expect(binErr).toMatchObject({
+      statusCode: 400,
+      code: 'UNSUPPORTED_PLATFORM',
+    });
+    expect((binErr as Error).message).toContain('Windows, macOS, and Linux');
   });
 });
