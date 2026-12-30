@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { FileOpsJob } from "@/components/features/file-ops/file-ops-job"
 import { FileTree } from "@/components/features/file-ops/files/file-tree"
 import { PreviewReview } from "@/components/features/file-ops/preview-review"
@@ -24,6 +25,7 @@ import { useRouteScrollContinuity } from "@/hooks/use-navigation-continuity"
 import type { FileTreeEntry, ScannedProject } from "@/lib/api/types"
 import { MAX_DELETE_PATHS, isInsidePath, toggleTreePath } from "@/lib/file-ops/tree-selection"
 import { fileSelectionActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { makeViewStateKey, type ResolvedReturnTarget } from "@/lib/ui/navigation/navigation-targets"
 
 const DEFAULT_BACK_TARGET: ResolvedReturnTarget = { href: "/", originId: null, isFallback: true }
@@ -43,6 +45,8 @@ export function FilesPanel({
   const tDisabled = useTranslations("disabledReasons")
   const tNav = useTranslations("navigationState")
   const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const format = useFormatter()
   const router = useRouter()
   const controller = useFileOps()
@@ -181,7 +185,7 @@ export function FilesPanel({
                   onClick={() => void controller.startDelete([project.path])}
                 >
                   <Trash2Icon aria-hidden="true" />
-                  {t("actions.deleteProject")}
+                  {t("actions.deleteProject", { trash })}
                 </Button>
               </DisabledTooltip>
             </div>

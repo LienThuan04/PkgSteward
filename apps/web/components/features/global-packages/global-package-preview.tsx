@@ -5,6 +5,7 @@ import { AlertTriangleIcon, DownloadIcon, EyeIcon, PencilIcon, RotateCcwIcon, Tr
 import { useFormatter, useTranslations } from "next-intl"
 import { RiskBadge } from "@/components/features/file-ops/risk-badge"
 import { GlobalActionLabel, GlobalActionName, GlobalCodeMessage } from "@/components/features/global-packages/global-package-job"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { globalActionPending } from "@/lib/global-packages/global-session"
 import {
@@ -17,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { globalConsentError, globalPreviewWarningCodes } from "@/lib/global-packages/global-preview-form"
 import { consentConfirmDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 import type { GlobalController } from "@/components/features/global-packages/global-packages-panel"
 
@@ -29,6 +31,9 @@ export function GlobalPackagePreview({ controller, blocked, onCloseAutoFocus, on
   onCancel(): void
 }) {
   const t = useTranslations("globalPackages")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
   const tDisabled = useTranslations("disabledReasons")
   const format = useFormatter()
   const id = useId()
@@ -72,7 +77,7 @@ export function GlobalPackagePreview({ controller, blocked, onCloseAutoFocus, on
         </dl>
         <p className="font-semibold"><GlobalActionName action={preview.action} npmSelf={npm !== undefined} /></p>
         {repair ? <div className="space-y-3 rounded-md border border-warning/40 bg-warning-soft p-4 text-warning">
-          <p className="font-medium"><AlertTriangleIcon aria-hidden="true" className="mr-1.5 inline size-4" />{t("dialog.repairWarning")}</p>
+          <p className="font-medium"><AlertTriangleIcon aria-hidden="true" className="mr-1.5 inline size-4" />{t("dialog.repairWarning", { trash })}</p>
           <h3 className="font-semibold">{t("dialog.repairTargets")}</h3>
           {npm?.repairTargets.length ? <ul className="break-all font-mono">{npm.repairTargets.map(path => <li key={path}>{path}</li>)}</ul> : <p>{t("none")}</p>}
         </div> : <div className="space-y-3 rounded-md border border-warning/40 bg-warning-soft p-4 text-warning">

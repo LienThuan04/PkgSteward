@@ -339,6 +339,8 @@ describe('NpmRunner HTTP flow (real Nest, mocked IO)', () => {
     const app = await open();
     const context = await getContext(app);
     expect(context.available).toBe(true);
+    expect(context.platform).toBe('win32');
+    expect(context.executionMode).toBe('streamed');
     expect(context.workspace).toEqual({ kind: 'standalone', root: null });
     expect(f.launch).not.toHaveBeenCalled();
     expect(context).not.toHaveProperty('tool');
@@ -646,11 +648,20 @@ describe('NpmRunner HTTP flow (real Nest, mocked IO)', () => {
       );
       expect(configuredRuntime.input.scanRoots).toEqual(['D:\\TEST']);
     }
-    const unsupported = createNpmRunnerRuntime({
+    const linuxRuntime = createNpmRunnerRuntime({
       ...bindings,
       host: { platform: 'linux', execPath: '/usr/bin/node', env: {} },
     });
+    expect(linuxRuntime.input.platform).toBe('posix');
+    expect(linuxRuntime.hostPlatform).toBe('linux');
+    expect(linuxRuntime.processes).toBe(bindings.processes);
+    expect(linuxRuntime.native).toBeUndefined();
+    const unsupported = createNpmRunnerRuntime({
+      ...bindings,
+      host: { platform: 'sunos', execPath: '/usr/bin/node', env: {} },
+    });
     expect(unsupported.input.platform).toBe('posix');
+    expect(unsupported.hostPlatform).toBe('sunos');
     expect(unsupported.processes).toBeNull();
     const readToken = f.gate.enterRead();
     expect(runtime.hasActiveReaders()).toBe(true);

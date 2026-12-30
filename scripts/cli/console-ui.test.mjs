@@ -12,6 +12,7 @@ import {
   formatAge,
   formatBytes,
   formatDuration,
+  formatPlatformName,
   formatServicePrefix,
   formatStatusBadge,
   hyperlink,
@@ -719,4 +720,14 @@ test('formatBytes, renderBar, renderSectionHeader, formatStatusBadge, and render
 
   const plainTable = renderTable({ columns: cols, rows: sampleRows, caps: plainCaps });
   assert.doesNotMatch(plainTable, /\x1b/);
+});
+
+test('formatPlatformName translates Node platform IDs into user-friendly OS labels', () => {
+  assert.equal(formatPlatformName('win32'), 'Windows');
+  assert.equal(formatPlatformName('darwin'), 'macOS');
+  assert.equal(formatPlatformName('linux'), 'Linux');
+  assert.equal(formatPlatformName(' freebsd '), 'freebsd');
+  assert.equal(formatPlatformName(''), 'Unknown');
+  assert.equal(formatPlatformName(null), 'Unknown');
+  assert.equal(formatPlatformName(undefined), 'Unknown');
 });

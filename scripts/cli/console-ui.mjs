@@ -1050,6 +1050,15 @@ export function resolvePreviewUrls({ rootDir = ROOT_DIR, env = process.env } = {
   return { webUrl, apiUrl, docsUrl };
 }
 
+export function formatPlatformName(platform) {
+  const trimmed = typeof platform === 'string' ? platform.trim() : '';
+  if (!trimmed) return 'Unknown';
+  if (trimmed === 'win32') return 'Windows';
+  if (trimmed === 'darwin') return 'macOS';
+  if (trimmed === 'linux') return 'Linux';
+  return trimmed;
+}
+
 function runPreview() {
   const caps = detectTerminalCapabilities({
     stream: process.stdout,
@@ -1064,7 +1073,7 @@ function runPreview() {
       modeBadge: 'SETUP',
       subtitle: 'Workspace Bootstrap',
       version,
-      meta: `Node ${process.version} · pnpm 11 · ${process.platform === 'win32' ? 'Windows' : process.platform}`,
+      meta: `Node ${process.version} · pnpm 11 · ${formatPlatformName(process.platform)}`,
       caps,
     })}\n\n`,
   );

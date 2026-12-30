@@ -8,7 +8,11 @@ import { useFormatter, useTranslations } from "next-intl"
 
 import { NativeSessionDetails, RecoveryHoldBanner } from "@/components/features/npm-runner/native-session-status"
 import { NpmRunnerForm } from "@/components/features/npm-runner/npm-runner-form"
-import { useSettingsBehaviorOptional } from "@/components/settings/settings-provider"
+import { NpmRunnerLog } from "@/components/features/npm-runner/npm-runner-log"
+import {
+  usePlatformCapabilities,
+  useSettingsBehaviorOptional,
+} from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -46,6 +50,7 @@ export function NpmRunnerPanel({
   const format = useFormatter()
   const { formatTimestamp } = useDateFormat()
   const behavior = useSettingsBehaviorOptional()
+  const capabilities = usePlatformCapabilities()
   const { hydrated, currentUrl, entryId } = useNavigationContinuity()
   const { state } = controller
   const [shellChoice, setShellChoice] = useViewState<ConsoleShell>(
@@ -114,6 +119,7 @@ export function NpmRunnerPanel({
       context={state.context}
       selection={selection}
       shellDisabled={display.shellDisabled}
+      showShellSelector={state.context ? display.showShellSelector : capabilities.nativeConsole.supported}
       packageInputRef={packageInputRef}
       runButtonRef={runButtonRef}
       onChange={next => {
@@ -187,6 +193,7 @@ export function NpmRunnerPanel({
       {job.gateHeld ? <p className="font-medium text-warning">{t("outcome.gateHeld")}</p> : null}
       {job.refreshRequired ? <p className="font-medium text-warning">{t("outcome.refreshRequired")}</p> : null}
     </div> : null}
+    {display.showStreamedLogs ? <NpmRunnerLog logs={state.logs} /> : null}
     {warningCodes.length ? (
       <ul className="space-y-2 rounded-md border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-body-sm font-medium text-warning">
         {warningCodes.map(code => {

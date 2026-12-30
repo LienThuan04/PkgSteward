@@ -316,6 +316,18 @@
     "loading": "Loading…",
     "back": "Back",
     "retry": "Retry",
+    "platform": {
+      "fileManager": {
+        "explorer": "File Explorer",
+        "finder": "Finder",
+        "files": "Files",
+        "generic": "File Manager"
+      },
+      "trash": {
+        "recycleBin": "Recycle Bin",
+        "trash": "Trash"
+      }
+    },
     "pathActions": {
       "copyPath": "Copy path",
       "copyPathAria": "Copy path {path}",
@@ -323,17 +335,22 @@
       "copiedToast": "Path copied to clipboard.",
       "copyFailed": "Could not copy path. Please select and copy it manually.",
       "openInExplorer": "Open folder",
-      "openInExplorerAria": "Open {path} in File Explorer",
+      "openInExplorerAria": "Open {path} in {app}",
       "openingInExplorer": "Opening folder…",
-      "openedInExplorer": "Opened folder in File Explorer.",
+      "openedInExplorer": "Opened folder in {app}.",
+      "openInExplorerDisabled": {
+        "HEADLESS_ENVIRONMENT": "Unavailable in a headless Linux session without a graphical desktop.",
+        "UNSUPPORTED_PLATFORM": "Opening {app} is not supported on this platform."
+      },
       "openInExplorerErrors": {
         "FORBIDDEN": "This path is protected or outside allowed scan roots.",
-        "UNSUPPORTED_PLATFORM": "Opening File Explorer is only supported on Windows.",
+        "UNSUPPORTED_PLATFORM": "Opening {app} is not supported on this platform.",
+        "HEADLESS_ENVIRONMENT": "Cannot open a file manager because no graphical desktop session is active.",
         "NOT_FOUND": "This folder no longer exists on disk.",
-        "EXPLORER_LAUNCH_FAILED": "Could not launch File Explorer for this folder.",
+        "EXPLORER_LAUNCH_FAILED": "Could not launch {app} for this folder.",
         "VALIDATION_ERROR": "This path is not a readable directory.",
         "BACKEND_UNAVAILABLE": "Could not reach the local PkgSteward service.",
-        "fallback": "Could not open this folder in File Explorer."
+        "fallback": "Could not open this folder in {app}."
       }
     }
   },
@@ -965,7 +982,7 @@
       "sortSize": "Most space freed",
       "sortAge": "Longest unused",
       "buildOutputToggleTitle": "Include build output folders (dist, build, out) — opt-in",
-      "buildOutputToggleHint": "Off by default and excluded from built-in presets. Only git-untracked build output folders inside clean Git repos are scanned and always sent to Recycle Bin.",
+      "buildOutputToggleHint": "Off by default and excluded from built-in presets. Only git-untracked build output folders inside clean Git repos are scanned and always sent to system trash.",
       "prefilledNotice": "Scope pre-filled from the previous screen. Review the filters below and click Find and measure when ready."
     },
     "kinds": {
@@ -978,7 +995,7 @@
     },
     "method": {
       "permanent": "Delete permanently",
-      "recycle": "To Recycle Bin"
+      "recycle": "To {trash}"
     },
     "riskLevel": {
       "low": "Low risk",
@@ -997,7 +1014,7 @@
       "UNVERIFIED_CLEANUP_TARGET": "The folder name matches a build cache, but the project does not use the matching tool.",
       "RISK_CHECK_INCOMPLETE": "Git or running processes could not be fully checked.",
       "DELETE_PROJECT_CONTENT": "Deletes project source files or folders.",
-      "BUILD_OUTPUT_DIRECTORY": "Compiled build output folder (dist, build, or out). Sent to Recycle Bin and limited to clean Git repos."
+      "BUILD_OUTPUT_DIRECTORY": "Compiled build output folder (dist, build, or out). Sent to system trash and limited to clean Git repos."
     },
     "actions": {
       "findAndMeasure": "Find and measure",
@@ -1014,7 +1031,7 @@
       "startOver": "Start over",
       "toProjects": "Back to projects",
       "deleteNodeModules": "Delete node_modules",
-      "deleteProject": "Delete project (to Recycle Bin)",
+      "deleteProject": "Delete project (to {trash})",
       "backToTree": "Back to the file tree",
       "expand": "Open {name}",
       "collapse": "Collapse {name}",
@@ -1054,20 +1071,20 @@
       "measuring": "Measuring…",
       "failed": "Could not measure",
       "cancelled": "Measurement stopped",
-      "onEmptyBin": "Freed when the Recycle Bin is emptied",
+      "onEmptyBin": "Freed when {trash} is emptied",
       "noData": "No data yet",
       "shared": "shared"
     },
     "selection": {
       "count": "{count, plural, one {{formattedCount} item selected} other {{formattedCount} items selected}}",
       "reclaimable": "Estimated space freed:",
-      "recycle": "Freed when the Recycle Bin is emptied:",
+      "recycle": "Freed when {trash} is emptied:",
       "estimateHint": "The estimate counts only files with no links outside the deleted items, so files shared with the pnpm store are not included.",
       "tooMany": "You can delete at most {formattedLimit} items at once. Clear some of the selection."
     },
     "dialog": {
       "title": "{count, plural, one {Delete {formattedCount} item?} other {Delete {formattedCount} items?}}",
-      "description": "Check each item before you confirm. Permanently deleted items cannot be restored; items in the Recycle Bin can be restored in Windows.",
+      "description": "Check each item before you confirm. Permanently deleted items cannot be restored; items moved to {trash} can be restored from your system.",
       "acknowledge": "Confirm each risk",
       "understand": "I understand: {reason}",
       "listLabel": "Items to delete",
@@ -1090,9 +1107,13 @@
       },
       "reclaimed": "Estimated space freed:",
       "estimateHint": "This number comes from the preview, not from measuring again after deletion.",
-      "recycledHint": "{count, plural, one {{formattedCount} item went to the Recycle Bin and can be restored in Windows} other {{formattedCount} items went to the Recycle Bin and can be restored in Windows}}; the space comes back when the Recycle Bin is emptied.",
-      "openRecycleBinCta": "Open Recycle Bin",
-      "openRecycleBinFailed": "Could not open the Windows Recycle Bin.",
+      "recycledHint": "{count, plural, one {{formattedCount} item went to {trash} and can be restored from your system} other {{formattedCount} items went to {trash} and can be restored from your system}}; space is freed once {trash} is emptied.",
+      "openRecycleBinCta": "Open {trash}",
+      "openRecycleBinFailed": "Could not open {trash}.",
+      "openRecycleBinDisabled": {
+        "HEADLESS_ENVIRONMENT": "Unavailable in a headless Linux session without a graphical desktop.",
+        "UNSUPPORTED_PLATFORM": "Opening {trash} is not supported on this platform."
+      },
       "mayBePartial": "This item may be partly deleted and may need reinstalling.",
       "status": {
         "success": "Succeeded",
@@ -1108,10 +1129,10 @@
         "TARGET_CHANGED": "The item changed after the preview, so it was not deleted.",
         "PATH_TOO_LONG": "The path is too long to delete.",
         "DELETE_FAILED": "This item could not be deleted.",
-        "RECYCLE_BIN_DISABLED": "The Recycle Bin is turned off on this drive, so nothing was deleted.",
-        "RECYCLE_BIN_TOO_SMALL": "The item is larger than the Recycle Bin, so it was not deleted.",
-        "RECYCLE_FAILED": "The item could not be moved to the Recycle Bin and is unchanged.",
-        "RECYCLE_UNAVAILABLE": "The Recycle Bin is not available on this machine; the item is unchanged.",
+        "RECYCLE_BIN_DISABLED": "System trash is turned off on this drive or volume, so nothing was deleted.",
+        "RECYCLE_BIN_TOO_SMALL": "The item exceeds the trash size limit, so it was not deleted.",
+        "RECYCLE_FAILED": "The item could not be moved to trash and is unchanged.",
+        "RECYCLE_UNAVAILABLE": "System trash is not available on this machine; the item is unchanged.",
         "AUDIT_WRITE_FAILED": "The log could not be written, so the remaining items were stopped.",
         "UNKNOWN": "This item could not be deleted."
       }
@@ -1688,7 +1709,7 @@
       "npmTerminal": "Terminal npm",
       "npmApp": "PkgSteward npm",
       "npmAppValue": "{version}, unchanged",
-      "repairWarning": "The items below are deleted permanently, not moved to the Recycle Bin, and cannot be undone. Close every terminal running npm before repairing. After the repair, terminals use the Node-bundled npm again.",
+      "repairWarning": "The items below are deleted permanently, not moved to {trash}, and cannot be undone. Close every terminal running npm before repairing. After the repair, terminals use the Node-bundled npm again.",
       "repairTargets": "Items to delete",
       "sharedPackages": "Other packages in the same global project",
       "linkedPackage": "Linked package"
@@ -2170,8 +2191,9 @@
       "INPUT_CHANGED": "Underlying settings changed externally. Refresh and create a new preview.",
       "NOTHING_TO_UNDO": "There is no settings change available to undo.",
       "NOTHING_TO_REDO": "There is no settings change available to redo.",
-      "UNSUPPORTED_PLATFORM": "This action is only supported on Windows.",
-      "EXPLORER_LAUNCH_FAILED": "Could not launch Windows File Explorer.",
+      "UNSUPPORTED_PLATFORM": "This action is not supported on the current operating system.",
+      "EXPLORER_LAUNCH_FAILED": "Could not launch the system file manager.",
+      "HEADLESS_ENVIRONMENT": "Cannot open a file manager or trash in a headless Linux environment without a graphical desktop.",
       "PAYLOAD_TOO_LARGE": "The uploaded file or request exceeds the allowed size limit.",
       "INVALID_RESPONSE": "The local service returned an invalid response.",
       "REQUEST_TIMEOUT": "The local request timed out.",
@@ -2779,7 +2801,7 @@
       "previewResetCta": "Preview reset",
       "recoveryLimits": {
         "title": "Recovery & Audit Limits",
-        "description": "Tune settings history retention, plugin trash capacity, package manager rollback cache, audit log read limits, and File Explorer launch timeout. Precedence: settings.json → .env → default.",
+        "description": "Tune settings history retention, plugin trash capacity, package manager rollback cache, audit log read limits, and system file manager launch timeout. Precedence: settings.json → .env → default.",
         "hotReloadBadge": "Applies immediately",
         "rangeHint": "Allowed range: {min} – {max}",
         "resetDraftCta": "Discard draft",
@@ -2791,9 +2813,9 @@
             "description": "Maximum settings snapshots retained for Ctrl+Z / Ctrl+Y."
           },
           "explorerLaunchTimeoutMs": {
-            "label": "File Explorer launch timeout",
+            "label": "File manager launch timeout",
             "unit": "ms",
-            "description": "Maximum wait time for explorer.exe when opening a folder or Recycle Bin."
+            "description": "Maximum wait time for the OS file manager when opening a folder or trash."
           },
           "pluginTrashMaxEntries": {
             "label": "Plugin trash max entries",
@@ -2837,8 +2859,8 @@
       "title": "Recent Activity & Recovery",
       "description": "Read-only view of the latest dangerous-operations audit records stored locally on this machine.",
       "refreshCta": "Refresh history",
-      "openRecycleBinCta": "Open Recycle Bin",
-      "openRecycleBinFailed": "Could not open the Windows Recycle Bin.",
+      "openRecycleBinCta": "Open {trash}",
+      "openRecycleBinFailed": "Could not open {trash}.",
       "loadFailed": "Could not load recent activity history.",
       "empty": "No audited operations have been recorded yet.",
       "nonUndoableNotice": "Package manager commands and global package operations cannot be undone automatically. Review the log below and use your package manager directly if manual reversal is needed.",
@@ -3002,7 +3024,7 @@
       "copyAria": "{label} command {command}",
       "copied": "Copied command: {command}",
       "copyFailed": "Could not write to clipboard. Please select and copy the command manually.",
-      "noManagerDetected": "No nvm-windows, fnm, or Volta binary was detected on PATH for command suggestions.",
+      "noManagerDetected": "No supported Node version manager (nvm, fnm, mise, asdf, or Volta) was detected for command suggestions.",
       "noCommandAvailable": "No concrete target version could be derived from this requirement for command suggestions."
     },
     "errors": {

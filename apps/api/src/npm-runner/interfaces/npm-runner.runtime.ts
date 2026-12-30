@@ -26,7 +26,7 @@ import type {
   INativeConsolePreflight,
   NativePreflightResult,
 } from '@/platform/interfaces/native-console.interface';
-import type { IWindowsRunnerProcess } from '@/platform/interfaces/runner-process.interface';
+import type { IRunnerProcess } from '@/platform/interfaces/runner-process.interface';
 
 export const NPM_RUNNER_RUNTIME = Symbol('NPM_RUNNER_RUNTIME');
 export const NPM_RUNNER_FS = Symbol('NPM_RUNNER_FS');
@@ -56,8 +56,9 @@ export interface INativeRecoveryRuntime {
 // Structural seams keep the runner independent of existing services' implementations.
 export interface INpmRunnerRuntime {
   input: IRunnerInputDeps;
+  hostPlatform?: NodeJS.Platform;
   env: Readonly<NodeJS.ProcessEnv>;
-  processes: IWindowsRunnerProcess | null;
+  processes: IRunnerProcess | null;
   timeoutMs: number | undefined;
   gate: { tryEnter(): symbol | null; leave(token: symbol): void };
   hasActiveReaders(): boolean;

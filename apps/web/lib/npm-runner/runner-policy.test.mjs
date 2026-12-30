@@ -178,3 +178,37 @@ test("gates non-script runner actions on workspace leaf while allowing declared 
   assert.throws(() => buildRunRequest(leaf, { action: "install_all" }, requestId), { code: "WORKSPACE_LEAF" })
   assert.equal(buildRunRequest(leaf, { action: "script", script: "install" }, requestId).action, "script")
 })
+
+test("streamed POSIX execution skips native console guard and omits consoleShell from request", () => {
+  const streamedContext = {
+    requestPath: "/workspace/demo",
+    path: "/workspace/demo",
+    scanId: "scan-1",
+    inputHash: "a".repeat(64),
+    manager: "npm",
+    version: "11.0.0",
+    available: true,
+    platform: "linux",
+    executionMode: "streamed",
+    nativeConsoleAvailable: false,
+    reason: null,
+    scripts: [],
+    warnings: [],
+    workspace: { kind: "standalone", root: null },
+  }
+  const eligibility = runnerEligibility(
+    {
+      ...initialRunnerState(streamedContext),
+      active: false,
+    },
+    { action: "install_all" },
+  )
+  assert.equal(eligibility, null)
+
+  const body = buildRunRequest(
+    streamedContext,
+    { action: "install_all", consoleShell: "powershell" },
+    "00000000-0000-4000-8000-000000000001",
+  )
+  assert.equal("consoleShell" in body, false)
+})

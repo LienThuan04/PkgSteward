@@ -4,11 +4,15 @@ import { CheckIcon, MinusIcon, OctagonAlertIcon, Trash2Icon, TriangleAlertIcon }
 import { useState } from "react"
 import { toast } from "sonner"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { DiscoveryControls, DiscoveryFilter, DiscoverySort, DiscoveryEmpty } from "@/components/shared/list-discovery"
+import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Button } from "@/components/ui/button"
 import { useViewState } from "@/hooks/use-navigation-continuity"
+import { extractApiReason } from "@/lib/api/error-reason"
 import { openBrowserRecycleBin } from "@/lib/api/file-ops/file-ops-browser"
 import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
+import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { RESULT_DISCOVERY, TARGET_KINDS, RESULT_STATUSES, resultDiscoveryCodec, selectResults } from "@/lib/file-ops/discovery"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
@@ -24,7 +28,7 @@ const STATUS = {
   pending: { variant: "outline", Icon: MinusIcon },
 } as const
 
-function ResultRow({ result }: { result: FileOpsTargetResult }) {
+function ResultRow({ result, trash }: { result: FileOpsTargetResult; trash: string }) {
   const t = useTranslations("fileOps")
   const { variant, Icon } = STATUS[result.status]
   return (
@@ -32,7 +36,7 @@ function ResultRow({ result }: { result: FileOpsTargetResult }) {
       <p className="font-mono text-caption [overflow-wrap:anywhere]">{result.path}</p>
       <div className="flex flex-wrap items-center gap-2 text-body-sm">
         <Badge variant={variant}><Icon aria-hidden="true" />{t(`results.status.${result.status}`)}</Badge>
-        <span className="text-muted-foreground">{t(`method.${result.method}`)}</span>
+        <span className="text-muted-foreground">{t(`method.${result.method}`, { trash })}</span>
       </div>
       {result.errorCode ? <p className="text-body-sm">{t(resultErrorKey(result.errorCode))}</p> : null}
       {result.mayBePartial ? <p className="text-body-sm font-semibold">{t("results.mayBePartial")}</p> : null}
@@ -42,6 +46,12 @@ function ResultRow({ result }: { result: FileOpsTargetResult }) {
 
 export function OperationResults({ operation }: { operation: FileOpsOperation }) {
   const t = useTranslations("fileOps")
+  const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
+  const trash = tCommon(`platform.trash.${getTrashLabelKey(capabilities)}`)
+  const openBinDisabledReason = !capabilities.trash.openSupported
+    ? t(`results.openRecycleBinDisabled.${capabilities.fileManager.reason ?? "UNSUPPORTED_PLATFORM"}`, { trash })
+    : null
   const format = useFormatter()
   const counts = operationCounts(operation)
   const d = useTranslations("listDiscovery")
@@ -51,11 +61,16 @@ export function OperationResults({ operation }: { operation: FileOpsOperation })
   const results = selectResults(operation.results, view, locale)
 
   async function handleOpenRecycleBin() {
+    if (openingBin || openBinDisabledReason) return
     setOpeningBin(true)
     try {
       await openBrowserRecycleBin()
-    } catch {
-      toast.error(t("results.openRecycleBinFailed"))
+    } catch (error) {
+      if (extractApiReason(error).code === "HEADLESS_ENVIRONMENT") {
+        toast.error(t("results.openRecycleBinDisabled.HEADLESS_ENVIRONMENT", { trash }))
+      } else {
+        toast.error(t("results.openRecycleBinFailed", { trash }))
+      }
     } finally {
       setOpeningBin(false)
     }
@@ -80,18 +95,20 @@ export function OperationResults({ operation }: { operation: FileOpsOperation })
       {counts.recycled > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-body-sm">{t("results.recycledHint", {
-            count: counts.recycled, formattedCount: format.number(counts.recycled),
+            count: counts.recycled, formattedCount: format.number(counts.recycled), trash,
           })}</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={openingBin}
-            onClick={() => void handleOpenRecycleBin()}
-          >
-            <Trash2Icon className="size-4" aria-hidden />
-            {t("results.openRecycleBinCta")}
-          </Button>
+          <DisabledTooltip reason={openBinDisabledReason}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={openingBin || Boolean(openBinDisabledReason)}
+              onClick={() => void handleOpenRecycleBin()}
+            >
+              <Trash2Icon className="size-4" aria-hidden />
+              {t("results.openRecycleBinCta", { trash })}
+            </Button>
+          </DisabledTooltip>
         </div>
       ) : null}
       <DiscoveryControls query={view.query} onQueryChange={query => setView({ ...view, query })} count={results.length} total={operation.results.length} onReset={reset}>
@@ -101,7 +118,7 @@ export function OperationResults({ operation }: { operation: FileOpsOperation })
       </DiscoveryControls>
       {results.length === 0 ? <DiscoveryEmpty total={operation.results.length} /> : null}
       <ul className="grid min-w-0 gap-3">
-        {results.map((result) => <ResultRow key={result.path} result={result} />)}
+        {results.map((result) => <ResultRow key={result.path} result={result} trash={trash} />)}
       </ul>
     </section>
   )

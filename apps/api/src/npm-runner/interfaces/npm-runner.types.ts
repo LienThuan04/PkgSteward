@@ -116,6 +116,9 @@ export interface IRunnerScript {
   command: string;
   eligible: boolean;
 }
+export const RUNNER_EXECUTION_MODES = ['native_console', 'streamed'] as const;
+export type RunnerExecutionMode = (typeof RUNNER_EXECUTION_MODES)[number];
+
 export interface IRunnerContext {
   requestPath: string;
   path: string;
@@ -124,6 +127,8 @@ export interface IRunnerContext {
   manager: ProjectManager;
   version: string | null;
   available: boolean;
+  platform: string;
+  executionMode: RunnerExecutionMode;
   nativeConsoleAvailable?: boolean;
   recoveryHold?: IRunRecoveryHold | null;
   reason: RunFailureCode | null;

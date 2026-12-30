@@ -335,19 +335,15 @@ describe('NpmRunnerService lifecycle', () => {
     if (owner) f.gate.leave(owner);
   });
 
-  it.each(['platform', 'adapter'] as const)(
-    'refuses unavailable %s before acquiring a lease',
-    async (missing) => {
-      const f = fixture();
-      if (missing === 'platform') f.runtime.input.platform = 'posix';
-      else f.runtime.processes = null;
-      await expect(f.service.start(requestBody())).rejects.toMatchObject({
-        code: 'SERVICE_UNAVAILABLE',
-      });
-      expect(f.enter).not.toHaveBeenCalled();
-      expect(f.launch).not.toHaveBeenCalled();
-    },
-  );
+  it('refuses unavailable process adapter before acquiring a lease', async () => {
+    const f = fixture();
+    f.runtime.processes = null;
+    await expect(f.service.start(requestBody())).rejects.toMatchObject({
+      code: 'SERVICE_UNAVAILABLE',
+    });
+    expect(f.enter).not.toHaveBeenCalled();
+    expect(f.launch).not.toHaveBeenCalled();
+  });
 
   it('returns safe context, script eligibility and no executable paths without mutation', async () => {
     const f = fixture();
@@ -1799,5 +1795,159 @@ describe('NpmRunnerService native console & recovery lifecycle', () => {
     });
     expect(retryFx.removeMarkers).toHaveBeenCalledTimes(1);
     expect(retryFx.gate.isBusy()).toBe(false);
+  });
+});
+
+describe('NpmRunnerService POSIX streamed lifecycle', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-11-03T03:00:00.000Z') });
+    jest.mocked(readRunnerInput).mockReset().mockResolvedValue(runnerInput());
+    jest
+      .mocked(revalidateRunnerInput)
+      .mockReset()
+      .mockResolvedValue(runnerInput());
+  });
+
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('exposes streamed executionMode and ignores native console on POSIX hosts', async () => {
+    const f = fixture();
+    f.runtime.input.platform = 'posix';
+    f.runtime.hostPlatform = 'linux';
+    const capability = jest.fn().mockResolvedValue(true);
+    f.runtime.native = {
+      capability,
+      preflight: jest.fn(),
+      createSession: jest.fn(),
+    };
+
+    const ctx = await f.service.context('/workspace/demo');
+    expect(ctx).toMatchObject({
+      platform: 'linux',
+      executionMode: 'streamed',
+      nativeConsoleAvailable: false,
+    });
+    expect(capability).not.toHaveBeenCalled();
+  });
+
+  it('starts, streams logs, invalidates caches, and writes audit entries on POSIX without consoleShell', async () => {
+    const f = fixture();
+    f.runtime.input.platform = 'posix';
+    f.runtime.hostPlatform = 'linux';
+
+    const start = await f.service.start(
+      requestBody({ path: '/workspace/demo' }),
+    );
+    expect(start).toMatchObject({ jobId, requestId, status: 'running' });
+    await flush();
+
+    expect(f.launch).toHaveBeenCalledTimes(1);
+    expect(f.writeIntent).toHaveBeenCalledTimes(1);
+    expect(f.service.get(jobId).nativeSession).toBeUndefined();
+
+    f.output('stdout', Buffer.from('added 12 packages\n'));
+    const page = f.service.logs(jobId, 0);
+    expect(page.chunks.map((c) => c.text).join('')).toContain(
+      'added 12 packages',
+    );
+
+    await f.exit(success());
+
+    expect(f.service.get(jobId)).toMatchObject({
+      status: 'completed',
+      exitCode: 0,
+      spawned: true,
+      mayHaveChanged: true,
+      gateHeld: false,
+      auditWritten: true,
+      refreshRequired: false,
+    });
+    expect(f.refreshProject).toHaveBeenCalledWith(root);
+    expect(f.writeResult).toHaveBeenCalledTimes(1);
+    expect(f.gate.isBusy()).toBe(false);
+  });
+
+  it('cancels an active POSIX streamed run cleanly through the process group adapter', async () => {
+    const f = fixture();
+    f.runtime.input.platform = 'posix';
+    f.runtime.hostPlatform = 'darwin';
+
+    const stop = deferred<'verified' | 'unconfirmed'>();
+    f.stop.mockReturnValueOnce(stop.promise);
+
+    await f.service.start(requestBody({ path: '/workspace/mac-app' }));
+    await flush();
+    f.output('stderr', Buffer.from('working...\n'));
+
+    const stopping = await f.service.cancel(jobId);
+    expect(stopping.stopReason).toBe('cancel');
+    stop.resolve('verified');
+    await f.exit(
+      success({ exitCode: null, signal: 'SIGTERM', termination: 'verified' }),
+    );
+
+    expect(f.stop).toHaveBeenCalledTimes(1);
+    expect(f.service.get(jobId)).toMatchObject({
+      status: 'cancelled',
+      failureCode: 'CANCELLED',
+      stopReason: 'cancel',
+      terminationVerified: true,
+      gateHeld: false,
+    });
+    expect(f.gate.isBusy()).toBe(false);
+  });
+
+  it('rejects invalid consoleShell even on POSIX before acquiring MutationGate', async () => {
+    const f = fixture();
+    f.runtime.input.platform = 'posix';
+    f.runtime.hostPlatform = 'linux';
+
+    await expect(
+      f.service.start(
+        requestBody({ path: '/workspace/demo', consoleShell: 'pwsh' as never }),
+      ),
+    ).rejects.toThrow(ValidationException);
+    expect(f.enter).not.toHaveBeenCalled();
+  });
+
+  it('preserves POSIX PATH entries, env casing, and pnpm 12 native binary during live POSIX launch', async () => {
+    const f = fixture();
+    f.runtime.input.platform = 'posix';
+    f.runtime.hostPlatform = 'linux';
+    f.runtime.env = {
+      PATH: '/usr/local/bin:/usr/bin:relative/unsafe',
+      FooBar: 'keep-case',
+      HOME: '/home/dev',
+    };
+    const posixInput = runnerInput('pnpm');
+    posixInput.requestPath = '/workspace/demo';
+    posixInput.path = '/workspace/demo';
+    posixInput.tool = {
+      manager: 'pnpm',
+      version: '12.21.0',
+      file: '/opt/pnpm/bin/pnpm',
+      entry: null,
+      packageDir: '/opt/pnpm',
+      identities: [],
+    };
+    jest.mocked(readRunnerInput).mockResolvedValueOnce(posixInput);
+    jest.mocked(revalidateRunnerInput).mockResolvedValueOnce(posixInput);
+
+    await f.service.start(requestBody({ path: '/workspace/demo' }));
+    await flush();
+
+    expect(f.launch).toHaveBeenCalledTimes(1);
+    const [launchedCmd, launchedEnv] = f.launch.mock.calls[0];
+    expect(launchedCmd.file).toBe('/opt/pnpm/bin/pnpm');
+    expect(launchedEnv.PATH).toBe('/usr/local/bin:/usr/bin');
+    expect(launchedEnv.FooBar).toBe('keep-case');
+    expect(launchedEnv.NoDefaultCurrentDirectoryInExePath).toBeUndefined();
+
+    await f.exit(success());
+    expect(f.service.get(jobId).status).toBe('completed');
   });
 });

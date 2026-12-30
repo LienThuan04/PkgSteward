@@ -616,4 +616,111 @@ describe('runner command grammar and fixed argv', () => {
       ).toThrow();
     }
   });
+
+  describe('POSIX pnpm 12 layouts', () => {
+    const posixContext = () => {
+      const context = runnerInput('pnpm');
+      context.path = '/workspace/demo';
+      return context;
+    };
+
+    it('accepts POSIX native pnpm 12 binary without .exe extension', () => {
+      const context = posixContext();
+      context.tool = {
+        manager: 'pnpm',
+        version: '12.21.0',
+        file: '/opt/pnpm/bin/pnpm',
+        entry: null,
+        packageDir: '/opt/pnpm',
+        identities: [],
+      };
+      const cmd = buildRunCommand(
+        context,
+        { ...request('install_all'), path: '/workspace/demo' },
+        'posix',
+      );
+      expect(cmd).toEqual({
+        file: '/opt/pnpm/bin/pnpm',
+        args: [
+          '--dir',
+          '/workspace/demo',
+          '--pm-on-fail=warn',
+          'install',
+          '--no-frozen-lockfile',
+          '--reporter=append-only',
+        ],
+        cwd: '/workspace/demo',
+        manager: 'pnpm',
+        version: '12.21.0',
+      });
+    });
+
+    it('accepts POSIX pnpm 12 JS entry invoked via node', () => {
+      const context = posixContext();
+      context.tool = {
+        manager: 'pnpm',
+        version: '12.21.0',
+        file: '/usr/local/bin/node',
+        entry: '/opt/pnpm/bin/pnpm.mjs',
+        packageDir: '/opt/pnpm',
+        identities: [],
+      };
+      const cmd = buildRunCommand(
+        context,
+        { ...request('install_all'), path: '/workspace/demo' },
+        'posix',
+      );
+      expect(cmd).toEqual({
+        file: '/usr/local/bin/node',
+        args: [
+          '/opt/pnpm/bin/pnpm.mjs',
+          '--dir',
+          '/workspace/demo',
+          '--pm-on-fail=warn',
+          'install',
+          '--no-frozen-lockfile',
+          '--reporter=append-only',
+        ],
+        cwd: '/workspace/demo',
+        manager: 'pnpm',
+        version: '12.21.0',
+      });
+    });
+
+    it('rejects malformed POSIX pnpm 12 tool layouts cleanly', () => {
+      const badNative = posixContext();
+      badNative.tool = {
+        manager: 'pnpm',
+        version: '12.21.0',
+        file: '/opt/pnpm/bin/node',
+        entry: null,
+        packageDir: '/opt/pnpm',
+        identities: [],
+      };
+      expect(() =>
+        buildRunCommand(
+          badNative,
+          { ...request('install_all'), path: '/workspace/demo' },
+          'posix',
+        ),
+      ).toThrow(/Unsupported runner command/);
+
+      const escapedEntry = posixContext();
+      escapedEntry.tool = {
+        manager: 'pnpm',
+        version: '12.21.0',
+        file: '/usr/local/bin/node',
+        entry: '/other/pnpm.mjs',
+        packageDir: '/opt/pnpm',
+        identities: [],
+      };
+      expect(() =>
+        buildRunCommand(
+          escapedEntry,
+          { ...request('install_all'), path: '/workspace/demo' },
+          'posix',
+        ),
+      ).toThrow(/Unsupported runner command/);
+    });
+  });
 });

@@ -50,15 +50,15 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
   }
 
   async context(path: string): Promise<IRunnerContext> {
+    const isWindows = this.runtime.input.platform === 'win32';
+    const useNative = isWindows && this.runtime.native !== undefined;
     const [input, nativeConsoleAvailable] = await Promise.all([
       readRunnerInput(
         path,
         this.runtime.input.getScanSnapshot(),
         this.runtime.input,
       ),
-      this.runtime.native
-        ? this.runtime.native.capability()
-        : Promise.resolve(false),
+      useNative ? this.runtime.native!.capability() : Promise.resolve(false),
     ]);
     return {
       requestPath: input.requestPath,
@@ -68,6 +68,8 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
       manager: input.manager,
       version: input.tool?.version ?? null,
       available: input.reason === null && input.tool !== null,
+      platform: this.runtime.hostPlatform ?? this.runtime.input.platform,
+      executionMode: useNative ? 'native_console' : 'streamed',
       nativeConsoleAvailable,
       recoveryHold: this.recovery.getHoldCopy(),
       reason: input.reason,
@@ -91,11 +93,15 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
     }
     this.recovery.assertReadyForStart();
     const retained = this.current;
-    const consoleShell =
-      input.consoleShell === undefined ? 'cmd' : input.consoleShell;
-    if (consoleShell !== 'cmd' && consoleShell !== 'powershell') {
+    const isWindows = this.runtime.input.platform === 'win32';
+    if (
+      input.consoleShell !== undefined &&
+      input.consoleShell !== 'cmd' &&
+      input.consoleShell !== 'powershell'
+    ) {
       throw new ValidationException('consoleShell must be cmd or powershell');
     }
+    const consoleShell = isWindows ? (input.consoleShell ?? 'cmd') : undefined;
     // Synchronous lexical comparison only; allowlist/realpath validation stays in preflight.
     const fingerprint = JSON.stringify([
       toComparable(input.path, this.runtime.input.platform),
@@ -105,7 +111,7 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
       input.dependencyGroup ?? null,
       input.script ?? null,
       input.inputHash,
-      consoleShell,
+      consoleShell ?? null,
     ]);
     if (retained?.job.requestId === input.requestId) {
       if (retained.fingerprint !== fingerprint) {
@@ -143,10 +149,10 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
         reason: 'READERS_RUNNING',
       });
     }
-    if (this.runtime.input.platform !== 'win32' || !this.runtime.processes) {
+    if (!this.runtime.processes) {
       throw new AppException(
         503,
-        'Runner requires the Windows process adapter',
+        'Runner process adapter unavailable',
         'SERVICE_UNAVAILABLE',
       );
     }
@@ -161,7 +167,11 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
     try {
       const started = this.runtime.now();
       const jobId = this.runtime.uuid();
-      const useNative = this.runtime.native !== undefined;
+      const nativeShell =
+        isWindows && this.runtime.native !== undefined
+          ? (consoleShell ?? 'cmd')
+          : null;
+      const useNative = nativeShell !== null;
       const job: IRunJob = {
         jobId,
         requestId: input.requestId,
@@ -195,10 +205,10 @@ export class NpmRunnerService implements OnModuleInit, OnModuleDestroy {
         firstCursor: 0,
         endCursor: 0,
         droppedBytes: 0,
-        ...(useNative
+        ...(nativeShell !== null
           ? {
               nativeSession: {
-                shell: consoleShell,
+                shell: nativeShell,
                 generation: 1,
                 phase: 'starting' as const,
                 available: true,

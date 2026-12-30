@@ -1,3 +1,5 @@
+import type { PlatformCapabilities } from "../ui/platform/platform-ui.ts"
+
 export type SettingsThemeMode = "light" | "dark" | "system"
 export type SettingsThemePreset = "default" | "ocean" | "emerald" | "slate" | "amber" | "violet"
 export type SettingsFontFamily = "inter" | "be-vietnam-pro" | "plus-jakarta-sans" | "roboto" | "system"
@@ -151,6 +153,7 @@ export interface SystemPathsSummary {
   sourceCheckoutDir: string | null
   platform: string
   nodeVersion: string
+  capabilities?: PlatformCapabilities
 }
 
 export const PLUGIN_ID_REGEX = /^[a-z0-9][a-z0-9._-]{0,63}$/

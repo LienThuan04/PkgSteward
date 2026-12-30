@@ -20,10 +20,13 @@ const errors = (body: Record<string, unknown>) =>
   validateSync(plainToInstance(StartNpmRunDto, body), options);
 
 describe('StartNpmRunDto admission boundary', () => {
-  it('defaults the native console shell to CMD and accepts only the enum', () => {
-    expect(
-      plainToInstance(StartNpmRunDto, { ...base, action: 'install_all' }),
-    ).toHaveProperty('consoleShell', 'cmd');
+  it('leaves omitted consoleShell undefined for streamed POSIX runs and validates explicit shells strictly', () => {
+    const omitted = plainToInstance(StartNpmRunDto, {
+      ...base,
+      action: 'install_all',
+    });
+    expect(omitted.consoleShell).toBeUndefined();
+    expect(errors({ ...base, action: 'install_all' })).toEqual([]);
     for (const consoleShell of ['cmd', 'powershell'])
       expect(errors({ ...base, action: 'install_all', consoleShell })).toEqual(
         [],
