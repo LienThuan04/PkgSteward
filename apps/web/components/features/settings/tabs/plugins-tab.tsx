@@ -17,7 +17,10 @@ import { useTranslations } from "next-intl"
 
 import { PluginConfigFields } from "@/components/features/settings/plugins/plugin-config-fields"
 import { PluginStoreSection } from "@/components/features/settings/plugins/plugin-store-section"
-import { useSettingsBehavior } from "@/components/settings/settings-provider"
+import {
+  usePlatformCapabilities,
+  useSettingsBehavior,
+} from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import {
   resolveExtensionPointBadge,
@@ -150,6 +153,7 @@ export function PluginsTab({
   const tVal = useTranslations("settings.validation")
   const tCommon = useTranslations("common")
   const { formatTimestamp } = useDateFormat()
+  const capabilities = usePlatformCapabilities()
   const behavior = useSettingsBehavior()
   const pluginsState = snapshot.document.plugins
   const catalog = snapshot.plugins
@@ -500,7 +504,13 @@ export function PluginsTab({
                       setLocalDirInput(e.target.value)
                       if (localDirSubmitted) setLocalDirSubmitted(false)
                     }}
-                    placeholder={t("installLocalDirPlaceholder")}
+                    placeholder={
+                      capabilities.isWindows
+                        ? t("installLocalDirPlaceholder")
+                        : capabilities.isMacOs
+                          ? t("installLocalDirPlaceholderMac")
+                          : t("installLocalDirPlaceholderLinux")
+                    }
                     aria-invalid={localDirError ? true : undefined}
                     className="pl-9 font-mono"
                   />

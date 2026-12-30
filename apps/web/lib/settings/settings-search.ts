@@ -820,6 +820,7 @@ export function searchSettings(input: {
   sections: readonly ResolvedSettingsSection[]
   shortcuts?: readonly ResolvedShortcutSearchEntry[]
   categoryFilter?: SettingsCategoryId | "all"
+  isMac?: boolean
 }): SettingsSearchOutput {
   const tokens = tokenizeSearchQuery(input.query)
   if (tokens.length === 0) {
@@ -868,14 +869,14 @@ export function searchSettings(input: {
     const { shortcut } = entry
     const comboCandidates: string[] = []
     if (shortcut.combo) {
-      const tokensList = formatComboTokens(shortcut.combo)
+      const tokensList = formatComboTokens(shortcut.combo, { isMac: input.isMac })
       comboCandidates.push(
         normalizeSearchText(shortcut.combo),
         normalizeSearchText(tokensList.join(" ")),
         normalizeSearchText(tokensList.join("+")),
       )
     }
-    const defaultTokens = formatComboTokens(shortcut.defaultCombo)
+    const defaultTokens = formatComboTokens(shortcut.defaultCombo, { isMac: input.isMac })
     comboCandidates.push(
       normalizeSearchText(shortcut.defaultCombo),
       normalizeSearchText(defaultTokens.join(" ")),

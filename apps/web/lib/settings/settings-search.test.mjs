@@ -190,6 +190,13 @@ test("searchSettings matches shortcut entries by title and active/default combo 
     ),
   )
 
+  const byMacSymbol = searchSettings({ query: "⌘ ,", sections, shortcuts, isMac: true })
+  assert.ok(
+    byMacSymbol.items.some(
+      (item) => item.kind === "shortcut" && item.shortcutId === "app.openSettings",
+    ),
+  )
+
   const multi = searchSettings({ query: "shortcuts", sections, shortcuts })
   const groups = groupSettingsResults([
     {

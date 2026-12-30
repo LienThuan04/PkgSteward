@@ -1,5 +1,8 @@
+"use client"
+
 import type * as React from "react"
 
+import { usePlatformCapabilities } from "@/components/settings/settings-provider"
 import { formatComboTokens } from "@/lib/shortcuts/shortcut-keys"
 import { cn } from "@/lib/utils"
 
@@ -37,7 +40,7 @@ export function ShortcutKeycaps({
   combo,
   displayTokens,
   emptyLabel,
-  isMac = false,
+  isMac,
   size = "sm",
   tone = "default",
   className,
@@ -51,11 +54,13 @@ export function ShortcutKeycaps({
   tone?: "default" | "inverted"
   className?: string
 }) {
+  const { isMacOs } = usePlatformCapabilities()
+  const effectiveIsMac = isMac ?? isMacOs
   const tokens =
     displayTokens && displayTokens.length > 0
       ? displayTokens
       : combo
-        ? formatComboTokens(combo, { isMac })
+        ? formatComboTokens(combo, { isMac: effectiveIsMac })
         : []
   if (tokens.length === 0) {
     return emptyLabel ? (

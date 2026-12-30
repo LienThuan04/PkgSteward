@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { ShortcutRecorderDialog } from "@/components/features/settings/dialogs/shortcut-recorder-dialog"
 import { IS_DEV_ENVIRONMENT } from "@/components/layout/nav-items"
 import {
+  usePlatformCapabilities,
   useSettingsActions,
   useSettingsBehavior,
   useSettingsModal,
@@ -78,6 +79,7 @@ export function ShortcutsTab({
 } = {}) {
   const t = useTranslations("shortcuts")
   const tCommon = useTranslations("common")
+  const capabilities = usePlatformCapabilities()
   const behavior = useSettingsBehavior()
   const shortcuts = useSettingsShortcuts()
   const { updatePreferences, acquireModalBusy } = useSettingsActions()
@@ -128,8 +130,9 @@ export function ShortcutsTab({
         mode: filterMode,
         keyComboFilter: keyFilterCombo,
         labelsById,
+        isMac: capabilities.isMacOs,
       }),
-    [filterMode, keyFilterCombo, labelsById, query, resolvedShortcuts]
+    [capabilities.isMacOs, filterMode, keyFilterCombo, labelsById, query, resolvedShortcuts]
   )
 
   const customizedCount = useMemo(
