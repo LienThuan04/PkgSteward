@@ -1,4 +1,5 @@
 import type { IPluginsCatalog } from '@/core/plugins/plugin-catalog.types';
+import type { IPlatformCapabilities } from '@/platform/capabilities/platform-capabilities';
 import type { RiskLevel } from '@/core/risk/interfaces/risk.types';
 import type {
   ISettingsDocument,
@@ -61,6 +62,7 @@ export interface ISystemPathsSummary {
   sourceCheckoutDir: string | null;
   platform: NodeJS.Platform;
   nodeVersion: string;
+  capabilities: IPlatformCapabilities;
 }
 
 export interface ISettingsHistorySummary {

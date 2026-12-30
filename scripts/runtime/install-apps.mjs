@@ -11,6 +11,7 @@ import {
   detectTerminalCapabilities,
   formatCommandHint,
   formatDuration,
+  formatPlatformName,
   parseManagerDisplay,
   readRootVersion,
   renderCard,
@@ -79,7 +80,7 @@ function runPlainInstall() {
 async function runBrandedInstall() {
   const version = readRootVersion(root);
   const pmLabel = parseManagerDisplay(manager, managerVersion);
-  const osLabel = process.platform === 'win32' ? 'Windows' : process.platform;
+  const osLabel = formatPlatformName(process.platform);
   const verbose = process.env.PKGSTEWARD_VERBOSE === '1';
 
   console.log('');

@@ -71,6 +71,8 @@ const context = (): IRunnerContext => ({
   manager: 'npm',
   version: '11.17.0',
   available: true,
+  platform: 'win32',
+  executionMode: 'native_console',
   reason: null,
   scripts: [],
   warnings: [],

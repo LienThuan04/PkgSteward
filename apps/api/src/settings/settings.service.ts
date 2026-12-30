@@ -70,9 +70,11 @@ import {
   type ISettingsFs,
 } from '@/settings/storage/settings-fs';
 import { SettingsStore } from '@/settings/storage/settings-store';
+import { resolvePlatformCapabilities } from '@/platform/capabilities/platform-capabilities';
 import { UpdateStatusService } from '@/settings/update-status/update-status.service';
 
 export const SETTINGS_PROCESS_ENV = Symbol('SETTINGS_PROCESS_ENV');
+export const SETTINGS_PLATFORM = Symbol('SETTINGS_PLATFORM');
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const MAX_STORED_PREVIEWS = 20;
@@ -100,6 +102,8 @@ const hashJson = (value: unknown): string =>
 export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
   private readonly logger = new Logger(SettingsService.name);
   private readonly platform = toPathPlatform();
+  private readonly processEnv: Readonly<Record<string, string | undefined>>;
+  private readonly hostPlatform: NodeJS.Platform;
   private readonly previews = new TtlPreviewStore<IStoredPreview>(
     MAX_STORED_PREVIEWS,
   );
@@ -132,7 +136,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
     private readonly fs: ISettingsFs = createSettingsFs(),
     @Optional()
     private readonly updateStatusService?: UpdateStatusService,
+    @Optional()
+    @Inject(SETTINGS_PLATFORM)
+    injectedPlatform?: NodeJS.Platform,
   ) {
+    this.processEnv = injectedEnv ?? process.env;
+    this.hostPlatform = injectedPlatform ?? process.platform;
     this.store = new SettingsStore(
       appPaths,
       runtimeConfig,
@@ -707,8 +716,12 @@ export class SettingsService implements OnModuleDestroy, IPluginSettingsStore {
         auditLogFilePath: this.appPaths.auditLogFilePath,
         appInstallDir: this.appPaths.appInstallDir,
         sourceCheckoutDir: this.appPaths.sourceCheckoutDir,
-        platform: process.platform,
+        platform: this.hostPlatform,
         nodeVersion: process.versions.node,
+        capabilities: resolvePlatformCapabilities(
+          this.hostPlatform,
+          this.processEnv,
+        ),
       },
       plugins,
       corruptBackupPath: this.store.getCorruptBackupPath(),

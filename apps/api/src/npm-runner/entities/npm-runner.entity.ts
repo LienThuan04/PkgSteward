@@ -8,6 +8,7 @@ import {
   RUN_WARNING_CODES,
   CONSOLE_SHELLS,
   NATIVE_SESSION_PHASES,
+  RUNNER_EXECUTION_MODES,
 } from '@/npm-runner/interfaces/npm-runner.types';
 import type {
   IRecoveryClearResult,
@@ -21,6 +22,7 @@ import type {
   IRunRecoveryHold,
   IRunnerWorkspace,
   RunDependencyGroup,
+  RunnerExecutionMode,
 } from '@/npm-runner/interfaces/npm-runner.types';
 import {
   RunLogChunkEntity,
@@ -82,6 +84,9 @@ export class RunnerContextEntity implements IRunnerContext {
   manager!: IRunnerContext['manager'];
   @ApiProperty({ type: String, nullable: true }) version!: string | null;
   @ApiProperty() available!: boolean;
+  @ApiProperty({ example: 'win32' }) platform!: string;
+  @ApiProperty({ enum: [...RUNNER_EXECUTION_MODES] })
+  executionMode!: RunnerExecutionMode;
   @ApiPropertyOptional({ type: Boolean })
   nativeConsoleAvailable?: boolean;
   @ApiPropertyOptional({ type: () => RunRecoveryHoldEntity, nullable: true })

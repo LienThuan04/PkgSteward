@@ -18,7 +18,7 @@ import { PROCESS_SNAPSHOT } from '@/platform/interfaces/process-snapshot.interfa
 import type { IProcessSnapshot } from '@/platform/interfaces/process-snapshot.interface';
 import {
   WINDOWS_RUNNER_PROCESS,
-  type IWindowsRunnerProcess,
+  type IRunnerProcess,
 } from '@/platform/interfaces/runner-process.interface';
 import {
   WINDOWS_NATIVE_CONSOLE_FACTORY,
@@ -78,7 +78,7 @@ export interface INativeRuntimeBindings {
 
 export interface IRunnerRuntimeBindings {
   fs: IRunnerFs;
-  processes: IWindowsRunnerProcess | null;
+  processes: IRunnerProcess | null;
   scanner: Pick<ScannerService, 'getLatest'>;
   gate: Pick<MutationGateService, 'tryEnter' | 'leave' | 'hasActiveReaders'>;
   events: Pick<DomainEventsService, 'emitAsync' | 'emitSync'>;
@@ -107,7 +107,7 @@ const defaultOnProcessExit = (listener: () => void): (() => void) => {
 
 export function createNativeRunnerAdapter(deps: {
   fs: IRunnerFs;
-  processes: IWindowsRunnerProcess | null;
+  processes: IRunnerProcess | null;
   platform: string;
   execPath: string;
   systemRoot: string | undefined;
@@ -188,7 +188,11 @@ export function createNpmRunnerRuntime(
   const execPath = host.execPath;
   const env = Object.freeze({ ...host.env });
   const platform = host.platform === 'win32' ? 'win32' : 'posix';
-  const processes = host.platform === 'win32' ? bindings.processes : null;
+  const supportedHost =
+    host.platform === 'win32' ||
+    host.platform === 'linux' ||
+    host.platform === 'darwin';
+  const processes = supportedHost ? bindings.processes : null;
   const getRoots = () =>
     parseScanRootPaths(
       runtimeConfig
@@ -244,6 +248,7 @@ export function createNpmRunnerRuntime(
     });
   const signal = new AbortController().signal;
   return {
+    hostPlatform: host.platform,
     input: {
       platform,
       fs,
@@ -324,7 +329,7 @@ export function createNpmRunnerRuntime(
       staleAllAnalyses: () =>
         events.emitSync('npm-runner.stale-analysis', { scope: 'all' }),
     },
-    ...(bindings.native
+    ...(host.platform === 'win32' && bindings.native
       ? {
           native: createNativeRunnerAdapter({
             fs,
@@ -337,7 +342,9 @@ export function createNpmRunnerRuntime(
           }),
         }
       : {}),
-    ...(bindings.recovery ? { recovery: bindings.recovery } : {}),
+    ...(host.platform === 'win32' && bindings.recovery
+      ? { recovery: bindings.recovery }
+      : {}),
     launch: (command, childEnv, callbacks) => {
       if (!processes)
         throw new AppException(
@@ -345,7 +352,11 @@ export function createNpmRunnerRuntime(
           'Runner process adapter unavailable',
           'SERVICE_UNAVAILABLE',
         );
-      return launchRun(command, childEnv, callbacks, { processes, clock });
+      return launchRun(command, childEnv, callbacks, {
+        processes,
+        clock,
+        detached: platform !== 'win32',
+      });
     },
     now: () => new Date(),
     uuid: randomUUID,
@@ -388,7 +399,7 @@ export function createNpmRunnerRuntime(
       ],
       useFactory: (
         fs: IRunnerFs,
-        processes: IWindowsRunnerProcess | null,
+        processes: IRunnerProcess | null,
         snapshot: IProcessSnapshot,
         createNativeConsole: WindowsNativeConsoleFactory,
         appPaths: AppPathsService,
@@ -400,7 +411,20 @@ export function createNpmRunnerRuntime(
         config: ConfigService,
         runtimeConfig?: RuntimeConfigService,
       ) => {
-        const platform = process.platform === 'win32' ? 'win32' : 'posix';
+        if (process.platform !== 'win32') {
+          return createNpmRunnerRuntime({
+            fs,
+            processes,
+            scanner,
+            gate,
+            events,
+            audit,
+            guard,
+            config,
+            runtimeConfig,
+          });
+        }
+        const platform = 'win32' as const;
         const recoveryConsole = createNativeConsole({
           fs,
           snapshot,

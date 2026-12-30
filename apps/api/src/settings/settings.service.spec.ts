@@ -36,6 +36,7 @@ describe('SettingsService', () => {
   const createFixture = (
     env: Record<string, string | undefined> = {},
     fsOverride?: ISettingsFs,
+    hostPlatform?: NodeJS.Platform,
   ) => {
     const dataDir = join(root, 'data');
     const appPaths = {
@@ -123,6 +124,8 @@ describe('SettingsService', () => {
       env,
       undefined,
       fsOverride,
+      undefined,
+      hostPlatform,
     );
 
     return {
@@ -1176,5 +1179,61 @@ describe('SettingsService', () => {
     const clampedSnap = await f.service.getSnapshot();
     expect(clampedSnap.document.recovery.auditLogMaxLimit).toBe(60);
     expect(clampedSnap.document.recovery.auditLogDefaultLimit).toBe(60);
+  });
+
+  it('exposes OS platform capabilities inside systemPaths across win32, headless linux, and darwin', async () => {
+    const win = createFixture({}, undefined, 'win32');
+    const winSnap = await win.service.getSnapshot();
+    expect(winSnap.systemPaths.platform).toBe('win32');
+    expect(winSnap.systemPaths.capabilities).toEqual({
+      os: 'win32',
+      isWindows: true,
+      isMacOs: false,
+      isLinux: false,
+      hasDesktopSession: true,
+      fileManager: { kind: 'explorer', openSupported: true, reason: null },
+      trash: { kind: 'recycle-bin', supported: true, openSupported: true },
+      nativeConsole: { supported: true, shells: ['cmd', 'powershell'] },
+      runner: {
+        supported: true,
+        mode: 'native_console',
+        showShellSelector: true,
+        showStreamedLogs: false,
+      },
+    });
+
+    const headlessLinux = createFixture(
+      { DISPLAY: '', WAYLAND_DISPLAY: '' },
+      undefined,
+      'linux',
+    );
+    const linuxSnap = await headlessLinux.service.getSnapshot();
+    expect(linuxSnap.systemPaths.platform).toBe('linux');
+    expect(linuxSnap.systemPaths.capabilities).toEqual({
+      os: 'linux',
+      isWindows: false,
+      isMacOs: false,
+      isLinux: true,
+      hasDesktopSession: false,
+      fileManager: {
+        kind: 'files',
+        openSupported: false,
+        reason: 'HEADLESS_ENVIRONMENT',
+      },
+      trash: { kind: 'trash', supported: true, openSupported: false },
+      nativeConsole: { supported: false, shells: [] },
+      runner: {
+        supported: true,
+        mode: 'streamed',
+        showShellSelector: false,
+        showStreamedLogs: true,
+      },
+    });
+
+    const mac = createFixture({}, undefined, 'darwin');
+    const macSnap = await mac.service.getSnapshot();
+    expect(macSnap.systemPaths.platform).toBe('darwin');
+    expect(macSnap.systemPaths.capabilities.fileManager.kind).toBe('finder');
+    expect(macSnap.systemPaths.capabilities.runner.mode).toBe('streamed');
   });
 });

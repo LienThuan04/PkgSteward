@@ -115,13 +115,18 @@ export class RunnerLifecycleCoordinator {
       if (input.inputHash !== active.request.inputHash) {
         throw runnerFailure('INPUT_CHANGED');
       }
-      const command = buildRunCommand(input, active.request);
+      const command = buildRunCommand(
+        input,
+        active.request,
+        this.runtime.input.platform,
+      );
       if (!input.tool) throw runnerFailure('TOOL_NOT_FOUND');
       const env = buildRunnerEnvironment(
         this.runtime.env,
         input.tool,
         command.manager,
         active.request.action,
+        this.runtime.input.platform,
       );
       if (active.useNative) {
         await this.preflightNative(active, deps, command, env, input);

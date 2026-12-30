@@ -1,5 +1,7 @@
-import { ConfigService } from '@nestjs/config';
+import { EventEmitter } from 'node:events';
 import { win32 } from 'node:path';
+import { ConfigService } from '@nestjs/config';
+import { execa } from 'execa';
 import { DomainEventsService } from '@/core/events/domain-events.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { RuntimeConfigService } from '@/core/runtime-config/runtime-config.service';
@@ -11,6 +13,8 @@ import {
   nodeFile,
   root,
 } from '@/npm-runner/__fixtures__/runner-test.fixture';
+
+jest.mock('execa', () => ({ execa: jest.fn() }));
 
 // TEST only; không phải yêu cầu nghiệp vụ.
 describe('createNpmRunnerRuntime native staging wiring', () => {
@@ -139,12 +143,75 @@ describe('createNpmRunnerRuntime native staging wiring', () => {
     void root;
   });
 
-  it('refuses capability, preflight and session creation on non-win32 platforms', async () => {
+  it.each(['linux', 'darwin'] as const)(
+    'retains POSIX process adapter, omits native/recovery, and launches detached process groups on %s',
+    async (posixPlatform) => {
+      const f = baseBindings();
+      const stdout = Object.assign(new EventEmitter(), { destroy: jest.fn() });
+      const stderr = Object.assign(new EventEmitter(), { destroy: jest.fn() });
+      const child = Object.assign(new EventEmitter(), {
+        pid: 4321,
+        stdout,
+        stderr,
+        catch: jest.fn(() => undefined),
+        then: (resolve: (v: unknown) => void) =>
+          Promise.resolve({ exitCode: 0 }).then(resolve),
+      });
+      jest.mocked(execa).mockReturnValueOnce(child as never);
+
+      const runtime = createNpmRunnerRuntime({
+        ...f.bindings,
+        host: {
+          platform: posixPlatform,
+          execPath: '/usr/bin/node',
+          env: { PATH: '/usr/bin' },
+        },
+        native: {
+          appInstallDir: f.appInstallDir,
+          snapshot: f.snapshot,
+          persist: jest.fn().mockResolvedValue(undefined),
+        },
+      });
+      expect(runtime.hostPlatform).toBe(posixPlatform);
+      expect(runtime.input.platform).toBe('posix');
+      expect(runtime.processes).toBe(f.processes);
+      expect(runtime.native).toBeUndefined();
+      expect(runtime.recovery).toBeUndefined();
+
+      const run = runtime.launch(
+        {
+          file: '/usr/bin/node',
+          args: ['/usr/bin/npm', 'ci'],
+          cwd: '/workspace/demo',
+          manager: 'npm',
+          version: '11.6.0',
+        },
+        { PATH: '/usr/bin' },
+        {
+          onOutput: jest.fn(),
+          onExit: jest.fn(),
+          signal: new AbortController().signal,
+        },
+      );
+      expect(jest.mocked(execa)).toHaveBeenCalledWith(
+        '/usr/bin/node',
+        ['/usr/bin/npm', 'ci'],
+        expect.objectContaining({ detached: true, shell: false }),
+      );
+      child.emit('exit', 0, null);
+      stdout.emit('close');
+      stderr.emit('close');
+      child.emit('close', 0, null);
+      await run.settled;
+    },
+  );
+
+  it('drops process and native adapters on unsupported platforms such as sunos', () => {
     const f = baseBindings();
     const runtime = createNpmRunnerRuntime({
       ...f.bindings,
       host: {
-        platform: 'linux',
+        platform: 'sunos',
         execPath: '/usr/bin/node',
         env: { PATH: '/usr/bin' },
       },
@@ -154,13 +221,9 @@ describe('createNpmRunnerRuntime native staging wiring', () => {
         persist: jest.fn().mockResolvedValue(undefined),
       },
     });
-    await expect(runtime.native!.capability()).resolves.toBe(false);
-    await expect(runtime.native!.preflight('cmd')).resolves.toEqual({
-      status: 'unavailable',
-    });
-    expect(() => runtime.native!.createSession({} as never)).toThrow(
-      'Runner process adapter unavailable',
-    );
+    expect(runtime.hostPlatform).toBe('sunos');
+    expect(runtime.processes).toBeNull();
+    expect(runtime.native).toBeUndefined();
   });
 
   it('reads updated scanRoots and timeoutMs dynamically from RuntimeConfigService', () => {

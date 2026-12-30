@@ -19,6 +19,7 @@ import {
   detectTerminalCapabilities,
   formatCardTag,
   formatCommandHint,
+  formatPlatformName,
   readRootVersion,
   renderCard,
   renderDivider,
@@ -940,15 +941,15 @@ export async function runSetupWizard({
           modeBadge: 'SETUP',
           subtitle: 'First-Run Workspace Configuration',
           version,
-          meta: `${platform} · Node ${process.version}`,
+          meta: `${formatPlatformName(platform)} · Node ${process.version}`,
           caps,
         })}\n\n${renderDivider(caps)}\n\n${renderRailStart('Interactive setup wizard', caps)}\n`,
       );
-      stdout.write(`${renderRailStep('info', `Platform: ${platform} | Node ${process.version} | PMs: ${tools.join(', ') || 'none'}`, '', caps)}\n`);
+      stdout.write(`${renderRailStep('info', `Platform: ${formatPlatformName(platform)} | Node ${process.version} | PMs: ${tools.join(', ') || 'none'}`, '', caps)}\n`);
       stdout.write(`${renderRailStep('info', `Default data folder (${targetTier}): ${targetDataDir}`, '', caps)}\n\n`);
     } else {
       stdout.write(`PkgSteward Setup v${version}\n`);
-      stdout.write(`  Platform: ${platform} | Node ${process.version} | Package managers: ${tools.join(', ') || 'none'}\n`);
+      stdout.write(`  Platform: ${formatPlatformName(platform)} | Node ${process.version} | Package managers: ${tools.join(', ') || 'none'}\n`);
       stdout.write(`  Default data directory (${targetTier}): ${targetDataDir}\n\n`);
     }
 

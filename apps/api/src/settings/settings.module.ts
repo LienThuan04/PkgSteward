@@ -10,7 +10,10 @@ import { PathGuardModule } from '@/core/path-guard/path-guard.module';
 import { PluginCatalogModule } from '@/core/plugins/plugin-catalog.module';
 import { PLUGIN_SETTINGS_STORE } from '@/settings/interfaces/plugin-settings-store.interface';
 import { SettingsController } from '@/settings/settings.controller';
-import { SettingsService } from '@/settings/settings.service';
+import {
+  SETTINGS_PLATFORM,
+  SettingsService,
+} from '@/settings/settings.service';
 import { createSettingsFs, SETTINGS_FS } from '@/settings/storage/settings-fs';
 import {
   UPDATE_CHECK_ENV,
@@ -39,6 +42,7 @@ import {
     },
     { provide: UPDATE_CHECK_ENV, useValue: null },
     { provide: UPDATE_RESTART_EXIT_HOOK, useValue: null },
+    { provide: SETTINGS_PLATFORM, useFactory: () => process.platform },
     UpdateStatusService,
     SettingsService,
     { provide: PLUGIN_SETTINGS_STORE, useExisting: SettingsService },

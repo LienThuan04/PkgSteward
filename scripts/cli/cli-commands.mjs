@@ -13,6 +13,7 @@ import {
   formatBytes,
   formatCommandHint,
   formatDuration,
+  formatPlatformName,
   formatStatusBadge,
   hyperlink,
   renderBar,
@@ -938,7 +939,7 @@ export async function runDoctorCommand({
   }
 
   if (caps.mode === 'branded') {
-    emitBanner('DOCTOR', 'Workspace Health & Environment Diagnostics', version, `${process.platform} · Node v${activeNode}`, caps, stdout);
+    emitBanner('DOCTOR', 'Workspace Health & Environment Diagnostics', version, `${formatPlatformName(process.platform)} · Node v${activeNode}`, caps, stdout);
     const scopeW = Math.max(10, ...checks.map((c) => c.scope.length)) + 1;
     const rows = checks.map((c) => {
       const badge = formatStatusBadge(c.status, c.scope.padEnd(scopeW, ' '), caps);
@@ -960,7 +961,7 @@ export async function runDoctorCommand({
       })}\n\n`,
     );
   } else {
-    stdout.write(`PkgSteward Doctor v${version} (${process.platform}, Node v${activeNode})\n`);
+    stdout.write(`PkgSteward Doctor v${version} (${formatPlatformName(process.platform)}, Node v${activeNode})\n`);
     for (const c of checks) {
       stdout.write(`  [${c.status.toUpperCase().padEnd(4, ' ')}] ${c.scope}: ${c.message}\n`);
     }

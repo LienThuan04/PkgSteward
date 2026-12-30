@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsUUID, Length, Matches, ValidateBy } from 'class-validator';
+import {
+  IsIn,
+  IsUUID,
+  Length,
+  Matches,
+  ValidateBy,
+  ValidateIf,
+} from 'class-validator';
 import type { ValidationArguments } from 'class-validator';
 import { RunnerPathQueryDto } from '@/npm-runner/dto/runner-path-query.dto';
 import {
@@ -63,9 +70,10 @@ export class StartNpmRunDto extends RunnerPathQueryDto implements IRunRequest {
   @IsUUID('4')
   @Length(36, 36)
   requestId!: string;
-  @ApiPropertyOptional({ enum: [...CONSOLE_SHELLS], default: 'cmd' })
+  @ApiPropertyOptional({ enum: [...CONSOLE_SHELLS] })
+  @ValidateIf((_, value) => value !== undefined)
   @IsIn([...CONSOLE_SHELLS])
-  consoleShell?: ConsoleShell = 'cmd';
+  consoleShell?: ConsoleShell;
   @ApiPropertyOptional({
     description:
       'Required only for install_one/update_one/upgrade_one/uninstall_one',

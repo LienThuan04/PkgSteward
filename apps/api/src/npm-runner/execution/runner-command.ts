@@ -1,4 +1,4 @@
-import { win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 import type {
   IRunnerCommand,
   IRunnerInput,
@@ -10,6 +10,7 @@ import {
   isFullyQualifiedPath,
   isSameOrInside,
   toComparable,
+  type PathPlatform,
 } from '@/common/utils/path.util';
 import * as semver from 'semver';
 import {
@@ -58,6 +59,9 @@ export function pnpmPrefixArgs(major: number, cwd: string): string[] | null {
 export function buildRunCommand(
   context: IRunnerInput,
   input: IRunRequest,
+  platform: PathPlatform = isFullyQualifiedPath(context.path, 'win32')
+    ? 'win32'
+    : 'posix',
 ): IRunnerCommand {
   const fail = (reason: string): never => {
     throw new AppException(
@@ -76,21 +80,52 @@ export function buildRunCommand(
   if (!isSupportedRunnerVersion(manager, tool.version))
     return fail('TOOL_VERSION_MISMATCH');
   if (manager === 'pnpm' && semver.major(tool.version) === 12) {
-    if (
-      tool.entry !== null ||
-      !isFullyQualifiedPath(tool.file, 'win32') ||
-      !isFullyQualifiedPath(tool.packageDir, 'win32') ||
-      !/\.exe$/i.test(tool.file) ||
-      win32.basename(tool.file).toLowerCase() === 'node.exe' ||
-      toComparable(tool.file, 'win32') ===
-        toComparable(tool.packageDir, 'win32') ||
-      !isSameOrInside(
-        toComparable(tool.file, 'win32'),
-        toComparable(tool.packageDir, 'win32'),
-        'win32',
+    if (platform === 'win32') {
+      if (
+        tool.entry !== null ||
+        !isFullyQualifiedPath(tool.file, 'win32') ||
+        !isFullyQualifiedPath(tool.packageDir, 'win32') ||
+        !/\.exe$/i.test(tool.file) ||
+        win32.basename(tool.file).toLowerCase() === 'node.exe' ||
+        toComparable(tool.file, 'win32') ===
+          toComparable(tool.packageDir, 'win32') ||
+        !isSameOrInside(
+          toComparable(tool.file, 'win32'),
+          toComparable(tool.packageDir, 'win32'),
+          'win32',
+        )
       )
-    )
+        return fail('TOOL_LAYOUT_UNSUPPORTED');
+    } else if (
+      !isFullyQualifiedPath(tool.file, 'posix') ||
+      !isFullyQualifiedPath(tool.packageDir, 'posix')
+    ) {
       return fail('TOOL_LAYOUT_UNSUPPORTED');
+    } else if (tool.entry === null) {
+      if (
+        posix.basename(tool.file).toLowerCase() !== 'pnpm' ||
+        toComparable(tool.file, 'posix') ===
+          toComparable(tool.packageDir, 'posix') ||
+        !isSameOrInside(
+          toComparable(tool.file, 'posix'),
+          toComparable(tool.packageDir, 'posix'),
+          'posix',
+        )
+      )
+        return fail('TOOL_LAYOUT_UNSUPPORTED');
+    } else if (
+      !isFullyQualifiedPath(tool.entry, 'posix') ||
+      !/\.(?:mjs|cjs|js)$/i.test(tool.entry) ||
+      toComparable(tool.entry, 'posix') ===
+        toComparable(tool.packageDir, 'posix') ||
+      !isSameOrInside(
+        toComparable(tool.entry, 'posix'),
+        toComparable(tool.packageDir, 'posix'),
+        'posix',
+      )
+    ) {
+      return fail('TOOL_LAYOUT_UNSUPPORTED');
+    }
   }
   if (!RUN_ACTIONS.includes(input.action)) return fail('INVALID_PACKAGE_SPEC');
   if (context.workspace.kind === 'leaf' && input.action !== 'script')
