@@ -1,4 +1,4 @@
-import { extractApiReason } from "./error-reason.ts"
+import { extractApiReason } from "../error-reason.ts"
 import type { ScanResult } from "@/lib/api/types"
 
 export type ScanLoadState<T = ScanResult> =

@@ -7,7 +7,7 @@ import { DiscoveryControls, DiscoveryFilter, DiscoverySort, DiscoveryEmpty } fro
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
 import { useViewState } from "@/hooks/use-navigation-continuity"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"

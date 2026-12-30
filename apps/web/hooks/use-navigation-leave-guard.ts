@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 
-import { getDefaultBeforeUnloadRegistry } from "@/lib/ui/before-unload-guard"
+import { getDefaultBeforeUnloadRegistry } from "@/lib/ui/navigation/before-unload-guard"
 
 /** Registers an active leave-guard token while `active` is true and releases cleanly on unmount. */
 export function useNavigationLeaveGuard(active: boolean): void {

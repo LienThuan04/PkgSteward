@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { toggleVariants } from "@/components/ui/toggle"
-import { toggleGroupRootBaseClasses } from "@/lib/ui/toggle-group-classes"
+import { toggleGroupRootBaseClasses } from "@/lib/ui/primitives/toggle-group-classes"
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {

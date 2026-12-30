@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useNavigationContinuity } from "@/hooks/use-navigation-continuity"
-import { validateReturnTarget } from "@/lib/ui/navigation-targets"
+import { validateReturnTarget } from "@/lib/ui/navigation/navigation-targets"
 
 interface ReturnLinkProps {
   href: string

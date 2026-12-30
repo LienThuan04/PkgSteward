@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { globalActionPending } from "@/lib/global-packages/global-session"
 import type { GlobalSelection } from "@/lib/global-packages/global-preview-form"
 import { isValidGlobalPackageName, type GlobalManager, type GlobalManagerInventory } from "@/lib/global-packages/global-types"
-import type { DisabledReasonKey } from "@/lib/ui/disabled-reasons"
+import type { DisabledReasonKey } from "@/lib/ui/primitives/disabled-reasons"
 
 export function GlobalPackageInstallCard({
   managers,

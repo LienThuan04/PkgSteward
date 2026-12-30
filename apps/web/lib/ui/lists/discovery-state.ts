@@ -1,4 +1,4 @@
-import type { ViewStateCodec } from "@/lib/ui/navigation-targets"
+import type { ViewStateCodec } from "@/lib/ui/navigation/navigation-targets"
 
 export function isEnumValue<T extends string>(value: unknown, allowed: readonly T[]): value is T {
   return typeof value === "string" && allowed.includes(value as T)

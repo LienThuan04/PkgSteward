@@ -16,8 +16,8 @@ import {
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
-import { CleanupItems } from "@/components/features/file-ops/cleanup-items"
-import { CleanupKpiStrip } from "@/components/features/file-ops/cleanup-kpi-strip"
+import { CleanupItems } from "@/components/features/file-ops/cleanup/cleanup-items"
+import { CleanupKpiStrip } from "@/components/features/file-ops/cleanup/cleanup-kpi-strip"
 import { RiskBadge } from "@/components/features/file-ops/risk-badge"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
@@ -60,8 +60,8 @@ import {
   type CleanupSort,
 } from "@/lib/file-ops/file-ops-list"
 import { MAX_DELETE_PATHS } from "@/lib/file-ops/tree-selection"
-import { fileSelectionActionDisabledReason } from "@/lib/ui/disabled-reasons"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { fileSelectionActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { cn } from "@/lib/utils"
 
 const NOTHING_SELECTED: ReadonlySet<string> = new Set()

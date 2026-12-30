@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 
-const GLOBALS_CSS_PATH = new URL("../../app/globals.css", import.meta.url)
+const GLOBALS_CSS_PATH = new URL("../../../app/globals.css", import.meta.url)
 
 function readGlobalsCss() {
   return readFileSync(GLOBALS_CSS_PATH, "utf8")

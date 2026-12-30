@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import type { PackageManagersController } from "@/hooks/use-package-managers"
 import { pmConsentError } from "@/lib/package-managers/pm-preview-form"
-import { consentConfirmDisabledReason } from "@/lib/ui/disabled-reasons"
+import { consentConfirmDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 
 export function PmPreviewDialog({ controller, blocked, onCloseAutoFocus, onCancel }: {

@@ -13,8 +13,8 @@ import type { PmSelection } from "@/lib/package-managers/pm-preview-form"
 import { createPmSession, initialPmState } from "@/lib/package-managers/pm-session"
 import type { PmSession } from "@/lib/package-managers/pm-session"
 import type { PmManager } from "@/lib/package-managers/pm-types"
-import { isPackageManagersLeaveGuardActive } from "@/lib/ui/leave-guard-state"
-import { invalidateNavigationSnapshots } from "@/lib/ui/navigation-store"
+import { isPackageManagersLeaveGuardActive } from "@/lib/ui/navigation/leave-guard-state"
+import { invalidateNavigationSnapshots } from "@/lib/ui/navigation/navigation-store"
 
 // Thin React binding: all state rules live in the framework-free session.
 export function usePackageManagers(path: string) {

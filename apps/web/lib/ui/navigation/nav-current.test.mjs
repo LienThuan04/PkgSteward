@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { getNavCurrent, navItems } from "../../components/layout/nav-items.ts"
+import { getNavCurrent, navItems } from "../../../components/layout/nav-items.ts"
 
 function currentItems(pathname) {
   return navItems.flatMap(({ href }) => {

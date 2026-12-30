@@ -1,5 +1,5 @@
 import type { PmVersion } from "@/lib/package-managers/pm-types"
-import { createDiscoveryCodec, isEnumArray } from "../ui/discovery-state.ts"
+import { createDiscoveryCodec, isEnumArray } from "../ui/lists/discovery-state.ts"
 import { selectVersionOptions } from "../global-packages/discovery.ts"
 
 export const VERSION_SUPPORT = ["supported", "unsupported"] as const

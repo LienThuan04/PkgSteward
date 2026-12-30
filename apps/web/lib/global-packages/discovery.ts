@@ -1,6 +1,6 @@
 import type { GlobalPackage } from "@/lib/global-packages/global-types"
-import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/discovery-state.ts"
-import { createListTextMatcher } from "../ui/list-discovery.ts"
+import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/lists/discovery-state.ts"
+import { createListTextMatcher } from "../ui/lists/list-discovery.ts"
 import { newestGlobalVersions } from "./global-version-options.ts"
 
 export const GLOBAL_STATUSES = ["manageable", "protected", "linked", "invalid"] as const

@@ -9,7 +9,7 @@ import {
   parseSafePluginCssTokens,
   PLUGIN_THEME_STYLE_ELEMENT_ID,
   resolveActiveCssThemePlugin,
-} from "@/lib/settings/plugin-theme-slot"
+} from "@/lib/settings/plugins/plugin-theme-slot"
 
 function removePluginThemeStyleElement(): void {
   if (typeof document === "undefined") return

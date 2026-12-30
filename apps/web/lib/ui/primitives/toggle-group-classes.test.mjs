@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { cn } from "../utils.ts"
+import { cn } from "../../utils.ts"
 import { toggleGroupRootBaseClasses } from "./toggle-group-classes.ts"
 
 // TEST cases for ToggleGroup root class generation; không phải yêu cầu nghiệp vụ.

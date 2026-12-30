@@ -3,7 +3,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
-import { tabsTriggerBaseClasses } from "@/lib/ui/ui-primitive-classes"
+import { tabsTriggerBaseClasses } from "@/lib/ui/primitives/ui-primitive-classes"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
 function Tabs({

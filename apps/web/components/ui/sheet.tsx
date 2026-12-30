@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { sheetContentBaseClasses } from "@/lib/ui/ui-primitive-classes"
+import { sheetContentBaseClasses } from "@/lib/ui/primitives/ui-primitive-classes"
 import { useTranslations } from "next-intl"
 import { Dialog as SheetPrimitive } from "radix-ui"
 

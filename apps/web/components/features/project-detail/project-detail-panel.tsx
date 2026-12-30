@@ -39,9 +39,9 @@ import {
   makeProjectAnalysisAutoStartKey,
   shouldAutoStartProjectAnalysis,
 } from "@/lib/projects/project-runner-handoff"
-import { projectAnalysisDisabledReason } from "@/lib/ui/disabled-reasons"
-import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation-targets"
-import { revealRegion } from "@/lib/ui/reveal-region"
+import { projectAnalysisDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
+import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 
 export { ProjectErrorMessage }
 

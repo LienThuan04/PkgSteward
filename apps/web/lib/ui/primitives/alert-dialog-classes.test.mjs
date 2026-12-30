@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { cn } from "../utils.ts"
+import { cn } from "../../utils.ts"
 import { alertDialogContentBaseClasses } from "./alert-dialog-classes.ts"
 
 // TEST cases for AlertDialogContent class generation and confirmation dialog sizing; không phải yêu cầu nghiệp vụ.
@@ -50,7 +50,7 @@ test("existing data-[size=default]:sm:max-w-2xl overrides remain intact via cn()
 
 test("settings and plugin confirmation dialogs use wide non-overflowing layouts", () => {
   const settingsDialogSource = readFileSync(
-    new URL("../../components/features/settings/settings-confirm-dialog.tsx", import.meta.url),
+    new URL("../../../components/features/settings/dialogs/settings-confirm-dialog.tsx", import.meta.url),
     "utf8"
   )
   assert.match(settingsDialogSource, /\bsm:max-w-4xl\b/)
@@ -58,7 +58,7 @@ test("settings and plugin confirmation dialogs use wide non-overflowing layouts"
   assert.equal(settingsDialogSource.includes("sm:max-w-[640px]"), false)
 
   const pluginDialogSource = readFileSync(
-    new URL("../../components/features/settings/plugin-confirm-dialog.tsx", import.meta.url),
+    new URL("../../../components/features/settings/dialogs/plugin-confirm-dialog.tsx", import.meta.url),
     "utf8"
   )
   assert.match(pluginDialogSource, /\bsm:max-w-2xl\b/)

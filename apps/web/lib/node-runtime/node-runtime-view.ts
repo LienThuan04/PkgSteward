@@ -1,5 +1,5 @@
-import { createListTextMatcher } from "../ui/list-discovery.ts"
-import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/discovery-state.ts"
+import { createListTextMatcher } from "../ui/lists/list-discovery.ts"
+import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/lists/discovery-state.ts"
 import type {
   ManagerCommandSuggestion,
   NodeCompatibilityStatus,

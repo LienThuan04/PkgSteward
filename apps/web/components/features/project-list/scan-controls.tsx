@@ -7,7 +7,7 @@ import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { Button } from "@/components/ui/button"
 import type { ScanController } from "@/hooks/use-scan"
-import { scanStartDisabledReason } from "@/lib/ui/disabled-reasons"
+import { scanStartDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 
 interface ScanControlsProps {
   controller: ScanController

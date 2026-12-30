@@ -8,12 +8,12 @@ import {
   ActiveCriteriaBar,
   CleanupFilters,
   DEFAULT_CLEANUP_FORM,
-} from "@/components/features/file-ops/cleanup-filters"
-import { CleanupPresetsBar } from "@/components/features/file-ops/cleanup-presets-bar"
+} from "@/components/features/file-ops/cleanup/cleanup-filters"
+import { CleanupPresetsBar } from "@/components/features/file-ops/cleanup/cleanup-presets-bar"
 import {
   CleanupScanBanner,
   type CleanupScanContext,
-} from "@/components/features/file-ops/cleanup-scan-banner"
+} from "@/components/features/file-ops/cleanup/cleanup-scan-banner"
 import { FileOpsJob } from "@/components/features/file-ops/file-ops-job"
 import { PreviewReview } from "@/components/features/file-ops/preview-review"
 import { useCustomCleanupPresets } from "@/hooks/use-custom-cleanup-presets"
@@ -22,8 +22,8 @@ import { useRouteScrollContinuity } from "@/hooks/use-navigation-continuity"
 import type { CleanupPreviewInput } from "@/lib/api/types"
 import type { CustomCleanupPreset } from "@/lib/file-ops/cleanup-presets"
 import { cleanupPreviewInput, type CleanupFilterForm } from "@/lib/file-ops/file-ops-list"
-import { cleanupRunDisabledReason } from "@/lib/ui/disabled-reasons"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { cleanupRunDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 
 interface SubmittedCriteria {
   form: Required<CleanupFilterForm>

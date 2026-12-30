@@ -36,7 +36,7 @@ import {
 import { diskCleanupHref, diskSizeKind, findOwningScannedProject } from "@/lib/disk-usage/disk-usage-list"
 import { diskRowBarWidthPercent, diskRowSharePercent } from "@/lib/disk-usage/disk-usage-metrics"
 import { fileManagerHref } from "@/lib/file-ops/file-ops-list"
-import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 
 export function DiskSize({ bytes, partial = false }: { bytes: number | null; partial?: boolean }) {
   const t = useTranslations("diskUsage")

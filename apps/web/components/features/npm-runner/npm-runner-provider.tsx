@@ -24,7 +24,7 @@ import {
 import type { RunJob, RunnerContext } from "@/lib/api/types"
 import { initialRunnerState, isRunActive, type RunnerSelection, type RunnerState } from "@/lib/npm-runner/runner-policy"
 import { createRunnerSession, type RunnerSession } from "@/lib/npm-runner/runner-session"
-import { invalidateNavigationSnapshots } from "@/lib/ui/navigation-store"
+import { invalidateNavigationSnapshots } from "@/lib/ui/navigation/navigation-store"
 
 export interface NpmRunnerContextValue {
   state: RunnerState

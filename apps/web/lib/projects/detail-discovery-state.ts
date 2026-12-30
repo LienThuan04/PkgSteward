@@ -1,4 +1,4 @@
-import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/discovery-state.ts"
+import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/lists/discovery-state.ts"
 import {
   DEFAULT_DEPENDENCY_FILTERS, DEFAULT_ADVISORY_FILTERS, DEPENDENCY_GROUP_FILTERS, DEPENDENCY_STATUS_FILTERS,
   ADVISORY_SEVERITY_FILTERS, ADVISORY_EXPOSURE_FILTERS,

@@ -9,7 +9,7 @@ import {
 
 test("parseSafePluginCssTokens parses nordic-frost-theme tokens into scoped theme blocks", () => {
   const cssPath = new URL(
-    "../../../plugins/packages/nordic-frost-theme/theme.css",
+    "../../../../plugins/packages/nordic-frost-theme/theme.css",
     import.meta.url
   )
   const rawCss = readFileSync(cssPath, "utf8")

@@ -12,7 +12,7 @@ import {
   initialDiskUiState,
   type DiskError, type DiskRequestTarget, type DiskSnapshot, type DiskUiState,
 } from "@/lib/disk-usage/disk-usage-policy"
-import { isDiskUsageLeaveGuardActive } from "@/lib/ui/leave-guard-state"
+import { isDiskUsageLeaveGuardActive } from "@/lib/ui/navigation/leave-guard-state"
 
 export interface DiskController {
   state: DiskUiState

@@ -6,7 +6,7 @@ import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
 import {
   createFileOpsSession, type FileOpsActions, type FileOpsEnvironment, type FileOpsSnapshot,
 } from "@/lib/file-ops/file-ops-session"
-import { invalidateNavigationSnapshots } from "@/lib/ui/navigation-store"
+import { invalidateNavigationSnapshots } from "@/lib/ui/navigation/navigation-store"
 
 export type FileOpsController = FileOpsActions & FileOpsSnapshot
 

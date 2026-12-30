@@ -22,7 +22,7 @@ import { useNavigationContinuity } from "@/hooks/use-navigation-continuity"
 import type { NativeConsoleMeta, RunCommandResult, RunRecoveryHold } from "@/lib/api/types"
 import { runnerDisplay } from "@/lib/npm-runner/runner-display"
 import { isRunActive } from "@/lib/npm-runner/runner-policy"
-import { appendReturnContext } from "@/lib/ui/navigation-targets"
+import { appendReturnContext } from "@/lib/ui/navigation/navigation-targets"
 import type messages from "@/messages/vi.json"
 
 function formatCommandResult(

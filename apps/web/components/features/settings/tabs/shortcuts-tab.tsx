@@ -12,7 +12,7 @@ import {
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
-import { ShortcutRecorderDialog } from "@/components/features/settings/shortcut-recorder-dialog"
+import { ShortcutRecorderDialog } from "@/components/features/settings/dialogs/shortcut-recorder-dialog"
 import { IS_DEV_ENVIRONMENT } from "@/components/layout/nav-items"
 import {
   useSettingsActions,

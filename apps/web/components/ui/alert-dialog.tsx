@@ -4,7 +4,7 @@ import * as React from "react"
 import {
   alertDialogContentBaseClasses,
   type AlertDialogSize,
-} from "@/lib/ui/alert-dialog-classes"
+} from "@/lib/ui/primitives/alert-dialog-classes"
 import { cn } from "@/lib/utils"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 

@@ -1,14 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { cn } from "../utils.ts"
+import { cn } from "../../utils.ts"
 import {
   selectTriggerBaseClasses,
   sheetContentBaseClasses,
   tabsTriggerBaseClasses,
 } from "./ui-primitive-classes.ts"
 
-const WEB_ROOT = new URL("../../", import.meta.url)
+const WEB_ROOT = new URL("../../../", import.meta.url)
 
 function readWebSource(relativePath) {
   return readFileSync(new URL(relativePath, WEB_ROOT), "utf8")
@@ -116,19 +116,19 @@ test("layout navigation enforces full-width vertical links, WCAG AA BrandWordmar
   const settingsWorkspaceSrc = readWebSource("components/features/settings/settings-workspace.tsx")
   assert.equal(settingsWorkspaceSrc.includes("bg-primary/10 font-semibold text-primary"), false)
 
-  const serverTabSrc = readWebSource("components/features/settings/server-tab.tsx")
+  const serverTabSrc = readWebSource("components/features/settings/tabs/server-tab.tsx")
   assert.match(serverTabSrc, /data-settings-section="server\.running"/)
   assert.match(serverTabSrc, /\bdivide-y\b/)
   assert.doesNotMatch(serverTabSrc, /\bsm:grid-cols-2\b/)
   assert.equal(serverTabSrc.includes('<div className="flex items-center justify-between">'), false)
 
-  const runtimeTabSrc = readWebSource("components/features/settings/runtime-tab.tsx")
+  const runtimeTabSrc = readWebSource("components/features/settings/tabs/runtime-tab.tsx")
   assert.equal(runtimeTabSrc.includes('<div className="flex items-center justify-between gap-2">'), false)
 
   const disabledTooltipSrc = readWebSource("components/shared/disabled-tooltip.tsx")
   assert.match(disabledTooltipSrc, /inline-grid min-w-0 max-w-full grid-cols-\[minmax\(0,1fr\)\]/)
 
-  const cleanupItemsSrc = readWebSource("components/features/file-ops/cleanup-items.tsx")
+  const cleanupItemsSrc = readWebSource("components/features/file-ops/cleanup/cleanup-items.tsx")
   assert.match(cleanupItemsSrc, /\bxl:flex-row\b/)
   assert.doesNotMatch(cleanupItemsSrc, /\blg:flex-row\b/)
 })

@@ -65,7 +65,7 @@ import {
   nodeRuntimeDiscoveryCodec,
 } from "@/lib/node-runtime/node-runtime-view"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
-import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { cn } from "@/lib/utils"
 
 export type InitialNodeRuntime =

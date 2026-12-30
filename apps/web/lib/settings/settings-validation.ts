@@ -5,7 +5,7 @@ import type {
   PrimitiveConfigValue,
   RecoverySettings,
 } from "./types.ts"
-import { inferMediaKindFromUrl, normalizeWallpaperMediaUrl } from "./wallpaper-presets.ts"
+import { inferMediaKindFromUrl, normalizeWallpaperMediaUrl } from "./appearance/wallpaper-presets.ts"
 
 const LIMITS = PKGSTEWARD_DEFAULTS.settingsLimits
 

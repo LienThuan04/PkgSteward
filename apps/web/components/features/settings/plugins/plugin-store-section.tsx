@@ -14,7 +14,7 @@ import {
   buildPluginCliSnippets,
   extractAvailableEcosystems,
   filterBundledCatalog,
-} from "@/lib/settings/plugin-ui-state"
+} from "@/lib/settings/plugins/plugin-ui-state"
 import type {
   BundledCatalogPlugin,
   DiscoveredPlugin,

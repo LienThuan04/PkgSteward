@@ -4,7 +4,7 @@ import { ChevronDownIcon, ChevronRightIcon, FileIcon, FolderIcon, Link2Icon } fr
 import { useFormatter, useTranslations } from "next-intl"
 import { DiscoveryControls, DiscoveryFilter, DiscoveryEmpty } from "@/components/shared/list-discovery"
 import { useViewState } from "@/hooks/use-navigation-continuity"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { TREE_DISCOVERY, TREE_KINDS, treeDiscoveryCodec, selectLoadedTree, hiddenSelectedCount } from "@/lib/file-ops/discovery"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"

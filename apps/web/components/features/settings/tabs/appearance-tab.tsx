@@ -73,7 +73,7 @@ import {
   TEXT_SHADOW_STRENGTHS,
   THEME_MODES,
   THEME_PRESET_IDS,
-} from "@/lib/settings/appearance-prefs"
+} from "@/lib/settings/appearance/appearance-prefs"
 import type { ScheduleUpdateOptions } from "@/lib/settings/preferences-coordinator"
 import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
 import {
@@ -84,7 +84,7 @@ import {
   validateWallpaperMediaUrl,
   validateWallpaperTuningDraft,
 } from "@/lib/settings/settings-validation"
-import { resolveActiveCssThemePlugin } from "@/lib/settings/plugin-theme-slot"
+import { resolveActiveCssThemePlugin } from "@/lib/settings/plugins/plugin-theme-slot"
 import {
   buildPluginAssetUrl,
   BUILTIN_WALLPAPER_ANIMATION_MODES,
@@ -98,7 +98,7 @@ import {
   resolveActiveWallpaper,
   resolveWallpaperMediaSource,
   type WallpaperMediaSource,
-} from "@/lib/settings/wallpaper-presets"
+} from "@/lib/settings/appearance/wallpaper-presets"
 import type {
   AppearanceSettings,
   PrimitiveConfigValue,

@@ -1,7 +1,7 @@
 import type {
   DependencyGroup, ProjectAdvisory, ProjectAnalysisJob, ProjectDependency, ProjectScript, RunnerContext,
 } from "@/lib/api/types"
-import { createListTextMatcher, selectListItems } from "../ui/list-discovery.ts"
+import { createListTextMatcher, selectListItems } from "../ui/lists/list-discovery.ts"
 import {
   createProjectDependencyBadgeReader, createProjectDependencyRowsReader, projectSectionIsComplete,
 } from "./project-detail-list.ts"

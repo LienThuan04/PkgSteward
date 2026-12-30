@@ -6,7 +6,7 @@ import {
   sanitizeAppearance,
   serializeAppearanceCookie,
   UI_PREFS_COOKIE,
-} from "@/lib/settings/appearance-prefs"
+} from "@/lib/settings/appearance/appearance-prefs"
 import type { AppearanceSettings } from "@/lib/settings/types"
 import { THEME_PRESET_COOKIE } from "@/lib/theme/presets"
 
