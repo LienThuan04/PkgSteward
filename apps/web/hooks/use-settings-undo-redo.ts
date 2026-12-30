@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react"
 import { useShortcutsOptional } from "@/components/shortcuts/shortcuts-provider"
-import { shouldHandleSettingsUndoShortcut } from "@/lib/settings/undo-shortcut-guard"
+import { shouldHandleSettingsUndoShortcut } from "@/lib/settings/state/undo-shortcut-guard"
 
 function hasBlockingOverlayInDom(): boolean {
   if (typeof document === "undefined") return false

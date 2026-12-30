@@ -2,6 +2,8 @@ import { getAuditLog } from "@/lib/api/audit-log/audit-log"
 import type { AuditLogQuery } from "@/lib/api/audit-log/audit-log-paths"
 import { respondWithEnvelope } from "@/lib/api/route-response"
 
+export const dynamic = "force-dynamic"
+
 export async function GET(request: Request): Promise<Response> {
   return respondWithEnvelope(request, () => {
     const { searchParams } = new URL(request.url)

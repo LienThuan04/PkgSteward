@@ -28,13 +28,13 @@ import {
   createPreferencesCoordinator,
   type PreferencesCoordinator,
   type ScheduleUpdateOptions,
-} from "@/lib/settings/preferences-coordinator"
+} from "@/lib/settings/state/preferences-coordinator"
 import {
   resolveCapabilitiesFromSystemPaths,
   type PlatformCapabilities,
 } from "@/lib/ui/platform/platform-ui"
-import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
-import type { SettingsCategoryId } from "@/lib/settings/settings-registry"
+import { resolveSettingsErrorKey } from "@/lib/settings/validation/settings-error"
+import type { SettingsCategoryId } from "@/lib/settings/search/settings-registry"
 import {
   DEFAULT_SHORTCUTS_SETTINGS,
   shortcutsEquals,

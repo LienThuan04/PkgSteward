@@ -13,13 +13,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { ProjectAdvisory, ProjectDependency, RunnerContext } from "@/lib/api/types"
 import type { RunnerSelection } from "@/lib/npm-runner/runner-policy"
-import { selectAdvisories, ADVISORY_SEVERITY_FILTERS, ADVISORY_EXPOSURE_FILTERS } from "@/lib/projects/detail-filters"
-import { ADVISORY_DISCOVERY, advisoryDiscoveryCodec } from "@/lib/projects/detail-discovery-state"
+import { selectAdvisories, ADVISORY_SEVERITY_FILTERS, ADVISORY_EXPOSURE_FILTERS } from "@/lib/projects/detail/detail-filters"
+import { ADVISORY_DISCOVERY, advisoryDiscoveryCodec } from "@/lib/projects/detail/detail-discovery-state"
 import {
   advisorySeverityBadgeVariant,
   canUpgradeDependency,
   resolveProjectPackageMutationBlock,
-} from "@/lib/projects/project-runner-handoff"
+} from "@/lib/projects/detail/project-runner-handoff"
 import type messages from "@/messages/vi.json"
 
 export function ProjectAdvisories({

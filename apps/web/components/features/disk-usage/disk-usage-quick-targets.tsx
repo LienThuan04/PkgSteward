@@ -26,7 +26,7 @@ import {
   type DiskUsageFavorite,
 } from "@/lib/disk-usage/disk-usage-favorites"
 import { selectTopHeaviestProjects } from "@/lib/disk-usage/disk-usage-metrics"
-import { projectDisplayName } from "@/lib/projects/project-list"
+import { projectDisplayName } from "@/lib/projects/list/project-list"
 import { cn } from "@/lib/utils"
 
 interface DiskUsageQuickTargetsProps {

@@ -30,17 +30,17 @@ import { useProjectAnalysis } from "@/hooks/use-project-analysis"
 import type { AnalysisSection, ProjectAnalysisJob, ProjectDetail, RunnerContext } from "@/lib/api/types"
 import { diskUsageHref } from "@/lib/disk-usage/disk-usage-list"
 import type { RunnerSelection } from "@/lib/npm-runner/runner-policy"
-import type { DEPENDENCY_STATUS_FILTERS } from "@/lib/projects/detail-filters"
+import type { DEPENDENCY_STATUS_FILTERS } from "@/lib/projects/detail/detail-filters"
 
 type DependencyStatusFilter = (typeof DEPENDENCY_STATUS_FILTERS)[number]
-import { projectAnalysisStatusKey, projectAuditIsClean, projectDetailHref } from "@/lib/projects/project-detail-list"
-import { resolveProjectDriftState } from "@/lib/projects/project-drift"
-import { analysisProgressPercent, computeProjectDetailMetrics } from "@/lib/projects/project-metrics"
+import { projectAnalysisStatusKey, projectAuditIsClean, projectDetailHref } from "@/lib/projects/detail/project-detail-list"
+import { resolveProjectDriftState } from "@/lib/projects/list/project-drift"
+import { analysisProgressPercent, computeProjectDetailMetrics } from "@/lib/projects/list/project-metrics"
 import {
   decideAutoProjectAnalysisAction,
   makeProjectAnalysisAutoStartKey,
   shouldAutoStartProjectAnalysis,
-} from "@/lib/projects/project-runner-handoff"
+} from "@/lib/projects/detail/project-runner-handoff"
 import { projectAnalysisDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { revealRegion } from "@/lib/ui/navigation/reveal-region"

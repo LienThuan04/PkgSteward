@@ -48,7 +48,7 @@ import {
   validatePluginLocalDirInput,
   validateTrustedRegistriesInput,
   validateUploadFileSize,
-} from "@/lib/settings/settings-validation"
+} from "@/lib/settings/validation/settings-validation"
 import { useDateFormat } from "@/hooks/use-date-format"
 import type {
   DiscoveredPlugin,

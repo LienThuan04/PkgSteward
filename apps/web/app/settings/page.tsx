@@ -5,7 +5,7 @@ import { getSettings } from "@/lib/api/settings/settings"
 import {
   DEFAULT_SETTINGS_CATEGORY,
   normalizeSettingsCategoryId,
-} from "@/lib/settings/settings-registry"
+} from "@/lib/settings/search/settings-registry"
 
 export const dynamic = "force-dynamic"
 

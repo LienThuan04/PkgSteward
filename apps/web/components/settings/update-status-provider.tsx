@@ -22,12 +22,12 @@ import {
   previewBrowserUpdateApply,
   refreshBrowserUpdateStatus,
 } from "@/lib/api/settings/settings-browser"
-import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
+import { resolveSettingsErrorKey } from "@/lib/settings/validation/settings-error"
 import type {
   UpdateApplyPreviewResponse,
   UpdateStatusResponse,
 } from "@/lib/settings/types"
-import { evaluateRestartPollResult, resolveUpdateErrorKey } from "@/lib/settings/update-status"
+import { evaluateRestartPollResult, resolveUpdateErrorKey } from "@/lib/settings/runtime/update-status"
 
 export interface RestartingState {
   currentVersion: string

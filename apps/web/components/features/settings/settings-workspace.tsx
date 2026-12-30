@@ -81,19 +81,19 @@ import {
   restoreBrowserDefaultPlugins,
   undoBrowserSettings,
 } from "@/lib/api/settings/settings-browser"
-import { resolveSettingsErrorKey } from "@/lib/settings/settings-error"
+import { resolveSettingsErrorKey } from "@/lib/settings/validation/settings-error"
 import {
   DEFAULT_SETTINGS_CATEGORY,
   SETTINGS_CATEGORIES,
   resolveSettingsCategory,
   type SettingsCategoryDefinition,
   type SettingsCategoryId,
-} from "@/lib/settings/settings-registry"
+} from "@/lib/settings/search/settings-registry"
 import {
   searchSettings,
   type SettingsSearchResult,
   type SettingsSearchSectionId,
-} from "@/lib/settings/settings-search"
+} from "@/lib/settings/search/settings-search"
 import { resolveShortcuts } from "@/lib/shortcuts/shortcut-registry"
 import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 import type {

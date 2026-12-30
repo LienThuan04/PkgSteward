@@ -4,7 +4,7 @@ import { GlobalPackagesPanel } from "@/components/features/global-packages/globa
 import { Container } from "@/components/layout/container"
 import { getGlobalSnapshot, getLatestGlobalJob } from "@/lib/api/global-packages/global-packages"
 import { ApiError, unwrapApiData } from "@/lib/api/response"
-import type { InitialGlobalPackagesState } from "@/lib/global-packages/global-initial-load"
+import type { InitialGlobalPackagesState } from "@/lib/global-packages/session/global-initial-load"
 
 async function loadInitialGlobalPackages(): Promise<InitialGlobalPackagesState> {
   try {

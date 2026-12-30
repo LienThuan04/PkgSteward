@@ -1,7 +1,7 @@
 import type { DiskUiState } from "@/lib/disk-usage/disk-usage-policy"
-import type { GlobalState } from "@/lib/global-packages/global-session"
+import type { GlobalState } from "@/lib/global-packages/session/global-session"
 import type { PmState } from "@/lib/package-managers/pm-session"
-import type { ProjectAnalysisState } from "@/lib/projects/project-analysis-policy"
+import type { ProjectAnalysisState } from "@/lib/projects/analysis/project-analysis-policy"
 
 function isJobPhaseActive(phase: string): boolean {
   return phase === "starting" || phase === "tracking"

@@ -16,7 +16,7 @@ import { useDateFormat } from "@/hooks/use-date-format"
 import { getBrowserAuditLog } from "@/lib/api/audit-log/audit-log-browser"
 import { openBrowserRecycleBin } from "@/lib/api/file-ops/file-ops-browser"
 import type { AuditLogEntry } from "@/lib/api/types"
-import { projectDetailHref } from "@/lib/projects/project-detail-list"
+import { projectDetailHref } from "@/lib/projects/detail/project-detail-list"
 import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import {
   AUDIT_HISTORY_FILTERS,
@@ -25,8 +25,8 @@ import {
   matchesAuditHistoryFilter,
   resolveAuditRecoveryAction,
   type AuditHistoryFilter,
-} from "@/lib/settings/activity-history"
-import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
+} from "@/lib/settings/state/activity-history"
+import { resolveSettingsErrorCodeKey } from "@/lib/settings/validation/settings-error"
 
 const OPERATION_LABEL_KEYS = {
   "settings.preferences": "operations.settings_preferences",

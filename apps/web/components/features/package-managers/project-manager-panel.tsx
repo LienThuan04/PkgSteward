@@ -42,11 +42,11 @@ import type {
   PmRollbackPreview,
   PmWritableManager,
 } from "@/lib/package-managers/pm-types"
-import { projectDetailHref } from "@/lib/projects/project-detail-list"
+import { projectDetailHref } from "@/lib/projects/detail/project-detail-list"
 import { pmActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
-import { isPreviewExpired, shouldAcceptEscapeCancelPreview } from "@/lib/settings/dialog-guards"
+import { isPreviewExpired, shouldAcceptEscapeCancelPreview } from "@/lib/settings/state/dialog-guards"
 import { extractApiReason } from "@/lib/api/error-reason"
-import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
+import { resolveSettingsErrorCodeKey } from "@/lib/settings/validation/settings-error"
 import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 
 const WRITABLE: readonly PmWritableManager[] = ["npm", "pnpm"]

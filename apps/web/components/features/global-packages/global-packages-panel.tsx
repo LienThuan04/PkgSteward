@@ -23,17 +23,17 @@ import { useDateFormat } from "@/hooks/use-date-format"
 import { useGlobalPackages } from "@/hooks/use-global-packages"
 import { useViewState } from "@/hooks/use-navigation-continuity"
 import { checkBrowserGlobalOutdated } from "@/lib/api/global-packages/global-packages-browser"
-import { GLOBAL_DISCOVERY, globalDiscoveryCodec } from "@/lib/global-packages/discovery"
-import { computeGlobalManagerMetrics } from "@/lib/global-packages/global-metrics"
-import { indexGlobalOutdatedItems, toggleGlobalKpiStatuses } from "@/lib/global-packages/global-outdated"
+import { GLOBAL_DISCOVERY, globalDiscoveryCodec } from "@/lib/global-packages/discovery/discovery"
+import { computeGlobalManagerMetrics } from "@/lib/global-packages/discovery/global-metrics"
+import { indexGlobalOutdatedItems, toggleGlobalKpiStatuses } from "@/lib/global-packages/discovery/global-outdated"
 import {
   resolveGlobalRefreshAction,
   shouldAutoLoadGlobalInventory,
-} from "@/lib/global-packages/global-initial-load"
-import { globalActionPending } from "@/lib/global-packages/global-session"
+} from "@/lib/global-packages/session/global-initial-load"
+import { globalActionPending } from "@/lib/global-packages/session/global-session"
 import { globalError, type GlobalJob, type GlobalManager, type GlobalManagerInventory, type GlobalOutdatedItem, type GlobalOutdatedResult, type GlobalSnapshot } from "@/lib/global-packages/global-types"
 import { isRunActive } from "@/lib/npm-runner/runner-policy"
-import type { GlobalSelection } from "@/lib/global-packages/global-preview-form"
+import type { GlobalSelection } from "@/lib/global-packages/preview/global-preview-form"
 import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 

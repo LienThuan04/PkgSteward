@@ -16,7 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useNavigationLeaveGuard } from "@/hooks/use-navigation-leave-guard"
 import { PKGSTEWARD_DEFAULTS } from "@/lib/config/pkgsteward-defaults"
 import { exportBrowserSettings } from "@/lib/api/settings/settings-browser"
-import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
+import { resolveSettingsErrorCodeKey } from "@/lib/settings/validation/settings-error"
 import {
   formatBytesHint,
   formatDurationHintMs,
@@ -24,7 +24,7 @@ import {
   validateBackupFileSize,
   validateBackupImportText,
   validateRecoveryDraftFields,
-} from "@/lib/settings/settings-validation"
+} from "@/lib/settings/validation/settings-validation"
 import type {
   PrivilegedSettingsPatch,
   RecoverySettings,
