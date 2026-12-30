@@ -172,10 +172,18 @@ export function RuntimeTab({
 
   useNavigationLeaveGuard(isDirty)
 
+  const isWindows = capabilities.isWindows
+  const customPathPlaceholder = isWindows
+    ? t("pathPlaceholder")
+    : capabilities.isMacOs
+      ? t("pathPlaceholderMac")
+      : t("pathPlaceholderLinux")
   const livePathError =
     newPathInput.trim() !== "" || addAttempted ? validateScanRootInput(newPathInput) : null
   const drivesError =
-    submitted && scanMode === "drives" && selectedDrives.length === 0 ? t("drivesRequired") : null
+    submitted && scanMode === "drives" && selectedDrives.length === 0
+      ? t(isWindows ? "drivesRequired" : "drivesRequiredPosix")
+      : null
   const customPathsError =
     submitted && scanMode === "custom" && scanPaths.length === 0 ? t("customPathsRequired") : null
   const depthError = behavior.advancedMode ? validateMaxDepthInput(maxScanDepth) : null
@@ -288,14 +296,14 @@ export function RuntimeTab({
               }
             }}
           >
-            <ToggleGroupItem value="drives">{t("modeDrives")}</ToggleGroupItem>
+            <ToggleGroupItem value="drives">{t(isWindows ? "modeDrives" : "modeDrivesPosix")}</ToggleGroupItem>
             <ToggleGroupItem value="custom">{t("modeCustom")}</ToggleGroupItem>
-            <ToggleGroupItem value="all">{t("modeAllDrives")}</ToggleGroupItem>
+            <ToggleGroupItem value="all">{t(isWindows ? "modeAllDrives" : "modeAllDrivesPosix")}</ToggleGroupItem>
           </ToggleGroup>
 
           {scanMode === "all" && (
             <div className="rounded-md border border-warning/40 bg-warning-soft p-3 text-body-sm text-warning">
-              {t("allDrivesWarning")}
+              {t(isWindows ? "allDrivesWarning" : "allDrivesWarningPosix")}
             </div>
           )}
 
@@ -304,10 +312,10 @@ export function RuntimeTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-body-sm font-semibold text-foreground">
-                    {t("drivesPickerTitle")}
+                    {t(isWindows ? "drivesPickerTitle" : "drivesPickerTitlePosix")}
                   </span>
                   <span className="text-caption text-muted-foreground">
-                    {t("drivesPickerDescription")}
+                    {t(isWindows ? "drivesPickerDescription" : "drivesPickerDescriptionPosix")}
                   </span>
                 </div>
                 {availableDrives.length > 0 && (
@@ -333,7 +341,9 @@ export function RuntimeTab({
               </div>
 
               {availableDrives.length === 0 ? (
-                <p className="text-body-sm text-muted-foreground">{t("noDrivesDetected")}</p>
+                <p className="text-body-sm text-muted-foreground">
+                  {t(isWindows ? "noDrivesDetected" : "noDrivesDetectedPosix")}
+                </p>
               ) : (
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                   {availableDrives.map((drive) => {
@@ -380,8 +390,8 @@ export function RuntimeTab({
                       handleAddPath()
                     }
                   }}
-                  placeholder={t("pathPlaceholder")}
-                  aria-label={t("pathPlaceholder")}
+                  placeholder={customPathPlaceholder}
+                  aria-label={customPathPlaceholder}
                   aria-invalid={livePathError ? true : undefined}
                   className="w-full min-w-0 flex-1 font-mono sm:min-w-56"
                 />
@@ -569,7 +579,9 @@ export function RuntimeTab({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("wildcardConfirmTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("wildcardConfirmDescription")}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {t(isWindows ? "wildcardConfirmDescription" : "wildcardConfirmDescriptionPosix")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tCommon("cancel")}</AlertDialogCancel>

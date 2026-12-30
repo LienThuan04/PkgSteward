@@ -1059,6 +1059,14 @@ export function formatPlatformName(platform) {
   return trimmed;
 }
 
+/**
+ * Reports whether desktop GUI launchers are available (`DISPLAY` or `WAYLAND_DISPLAY` on Linux).
+ */
+export function hasGraphicalSession(platform = process.platform, env = process.env) {
+  if (platform !== 'linux') return true;
+  return Boolean(env?.DISPLAY?.trim() || env?.WAYLAND_DISPLAY?.trim());
+}
+
 function runPreview() {
   const caps = detectTerminalCapabilities({
     stream: process.stdout,

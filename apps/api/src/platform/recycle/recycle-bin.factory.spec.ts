@@ -31,7 +31,7 @@ describe('createRecycleBin', () => {
       status: 'failed',
       code: 'RECYCLE_UNAVAILABLE',
       message:
-        'Recycle Bin is only supported on Windows (current platform: freebsd)',
+        'Trash / Recycle Bin deletion is only supported on Windows, macOS, and Linux (current platform: freebsd)',
     });
   });
 });

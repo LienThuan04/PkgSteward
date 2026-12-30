@@ -252,6 +252,8 @@ test("formatDurationHintMs and resolvePluginFieldUnit format readable units", ()
 test("normalizeDrivePath and inferScanRootMode classify '*', drive selections, and custom paths", () => {
   assert.equal(normalizeDrivePath("d:"), "D:\\")
   assert.equal(normalizeDrivePath("E:/"), "E:\\")
+  assert.equal(normalizeDrivePath("/home/dev/"), "/home/dev")
+  assert.equal(normalizeDrivePath("/"), "/")
   assert.deepEqual(inferScanRootMode("*", ["C:\\", "D:\\"]), {
     mode: "all",
     selectedDrives: [],
@@ -261,6 +263,16 @@ test("normalizeDrivePath and inferScanRootMode classify '*', drive selections, a
     mode: "drives",
     selectedDrives: ["D:\\", "E:\\"],
     customPaths: [],
+  })
+  assert.deepEqual(inferScanRootMode("/home/dev/", ["/home/dev", "/mnt/data"]), {
+    mode: "drives",
+    selectedDrives: ["/home/dev"],
+    customPaths: [],
+  })
+  assert.deepEqual(inferScanRootMode("/Home/dev", ["/home/dev"]), {
+    mode: "custom",
+    selectedDrives: [],
+    customPaths: ["/Home/dev"],
   })
   assert.deepEqual(inferScanRootMode("D:\\Coding\\Work", ["C:\\", "D:\\"]), {
     mode: "custom",

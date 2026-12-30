@@ -36,6 +36,7 @@ import {
   formatBytes,
   formatDuration,
   formatStatusBadge,
+  hasGraphicalSession,
   renderCard,
   renderSectionHeader,
   renderTable,
@@ -205,17 +206,24 @@ export function deleteCleanTargetSafe(
   }
 }
 
-function openParentFolderSafe(parentDir) {
+/**
+ * Opens the parent folder of a cleanable target in the OS file manager when a desktop session is active.
+ */
+export function openParentFolderSafe(
+  parentDir,
+  { platform = process.platform, env = process.env, spawnImpl = spawn } = {},
+) {
   try {
     if (!parentDir) return false;
+    if (!hasGraphicalSession(platform, env)) return false;
     const st = tryLstatSoft(parentDir);
     if (!st || st.isSymbolicLink() || !st.isDirectory()) return false;
-    if (isProtectedTargetPath(parentDir) !== null) return false;
+    if (isProtectedTargetPath(parentDir, { platform, env }) !== null) return false;
     const [cmd, args] =
-      process.platform === 'win32'
+      platform === 'win32'
         ? ['explorer.exe', [parentDir]]
-        : [process.platform === 'darwin' ? 'open' : 'xdg-open', [parentDir]];
-    const child = spawn(cmd, args, {
+        : [platform === 'darwin' ? 'open' : 'xdg-open', [parentDir]];
+    const child = spawnImpl(cmd, args, {
       detached: true,
       stdio: 'ignore',
       windowsHide: true,
@@ -614,10 +622,19 @@ async function runInteractiveCleanTui({
       const { nextState, action } = applyCleanTuiKey(state, str, key);
       state = nextState;
       if (action?.type === 'open') {
-        try {
-          openParentFolderSafe(action.dir);
-        } catch {
-          // Never allow opener failure to bypass TUI cleanup.
+        if (!hasGraphicalSession()) {
+          state = {
+            ...state,
+            statusMessage: 'Headless Linux session: cannot open folder automatically.',
+          };
+        } else {
+          try {
+            if (!openParentFolderSafe(action.dir)) {
+              state = { ...state, statusMessage: `Could not open ${action.dir}` };
+            }
+          } catch {
+            // Never allow opener failure to bypass TUI cleanup.
+          }
         }
       }
       if (state.mode === 'done') {

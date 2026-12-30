@@ -8,7 +8,7 @@ export class UnsupportedDriveDetector implements IDriveDetector {
   listFixedDrives(): Promise<string[]> {
     return Promise.reject(
       new InternalServerException(
-        `SCAN_ROOT_PATHS="*" (every fixed drive) is only supported on Windows (current platform: ${this.platform}). Set SCAN_ROOT_PATHS to absolute folders instead.`,
+        `Fixed drive and volume detection is only supported on Windows, macOS, and Linux (current platform: ${this.platform}). Set SCAN_ROOT_PATHS to absolute folders instead.`,
       ),
     );
   }

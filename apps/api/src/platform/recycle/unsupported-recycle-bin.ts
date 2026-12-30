@@ -13,7 +13,7 @@ export class UnsupportedRecycleBin implements IRecycleBin {
     return Promise.resolve({
       status: 'failed',
       code: 'RECYCLE_UNAVAILABLE',
-      message: `Recycle Bin is only supported on Windows (current platform: ${this.platform})`,
+      message: `Trash / Recycle Bin deletion is only supported on Windows, macOS, and Linux (current platform: ${this.platform})`,
     });
   }
 }

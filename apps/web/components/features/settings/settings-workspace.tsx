@@ -210,8 +210,9 @@ export function SettingsWorkspace({
         sections: visibleSearchSections,
         shortcuts: shortcutSearchEntries,
         categoryFilter: searchCategoryFilter,
+        isMac: capabilities.isMacOs,
       }),
-    [searchCategoryFilter, searchQuery, shortcutSearchEntries, visibleSearchSections]
+    [capabilities.isMacOs, searchCategoryFilter, searchQuery, shortcutSearchEntries, visibleSearchSections]
   )
   const hasSearchQuery = searchQuery.trim().length > 0
   const clampedActiveIndex =

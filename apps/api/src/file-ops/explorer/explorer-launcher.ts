@@ -224,5 +224,31 @@ export function createExplorerLauncher(
   if (platform === 'darwin' || platform === 'linux') {
     return new PosixExplorerLauncher(platform, getTimeoutMs, env, homeDir);
   }
-  return new WindowsExplorerLauncher(platform, getTimeoutMs);
+  return new UnsupportedExplorerLauncher(platform);
+}
+
+/** Rejects explorer and Trash/Recycle Bin requests cleanly on unsupported host platforms. */
+export class UnsupportedExplorerLauncher implements IExplorerLauncher {
+  constructor(readonly platform: NodeJS.Platform) {}
+
+  openDirectory(realPath: string): Promise<void> {
+    void realPath;
+    return Promise.reject(
+      new AppException(
+        400,
+        `Opening folders in the system file manager is only supported on Windows, macOS, and Linux (current platform: ${this.platform})`,
+        'UNSUPPORTED_PLATFORM',
+      ),
+    );
+  }
+
+  openRecycleBin(): Promise<void> {
+    return Promise.reject(
+      new AppException(
+        400,
+        `Opening the system Trash / Recycle Bin is only supported on Windows, macOS, and Linux (current platform: ${this.platform})`,
+        'UNSUPPORTED_PLATFORM',
+      ),
+    );
+  }
 }

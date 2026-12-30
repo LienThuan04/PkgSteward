@@ -8,7 +8,7 @@ export const createProcessSnapshot = (
 ): IProcessSnapshot => {
   if (platform === 'win32') return new WindowsProcessSnapshot();
   if (platform === 'linux' || platform === 'darwin') {
-    return new PosixProcessSnapshot();
+    return new PosixProcessSnapshot(process.env, platform);
   }
   return new UnsupportedProcessSnapshot();
 };

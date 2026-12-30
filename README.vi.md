@@ -83,7 +83,7 @@ Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`
 
 - **Quét dự án & phân tích phụ thuộc:** Tự động tìm dự án Node.js qua `pstw scan` hoặc giao diện trình duyệt; kiểm tra dependency, lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), bản cập nhật và cảnh báo lỗ hổng bảo mật.
 - **Đo dung lượng & dọn dẹp an toàn:** Đo kích thước thực tế (unique apparent bytes) của `node_modules` và bộ nhớ đệm build qua lệnh chỉ đọc `pstw disk` hoặc trên giao diện; xóa hàng loạt qua bước bắt buộc **xem trước → xác nhận → nhật ký kiểm toán**.
-- **Chạy lệnh dự án bản địa Windows:** Thực thi cài đặt, cập nhật, gỡ gói hoặc chạy script (`npm` / `pnpm` 10–12) trong cửa sổ CMD / PowerShell riêng biệt, có theo dõi cây tiến trình và khóa khôi phục an toàn.
+- **Chạy lệnh dự án đa nền tảng:** Thực thi cài đặt, cập nhật, gỡ gói hoặc chạy script (`npm` / `pnpm` 10–12) trong cửa sổ CMD / PowerShell riêng trên Windows, hoặc chạy tiến trình tách nền kèm luồng log trực tiếp và hủy theo nhóm tiến trình (`-pgid`) trên Linux và macOS.
 - **Quản lý gói global & ghim `packageManager`:** Xem, cài mới, nâng/hạ cấp hoặc gỡ gói global (`npm` 10–12, `pnpm` 10–12, `Yarn Classic 1.x`); ghim trường `packageManager` trong `package.json` và hỗ trợ hoàn tác 1 bước.
 - **Kiểm tra tương thích Node.js:** Đối chiếu phiên bản Node.js đang chạy với `.nvmrc`, `.node-version` và `engines.node` qua `pstw inspect` hoặc giao diện web (chỉ đọc, kèm nút sao chép lệnh gợi ý).
 - **Tùy biến linh hoạt:** Giao diện Sáng/Tối, song ngữ Việt/Anh, hệ thống **Shortcuts** (`Ctrl+K` tìm nhanh cài đặt, `Shift+?` bảng phím tắt), Hoàn tác/Làm lại theo phạm vi, lịch sử thao tác và kho plugin mở rộng.
@@ -96,16 +96,16 @@ Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`
 
 | Hệ điều hành | Nhánh phát hành | Trạng thái |
 |---|---|---|
-| **Windows 11** | **Hỗ trợ chính** | Hỗ trợ trong nhánh `0.x` beta hiện tại (`"os": ["win32"]`) |
-| **Linux** | Đang hoàn thiện (nhánh cross-OS beta) | Đã sẵn sàng lớp bảo vệ đường dẫn, nhận diện ổ đĩa/thùng rác, kiểm tra runtime & adapter global; chờ kiểm thử tổng thể |
-| **macOS** | Đang hoàn thiện (nhánh cross-OS beta) | Phát triển song song với kiểm thử Linux ở chặng cross-OS beta |
+| **Windows 11** | **Hỗ trợ chính** | Hỗ trợ trong nhánh `0.x` beta (Recycle Bin, File Explorer, cửa sổ CMD/PowerShell bản địa, nhận diện ổ đĩa, `nvm-windows`) |
+| **Linux** | **Hỗ trợ (Beta)** | FreeDesktop Trash, `xdg-open` tự chặn khi không có GUI (headless), chạy lệnh luồng log (`-pgid`), nhận diện `nvm`/`mise`/`asdf` và bảo vệ prefix global hệ thống chỉ đọc |
+| **macOS** | **Hỗ trợ (Beta)** | Trash (`~/.Trash`), mở Finder, chạy lệnh luồng log (`-pgid`), nhận diện `nvm`/`mise`/`asdf`, hiển thị phím tắt `⌘`/`⌥`/`⇧` và bảo vệ prefix global hệ thống chỉ đọc |
 
 ### Ma trận hỗ trợ trình quản lý gói
 
 | Trình quản lý | Quét & Phân tích dự án | Gói global | Chạy lệnh dự án | Ghim `packageManager` |
 |---|---|---|---|---|
-| **npm 10–12** | Hỗ trợ (`package-lock.json` v2/v3; quy tắc `npm-shrinkwrap.json` áp dụng cho npm 12) | Hỗ trợ (cài, đổi phiên bản, gỡ, kiểm tra cập nhật, đổi/khôi phục/sửa npm) | Hỗ trợ (CMD / PowerShell) | Hỗ trợ |
-| **pnpm 10–12** | Hỗ trợ (`pnpm-lock.yaml` v9, gồm lockfile hai tài liệu của pnpm 12) | Hỗ trợ (cần chạy `pnpm setup` & có `PNPM_HOME`) | Hỗ trợ (CMD / PowerShell) | Hỗ trợ |
+| **npm 10–12** | Hỗ trợ (`package-lock.json` v2/v3; quy tắc `npm-shrinkwrap.json` áp dụng cho npm 12) | Hỗ trợ (cài, đổi phiên bản, gỡ, kiểm tra cập nhật, đổi/khôi phục/sửa npm) | Hỗ trợ (CMD / PowerShell trên Windows; luồng log trên Linux & macOS) | Hỗ trợ |
+| **pnpm 10–12** | Hỗ trợ (`pnpm-lock.yaml` v9, gồm lockfile hai tài liệu của pnpm 12) | Hỗ trợ (cần chạy `pnpm setup` & có `PNPM_HOME`) | Hỗ trợ (CMD / PowerShell trên Windows; luồng log trên Linux & macOS) | Hỗ trợ |
 | **Yarn Classic 1.x** | Hỗ trợ (`yarn.lock` Classic) | Hỗ trợ (cần bin global trong `PATH` hoặc cấu hình `prefix`) | Chỉ đọc | Chỉ đọc |
 | **Yarn Berry (2+)** | Chỉ đọc manifest (không kiểm tra lỗ hổng) | Không hỗ trợ (upstream đã bỏ `yarn global`) | Không hỗ trợ | Chỉ đọc |
 
@@ -145,11 +145,11 @@ Các biến môi trường tùy chọn:
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `PORT` | `24680` | Cổng giao diện cục bộ (`1024`–`65535`); cờ CLI `--port` ưu tiên cao hơn |
-| `SCAN_ROOT_PATHS` | `*` | Các thư mục gốc cần quét, cách nhau bằng dấu phẩy (VD `D:\Projects`), hoặc `*` cho toàn bộ ổ đĩa cố định |
+| `SCAN_ROOT_PATHS` | `*` | Các thư mục gốc cần quét, cách nhau bằng dấu phẩy (VD `D:\Projects` hoặc `/home/user/projects`), hoặc `*` cho toàn bộ ổ đĩa / vị trí phát hiện được |
 | `MAX_SCAN_DEPTH` | `0` | Độ sâu tối đa khi quét từ mỗi thư mục gốc (`0` = không giới hạn) |
 | `SCAN_TIMEOUT_MS` | *(trống)* | Giới hạn thời gian quét tính bằng mili giây (tối thiểu `1000`) |
 | `NPM_COMMAND_TIMEOUT_MS` | *(trống)* | Giới hạn thời gian chạy lệnh npm/pnpm tính bằng mili giây (tối thiểu `1000`) |
-| `PKGSTEWARD_DATA_DIR` | Thư mục dữ liệu OS | Nơi lưu `settings.json`, nhật ký, bộ nhớ đệm và plugin (mặc định `%LOCALAPPDATA%\PkgSteward` trên Windows, hoặc `PkgStewardLog` khi dùng `portable.flag` / `PORTABLE_EXECUTABLE_DIR`) |
+| `PKGSTEWARD_DATA_DIR` | Thư mục dữ liệu OS | Nơi lưu `settings.json`, nhật ký, bộ nhớ đệm và plugin (mặc định `%LOCALAPPDATA%\PkgSteward` trên Windows, `~/Library/Application Support/PkgSteward` trên macOS, `$XDG_DATA_HOME/PkgSteward` / `~/.local/share/PkgSteward` trên Linux, hoặc `PkgStewardLog` ở chế độ portable) |
 | `PKGSTEWARD_NO_BROWSER` | *(trống)* | Đặt thành `1` để tắt tự mở trình duyệt khi khởi động |
 | `PKGSTEWARD_NO_UPDATE_CHECK` | *(trống)* | Đặt thành `1` để tắt hoàn toàn kiểm tra cập nhật lúc khởi động và trên giao diện |
 | `PKGSTEWARD_CONSOLE_UI` | `auto` | Đặt `branded` hoặc `plain` (`CI`, non-TTY và `NO_COLOR` tự động dùng `plain`) |

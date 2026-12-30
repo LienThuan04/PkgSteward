@@ -896,12 +896,12 @@ test('root start selects OS browser opener once after both apps are ready and va
   );
 
   const validPlatformCases = [
-    ['win32', 'http://127.0.0.1:24680', 'explorer.exe', 'http://127.0.0.1:24680/'],
-    ['darwin', 'http://localhost:24680', 'open', 'http://localhost:24680/'],
-    ['linux', 'http://[::1]:24680', 'xdg-open', 'http://[::1]:24680/'],
+    ['win32', 'http://127.0.0.1:24680', 'explorer.exe', 'http://127.0.0.1:24680/', {}],
+    ['darwin', 'http://localhost:24680', 'open', 'http://localhost:24680/', {}],
+    ['linux', 'http://[::1]:24680', 'xdg-open', 'http://[::1]:24680/', { DISPLAY: ':0' }],
   ];
 
-  for (const [platform, rawUrl, expectedCmd, expectedHref] of validPlatformCases) {
+  for (const [platform, rawUrl, expectedCmd, expectedHref, extraEnv] of validPlatformCases) {
     writeFileSync(openerLog, '');
     writeFileSync(eventsFile, '');
     const env = {
@@ -913,6 +913,7 @@ test('root start selects OS browser opener once after both apps are ready and va
       TEST_OPENER_LOG: openerLog,
       TEST_OPENER_PLATFORM: platform,
       TEST_WEB_URL: rawUrl,
+      ...extraEnv,
     };
     delete env.PKGSTEWARD_NO_BROWSER;
     delete env.TEST_OPENER_FAIL;
@@ -936,6 +937,36 @@ test('root start selects OS browser opener once after both apps are ready and va
     const apiPid = readFileSync(eventsFile, 'utf8').trim();
     assert.ok(/^\d+$/.test(apiPid));
     assert.throws(() => process.kill(Number(apiPid), 0), { code: 'ESRCH' });
+  }
+
+  // Headless Linux skips xdg-open and tells the user how to open the URL.
+  {
+    writeFileSync(openerLog, '');
+    writeFileSync(eventsFile, '');
+    const env = {
+      ...process.env,
+      npm_execpath: cli,
+      npm_config_user_agent: 'pnpm/11',
+      PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
+      TEST_EVENTS_FILE: eventsFile,
+      TEST_OPENER_LOG: openerLog,
+      TEST_OPENER_PLATFORM: 'linux',
+      TEST_WEB_URL: 'http://[::1]:24680',
+      DISPLAY: '',
+      WAYLAND_DISPLAY: '',
+    };
+    delete env.PKGSTEWARD_NO_BROWSER;
+    delete env.TEST_OPENER_FAIL;
+
+    const result = spawnSync(process.execPath, ['--require', preload, launcher, 'start'], {
+      env,
+      encoding: 'utf8',
+      timeout: 6000,
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 4, result.stderr);
+    assert.equal(readFileSync(openerLog, 'utf8'), '');
+    assert.match(result.stdout, /Headless Linux session detected — open http:\/\/\[::1\]:24680\/ in your browser\./);
   }
 
   for (const invalidUrl of [
@@ -978,6 +1009,7 @@ test('root start selects OS browser opener once after both apps are ready and va
       PKGSTEWARD_STARTUP_TIMEOUT_MS: String(startupTimeoutMs),
       TEST_OPENER_LOG: openerLog,
       TEST_OPENER_PLATFORM: 'linux',
+      DISPLAY: ':0',
       TEST_OPENER_FAIL: '1',
       TEST_WEB_URL: 'http://127.0.0.1:24680',
     };

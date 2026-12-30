@@ -609,10 +609,17 @@ export function resolvePluginFieldUnit(field: PluginSettingFieldSchema): string 
   }
 }
 
+function scanRootLookupKey(normalizedToken: string): string {
+  return /^[A-Za-z]:\\$/.test(normalizedToken) ? normalizedToken.toLowerCase() : normalizedToken
+}
+
 export function normalizeDrivePath(rawDrive: string): string {
   const trimmed = rawDrive.trim()
   if (/^[A-Za-z]:(?:[\\/])?$/.test(trimmed)) {
     return `${trimmed[0].toUpperCase()}:\\`
+  }
+  if (trimmed.startsWith("/") && trimmed.length > 1) {
+    return trimmed.replace(/\/+$/, "") || "/"
   }
   return trimmed
 }
@@ -640,19 +647,19 @@ export function inferScanRootMode(
 
   const canonicalAvailable = new Map<string, string>()
   for (const drive of availableDrives) {
-    canonicalAvailable.set(normalizeDrivePath(drive).toLowerCase(), drive)
+    canonicalAvailable.set(scanRootLookupKey(normalizeDrivePath(drive)), drive)
   }
 
   const normalizedTokens = tokens.map((token) => normalizeDrivePath(token))
   const everyTokenIsDrive =
     canonicalAvailable.size > 0 &&
     normalizedTokens.every(
-      (token) => /^[A-Za-z]:\\$/.test(token) || canonicalAvailable.has(token.toLowerCase())
+      (token) => /^[A-Za-z]:\\$/.test(token) || canonicalAvailable.has(scanRootLookupKey(token))
     )
 
   if (everyTokenIsDrive) {
     const matched = normalizedTokens.map(
-      (token) => canonicalAvailable.get(token.toLowerCase()) ?? token
+      (token) => canonicalAvailable.get(scanRootLookupKey(token)) ?? token
     )
     return {
       mode: "drives",

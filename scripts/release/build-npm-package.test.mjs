@@ -65,7 +65,7 @@ test('mergeRuntimeDependencies merges API + Web dependencies and rejects conflic
   );
 });
 
-test('buildPublishedPackageManifest configures single pkgsteward npm package with win32 beta policy', () => {
+test('buildPublishedPackageManifest configures single pkgsteward npm package with cross-OS beta policy', () => {
   const manifest = buildPublishedPackageManifest({
     rootManifest: { name: 'pkgsteward', version: '0.6.0-beta.1', private: true, license: 'MIT' },
     apiManifest: {
@@ -85,7 +85,8 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
     pstw: 'bin/pstw.mjs',
   });
   assert.equal(manifest.keywords.includes('pstw'), true);
-  assert.deepEqual(manifest.os, TARGET_OS);
+  assert.deepEqual(TARGET_OS, ['win32', 'darwin', 'linux']);
+  assert.deepEqual(manifest.os, ['win32', 'darwin', 'linux']);
   assert.deepEqual(manifest.engines, TARGET_ENGINES);
   assert.equal(manifest.homepage, PKGSTEWARD_DEFAULTS.endpoints.homepageUrl);
   assert.equal(manifest.homepage, 'https://pkgsteward.vercel.app/');

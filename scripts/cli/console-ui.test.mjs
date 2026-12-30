@@ -15,6 +15,7 @@ import {
   formatPlatformName,
   formatServicePrefix,
   formatStatusBadge,
+  hasGraphicalSession,
   hyperlink,
   isBootDiagnosticLine,
   renderBar,
@@ -730,4 +731,13 @@ test('formatPlatformName translates Node platform IDs into user-friendly OS labe
   assert.equal(formatPlatformName(''), 'Unknown');
   assert.equal(formatPlatformName(null), 'Unknown');
   assert.equal(formatPlatformName(undefined), 'Unknown');
+});
+
+test('hasGraphicalSession detects desktop sessions on non-Linux hosts and requires X11/Wayland on Linux', () => {
+  assert.equal(hasGraphicalSession('win32', {}), true);
+  assert.equal(hasGraphicalSession('darwin', {}), true);
+  assert.equal(hasGraphicalSession('linux', {}), false);
+  assert.equal(hasGraphicalSession('linux', { DISPLAY: '   ', WAYLAND_DISPLAY: '' }), false);
+  assert.equal(hasGraphicalSession('linux', { DISPLAY: ':0' }), true);
+  assert.equal(hasGraphicalSession('linux', { WAYLAND_DISPLAY: 'wayland-0' }), true);
 });

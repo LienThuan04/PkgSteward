@@ -47,6 +47,7 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.caches.cleanable, true);
   assert.equal(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable, false);
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.packageName, 'pkgsteward');
+  assert.deepEqual(PKGSTEWARD_DEFAULTS.runtime.targetOs, ['win32', 'darwin', 'linux']);
   assert.equal(PKGSTEWARD_DEFAULTS.runtime.cliAlias, 'pstw');
   assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.defaultEnabled, true);
   assert.equal(PKGSTEWARD_DEFAULTS.updateCheck.restartExitCode, 75);
