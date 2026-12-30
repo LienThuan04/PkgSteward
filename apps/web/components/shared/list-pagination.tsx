@@ -21,7 +21,7 @@ import {
   slicePage,
   type PageSizeOption,
   type PaginationMeta,
-} from "@/lib/ui/pagination"
+} from "@/lib/ui/lists/pagination"
 import { cn } from "@/lib/utils"
 
 export interface UseListPaginationOptions {

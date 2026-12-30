@@ -23,8 +23,8 @@ import type { FileOpsSummary, FileOpsTarget, RiskCode } from "@/lib/api/types"
 import {
   canConfirm, confirmationKey, requiredAcknowledgements, requiresTypedText, type ConfirmationInput,
 } from "@/lib/file-ops/confirmation"
-import { deleteConfirmDisabledReason } from "@/lib/ui/disabled-reasons"
-import { restoreOrReveal } from "@/lib/ui/reveal-region"
+import { deleteConfirmDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { restoreOrReveal } from "@/lib/ui/navigation/reveal-region"
 
 interface DeleteConfirmDialogProps {
   previewId: string

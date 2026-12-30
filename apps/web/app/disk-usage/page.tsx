@@ -3,10 +3,10 @@ import { getTranslations } from "next-intl/server"
 import { DiskUsagePanel } from "@/components/features/disk-usage/disk-usage-panel"
 import { Container } from "@/components/layout/container"
 import { getActiveDiskUsage } from "@/lib/api/disk-usage/disk-usage"
-import { loadLatestScanState } from "@/lib/api/scan-load"
+import { loadLatestScanState } from "@/lib/api/scans/scan-load"
 import { getLatestScan } from "@/lib/api/scans/scans"
 import { diskUsageHref } from "@/lib/disk-usage/disk-usage-list"
-import { resolveReturnTarget } from "@/lib/ui/navigation-targets"
+import { resolveReturnTarget } from "@/lib/ui/navigation/navigation-targets"
 
 export default async function DiskUsagePage({ searchParams }: {
   searchParams: Promise<{

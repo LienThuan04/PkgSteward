@@ -1,4 +1,4 @@
-import { PKGSTEWARD_DEFAULTS } from "../config/pkgsteward-defaults.ts"
+import { PKGSTEWARD_DEFAULTS } from "../../config/pkgsteward-defaults.ts"
 import type {
   AppearanceSettings,
   BehaviorSettings,
@@ -18,7 +18,7 @@ import type {
   SettingsTextShadowStrength,
   SettingsThemeMode,
   SettingsThemePreset,
-} from "./types.ts"
+} from "../types.ts"
 
 export const UI_PREFS_COOKIE = "PKGSTEWARD_UI_PREFS"
 

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { DiskController } from "@/hooks/use-disk-usage"
 import type { DiskView } from "@/lib/api/types"
-import { diskMeasureDisabledReason } from "@/lib/ui/disabled-reasons"
+import { diskMeasureDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 
 interface DiskUsageControlsProps {
   controller: DiskController

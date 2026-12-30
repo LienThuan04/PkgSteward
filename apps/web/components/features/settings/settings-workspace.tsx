@@ -21,23 +21,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
-import { AppearanceTab } from "@/components/features/settings/appearance-tab"
-import { BackupTab } from "@/components/features/settings/backup-tab"
-import { BehaviorTab } from "@/components/features/settings/behavior-tab"
-import { EndpointsTab } from "@/components/features/settings/endpoints-tab"
+import { AppearanceTab } from "@/components/features/settings/tabs/appearance-tab"
+import { BackupTab } from "@/components/features/settings/tabs/backup-tab"
+import { BehaviorTab } from "@/components/features/settings/tabs/behavior-tab"
+import { EndpointsTab } from "@/components/features/settings/tabs/endpoints-tab"
 import {
   PluginConfirmDialog,
   type PendingPluginAction,
-} from "@/components/features/settings/plugin-confirm-dialog"
-import { PluginsTab } from "@/components/features/settings/plugins-tab"
-import { RuntimeTab } from "@/components/features/settings/runtime-tab"
-import { ServerTab } from "@/components/features/settings/server-tab"
-import { SettingsConfirmDialog } from "@/components/features/settings/settings-confirm-dialog"
+} from "@/components/features/settings/dialogs/plugin-confirm-dialog"
+import { PluginsTab } from "@/components/features/settings/tabs/plugins-tab"
+import { RuntimeTab } from "@/components/features/settings/tabs/runtime-tab"
+import { ServerTab } from "@/components/features/settings/tabs/server-tab"
+import { SettingsConfirmDialog } from "@/components/features/settings/dialogs/settings-confirm-dialog"
 import {
   SettingsSearchResults,
   useSettingsSearchSections,
 } from "@/components/features/settings/settings-search-results"
-import { ShortcutsTab } from "@/components/features/settings/shortcuts-tab"
+import { ShortcutsTab } from "@/components/features/settings/tabs/shortcuts-tab"
 import { IS_DEV_ENVIRONMENT } from "@/components/layout/nav-items"
 import { Container } from "@/components/layout/container"
 import { useSettings } from "@/components/settings/settings-provider"
@@ -92,7 +92,7 @@ import {
   type SettingsSearchSectionId,
 } from "@/lib/settings/settings-search"
 import { resolveShortcuts } from "@/lib/shortcuts/shortcut-registry"
-import { revealRegion } from "@/lib/ui/reveal-region"
+import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 import type {
   PluginTrashItem,
   PrivilegedSettingsPatch,

@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl"
 import { DiscoveryControls, DiscoveryFilter, DiscoveryEmpty } from "@/components/shared/list-discovery"
 import { useDateFormat } from "@/hooks/use-date-format"
 import { useNavigationContinuity, useViewState } from "@/hooks/use-navigation-continuity"
-import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { appendReturnContext, makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { VERSION_DISCOVERY, VERSION_SUPPORT, VERSION_DEPRECATION, versionDiscoveryCodec, selectManagerVersions } from "@/lib/package-managers/discovery"
 import { collectVersionTags, getVersionOptionMeta, resolveProjectVersionContext } from "@/lib/package-managers/version-option-meta"
 
@@ -41,11 +41,11 @@ import type {
   PmWritableManager,
 } from "@/lib/package-managers/pm-types"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
-import { pmActionDisabledReason } from "@/lib/ui/disabled-reasons"
+import { pmActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { isPreviewExpired, shouldAcceptEscapeCancelPreview } from "@/lib/settings/dialog-guards"
 import { extractApiReason } from "@/lib/api/error-reason"
 import { resolveSettingsErrorCodeKey } from "@/lib/settings/settings-error"
-import { revealRegion } from "@/lib/ui/reveal-region"
+import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 
 const WRITABLE: readonly PmWritableManager[] = ["npm", "pnpm"]
 const writable = (manager: PmManager | undefined): manager is PmWritableManager =>

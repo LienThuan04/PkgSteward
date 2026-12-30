@@ -10,7 +10,7 @@ import { ApiError } from "@/lib/api/response"
 import type { ScanJob } from "@/lib/api/types"
 import { initialScanUiState, pollFailureAction, shouldPoll, terminalAction } from "@/lib/scans/scan-policy"
 import type { ScanUiState } from "@/lib/scans/scan-policy"
-import { invalidateNavigationSnapshots } from "@/lib/ui/navigation-store"
+import { invalidateNavigationSnapshots } from "@/lib/ui/navigation/navigation-store"
 
 export type { ScanUiState } from "@/lib/scans/scan-policy"
 

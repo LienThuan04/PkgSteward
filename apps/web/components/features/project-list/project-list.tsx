@@ -64,7 +64,7 @@ import {
   projectListViewCodec,
   readProjectListUrlOverrides,
   type ProjectListViewState,
-} from "@/lib/ui/navigation-targets"
+} from "@/lib/ui/navigation/navigation-targets"
 import { useDateFormat } from "@/hooks/use-date-format"
 import { cn } from "@/lib/utils"
 import type messages from "@/messages/vi.json"

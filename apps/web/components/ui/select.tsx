@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { selectTriggerBaseClasses } from "@/lib/ui/ui-primitive-classes"
+import { selectTriggerBaseClasses } from "@/lib/ui/primitives/ui-primitive-classes"
 import { Select as SelectPrimitive } from "radix-ui"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 

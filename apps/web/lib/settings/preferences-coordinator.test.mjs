@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 
 import { DEFAULT_SHORTCUTS_SETTINGS } from "../shortcuts/shortcut-registry.ts"
-import { DEFAULT_APPEARANCE, DEFAULT_BEHAVIOR, sanitizeAppearance } from "./appearance-prefs.ts"
+import { DEFAULT_APPEARANCE, DEFAULT_BEHAVIOR, sanitizeAppearance } from "./appearance/appearance-prefs.ts"
 import {
   applyOptimisticPreferencesToSnapshot,
   createPreferencesCoordinator,

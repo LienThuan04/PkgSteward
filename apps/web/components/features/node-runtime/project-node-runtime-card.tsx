@@ -21,7 +21,7 @@ import { useNavigationContinuity } from "@/hooks/use-navigation-continuity"
 import { extractApiReason } from "@/lib/api/error-reason"
 import { getBrowserProjectNodeRuntime } from "@/lib/api/node-runtime/node-runtime-browser"
 import type { ProjectNodeRuntimeDetail } from "@/lib/node-runtime/node-runtime-types"
-import { appendReturnContext } from "@/lib/ui/navigation-targets"
+import { appendReturnContext } from "@/lib/ui/navigation/navigation-targets"
 import type messages from "@/messages/vi.json"
 
 export function ProjectNodeRuntimeCard({ path }: { path: string }) {

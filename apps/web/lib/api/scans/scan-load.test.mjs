@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ApiError } from "./response.ts"
+import { ApiError } from "../response.ts"
 import { classifyScanLoadError, loadLatestScanState } from "./scan-load.ts"
 
 test("classifyScanLoadError maps ApiError codes and unknown errors safely", () => {

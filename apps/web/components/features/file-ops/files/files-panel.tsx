@@ -8,7 +8,7 @@ import { toast } from "sonner"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
 import { FileOpsJob } from "@/components/features/file-ops/file-ops-job"
-import { FileTree } from "@/components/features/file-ops/file-tree"
+import { FileTree } from "@/components/features/file-ops/files/file-tree"
 import { PreviewReview } from "@/components/features/file-ops/preview-review"
 import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
@@ -23,8 +23,8 @@ import { useFileTree } from "@/hooks/use-file-tree"
 import { useRouteScrollContinuity } from "@/hooks/use-navigation-continuity"
 import type { FileTreeEntry, ScannedProject } from "@/lib/api/types"
 import { MAX_DELETE_PATHS, isInsidePath, toggleTreePath } from "@/lib/file-ops/tree-selection"
-import { fileSelectionActionDisabledReason } from "@/lib/ui/disabled-reasons"
-import { makeViewStateKey, type ResolvedReturnTarget } from "@/lib/ui/navigation-targets"
+import { fileSelectionActionDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
+import { makeViewStateKey, type ResolvedReturnTarget } from "@/lib/ui/navigation/navigation-targets"
 
 const DEFAULT_BACK_TARGET: ResolvedReturnTarget = { href: "/", originId: null, isFallback: true }
 

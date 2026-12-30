@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl"
 
 import { UnitNumberInput } from "@/components/features/settings/unit-number-input"
 import { useSettingsActions, useSettingsBehavior } from "@/components/settings/settings-provider"
-import { clearNavigationViewStateByPrefix } from "@/lib/ui/navigation-store"
+import { clearNavigationViewStateByPrefix } from "@/lib/ui/navigation/navigation-store"
 import {
   AlertDialog,
   AlertDialogCancel,

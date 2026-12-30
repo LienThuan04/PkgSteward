@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { createNavigationStore } from "../ui/navigation-store.ts"
-import { makeViewStateKey } from "../ui/navigation-targets.ts"
+import { createNavigationStore } from "../ui/navigation/navigation-store.ts"
+import { makeViewStateKey } from "../ui/navigation/navigation-targets.ts"
 import {
   countNodeProjectsByStatus,
   filterAndSortNodeProjects,

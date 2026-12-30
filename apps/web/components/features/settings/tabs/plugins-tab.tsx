@@ -22,7 +22,7 @@ import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import {
   resolveExtensionPointBadge,
   resolvePluginEntryDisabledReasonKey,
-} from "@/lib/settings/plugin-ui-state"
+} from "@/lib/settings/plugins/plugin-ui-state"
 import {
   AlertDialog,
   AlertDialogCancel,

@@ -1,4 +1,4 @@
-import type { DiscoveredPlugin, PrimitiveConfigValue, SettingsSnapshot } from "./types.ts"
+import type { DiscoveredPlugin, PrimitiveConfigValue, SettingsSnapshot } from "../types.ts"
 
 export const DEFAULT_WALLPAPER_PLUGIN_ID = "wallpaper-engine"
 export const DEFAULT_WALLPAPER_BLUR_PX = 0

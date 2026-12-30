@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server"
 
-import { FilesPanel } from "@/components/features/file-ops/files-panel"
+import { FilesPanel } from "@/components/features/file-ops/files/files-panel"
 import { ProjectDriftBanner } from "@/components/features/project-detail/project-drift-banner"
 import { Container } from "@/components/layout/container"
 import { RetryRefreshButton } from "@/components/shared/retry-refresh-button"
@@ -11,7 +11,7 @@ import { getProjectDetail } from "@/lib/api/projects/projects"
 import { ApiError } from "@/lib/api/response"
 import { getLatestScan } from "@/lib/api/scans/scans"
 import { fileManagerHref } from "@/lib/file-ops/file-ops-list"
-import { resolveReturnTarget } from "@/lib/ui/navigation-targets"
+import { resolveReturnTarget } from "@/lib/ui/navigation/navigation-targets"
 
 async function findProject(path: string) {
   try {

@@ -15,7 +15,7 @@ import {
 import { useFormatter, useTranslations } from "next-intl"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"
-import type { CleanupScanProjectItem } from "@/components/features/file-ops/cleanup-scan-banner"
+import type { CleanupScanProjectItem } from "@/components/features/file-ops/cleanup/cleanup-scan-banner"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -34,7 +34,7 @@ import {
 } from "@/lib/file-ops/cleanup-presets"
 import { cleanupPreviewInput, type CleanupFilterForm } from "@/lib/file-ops/file-ops-list"
 import { MAX_DELETE_PATHS } from "@/lib/file-ops/tree-selection"
-import { cleanupRunDisabledReason } from "@/lib/ui/disabled-reasons"
+import { cleanupRunDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { cn } from "@/lib/utils"
 
 type PresetSaveErrorReason = Extract<UpsertPresetResult, { ok: false }>["reason"]

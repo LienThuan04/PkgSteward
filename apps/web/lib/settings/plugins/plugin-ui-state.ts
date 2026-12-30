@@ -3,7 +3,7 @@ import type {
   DiscoveredPlugin,
   PluginCategory,
   PluginExtensionPoint,
-} from "./types.ts"
+} from "../types.ts"
 
 export interface ExtensionPointBadgeSpec {
   labelKey: "schemaReady" | "plannedBadge"

@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { DiskUsagePanel } from "@/components/features/disk-usage/disk-usage-panel"
-import { FilesPanel } from "@/components/features/file-ops/files-panel"
+import { FilesPanel } from "@/components/features/file-ops/files/files-panel"
 import { NpmRunnerPanel } from "@/components/features/npm-runner/npm-runner-panel"
 import { ProjectDetailPanel } from "@/components/features/project-detail/project-detail-panel"
 import { ProjectDriftBanner } from "@/components/features/project-detail/project-drift-banner"
@@ -23,8 +23,8 @@ import {
   makeViewStateKey,
   projectDetailTabCodec,
   type ProjectDetailTab,
-} from "@/lib/ui/navigation-targets"
-import { revealRegion } from "@/lib/ui/reveal-region"
+} from "@/lib/ui/navigation/navigation-targets"
+import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 import type messages from "@/messages/vi.json"
 
 export function ProjectPageShell({

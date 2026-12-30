@@ -1,4 +1,4 @@
-import { createListTextMatcher } from "../ui/list-discovery.ts"
+import { createListTextMatcher } from "../ui/lists/list-discovery.ts"
 
 export const VERSION_PICKER_PAGE_SIZE = 40
 export const VERSION_PICKER_PRERELEASE_HIDE_THRESHOLD = 40

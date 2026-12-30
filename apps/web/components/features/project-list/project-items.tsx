@@ -34,7 +34,7 @@ import { useNavigationContinuity } from "@/hooks/use-navigation-continuity"
 import { diskRowBarWidthPercent } from "@/lib/disk-usage/disk-usage-metrics"
 import { projectDisplayName } from "@/lib/projects/project-list"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
-import { appendReturnContext } from "@/lib/ui/navigation-targets"
+import { appendReturnContext } from "@/lib/ui/navigation/navigation-targets"
 
 interface ProjectItemsProps {
   projects: readonly ScannedProject[]

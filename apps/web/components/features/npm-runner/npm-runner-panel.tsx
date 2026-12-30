@@ -18,8 +18,8 @@ import type { useNpmRunner } from "@/hooks/use-npm-runner"
 import type { ConsoleShell } from "@/lib/api/types"
 import { runnerDisplay } from "@/lib/npm-runner/runner-display"
 import { isRunActive, normalizeConsoleShell, runnerFollowHref, type RunnerSelection } from "@/lib/npm-runner/runner-policy"
-import { appendReturnContext, makeViewStateKey, runnerShellCodec } from "@/lib/ui/navigation-targets"
-import { revealRegion } from "@/lib/ui/reveal-region"
+import { appendReturnContext, makeViewStateKey, runnerShellCodec } from "@/lib/ui/navigation/navigation-targets"
+import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 import type messages from "@/messages/vi.json"
 
 export function NpmRunnerPanel({

@@ -8,7 +8,7 @@ import type { ProjectAnalysisJob, ProjectDetail } from "@/lib/api/types"
 import { initialAnalysisState } from "@/lib/projects/project-analysis-policy"
 import { createProjectAnalysisSession } from "@/lib/projects/project-analysis-session"
 import type { ProjectAnalysisSession } from "@/lib/projects/project-analysis-session"
-import { isProjectAnalysisLeaveGuardActive } from "@/lib/ui/leave-guard-state"
+import { isProjectAnalysisLeaveGuardActive } from "@/lib/ui/navigation/leave-guard-state"
 
 export function useProjectAnalysis(detail: ProjectDetail | null, initialSnapshot: ProjectAnalysisJob | null = null) {
   const [state, setState] = useState(() => initialAnalysisState(detail))

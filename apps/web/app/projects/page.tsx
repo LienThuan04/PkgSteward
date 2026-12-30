@@ -11,7 +11,7 @@ import { unwrapApiData } from "@/lib/api/response"
 import type { DiskUsageActiveJob, ProjectDetail, RunnerContext, ScannedProject } from "@/lib/api/types"
 import { runnerError } from "@/lib/npm-runner/runner-policy"
 import { projectDetailHref } from "@/lib/projects/project-detail-list"
-import { resolveReturnTarget } from "@/lib/ui/navigation-targets"
+import { resolveReturnTarget } from "@/lib/ui/navigation/navigation-targets"
 
 export default async function ProjectPage({ searchParams }: {
   searchParams: Promise<{ path?: string | string[]; returnTo?: string | string[]; origin?: string | string[] }>

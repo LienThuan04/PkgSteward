@@ -24,7 +24,7 @@ function collectStringLeaves(node, prefix = "") {
 }
 
 test("ServerTab places unified Updates first, hides internal address/mode in production, and gates system paths to advanced mode", () => {
-  const src = readFileSync(join(webRoot, "components", "features", "settings", "server-tab.tsx"), "utf8")
+  const src = readFileSync(join(webRoot, "components", "features", "settings", "tabs", "server-tab.tsx"), "utf8")
   const updatesIdx = src.indexOf('data-settings-section="server.updates"')
   const runningIdx = src.indexOf('data-settings-section="server.running"')
   const pathsIdx = src.indexOf('data-settings-section="server.systemPaths"')

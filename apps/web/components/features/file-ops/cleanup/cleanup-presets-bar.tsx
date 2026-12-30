@@ -24,7 +24,7 @@ import {
   type CustomCleanupPreset,
 } from "@/lib/file-ops/cleanup-presets"
 import type { CleanupFilterForm } from "@/lib/file-ops/file-ops-list"
-import { cleanupRunDisabledReason } from "@/lib/ui/disabled-reasons"
+import { cleanupRunDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { cn } from "@/lib/utils"
 
 const PRESET_ICONS: Record<BuiltinPresetId, typeof ShieldCheckIcon> = {

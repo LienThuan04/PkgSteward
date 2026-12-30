@@ -1,9 +1,9 @@
 import { getTranslations } from "next-intl/server"
 
-import { CleanupPanel } from "@/components/features/file-ops/cleanup-panel"
-import type { CleanupScanContext } from "@/components/features/file-ops/cleanup-scan-banner"
+import { CleanupPanel } from "@/components/features/file-ops/cleanup/cleanup-panel"
+import type { CleanupScanContext } from "@/components/features/file-ops/cleanup/cleanup-scan-banner"
 import { Container } from "@/components/layout/container"
-import { loadLatestScanState } from "@/lib/api/scan-load"
+import { loadLatestScanState } from "@/lib/api/scans/scan-load"
 import { getLatestScan } from "@/lib/api/scans/scans"
 import type { ScanResult } from "@/lib/api/types"
 import { resolveInitialCleanupRouteState } from "@/lib/file-ops/cleanup-presets"

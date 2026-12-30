@@ -8,7 +8,7 @@ import { DiscoveryControls, DiscoveryFilter, DiscoverySort, DiscoveryEmpty } fro
 import { Button } from "@/components/ui/button"
 import { useViewState } from "@/hooks/use-navigation-continuity"
 import { openBrowserRecycleBin } from "@/lib/api/file-ops/file-ops-browser"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 import { RESULT_DISCOVERY, TARGET_KINDS, RESULT_STATUSES, resultDiscoveryCodec, selectResults } from "@/lib/file-ops/discovery"
 
 import { DiskSize } from "@/components/features/disk-usage/disk-usage-items"

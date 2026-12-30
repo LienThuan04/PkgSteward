@@ -9,8 +9,8 @@ import {
   classifyWallpaperTone,
   sampleElementAverageLuminance,
   type WallpaperTone,
-} from "@/lib/settings/wallpaper-luminance"
-import type { ResolvedWallpaper } from "@/lib/settings/wallpaper-presets"
+} from "@/lib/settings/appearance/wallpaper-luminance"
+import type { ResolvedWallpaper } from "@/lib/settings/appearance/wallpaper-presets"
 
 interface ParticleNode {
   x: number

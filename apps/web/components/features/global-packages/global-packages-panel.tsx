@@ -34,8 +34,8 @@ import { globalActionPending } from "@/lib/global-packages/global-session"
 import { globalError, type GlobalJob, type GlobalManager, type GlobalManagerInventory, type GlobalOutdatedItem, type GlobalOutdatedResult, type GlobalSnapshot } from "@/lib/global-packages/global-types"
 import { isRunActive } from "@/lib/npm-runner/runner-policy"
 import type { GlobalSelection } from "@/lib/global-packages/global-preview-form"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
-import { revealRegion } from "@/lib/ui/reveal-region"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
+import { revealRegion } from "@/lib/ui/navigation/reveal-region"
 
 export type GlobalController = ReturnType<typeof useGlobalPackages>
 

@@ -1,7 +1,7 @@
 import {
   sanitizeShortcutsSettings,
 } from "../shortcuts/shortcut-registry.ts"
-import { appearanceEquals, sanitizeAppearance } from "./appearance-prefs.ts"
+import { appearanceEquals, sanitizeAppearance } from "./appearance/appearance-prefs.ts"
 import type {
   AppearanceSettings,
   BehaviorSettings,

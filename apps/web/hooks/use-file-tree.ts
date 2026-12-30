@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { getBrowserFileTree } from "@/lib/api/file-ops/file-ops-browser"
 import { ApiError } from "@/lib/api/response"
 import type { FileTreeEntry } from "@/lib/api/types"
-import { getDefaultNavigationStore } from "@/lib/ui/navigation-store"
-import { makeViewStateKey } from "@/lib/ui/navigation-targets"
+import { getDefaultNavigationStore } from "@/lib/ui/navigation/navigation-store"
+import { makeViewStateKey } from "@/lib/ui/navigation/navigation-targets"
 
 const MAX_EXPANDED_PATHS = 256
 

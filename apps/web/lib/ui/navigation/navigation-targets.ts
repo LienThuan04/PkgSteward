@@ -6,7 +6,7 @@ import {
   PROJECT_NODE_MODULES_OPTIONS,
   type ProjectFilters,
   type ProjectSort,
-} from "../projects/project-list.ts"
+} from "../../projects/project-list.ts"
 
 export const RETURN_TO_PARAM = "returnTo"
 export const ORIGIN_ENTRY_PARAM = "origin"

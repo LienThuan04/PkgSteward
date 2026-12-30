@@ -15,8 +15,8 @@ import {
 } from "react"
 
 import { useSettingsBehaviorOptional } from "@/components/settings/settings-provider"
-import { getDefaultBeforeUnloadRegistry, shouldBlockBeforeUnload } from "@/lib/ui/before-unload-guard"
-import { createCrossTabSync, createFocusRefreshGuard } from "@/lib/ui/cross-tab-sync"
+import { getDefaultBeforeUnloadRegistry, shouldBlockBeforeUnload } from "@/lib/ui/navigation/before-unload-guard"
+import { createCrossTabSync, createFocusRefreshGuard } from "@/lib/ui/navigation/cross-tab-sync"
 import {
   getDefaultNavigationStore,
   type BumpMutationEpochOptions,
@@ -24,12 +24,12 @@ import {
   type MutationReason,
   type NavigationStore,
   type ScrollPosition,
-} from "@/lib/ui/navigation-store"
+} from "@/lib/ui/navigation/navigation-store"
 import {
   validateOriginEntryId,
   validateReturnTarget,
   type ViewStateCodec,
-} from "@/lib/ui/navigation-targets"
+} from "@/lib/ui/navigation/navigation-targets"
 
 const HISTORY_ENTRY_FIELD = "pkgStewardNavEntryId"
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "])

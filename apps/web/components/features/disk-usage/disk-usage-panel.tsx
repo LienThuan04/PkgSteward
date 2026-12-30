@@ -47,7 +47,7 @@ import {
   makeViewStateKey,
   type DiskUsagePrefsState,
   type ResolvedReturnTarget,
-} from "@/lib/ui/navigation-targets"
+} from "@/lib/ui/navigation/navigation-targets"
 
 interface DiskMemoryEntry {
   current: DiskSnapshot

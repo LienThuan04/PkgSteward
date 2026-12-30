@@ -1,6 +1,6 @@
 import type { DiskUsageRow } from "@/lib/api/types"
-import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/discovery-state.ts"
-import { createListTextMatcher } from "../ui/list-discovery.ts"
+import { createDiscoveryCodec, isEnumArray, isEnumValue } from "../ui/lists/discovery-state.ts"
+import { createListTextMatcher } from "../ui/lists/list-discovery.ts"
 import { sortDiskRows } from "./disk-usage-list.ts"
 
 export const DISK_KINDS = ["file", "directory", "link", "package"] as const

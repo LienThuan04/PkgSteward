@@ -17,13 +17,13 @@ import { useTranslations } from "next-intl"
 import { setUserLocale } from "@/i18n/locale"
 import { isLocale } from "@/i18n/config"
 import { getBrowserSettings, updateBrowserPreferences } from "@/lib/api/settings/settings-browser"
-import { setAppearanceCookie } from "@/lib/settings/appearance-cookie"
+import { setAppearanceCookie } from "@/lib/settings/appearance/appearance-cookie"
 import {
   appearanceEquals,
   applyAppearanceToDocument,
   DEFAULT_BEHAVIOR,
   sanitizeAppearance,
-} from "@/lib/settings/appearance-prefs"
+} from "@/lib/settings/appearance/appearance-prefs"
 import {
   createPreferencesCoordinator,
   type PreferencesCoordinator,
@@ -39,12 +39,12 @@ import {
   resolveActiveWallpaper,
   resolvedWallpaperEquals,
   type ResolvedWallpaper,
-} from "@/lib/settings/wallpaper-presets"
+} from "@/lib/settings/appearance/wallpaper-presets"
 import {
   broadcastNavigationMutation,
   getDefaultNavigationStore,
   invalidateNavigationSnapshots,
-} from "@/lib/ui/navigation-store"
+} from "@/lib/ui/navigation/navigation-store"
 import type {
   AppearanceSettings,
   BehaviorSettings,

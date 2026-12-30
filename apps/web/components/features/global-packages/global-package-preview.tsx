@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { globalConsentError, globalPreviewWarningCodes } from "@/lib/global-packages/global-preview-form"
-import { consentConfirmDisabledReason } from "@/lib/ui/disabled-reasons"
+import { consentConfirmDisabledReason } from "@/lib/ui/primitives/disabled-reasons"
 import { safeFormatDateTime } from "@/lib/ui/format-date-safe"
 import type { GlobalController } from "@/components/features/global-packages/global-packages-panel"
 
