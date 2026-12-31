@@ -66,7 +66,7 @@ test('PKGSTEWARD_DEFAULTS loads frozen SSOT sections and derives loopback helper
   assert.equal(PKGSTEWARD_DEFAULTS.server.apiPort, 24681);
   assert.equal(
     PKGSTEWARD_DEFAULTS.endpoints.homepageUrl,
-    'https://pkgsteward.vercel.app/',
+    'https://pkgsteward.js.org/',
   );
   assert.equal(
     PKGSTEWARD_DEFAULTS.endpoints.githubPackagesRegistryOrigin,

@@ -109,7 +109,7 @@ test('buildPublishedPackageManifest configures single pkgsteward npm package wit
   assert.deepEqual(manifest.os, ['win32', 'darwin', 'linux']);
   assert.deepEqual(manifest.engines, TARGET_ENGINES);
   assert.equal(manifest.homepage, PKGSTEWARD_DEFAULTS.endpoints.homepageUrl);
-  assert.equal(manifest.homepage, 'https://pkgsteward.vercel.app/');
+  assert.equal(manifest.homepage, 'https://pkgsteward.js.org/');
   assert.equal(manifest.files.includes('web/public/'), false);
   assert.ok(manifest.files.includes('api/dist/'));
   assert.ok(manifest.files.includes('web/.next/'));
@@ -196,12 +196,12 @@ test('resolveRepoGithubUrls and buildPublishedPackageManifest follow endpoints.h
   assert.equal(builtManifest.homepage, 'https://docs.pkgsteward.example/welcome');
 
   for (const unsafeUrl of [
-    'http://pkgsteward.vercel.app/',
-    'https://user:secret@pkgsteward.vercel.app/',
-    'https://pkgsteward.vercel.app/?ref=1',
-    'https://pkgsteward.vercel.app/?',
-    'https://pkgsteward.vercel.app/#section',
-    'https://pkgsteward.vercel.app/#',
+    'http://pkgsteward.js.org/',
+    'https://user:secret@pkgsteward.js.org/',
+    'https://pkgsteward.js.org/?ref=1',
+    'https://pkgsteward.js.org/?',
+    'https://pkgsteward.js.org/#section',
+    'https://pkgsteward.js.org/#',
     'not-a-url',
   ]) {
     assert.throws(

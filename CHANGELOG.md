@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Canonical Website Domain (`https://pkgsteward.js.org/`):** Migrated the canonical website and package homepage URL in `pkgsteward.defaults.json`, workspace manifests, published npm / GitHub Packages manifests, CLI help output, GitHub issue config, and public documentation from `https://pkgsteward.vercel.app/` to `https://pkgsteward.js.org/`.
+
 ## [0.6.0-beta.4] - 2026-12-29
 
 Beta release introducing the borderless Steward Cradle brand identity, production runtime encapsulation, landing-page homepage SSOT (`https://pkgsteward.vercel.app/`) with standardized public documentation and alpha release history backfill, modular repository layout, and foundational POSIX cross-OS adapters ahead of full cross-OS support.

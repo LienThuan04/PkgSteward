@@ -5,7 +5,7 @@ Thanks for your interest in PkgSteward! This guide covers local monorepo setup, 
 By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 For security issues, **do not open a public issue**: follow [`SECURITY.md`](SECURITY.md).
 
-> End users looking to run the published CLI should start with the root [`README.md`](README.md) (`pstw` / `npx pkgsteward@beta`) or visit [pkgsteward.vercel.app](https://pkgsteward.vercel.app/).
+> End users looking to run the published CLI should start with the root [`README.md`](README.md) (`pstw` / `npx pkgsteward@beta`) or visit [pkgsteward.js.org](https://pkgsteward.js.org/).
 
 ## Before you start
 
