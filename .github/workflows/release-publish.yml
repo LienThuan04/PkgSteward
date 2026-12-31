@@ -5,6 +5,11 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: Existing GitHub Release tag (e.g. v0.6.0-beta.5) to validate and attach release assets on manual dispatch
+        required: false
+        default: ''
+        type: string
       dist_tag:
         description: Optional npm dist-tag override (defaults to SemVer channel)
         required: false
@@ -23,7 +28,7 @@ on:
         default: false
         type: boolean
       dry_run:
-        description: Run npm publish with --dry-run instead of live publish
+        description: Dry-run mode (skips GitHub Release upload and runs npm publish --dry-run)
         required: false
         default: true
         type: boolean
@@ -83,7 +88,7 @@ jobs:
 
       - name: Generate release tarball, CycloneDX SBOM, and SHA256SUMS
         env:
-          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag || '' }}
         run: |
           node scripts/release/release-artifacts.mjs --package-dir dist/npm-package --out-dir dist/release-assets
           (cd dist/release-assets && sha256sum -c SHA256SUMS.txt)
@@ -96,12 +101,12 @@ jobs:
             dist/release-assets/pkgsteward-*.cdx.json
 
       - name: Upload tarball, SBOM, and checksums to GitHub Release
-        if: github.event_name == 'release'
+        if: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && !inputs.dry_run) }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
-          gh release upload -- "$RELEASE_TAG" dist/release-assets/pkgsteward-*.tgz dist/release-assets/pkgsteward-*.cdx.json dist/release-assets/SHA256SUMS.txt --clobber
+          gh release upload --clobber -- "$RELEASE_TAG" dist/release-assets/pkgsteward-*.tgz dist/release-assets/pkgsteward-*.cdx.json dist/release-assets/SHA256SUMS.txt
 
   publish-npm:
     name: Publish pkgsteward to npm with provenance
@@ -143,5 +148,5 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           PKGSTEWARD_NPM_DIST_TAG: ${{ inputs.dist_tag || 'auto' }}
           PKGSTEWARD_NPM_DRY_RUN: ${{ inputs.dry_run || false }}
-          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag || '' }}
         run: node scripts/release/npm-publish.mjs --dir dist/npm-package --provenance
