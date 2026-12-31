@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Website & Documentation
-    url: https://pkgsteward.vercel.app/
+    url: https://pkgsteward.js.org/
     about: End-user CLI guides, workspace overview, and configuration reference.
   - name: Report a security vulnerability
     url: https://github.com/LienThuan04/PkgSteward/security/advisories/new

@@ -17,7 +17,7 @@
   "bugs": {
     "url": "https://github.com/LienThuan04/PkgSteward/issues"
   },
-  "homepage": "https://pkgsteward.vercel.app/",
+  "homepage": "https://pkgsteward.js.org/",
   "engines": {
     "node": ">=22.12"
   },

@@ -6,10 +6,10 @@
 
 [![CI](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml/badge.svg)](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml)
 [![npm beta](https://img.shields.io/npm/v/pkgsteward/beta.svg)](https://www.npmjs.com/package/pkgsteward)
-[![Website](https://img.shields.io/badge/Website-pkgsteward.vercel.app-E60023)](https://pkgsteward.vercel.app/)
+[![Website](https://img.shields.io/badge/Website-pkgsteward.js.org-E60023)](https://pkgsteward.js.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Trang chủ & Tài liệu](https://pkgsteward.vercel.app/) · [English](README.md) · Tiếng Việt
+[Trang chủ & Tài liệu](https://pkgsteward.js.org/) · [English](README.md) · Tiếng Việt
 
 ## Bắt đầu nhanh
 
@@ -169,7 +169,7 @@ Mọi thiết lập quét, nguồn registry ngoài, giới hạn khôi phục/ki
 
 ## Tài liệu & đóng góp
 
-- Website & tài liệu: [pkgsteward.vercel.app](https://pkgsteward.vercel.app/)
+- Website & tài liệu: [pkgsteward.js.org](https://pkgsteward.js.org/)
 - Gói npm: [pkgsteward trên npm](https://www.npmjs.com/package/pkgsteward)
 - Báo lỗi và đề xuất tính năng: [GitHub Issues](https://github.com/LienThuan04/PkgSteward/issues)
 - Báo cáo lỗ hổng bảo mật: **không mở issue công khai** — xem [`SECURITY.md`](SECURITY.md)

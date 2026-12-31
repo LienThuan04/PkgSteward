@@ -1,6 +1,6 @@
 # PkgSteward Plugin Harness
 
-Decoupled, zero-dependency plugin store, JSON Schema, bundled extensions, and CLI runtime for PkgSteward. See [pkgsteward.vercel.app](https://pkgsteward.vercel.app/) and the root [`README.md`](../../README.md) for full workspace docs.
+Decoupled, zero-dependency plugin store, JSON Schema, bundled extensions, and CLI runtime for PkgSteward. See [pkgsteward.js.org](https://pkgsteward.js.org/) and the root [`README.md`](../../README.md) for full workspace docs.
 
 ## Design Principles
 - **Strict Core Isolation:** Installing, toggling, or removing any plugin (or all plugins) never breaks core PkgSteward workspaces.

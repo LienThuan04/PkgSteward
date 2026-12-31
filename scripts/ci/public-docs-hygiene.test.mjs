@@ -163,6 +163,7 @@ test('public docs and package READMEs stay decoupled from internal endpoints, po
 
 test('all workspace manifests declare canonical homepageUrl from pkgsteward.defaults.json', () => {
   const expectedHomepage = PKGSTEWARD_DEFAULTS.endpoints.homepageUrl;
+  assert.doesNotMatch(expectedHomepage, /pkgsteward\.vercel\.app/i);
   for (const manifestRel of [
     'package.json',
     'apps/api/package.json',
@@ -193,6 +194,11 @@ test('public documentation and issue config advertise the canonical landing-page
     assert.ok(
       content.includes(expectedHomepage),
       `${docRel} must reference canonical homepage ${expectedHomepage}`,
+    );
+    assert.doesNotMatch(
+      content,
+      /pkgsteward\.vercel\.app/i,
+      `${docRel} must not reference retired landing-page host`,
     );
   }
 });

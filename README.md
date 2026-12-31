@@ -6,10 +6,10 @@
 
 [![CI](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml/badge.svg)](https://github.com/LienThuan04/PkgSteward/actions/workflows/ci.yml)
 [![npm beta](https://img.shields.io/npm/v/pkgsteward/beta.svg)](https://www.npmjs.com/package/pkgsteward)
-[![Website](https://img.shields.io/badge/Website-pkgsteward.vercel.app-E60023)](https://pkgsteward.vercel.app/)
+[![Website](https://img.shields.io/badge/Website-pkgsteward.js.org-E60023)](https://pkgsteward.js.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-[Website & Docs](https://pkgsteward.vercel.app/) · English · [Tiếng Việt](README.vi.md)
+[Website & Docs](https://pkgsteward.js.org/) · English · [Tiếng Việt](README.vi.md)
 
 ## Quick start
 
@@ -169,7 +169,7 @@ Runtime settings, third-party registry endpoints, recovery/audit limits, shortcu
 
 ## Documentation & contributing
 
-- Website & documentation: [pkgsteward.vercel.app](https://pkgsteward.vercel.app/)
+- Website & documentation: [pkgsteward.js.org](https://pkgsteward.js.org/)
 - npm package: [pkgsteward on npm](https://www.npmjs.com/package/pkgsteward)
 - Bugs and feature requests: [GitHub Issues](https://github.com/LienThuan04/PkgSteward/issues)
 - Security vulnerabilities: **do not open a public issue** — see [`SECURITY.md`](SECURITY.md)
