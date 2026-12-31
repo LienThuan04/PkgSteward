@@ -50,14 +50,14 @@ pstw doctor
 pstw inspect
 
 # Quét các dự án Node.js cũ hoặc nặng trong thư mục dạng bảng gọn
-pstw scan D:\Projects --depth 3 --sort age --older-than 90d
+pstw scan ./projects --depth 3 --sort age --older-than 90d
 
 # Đo dung lượng node_modules, bộ đệm build và build output có thể giải phóng (100% chỉ đọc)
-pstw disk D:\Projects --profile all --top 10 --size-unit mb
+pstw disk ./projects --profile all --top 10 --size-unit mb
 
 # Xem trước và dọn dẹp node_modules & cache cũ an toàn ngay trên terminal (TUI tương tác)
-pstw clean D:\Projects --older-than 90d --dry-run
-pstw clean D:\Projects --profile node,caches --older-than 90d
+pstw clean ./projects --older-than 90d --dry-run
+pstw clean ./projects --profile node,caches --older-than 90d
 
 # Xem cấu hình hiệu lực & đường dẫn lưu dữ liệu
 pstw config show
@@ -83,8 +83,8 @@ Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`
 
 - **Quét dự án & phân tích phụ thuộc:** Tự động tìm dự án Node.js qua `pstw scan` hoặc giao diện trình duyệt; kiểm tra dependency, lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), bản cập nhật và cảnh báo lỗ hổng bảo mật.
 - **Đo dung lượng & dọn dẹp an toàn:** Đo kích thước thực tế (unique apparent bytes) của `node_modules` và bộ nhớ đệm build qua lệnh chỉ đọc `pstw disk` hoặc trên giao diện; xóa hàng loạt qua bước bắt buộc **xem trước → xác nhận → nhật ký kiểm toán**.
-- **Chạy lệnh dự án đa nền tảng:** Thực thi cài đặt, cập nhật, gỡ gói hoặc chạy script (`npm` / `pnpm` 10–12) trong cửa sổ CMD / PowerShell riêng trên Windows, hoặc chạy tiến trình tách nền kèm luồng log trực tiếp và hủy theo nhóm tiến trình (`-pgid`) trên Linux và macOS.
-- **Quản lý gói global & ghim `packageManager`:** Xem, cài mới, nâng/hạ cấp hoặc gỡ gói global (`npm` 10–12, `pnpm` 10–12, `Yarn Classic 1.x`); ghim trường `packageManager` trong `package.json` và hỗ trợ hoàn tác 1 bước.
+- **Chạy lệnh dự án đa nền tảng:** Thực thi cài đặt, cập nhật, gỡ gói hoặc chạy script (`npm` / `pnpm` 9–12) trong cửa sổ CMD / PowerShell riêng trên Windows, hoặc chạy tiến trình tách nền kèm luồng log trực tiếp và hủy theo nhóm tiến trình (`-pgid`) trên Linux và macOS.
+- **Quản lý gói global & ghim `packageManager`:** Xem, cài mới, nâng/hạ cấp hoặc gỡ gói global (`npm` 9–12, `pnpm` 10–12, `Yarn Classic 1.x`); ghim trường `packageManager` trong `package.json` và hỗ trợ hoàn tác 1 bước.
 - **Kiểm tra tương thích Node.js:** Đối chiếu phiên bản Node.js đang chạy với `.nvmrc`, `.node-version` và `engines.node` qua `pstw inspect` hoặc giao diện web (chỉ đọc, kèm nút sao chép lệnh gợi ý).
 - **Tùy biến linh hoạt:** Giao diện Sáng/Tối, song ngữ Việt/Anh, hệ thống **Shortcuts** (`Ctrl+K` tìm nhanh cài đặt, `Shift+?` bảng phím tắt), Hoàn tác/Làm lại theo phạm vi, lịch sử thao tác và kho plugin mở rộng.
 
@@ -92,7 +92,7 @@ Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`
 
 ### Node.js & nền tảng hỗ trợ
 
-- **Node.js `>=22.18`** (bắt buộc vì bộ thực thi tiến trình dùng `execa@10` yêu cầu Node.js `>=22`; CI kiểm thử trên cả `22.18` và `24`).
+- **Node.js `>=22.12`** (CI kiểm thử trên cả Node `22.12` / `22.13` và `24`).
 
 | Hệ điều hành | Nhánh phát hành | Trạng thái |
 |---|---|---|
@@ -104,10 +104,10 @@ Thêm **`--json`** vào các lệnh `doctor`, `inspect`, `scan`, `disk`, `clean`
 
 | Trình quản lý | Quét & Phân tích dự án | Gói global | Chạy lệnh dự án | Ghim `packageManager` |
 |---|---|---|---|---|
-| **npm 10–12** | Hỗ trợ (`package-lock.json` v2/v3; quy tắc `npm-shrinkwrap.json` áp dụng cho npm 12) | Hỗ trợ (cài, đổi phiên bản, gỡ, kiểm tra cập nhật, đổi/khôi phục/sửa npm) | Hỗ trợ (CMD / PowerShell trên Windows; luồng log trên Linux & macOS) | Hỗ trợ |
-| **pnpm 10–12** | Hỗ trợ (`pnpm-lock.yaml` v9, gồm lockfile hai tài liệu của pnpm 12) | Hỗ trợ (cần chạy `pnpm setup` & có `PNPM_HOME`) | Hỗ trợ (CMD / PowerShell trên Windows; luồng log trên Linux & macOS) | Hỗ trợ |
+| **npm 9–12** | Hỗ trợ (`package-lock.json` v2/v3; quy tắc `npm-shrinkwrap.json` áp dụng cho npm 12) | Hỗ trợ (cài, đổi phiên bản, gỡ, kiểm tra cập nhật, đổi/khôi phục/sửa npm) | Hỗ trợ (CMD / PowerShell trên Windows; luồng log trên Linux & macOS) | Hỗ trợ |
+| **pnpm 9–12** | Hỗ trợ (`pnpm-lock.yaml` v9, gồm lockfile hai tài liệu của pnpm 12) | Hỗ trợ `pnpm 10–12` (cần chạy `pnpm setup` & có `PNPM_HOME`; pnpm 9 chỉ đọc) | Hỗ trợ (CMD / PowerShell trên Windows; luồng log trên Linux & macOS) | Hỗ trợ |
 | **Yarn Classic 1.x** | Hỗ trợ (`yarn.lock` Classic) | Hỗ trợ (cần bin global trong `PATH` hoặc cấu hình `prefix`) | Chỉ đọc | Chỉ đọc |
-| **Yarn Berry (2+)** | Chỉ đọc manifest (không kiểm tra lỗ hổng) | Không hỗ trợ (upstream đã bỏ `yarn global`) | Không hỗ trợ | Chỉ đọc |
+| **Yarn Berry (2+)** | Chỉ đọc manifest & `yarn.lock` YAML (hỗ trợ kiểm tra cập nhật và lỗ hổng) | Không hỗ trợ (upstream đã bỏ `yarn global`) | Không hỗ trợ | Chỉ đọc |
 
 ## Tham chiếu CLI & biến môi trường
 
@@ -173,6 +173,7 @@ Mọi thiết lập quét, nguồn registry ngoài, giới hạn khôi phục/ki
 - Gói npm: [pkgsteward trên npm](https://www.npmjs.com/package/pkgsteward)
 - Báo lỗi và đề xuất tính năng: [GitHub Issues](https://github.com/LienThuan04/PkgSteward/issues)
 - Báo cáo lỗ hổng bảo mật: **không mở issue công khai** — xem [`SECURITY.md`](SECURITY.md)
+- Xác minh toàn vẹn bản phát hành (`SHA256SUMS.txt`, CycloneDX SBOM & chứng thực nguồn): [`SECURITY.md`](SECURITY.md#verifying-release-integrity)
 - Lịch sử thay đổi: [`CHANGELOG.md`](CHANGELOG.md)
 - Quy tắc ứng xử: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
 - Phát triển từ mã nguồn, kiến trúc monorepo và kiểm thử: [`CONTRIBUTING.md`](CONTRIBUTING.md)

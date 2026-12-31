@@ -1,6 +1,6 @@
 {
   "name": "pkgsteward",
-  "version": "0.6.0-beta.4",
+  "version": "0.6.0-beta.5",
   "private": true,
   "description": "Repository root: install, run and build both apps with one command (npm, pnpm or yarn).",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "pack:prepare": "node scripts/release/build-npm-package.mjs",
     "pack:verify": "node scripts/release/build-npm-package.mjs --pack --verify",
     "pack:verify:github": "node scripts/release/build-npm-package.mjs --registry github --pack --verify",
+    "release:artifacts": "node scripts/release/release-artifacts.mjs",
     "check:tracked": "node scripts/ci/check-tracked-files.mjs",
     "plugin": "node apps/plugins/cli/index.mjs",
     "plugins:setup": "node apps/plugins/cli/index.mjs setup",

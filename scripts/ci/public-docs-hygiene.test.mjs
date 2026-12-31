@@ -270,3 +270,56 @@ test('markdown link & slug helpers catch backtick-wrapped links, empty-alt badge
   assert.equal(slugs.has('clean-node_modules-safely'), true);
   assert.equal(slugs.has('node--22---18'), true);
 });
+
+test('public docs advertise canonical Node floor from pkgsteward.defaults.json without stale 22.18', () => {
+  const expectedNodeRange = PKGSTEWARD_DEFAULTS.runtime.supportedNodeRange;
+  assert.equal(expectedNodeRange, '>=22.12');
+
+  for (const docRel of [
+    'README.md',
+    'README.vi.md',
+    'CONTRIBUTING.md',
+    'apps/api/README.md',
+    'apps/web/README.md',
+  ]) {
+    const content = readRepoFile(docRel);
+    assert.ok(
+      content.includes(expectedNodeRange),
+      `${docRel} must document Node requirement ${expectedNodeRange}`,
+    );
+    assert.doesNotMatch(
+      content,
+      /\b22\.18\b/,
+      `${docRel} must not contain stale Node 22.18 requirement`,
+    );
+  }
+});
+
+test('root README quick CLI examples use OS-portable paths rather than Windows drive letters', () => {
+  const sections = [
+    {
+      path: 'README.md',
+      start: '## Everyday terminal commands',
+      end: '## Key capabilities',
+    },
+    {
+      path: 'README.vi.md',
+      start: '## Lệnh CLI nhanh hằng ngày',
+      end: '## Tính năng chính',
+    },
+  ];
+
+  for (const { path: docRel, start, end } of sections) {
+    const content = readRepoFile(docRel);
+    const startIdx = content.indexOf(start);
+    const endIdx = content.indexOf(end, startIdx);
+    assert.notEqual(startIdx, -1, `${docRel}: missing section "${start}"`);
+    assert.notEqual(endIdx, -1, `${docRel}: missing section "${end}"`);
+    const snippet = content.slice(startIdx, endIdx);
+    assert.doesNotMatch(
+      snippet,
+      /[A-Za-z]:\\/,
+      `${docRel}: quick CLI examples must use portable paths instead of Windows drive letters`,
+    );
+  }
+});
