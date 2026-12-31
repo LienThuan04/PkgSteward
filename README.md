@@ -50,14 +50,14 @@ pstw doctor
 pstw inspect
 
 # Discover stale or large Node.js projects in a workspace as a compact table
-pstw scan D:\Projects --depth 3 --sort age --older-than 90d
+pstw scan ./projects --depth 3 --sort age --older-than 90d
 
 # Measure reclaimable node_modules, framework caches, and build outputs (100% read-only)
-pstw disk D:\Projects --profile all --top 10 --size-unit mb
+pstw disk ./projects --profile all --top 10 --size-unit mb
 
 # Preview and safely prune old node_modules & caches interactively on the terminal (TUI)
-pstw clean D:\Projects --older-than 90d --dry-run
-pstw clean D:\Projects --profile node,caches --older-than 90d
+pstw clean ./projects --older-than 90d --dry-run
+pstw clean ./projects --profile node,caches --older-than 90d
 
 # Inspect resolved config precedence & runtime data directory
 pstw config show
@@ -83,8 +83,8 @@ Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `upd
 
 - **Workspace & dependency discovery:** Scan configured roots (or all local fixed drives) from either `pstw scan` or the browser workspace to inspect dependencies, lockfile status (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), outdated releases, and security advisories across projects and workspaces.
 - **Disk usage & safe cleanup:** Measure true unique byte sizes for `node_modules` and build caches via read-only `pstw disk` or the workspace UI, and bulk-clean unused artifacts behind mandatory **preview → confirm → audit log** checks.
-- **Cross-OS command runner:** Run install, update, uninstall, or project scripts (`npm` / `pnpm` 10–12) in dedicated CMD or PowerShell windows on Windows, or in detached background processes with live streamed logs and process-group cancellation on Linux and macOS.
-- **Global packages & manager pinning:** Inspect, install, update, switch, or repair global packages (`npm` 10–12, `pnpm` 10–12, `Yarn Classic 1.x`), pin `packageManager` cleanly in `package.json`, and roll back the previous pin in one step.
+- **Cross-OS command runner:** Run install, update, uninstall, or project scripts (`npm` / `pnpm` 9–12) in dedicated CMD or PowerShell windows on Windows, or in detached background processes with live streamed logs and process-group cancellation on Linux and macOS.
+- **Global packages & manager pinning:** Inspect, install, update, switch, or repair global packages (`npm` 9–12, `pnpm` 10–12, `Yarn Classic 1.x`), pin `packageManager` cleanly in `package.json`, and roll back the previous pin in one step.
 - **Node.js compatibility inspector:** Compare installed Node.js runtimes against `.nvmrc`, `.node-version`, and `engines.node` declarations via `pstw inspect` or in the workspace (read-only with copyable terminal commands).
 - **Customizable workspace:** Light/dark themes, Vietnamese/English UI, global **Shortcuts** (`Ctrl+K` Settings Search, `Shift+?` cheatsheet), scoped Undo/Redo, activity history, and optional sandboxed UI/wallpaper plugins.
 
@@ -92,7 +92,7 @@ Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `upd
 
 ### Node.js & OS support
 
-- **Node.js `>=22.18`** (required because the underlying process runner uses `execa@10`, which requires Node.js `>=22`; CI tests both `22.18` and `24`).
+- **Node.js `>=22.12`** (CI tests Node `22.12` / `22.13` and `24`).
 
 | Platform | Beta support tier | Status |
 |---|---|---|
@@ -104,10 +104,10 @@ Add **`--json`** to `doctor`, `inspect`, `scan`, `disk`, `clean`, `config`, `upd
 
 | Manager | Scan & dependency analysis | Global packages | Command runner | `packageManager` pin |
 |---|---|---|---|---|
-| **npm 10–12** | Supported (`package-lock.json` v2/v3; `npm-shrinkwrap.json` rules apply for npm 12) | Supported (install, change, remove, outdated, npm self-switch/restore/repair) | Supported (CMD / PowerShell on Windows; streamed runner on Linux & macOS) | Supported |
-| **pnpm 10–12** | Supported (`pnpm-lock.yaml` v9, including pnpm 12 two-document lockfiles) | Supported (requires `pnpm setup` & `PNPM_HOME`) | Supported (CMD / PowerShell on Windows; streamed runner on Linux & macOS) | Supported |
+| **npm 9–12** | Supported (`package-lock.json` v2/v3; `npm-shrinkwrap.json` rules apply for npm 12) | Supported (install, change, remove, outdated, npm self-switch/restore/repair) | Supported (CMD / PowerShell on Windows; streamed runner on Linux & macOS) | Supported |
+| **pnpm 9–12** | Supported (`pnpm-lock.yaml` v9, including pnpm 12 two-document lockfiles) | Supported on `pnpm 10–12` (requires `pnpm setup` & `PNPM_HOME`; pnpm 9 read-only) | Supported (CMD / PowerShell on Windows; streamed runner on Linux & macOS) | Supported |
 | **Yarn Classic 1.x** | Supported (`yarn.lock` Classic) | Supported (requires global bin on `PATH` or explicit `prefix`) | Read-only only | Read-only |
-| **Yarn Berry (2+)** | Manifest read-only (audit unavailable) | Not supported (`yarn global` removed upstream) | Not supported | Read-only |
+| **Yarn Berry (2+)** | Read-only manifest & YAML `yarn.lock` analysis (outdated & advisory checks supported) | Not supported (`yarn global` removed upstream) | Not supported | Read-only |
 
 ## CLI reference & environment variables
 
@@ -173,6 +173,7 @@ Runtime settings, third-party registry endpoints, recovery/audit limits, shortcu
 - npm package: [pkgsteward on npm](https://www.npmjs.com/package/pkgsteward)
 - Bugs and feature requests: [GitHub Issues](https://github.com/LienThuan04/PkgSteward/issues)
 - Security vulnerabilities: **do not open a public issue** — see [`SECURITY.md`](SECURITY.md)
+- Release integrity (`SHA256SUMS.txt`, CycloneDX SBOM & build provenance): [`SECURITY.md`](SECURITY.md#verifying-release-integrity)
 - Release history: [`CHANGELOG.md`](CHANGELOG.md)
 - Code of Conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
 - Local development, monorepo architecture, and tests: [`CONTRIBUTING.md`](CONTRIBUTING.md)

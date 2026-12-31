@@ -20,9 +20,9 @@ PkgSteward is organized as an independent monorepo with dual CLI entrypoints (`p
 bin/pkgsteward.mjs   Published primary CLI entrypoint (`pkgsteward`)
 bin/pstw.mjs         Short CLI alias entrypoint (`pstw`)
 apps/api/            Backend REST API (NestJS 12, TypeScript) -> apps/api/README.md
-apps/web/            Browser Workspace UI (Next.js 16 App Router, React 19, Tailwind v4, shadcn/ui, next-intl) -> apps/web/README.md
+apps/web/            Browser Workspace UI (Next.js 16 App Router, React 19, Tailwind v4, shadcn/ui, next-intl, organized under components/ & domain lib/ folders) -> apps/web/README.md
 apps/plugins/        Decoupled zero-dependency Plugin Harness, catalog, & CLI -> apps/plugins/README.md
-scripts/             Monorepo wrappers (`runtime/`), CLI & TUI (`cli/`), packager/notices (`release/`), & hygiene (`ci/`)
+scripts/             Monorepo wrappers (`runtime/`), CLI & subcommands (`cli/`, `cli/commands/`), packager/notices/artifacts (`release/`), & hygiene (`ci/`)
 package.json         Root orchestrator scripts (stays `"private": true`)
 ```
 
@@ -32,7 +32,7 @@ package.json         Root orchestrator scripts (stays `"private": true`)
 
 ## Development setup
 
-Requirements: **Node.js `>=22.18`** (CI tests `22.18` and Node `24`, see [`.nvmrc`](.nvmrc); `execa@10` requires Node 22+) and **pnpm 11** (`npm` and Yarn Classic 1.22.22 are also supported by root installers, though contributors should use pnpm 11 so `apps/*/pnpm-lock.yaml` stay aligned with CI). Windows 11 is currently the primary target platform.
+Requirements: **Node.js `>=22.12`** (CI tests `22.12` / `22.13` and Node `24`, see [`.nvmrc`](.nvmrc); `execa@10` requires Node 22+) and **pnpm 11** (`npm` and Yarn Classic 1.22.22 are also supported by root installers, though contributors should use pnpm 11 so `apps/*/pnpm-lock.yaml` stay aligned with CI). Windows 11 is the primary platform, with Linux and macOS supported in Beta.
 
 ```bash
 git clone https://github.com/<your-username>/PkgSteward.git
@@ -77,6 +77,7 @@ pnpm 11 only runs dependency build scripts listed in each app's `pnpm-workspace.
 | `pnpm pack:prepare` | Assemble clean publishable distribution into `dist/npm-package/` (requires prior `pnpm build`) |
 | `pnpm pack:verify` | Build `dist/npm-package/`, run `npm pack`, extract `.tgz`, and assert `0` leaked paths, secrets, or dev artifacts |
 | `pnpm pack:verify:github` | Assemble scoped GitHub Packages mirror into `dist/github-package/`, pack, and run leak verification |
+| `pnpm release:artifacts` | Generate `.tgz`, CycloneDX 1.5 SBOM (`.cdx.json`), and `SHA256SUMS.txt` into `dist/release-assets/` |
 
 ## Project rules
 
@@ -124,7 +125,7 @@ Run every applicable check locally before pushing:
 | Backend (`apps/api/`) | `pnpm lint` (then `git diff --exit-code`) · `pnpm typecheck` · `pnpm build` · `pnpm test` · `pnpm test:e2e` |
 | Frontend (`apps/web/`) | `pnpm lint` · `pnpm theme:check` · `pnpm i18n:check` · `pnpm test` · `pnpm build` |
 
-Note: Use a Node.js 24 release to run the backend Jest suites (`test` and `test:e2e`), while keeping runtime compatibility down to Node.js `22.18`. CI runs modular workflows (`.github/workflows/ci.yml`, `ci-backend.yml`, `ci-frontend.yml`, `ci-compat.yml` sharing `.github/actions/setup-pnpm-node/`) across Windows, Linux, and macOS.
+Note: Use a Node.js 24 release to run the backend Jest suites (`test` and `test:e2e`), while keeping runtime compatibility down to Node.js `>=22.12`. CI runs modular workflows (`.github/workflows/ci.yml`, `ci-backend.yml`, `ci-frontend.yml`, `ci-compat.yml` sharing `.github/actions/setup-pnpm-node/`) across Windows, Linux, and macOS.
 
 If you add, remove, or update a production dependency, run `pnpm install` in both apps, regenerate `THIRD_PARTY_NOTICES.md` with `node scripts/release/third-party-notices.mjs`, and verify with `node scripts/release/third-party-notices.mjs --check`.
 

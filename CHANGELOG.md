@@ -6,9 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0-beta.5] - 2026-12-31
+
+Beta release unlocking cross-platform Linux and macOS beta support alongside Windows, expanding Node.js (`>=22.12`) and package manager (`npm`/`pnpm` `9–12`, read-only Yarn Berry analysis) compatibility, adding release integrity verification (`SHA256SUMS.txt`, CycloneDX 1.5 SBOM, build provenance, opt-in npm `--provenance`), migrating the canonical website domain to [`https://pkgsteward.js.org/`](https://pkgsteward.js.org/), and resolving transitive security advisories.
+
+### Added
+
+- **Cross-OS Streamed Command Runner & Platform Capabilities (`#500`, `#502`):** Enabled live-streamed detached command execution with process-group (`-pgid`) cancellation on Linux and macOS, `/proc` fallback process inspection when `ps` is unavailable, POSIX `PathGuard` & Trash/Finder/opener integration, adaptive `⌘`/`⌥`/`⇧` shortcut keycaps on macOS, and unlocked `os: ["win32", "darwin", "linux"]` package distribution.
+- **Expanded Runtime & Toolchain Coverage (`#504`):** Lowered the runtime floor to **Node.js `>=22.12`**, expanded `npm` and `pnpm` project runner/`packageManager` pin support to **`9–12`** (`npm 9–12` and `pnpm 10–12` for global packages), added read-only Yarn Berry YAML `yarn.lock` dependency and outdated/advisory analysis, and broadened Linux/macOS Node manager detection (`nvm`, `fnm`, `volta`, `mise`, `asdf`).
+- **Release Supply-Chain Integrity & Provenance Pipeline (`#515`, `#517`):** Added deterministic `SHA256SUMS.txt` and CycloneDX 1.5 SBOM (`.cdx.json`) generation (`pnpm release:artifacts`), automated GitHub Release build provenance attestation (`actions/attest-build-provenance`), opt-in npm Trusted Publishing (`--provenance`), and verification instructions in `SECURITY.md`.
+
 ### Changed
 
-- **Canonical Website Domain (`https://pkgsteward.js.org/`):** Migrated the canonical website and package homepage URL in `pkgsteward.defaults.json`, workspace manifests, published npm / GitHub Packages manifests, CLI help output, GitHub issue config, and public documentation from `https://pkgsteward.vercel.app/` to `https://pkgsteward.js.org/`.
+- **Canonical Website Domain (`https://pkgsteward.js.org/`) (`#514`):** Migrated the canonical website and package homepage URL across `pkgsteward.defaults.json`, workspace manifests, published npm / GitHub Packages manifests, CLI `--help` output, GitHub issue config, and public documentation from `pkgsteward.vercel.app` to `https://pkgsteward.js.org/` (with automated hygiene checks).
+- **SSOT Consolidation & Production Runtime Encapsulation (`#510`):** Unified shared CLI, runner, and settings constants in `pkgsteward.defaults.json`, masked internal API endpoints/ports in production UI copy and diagnostics (`PKGSTEWARD_VERBOSE=1` restores full detail), and resolved UI settings state edge cases.
+- **Modular Repository & Code Architecture (`#498`, `#512`):** Decomposed large CLI subcommands (`scripts/cli/commands/`), core backend toolchain modules, appearance settings UI components, and domain helper libraries (`apps/web/lib/`) into focused single-purpose modules.
+- **Documentation & UI Copy Reconciliation (`#516`, `#517`):** Aligned `README.md`, `README.vi.md`, `CONTRIBUTING.md`, workspace READMEs, and bilingual Web UI i18n strings with `Node.js >=22.12`, `npm`/`pnpm` `9–12`, and OS-portable `./projects` CLI examples (enforced by automated hygiene guards).
+- **Dependency Maintenance (`#505`, `#506`, `#517`):** Applied minor/patch dependency updates across `apps/api` and `apps/web` and regenerated `THIRD_PARTY_NOTICES.md`.
+
+### Fixed
+
+- **Published Package Runtime & Node `22.12` Compatibility (`#504`):** Stripped build-only and install-script transitive packages from the published CLI manifest to avoid npm lifecycle warnings on end-user installs, and passed `--experimental-strip-types` consistently for Node `22.12` / `22.13` Web scripts and checks.
+- **UI State & Cross-OS Settings Copy Fixes (`#502`, `#510`):** Fixed production server-card masking, UI state persistence quirks, and platform-specific settings/shortcut keycap phrasing across Linux and macOS.
+
+### Security
+
+- **Transitive Dependency Security Fixes (`#508`, `#517`):** Overrode transitive `minimatch` to `>=11.0.25` across `apps/api` and `apps/web` lockfiles (`GHSA-p9q2-3w37-w9wr`) and overrode vulnerable devDependencies `glob` (`>=15.0.14` → `^15.0.20`, `GHSA-ph72-6qx5-m2gq`, `GHSA-w4g8-mp59-hhc3`) and `js-yaml` (`>=3.15.3`, `>=4.3.3`, `GHSA-2xrw-5p2q-h55j`) in `apps/api/pnpm-lock.yaml`, restoring `0` known vulnerabilities in `pnpm audit`.
 
 ## [0.6.0-beta.4] - 2026-12-29
 
@@ -193,7 +216,8 @@ First public Windows beta release targeting `npx pkgsteward@beta` — a local, s
 - **Bulk Cleanup & Project File Manager (`#49`–`#52`):** Added mandatory **preview → confirm → execute** deletion workflows with risk-level confirmation gates (checkbox acknowledgements and typed `confirmText`), Git uncommitted-change and active dev-process detection, permanent deletion for `node_modules`/build caches vs Windows Recycle Bin safety for project files/whole projects, multi-select file tree browsing, and reload-resilient operation tracking.
 - **Theme System, Bilingual UI & Design System (`#18`, `#19`, `#20`, `#30`–`#33`, `#39`, `#45`):** Established Light/Dark WCAG AA semantic theme tokens, Vietnamese/English localization (`next-intl`), responsive navigation shell, configurable frontend host/port bindings, and the development `/design-system` component reference.
 
-[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.4...HEAD
+[Unreleased]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.5...HEAD
+[0.6.0-beta.5]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.4...v0.6.0-beta.5
 [0.6.0-beta.4]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.3...v0.6.0-beta.4
 [0.6.0-beta.3]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.2...v0.6.0-beta.3
 [0.6.0-beta.2]: https://github.com/LienThuan04/PkgSteward/compare/v0.6.0-beta.1...v0.6.0-beta.2

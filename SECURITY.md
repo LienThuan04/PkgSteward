@@ -52,3 +52,20 @@ Usually out of scope:
 - Attacks that already require control of the user's account or shell on the machine
 - Known vulnerabilities in third-party dependencies with no demonstrated impact on PkgSteward
   (dependency updates are tracked by Dependabot; please report those upstream)
+
+## Verifying release integrity
+
+Tagged releases (`v0.x.y-*`) publish signed provenance metadata, a software bill of materials (SBOM), and SHA-256 checksums alongside the distributable tarball:
+
+1. **GitHub Release checksums (`SHA256SUMS.txt`):** Download `pkgsteward-<version>.tgz`, `pkgsteward-<version>.cdx.json`, and `SHA256SUMS.txt` from the GitHub Release page, then verify locally:
+   - Linux / macOS: `sha256sum -c SHA256SUMS.txt`
+   - Windows (PowerShell): `Get-FileHash .\pkgsteward-<version>.tgz -Algorithm SHA256` and compare with `SHA256SUMS.txt`
+2. **CycloneDX 1.5 SBOM (`pkgsteward-<version>.cdx.json`):** Machine-readable JSON inventory listing the packaged application digest and resolved runtime dependencies.
+3. **GitHub Build Provenance attestation:** Verify the release artifact was built directly from `LienThuan04/PkgSteward` via GitHub CLI:
+   ```sh
+   gh attestation verify pkgsteward-<version>.tgz --owner LienThuan04
+   ```
+4. **npm registry signatures & provenance:** After installing or before trusting a published package on npmjs.org, verify registry ECDSA signatures and SLSA provenance (when published with OIDC provenance):
+   ```sh
+   npm audit signatures
+   ```

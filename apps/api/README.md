@@ -10,7 +10,7 @@
 
 ## Requirements
 
-- **Node.js `>=22.18`** (`execa@10` requires Node 22+; use **Node.js 24** for backend Jest unit and e2e suites)
+- **Node.js `>=22.12`** (`execa@10` requires Node 22+; use **Node.js 24** for backend Jest unit and e2e suites)
 - **pnpm 11** (`pnpm install`)
 
 ## Scripts

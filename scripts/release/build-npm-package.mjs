@@ -630,6 +630,7 @@ export function scanDirectoryForLeaks(
     homeDir = homedir(),
     username = userInfo().username,
     host = hostname(),
+    allowOwnerHandleFiles = new Set(),
   } = {},
 ) {
   const root = resolve(targetDir);
@@ -699,7 +700,11 @@ export function scanDirectoryForLeaks(
           violations.push({ path: rel, reason: `disallowed content (${rule.label})` });
         }
       }
-      if (!LEGAL_OR_DOC_ROOT_FILES.has(rel) && codeOnlyHandleRe.test(text)) {
+      if (
+        !LEGAL_OR_DOC_ROOT_FILES.has(rel) &&
+        !allowOwnerHandleFiles.has(rel) &&
+        codeOnlyHandleRe.test(text)
+      ) {
         violations.push({ path: rel, reason: 'disallowed owner handle in runtime asset' });
       }
     }

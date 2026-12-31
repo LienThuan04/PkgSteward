@@ -1,0 +1,147 @@
+name: Release — Attest, Checksums, SBOM & npm Provenance
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: Optional npm dist-tag override (defaults to SemVer channel)
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - beta
+          - latest
+          - alpha
+          - next
+          - rc
+      publish_npm:
+        description: Also publish pkgsteward to npmjs.org (requires npm Trusted Publishing or NPM_TOKEN)
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: Run npm publish with --dry-run instead of live publish
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-assets:
+    name: Build, verify, attest, and attach release assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verify repository hygiene and version alignment
+        run: |
+          node scripts/ci/check-tracked-files.mjs
+          node scripts/release/sync-version.mjs --check
+
+      - name: Run root script and plugin tests
+        env:
+          pnpm_config_verify_deps_before_run: 'false'
+        run: |
+          pnpm test:scripts
+          pnpm test:plugins
+
+      - name: Install and build backend
+        working-directory: apps/api
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install and build web workspace
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Assemble, pack, and leak-scan primary npm package
+        run: node scripts/release/build-npm-package.mjs --out dist/npm-package --pack --verify
+
+      - name: Generate release tarball, CycloneDX SBOM, and SHA256SUMS
+        env:
+          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+        run: |
+          node scripts/release/release-artifacts.mjs --package-dir dist/npm-package --out-dir dist/release-assets
+          (cd dist/release-assets && sha256sum -c SHA256SUMS.txt)
+
+      - name: Attest build provenance for release artifacts
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/release-assets/pkgsteward-*.tgz
+            dist/release-assets/pkgsteward-*.cdx.json
+
+      - name: Upload tarball, SBOM, and checksums to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload -- "$RELEASE_TAG" dist/release-assets/pkgsteward-*.tgz dist/release-assets/pkgsteward-*.cdx.json dist/release-assets/SHA256SUMS.txt --clobber
+
+  publish-npm:
+    name: Publish pkgsteward to npm with provenance
+    needs: [release-assets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_npm) || (github.event_name == 'release' && vars.ENABLE_NPM_PROVENANCE_PUBLISH == 'true') }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install and build backend
+        working-directory: apps/api
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install and build web workspace
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Assemble, pack, and leak-scan primary npm package
+        run: node scripts/release/build-npm-package.mjs --out dist/npm-package --pack --verify
+
+      - name: Publish pkgsteward to npm registry with provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PKGSTEWARD_NPM_DIST_TAG: ${{ inputs.dist_tag || 'auto' }}
+          PKGSTEWARD_NPM_DRY_RUN: ${{ inputs.dry_run || false }}
+          PKGSTEWARD_RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+        run: node scripts/release/npm-publish.mjs --dir dist/npm-package --provenance

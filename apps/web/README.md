@@ -13,7 +13,7 @@
 
 ## Requirements
 
-- **Node.js `>=22.18`**
+- **Node.js `>=22.12`**
 - **pnpm 11** (`pnpm install`)
 
 ## Scripts
