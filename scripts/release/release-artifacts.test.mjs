@@ -262,3 +262,18 @@ test('generateReleaseArtifacts packs tarball, generates CycloneDX 1.5 SBOM + SHA
     assert.equal(computeFileSha256(join(outDir, file)), hash);
   }
 });
+
+test('release-publish workflow places --clobber before -- on gh release upload and wires release_tag', () => {
+  const workflowPath = join(realRepoRoot, '.github', 'workflows', 'release-publish.yml');
+  const workflow = readFileSync(workflowPath, 'utf8');
+  const uploadLines = workflow
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('gh release upload '));
+
+  assert.equal(uploadLines.length, 1);
+  assert.match(uploadLines[0], /^gh release upload --clobber -- "\$RELEASE_TAG"\s/);
+  assert.doesNotMatch(uploadLines[0], /--\s.*--clobber/);
+  assert.match(workflow, /^\s+release_tag:\r?$/m);
+  assert.match(workflow, /github\.event\.release\.tag_name \|\| inputs\.release_tag/);
+});
