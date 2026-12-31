@@ -173,7 +173,7 @@
       "ciNotice": "Yêu cầu dự án có lockfile khớp với package.json (npm ci / pnpm install --frozen-lockfile).",
       "handoffToast": "Đã chuẩn bị thao tác «{action}» trong khung Chạy lệnh.",
       "quickScripts": "Chạy nhanh script:",
-      "yarnScopeNotice": "Trình chạy lệnh hiện chỉ thực thi lệnh cho dự án npm 10–12 và pnpm 10–12. Dự án Yarn Classic 1.x vẫn được hỗ trợ tại Phân tích dự án và Gói global."
+      "yarnScopeNotice": "Trình chạy lệnh hiện chỉ thực thi lệnh cho dự án npm 9–12 và pnpm 9–12. Dự án Yarn Classic 1.x vẫn được hỗ trợ tại Phân tích dự án và Gói global."
     },
     "trust": {
       "summary": "Lưu ý tin cậy và an toàn trước khi chạy",
@@ -245,7 +245,7 @@
       "PROJECT_NOT_SCANNED": "Dự án chưa có trong kết quả quét hiện tại.",
       "INPUT_CHANGED": "Dữ liệu dự án đã đổi. Làm mới ngữ cảnh trước khi chạy lại.",
       "WORKSPACE_LEAF": "Thao tác package cần chạy tại thư mục gốc workspace. Tại dự án con chỉ hỗ trợ script.",
-      "UNSUPPORTED_MANAGER": "Trình quản lý package này chưa được hỗ trợ trong trình chạy lệnh. Chỉ hỗ trợ npm 10–12 (ổn định) và pnpm 10–12 (ổn định); Yarn Classic 1.x hiện chỉ được hỗ trợ ở Phân tích dự án và Gói global.",
+      "UNSUPPORTED_MANAGER": "Trình quản lý package này chưa được hỗ trợ trong trình chạy lệnh. Chỉ hỗ trợ npm 9–12 (ổn định) và pnpm 9–12 (ổn định); Yarn Classic 1.x hiện chỉ được hỗ trợ ở Phân tích dự án và Gói global.",
       "LOCKFILE_MISMATCH": "Lockfile và trình quản lý package không khớp.",
       "NO_LOCKFILE": "Dự án chưa có lockfile nên không thể chạy cài sạch theo lockfile.",
       "TOOL_NOT_FOUND": "Không tìm thấy công cụ đã cài. Hãy thiết lập công cụ bên ngoài ứng dụng.",
@@ -1732,8 +1732,8 @@
       "brokenHelp": "Lần cài hoặc gỡ npm trước đó chưa xong (ví dụ bị dừng hoặc mất điện). Sửa npm sẽ xoá các tệp npm còn sót trong thư mục global để terminal quay về npm đi kèm Node. Bản xem trước liệt kê đúng từng mục sẽ xoá.",
       "restore": "Quay về npm đi kèm Node",
       "repair": "Sửa npm",
-      "optionsHint": "Chỉ hiện npm 10, 11 và 12 bản ổn định. Bản không hợp với phiên bản Node đang chạy sẽ bị từ chối ở bước xem trước.",
-      "noOptions": "Không có phiên bản npm 10, 11 hoặc 12 nào để chọn.",
+      "optionsHint": "Chỉ hiện npm 9, 10, 11 và 12 bản ổn định. Bản không hợp với phiên bản Node đang chạy sẽ bị từ chối ở bước xem trước.",
+      "noOptions": "Không có phiên bản npm 9, 10, 11 hoặc 12 nào để chọn.",
       "listHint": "Đổi hoặc gỡ ở thẻ Phiên bản npm phía trên."
     },
     "risk": {
@@ -1848,7 +1848,7 @@
       "NPM_OVERLAY_ABSENT": "Chưa có npm cài trong thư mục global, terminal đã dùng npm đi kèm Node.",
       "NPM_OVERLAY_NOT_BROKEN": "npm trong thư mục global không bị hỏng nên không cần sửa. Làm mới danh sách để xem trạng thái mới.",
       "NPM_DELEGATION_UNVERIFIED": "Không chứng minh được terminal sẽ chạy bản npm mới: lệnh npm của Node có dạng chưa biết. Bạn vẫn có thể quay về hoặc sửa npm.",
-      "TARGET_VERSION_UNSUPPORTED": "Chỉ đổi được sang npm 10, 11 hoặc 12 bản ổn định, không bị đánh dấu ngừng hỗ trợ.",
+      "TARGET_VERSION_UNSUPPORTED": "Chỉ đổi được sang npm 9, 10, 11 hoặc 12 bản ổn định, không bị đánh dấu ngừng hỗ trợ.",
       "ENGINE_UNSUPPORTED": "Phiên bản npm này không hỗ trợ phiên bản Node đang chạy. Chọn phiên bản khác.",
       "FILE_IN_USE": "Một tệp đang được chương trình khác dùng, ví dụ terminal đang chạy npm. Đóng chương trình đó rồi thử lại.",
       "ACCESS_DENIED": "Không có quyền xoá một mục. Kiểm tra quyền thư mục hoặc phần mềm diệt virus rồi thử lại.",
@@ -1882,13 +1882,13 @@
       "GLOBAL_CONSUMERS_UNKNOWN": "Không thể phát hiện hết chương trình và terminal khác đang sử dụng gói này.",
       "PROCESS_ESCAPE_RESIDUAL": "Mã của gói có thể tạo tiến trình ngoài cây được theo dõi. Sau sự cố, kiểm tra Task Manager; không bảo đảm cô lập tiến trình.",
       "TERMINAL_NPM_SWITCH": "Mọi terminal dùng npm của Node này sẽ chạy phiên bản mới từ lần chạy tiếp theo; terminal đang chạy npm giữ bản cũ đến khi chạy lại. Dự án có .npmrc đổi prefix có thể thấy bản khác. PkgSteward vẫn dùng npm đi kèm Node.",
-      "PNPM_SHARED_GLOBAL_PROJECT": "pnpm 10 giữ mọi gói global trong một dự án. Thao tác này chạy lại pnpm trên dự án đó. Sau đó, PkgSteward kiểm tra các gói bên dưới vẫn giữ nguyên và báo nếu có thay đổi. Ứng dụng không thể hoàn tác thay đổi.",
+      "PNPM_SHARED_GLOBAL_PROJECT": "pnpm 10–12 giữ mọi gói global trong một dự án. Thao tác này chạy lại pnpm trên dự án đó. Sau đó, PkgSteward kiểm tra các gói bên dưới vẫn giữ nguyên và báo nếu có thay đổi. Ứng dụng không thể hoàn tác thay đổi.",
       "YARN_SHARED_GLOBAL_PROJECT": "Yarn giữ mọi gói global trong một dự án dùng chung. Thao tác này chạy lại Yarn trên dự án đó. Sau đó, PkgSteward kiểm tra các gói bên dưới vẫn giữ nguyên và báo nếu có thay đổi. Ứng dụng không thể hoàn tác thay đổi."
     }
   },
   "packageManagers": {
     "title": "Phiên bản trình quản lý gói của project",
-    "scope": "Chỉ đổi khai báo packageManager trong package.json của project này cho npm 10–12 và pnpm 10–12 (phiên bản cài global không đổi). Dự án Yarn Classic 1.x được hỗ trợ ở Phân tích dự án và Gói global.",
+    "scope": "Chỉ đổi khai báo packageManager trong package.json của project này cho npm 9–12 và pnpm 9–12 (phiên bản cài global không đổi). Dự án Yarn Classic 1.x được hỗ trợ ở Phân tích dự án và Gói global.",
     "method": "PkgSteward chỉ ghi một trường trong package.json: không tải công cụ, không chạy install, không dùng Corepack. Terminal chỉ theo pin nếu bạn dùng Corepack hoặc pnpm tự quản lý phiên bản.",
     "registry": "Danh sách phiên bản lấy từ npm registry ({registry}).",
     "refresh": "Đọc lại",
@@ -2021,11 +2021,11 @@
       "PROJECT_NOT_SCANNED": "Project không có trong kết quả quét mới nhất; hãy quét lại.",
       "INPUT_CHANGED": "Thông tin project đã đổi trong lúc đọc; hãy đọc lại.",
       "WORKSPACE_LEAF": "Đây là project con trong workspace; hãy đổi pin ở thư mục gốc workspace.",
-      "UNSUPPORTED_MANAGER": "Tính năng đổi pin packageManager chỉ hỗ trợ npm 10–12 và pnpm 10–12. Dự án Yarn Classic 1.x được hỗ trợ ở Phân tích dự án và Gói global.",
+      "UNSUPPORTED_MANAGER": "Tính năng đổi pin packageManager chỉ hỗ trợ npm 9–12 và pnpm 9–12. Dự án Yarn Classic 1.x được hỗ trợ ở Phân tích dự án và Gói global.",
       "LOCKFILE_MISMATCH": "Lockfile của project không khớp trình quản lý gói đã chọn.",
       "TOOL_NOT_FOUND": "Không tìm thấy công cụ đã cài.",
       "TOOL_LAYOUT_UNSUPPORTED": "Không nhận diện được bản cài của công cụ.",
-      "TOOL_VERSION_MISMATCH": "Phiên bản công cụ đã cài chưa được hỗ trợ hoặc Node.js đang chạy không đáp ứng yêu cầu của công cụ. Hỗ trợ npm 10 bản ổn định, npm 11, npm 12 bản ổn định, pnpm 10 bản ổn định, pnpm 11 và pnpm 12 bản ổn định; phiên bản đích phải cùng major với công cụ đã cài.",
+      "TOOL_VERSION_MISMATCH": "Phiên bản công cụ đã cài chưa được hỗ trợ hoặc Node.js đang chạy không đáp ứng yêu cầu của công cụ. Hỗ trợ npm 9–12 bản ổn định và pnpm 9–12 bản ổn định; phiên bản đích phải cùng major với công cụ đã cài.",
       "CONFIG_UNSUPPORTED": "Không thể sửa package.json hoặc cấu hình project tại đây. Không chuyển đổi, xóa hay đổi tên lockfile.",
       "SHRINKWRAP_UNSUPPORTED_NPM12": "Dự án npm 12 có bất kỳ npm-shrinkwrap.json nào (kể cả khi có package-lock.json) không thể sửa tại đây. Không chuyển đổi, xóa hay đổi tên lockfile.",
       "ANCESTOR_CONFIG_ERROR": "Không đọc hoặc xác minh an toàn được cấu hình ở thư mục cha (.npmrc hoặc cấu hình workspace).",
