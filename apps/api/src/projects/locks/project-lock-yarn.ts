@@ -1,5 +1,5 @@
 import type { IExternalEndpoints } from '@/config/settings/external-endpoints';
-import * as classicLock from '@yarnpkg/lockfile';
+import { parseYarnClassicLockfile } from '@/common/utils/yarn-classic-lockfile.util';
 import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
 import type {
   ILockInventory,
@@ -235,27 +235,14 @@ export async function readYarnLock(
   if (text.includes('<<<<<<<')) return unavailableInventory('INVALID_LOCKFILE');
   if (/^[ \t]*(?:__metadata|"__metadata"|'__metadata')\s*:/m.test(text))
     return readYarnBerryLock(text, manifest, signal);
-  if (!yamlDepthWithinLimit(text))
-    return unavailableInventory('INVALID_LOCKFILE');
   await yieldProjectBatch(signal);
-  // The parser's tokenizer never returns on a comment or quote left open at the
-  // end of its input: it fills the heap and aborts the process. This trailer ends
-  // both and reads as a comment otherwise. Its merge path drops the trailer, so
-  // conflict markers are refused above.
-  const boundedText = `${text}\n# "\n`;
-  let parsed: unknown;
-  try {
-    parsed = classicLock.parse(boundedText);
-  } catch {
-    return unavailableInventory('INVALID_LOCKFILE');
-  }
+  const parsed = parseYarnClassicLockfile(text, {
+    maxBytes: PROJECT_LOCK_BYTES,
+    maxRecords: PROJECT_LOCK_RECORDS,
+  });
   signal.throwIfAborted();
-  if (
-    !isProjectRecord(parsed) ||
-    parsed.type !== 'success' ||
-    !isProjectRecord(parsed.object)
-  ) {
-    return unavailableInventory('INVALID_LOCKFILE');
+  if (parsed.type === 'error') {
+    return unavailableInventory(parsed.reason);
   }
   const records = parsed.object;
   const headings = Object.keys(records);

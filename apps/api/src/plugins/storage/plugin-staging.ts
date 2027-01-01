@@ -601,7 +601,11 @@ export async function commitStagedPluginInstall(options: {
         }
       }
       if (!archived) {
-        await rm(backupDir, { recursive: true, force: true }).catch((e) =>
+        await removePluginDirectorySafely(
+          pluginsDir,
+          backupDir,
+          platform,
+        ).catch((e) =>
           logger.warn(
             `Failed to remove backup plugin directory ${backupDir}`,
             e,
@@ -633,6 +637,12 @@ export async function removePluginDirectorySafely(
   targetDir: string,
   platform: PathPlatform,
 ): Promise<void> {
+  const pluginsStat = await lstat(pluginsDir);
+  if (pluginsStat.isSymbolicLink() || !pluginsStat.isDirectory()) {
+    throw new ValidationException(
+      'Plugins root directory must be a non-symlink directory',
+    );
+  }
   const pluginsReal = await realpath(pluginsDir);
   const targetStat = await lstat(targetDir);
   if (targetStat.isSymbolicLink() || !targetStat.isDirectory()) {

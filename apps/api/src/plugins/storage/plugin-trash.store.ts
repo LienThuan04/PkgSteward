@@ -237,9 +237,21 @@ export async function moveDirSafely(
 ): Promise<void> {
   await mkdir(dirname(dest), { recursive: true });
   try {
+    const srcStat = await lstat(src);
+    if (srcStat.isSymbolicLink() || !srcStat.isDirectory()) {
+      throw new ValidationException(
+        'Source directory must be a non-symlink directory',
+      );
+    }
     await rename(src, dest);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    const srcStat = await lstat(src);
+    if (srcStat.isSymbolicLink() || !srcStat.isDirectory()) {
+      throw new ValidationException(
+        'Source directory must be a non-symlink directory',
+      );
+    }
     const existingDest = await lstat(dest).catch((statErr: unknown) => {
       if ((statErr as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw statErr;
@@ -252,7 +264,7 @@ export async function moveDirSafely(
     const srcReal = await realpath(src);
     await assertNoSymlinks(srcReal, srcReal, platform);
     await cp(srcReal, dest, { recursive: true, dereference: false });
-    await rm(src, { recursive: true, force: true });
+    await rm(srcReal, { recursive: true, force: true });
   }
 }
 
@@ -429,16 +441,52 @@ export class PluginTrashStore {
       throw new ValidationException('Invalid plugin folder name for trash');
     }
 
-    const sizeCheck = await measureTreeWithinLimit(
-      options.sourceDir,
-      this.maxBytes,
+    const pluginsStat = await lstat(options.pluginsDir).catch(
+      (error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          throw new ValidationException('Plugins directory does not exist');
+        }
+        throw error;
+      },
     );
+    if (pluginsStat.isSymbolicLink() || !pluginsStat.isDirectory()) {
+      throw new ValidationException(
+        'Plugins directory must be a non-symlink directory',
+      );
+    }
+    const pluginsReal = await realpath(options.pluginsDir);
+
+    const sourceStat = await lstat(options.sourceDir).catch(
+      (error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          throw new ValidationException(
+            'Source plugin directory does not exist',
+          );
+        }
+        throw error;
+      },
+    );
+    if (sourceStat.isSymbolicLink() || !sourceStat.isDirectory()) {
+      throw new ValidationException(
+        'Source directory must be a non-symlink directory',
+      );
+    }
+    const sourceReal = await realpath(options.sourceDir);
+    const pluginsComparable = toComparable(pluginsReal, this.platform);
+    const sourceComparable = toComparable(sourceReal, this.platform);
+    if (
+      sourceComparable === pluginsComparable ||
+      !isSameOrInside(sourceComparable, pluginsComparable, this.platform)
+    ) {
+      throw new ValidationException(
+        'Source directory must reside inside plugins directory',
+      );
+    }
+
+    const sizeCheck = await measureTreeWithinLimit(sourceReal, this.maxBytes);
     if ('exceeded' in sizeCheck) {
       this.logger.warn(
-        `Skipping plugin trash for "${options.pluginId}": exceeds ${this.maxBytes} bytes`,
-      );
-      await rm(options.sourceDir, { recursive: true, force: true }).catch(
-        () => undefined,
+        `Skipping plugin trash for "${options.pluginId}": exceeds ${this.maxBytes} bytes; leaving source directory for caller cleanup`,
       );
       return null;
     }
@@ -450,7 +498,7 @@ export class PluginTrashStore {
     const payloadDir = join(entryRoot, 'payload');
     try {
       await mkdir(entryRoot, { recursive: true });
-      await moveDirSafely(options.sourceDir, payloadDir, this.platform);
+      await moveDirSafely(sourceReal, payloadDir, this.platform);
       const fingerprint = await computeDirectoryFingerprint(
         payloadDir,
         this.platform,
