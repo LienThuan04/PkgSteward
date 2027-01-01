@@ -20,6 +20,7 @@
     "start": "node scripts/runtime/run-apps.mjs start",
     "version:sync": "node scripts/release/sync-version.mjs",
     "version:check": "node scripts/release/sync-version.mjs --check",
+    "version:recommend": "node scripts/release/recommend-version.mjs",
     "pack:prepare": "node scripts/release/build-npm-package.mjs",
     "pack:verify": "node scripts/release/build-npm-package.mjs --pack --verify",
     "pack:verify:github": "node scripts/release/build-npm-package.mjs --registry github --pack --verify",

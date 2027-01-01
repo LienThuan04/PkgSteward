@@ -52,6 +52,62 @@ describe('pkgsteward-defaults', () => {
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.legacySettings)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli)).toBe(true);
     expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.cli.profiles)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy.npmDistTags)).toBe(
+      true,
+    );
+    expect(
+      Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy.prereleaseChannels),
+    ).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.batchFixThreshold).toBe(3);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.releaseTrainDays).toBe(7);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.rcSoakDays).toBe(7);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.prereleaseChannels).toEqual([
+      'alpha',
+      'beta',
+      'rc',
+    ]);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.npmDistTags).toEqual({
+      alpha: 'alpha',
+      beta: 'beta',
+      rc: 'rc',
+      stable: 'latest',
+    });
+    expect(
+      Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy.userFacingTypes),
+    ).toBe(true);
+    expect(
+      Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy.internalOnlyTypes),
+    ).toBe(true);
+    expect(
+      Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy.internalOnlyScopes),
+    ).toBe(true);
+    expect(
+      Object.isFrozen(PKGSTEWARD_DEFAULTS.releasePolicy.securityPatterns),
+    ).toBe(true);
+    expect(
+      Object.isFrozen(
+        PKGSTEWARD_DEFAULTS.releasePolicy.expeditedSecurityImpactLevels,
+      ),
+    ).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.userFacingTypes).toEqual([
+      'feat',
+      'fix',
+      'perf',
+      'revert',
+    ]);
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.internalOnlyTypes).toContain(
+      'docs',
+    );
+    expect(PKGSTEWARD_DEFAULTS.releasePolicy.internalOnlyScopes).toContain(
+      'deps-dev',
+    );
+    expect(
+      PKGSTEWARD_DEFAULTS.releasePolicy.securityPatterns.length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      PKGSTEWARD_DEFAULTS.releasePolicy.expeditedSecurityImpactLevels,
+    ).toEqual(['high', 'critical']);
     expect(PKGSTEWARD_DEFAULTS.cli.profiles.node.cleanable).toBe(true);
     expect(PKGSTEWARD_DEFAULTS.cli.profiles.caches.cleanable).toBe(true);
     expect(PKGSTEWARD_DEFAULTS.cli.profiles.all.cleanable).toBe(false);
