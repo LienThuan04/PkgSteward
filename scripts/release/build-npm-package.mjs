@@ -4,6 +4,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -14,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir, hostname, tmpdir, userInfo } from 'node:os';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadPkgStewardDefaults, PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import { readRootPackageVersion } from './sync-version.mjs';
@@ -136,6 +137,16 @@ export const FORBIDDEN_PUBLISHED_DEPENDENCIES = new Set([
   'next-intl',
   '@parcel/watcher',
   '@swc/core',
+  '@yarnpkg/lockfile',
+]);
+
+export const PERMISSIVE_OSI_LICENSES = new Set([
+  'MIT',
+  'ISC',
+  'Apache-2.0',
+  'BSD-2-Clause',
+  'BSD-3-Clause',
+  '0BSD',
 ]);
 
 export const RUNTIME_SCRIPTS = Object.freeze([
@@ -186,6 +197,139 @@ function readJson(filePath) {
 
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function oneLineText(value) {
+  return String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function escapeMarkdownCell(value) {
+  return oneLineText(value).replace(/[\\|]/g, '\\$&');
+}
+
+function formatBundledAuthorName(author) {
+  const raw =
+    typeof author === 'string'
+      ? author
+      : typeof author?.name === 'string'
+        ? author.name
+        : '';
+  const stripped = raw.split(/[<(]/, 1)[0];
+  return escapeMarkdownCell(stripped) || '—';
+}
+
+function extractPackageSpdxLicense(pkgManifest) {
+  if (typeof pkgManifest?.license === 'string' && pkgManifest.license.trim()) {
+    return pkgManifest.license.trim();
+  }
+  if (typeof pkgManifest?.license?.type === 'string' && pkgManifest.license.type.trim()) {
+    return pkgManifest.license.type.trim();
+  }
+  return null;
+}
+
+function isWithinDirectoryPath(candidateReal, baseReal) {
+  const rel = relative(baseReal, candidateReal);
+  return Boolean(rel) && !rel.startsWith('..') && !isAbsolute(rel);
+}
+
+/**
+ * Builds THIRD_PARTY_NOTICES.md scoped strictly to permissive OSI-approved UI dependencies compiled into `web/.next/`.
+ */
+export function buildBundledThirdPartyNotices({
+  rootDir = defaultRootDir,
+  webManifest,
+  repoUrls,
+} = {}) {
+  const resolvedRoot = resolve(rootDir);
+  const effectiveRepoUrls = repoUrls ?? resolveRepoGithubUrls(resolvedRoot);
+  const endpoints = readEndpointsConfig(resolvedRoot);
+  const npmWebHosts = Array.isArray(endpoints?.npmWebHosts)
+    ? endpoints.npmWebHosts.map((host) => String(host).trim().toLowerCase()).filter(Boolean)
+    : [];
+  const preferredNpmWebHost = npmWebHosts.find((host) => host.startsWith('www.')) ?? npmWebHosts[0];
+  if (!preferredNpmWebHost) {
+    throw new Error('Missing endpoints.npmWebHosts in pkgsteward.defaults.json.');
+  }
+  const npmWebOrigin = `https://${preferredNpmWebHost}`;
+
+  const webDeps = webManifest?.dependencies && typeof webManifest.dependencies === 'object' ? webManifest.dependencies : {};
+  const bundledNames = Object.keys(webDeps)
+    .filter((pkgName) => WEB_BUILD_BUNDLED_DEPENDENCIES.has(pkgName))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+
+  const webNodeModulesDir = join(resolvedRoot, 'apps', 'web', 'node_modules');
+  const hasWebNodeModules = existsSync(webNodeModulesDir);
+  const realRootDir = hasWebNodeModules ? realpathSync(resolvedRoot) : null;
+
+  const rows = [];
+  for (const pkgName of bundledNames) {
+    const declaredVersion = String(webDeps[pkgName] ?? '').trim().replace(/^[\^~]/, '') || '—';
+    let version = declaredVersion;
+    let license = 'Permissive (see upstream package)';
+    let author = '—';
+    let homepage = `${npmWebOrigin}/package/${pkgName}`;
+
+    if (hasWebNodeModules && realRootDir) {
+      const candidateManifestPath = join(webNodeModulesDir, ...pkgName.split('/'), 'package.json');
+      let manifestStat = null;
+      try {
+        manifestStat = lstatSync(candidateManifestPath);
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error;
+      }
+      if (manifestStat) {
+        if (manifestStat.isSymbolicLink() || !manifestStat.isFile()) {
+          throw new Error(`Unsafe non-regular package manifest at "${candidateManifestPath}".`);
+        }
+        const realManifestPath = realpathSync(candidateManifestPath);
+        if (!isWithinDirectoryPath(realManifestPath, realRootDir)) {
+          throw new Error(`Bundled dependency manifest "${pkgName}" resolves outside repository root.`);
+        }
+        const pkgJson = readJson(realManifestPath);
+        const resolvedLicense = extractPackageSpdxLicense(pkgJson);
+        if (!resolvedLicense || !PERMISSIVE_OSI_LICENSES.has(resolvedLicense)) {
+          throw new Error(
+            `Bundled web dependency "${pkgName}" declares non-permissive or unrecognized license "${resolvedLicense ?? 'missing'}".`,
+          );
+        }
+        if (typeof pkgJson?.version === 'string' && pkgJson.version.trim()) {
+          version = pkgJson.version.trim();
+        }
+        license = resolvedLicense;
+        author = formatBundledAuthorName(pkgJson?.author);
+        if (typeof pkgJson?.homepage === 'string' && pkgJson.homepage.trim()) {
+          homepage = oneLineText(pkgJson.homepage);
+        }
+      }
+    }
+
+    rows.push(
+      `| ${escapeMarkdownCell(pkgName)} | ${escapeMarkdownCell(version)} | ${escapeMarkdownCell(license)} | ${author} | ${escapeMarkdownCell(homepage)} |`,
+    );
+  }
+
+  const lines = [
+    '# Third-party notices',
+    '',
+    'PkgSteward is Copyright (c) 2026 LianHarman (LienThuan04), released under the [MIT License](LICENSE).',
+    '',
+    '## Compiled web assets bundled in this archive',
+    '',
+    'The permissive OSI-approved front-end packages listed below (including their permissive UI runtime dependencies) are compiled into the prebuilt web assets (`web/.next/`) inside this package tarball:',
+    '',
+    '| Package | Version | License | Author | Homepage |',
+    '|---|---|---|---|---|',
+    ...(rows.length > 0 ? rows : ['| (none) | — | — | — | — |']),
+    '',
+    '## External runtime dependencies',
+    '',
+    'Runtime dependencies declared in `package.json` are installed separately by your package manager under their own upstream licenses and `LICENSE` files.',
+    `For the full workspace dependency inventory and release CycloneDX 1.5 SBOM, see [${effectiveRepoUrls.repoSlug}/THIRD_PARTY_NOTICES.md](${effectiveRepoUrls.repoWebUrl}/blob/main/THIRD_PARTY_NOTICES.md) and the GitHub Releases page.`,
+    '',
+  ];
+
+  return lines.join('\n');
 }
 
 /**
@@ -584,13 +728,22 @@ export function assembleNpmPackage({
   }
 
   // 7. Legal docs & npmjs-ready README
-  for (const doc of ['LICENSE', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md']) {
+  for (const doc of ['LICENSE', 'CHANGELOG.md']) {
     const src = join(resolvedRoot, doc);
     if (existsSync(src)) {
       cpSync(src, join(resolvedOut, doc));
     }
   }
   const repoUrls = resolveRepoGithubUrls(resolvedRoot, rootManifest);
+  writeFileSync(
+    join(resolvedOut, 'THIRD_PARTY_NOTICES.md'),
+    buildBundledThirdPartyNotices({
+      rootDir: resolvedRoot,
+      webManifest,
+      repoUrls,
+    }),
+    'utf8',
+  );
   const rawReadme = readFileSync(join(resolvedRoot, 'README.md'), 'utf8');
   writeFileSync(
     join(resolvedOut, 'README.md'),

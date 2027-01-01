@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
+import { ValidationException } from '@/common/exceptions/app.exception';
 import { toPathPlatform } from '@/common/utils/path.util';
 import {
   computeDirectoryFingerprint,
@@ -28,7 +29,7 @@ describe('PluginTrashStore', () => {
   const platform = toPathPlatform();
 
   const makePluginFolder = (name: string, payload: string): string => {
-    const dir = join(root, 'src', name);
+    const dir = join(pluginsDir, `.backup-${name}`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ id: name }));
     writeFileSync(join(dir, 'data.txt'), payload, 'utf8');
@@ -118,7 +119,7 @@ describe('PluginTrashStore', () => {
     expect(existsSync(join(trashRoot, createdIds[1]))).toBe(false);
   });
 
-  it('enforces maxBytes FIFO eviction and skips archiving single items larger than maxBytes', async () => {
+  it('enforces maxBytes FIFO eviction and skips archiving single items larger than maxBytes without deleting sourceDir', async () => {
     const big = makePluginFolder('oversized', 'x'.repeat(2048));
     const skipped = await store.archiveDirectory({
       sourceDir: big,
@@ -134,7 +135,8 @@ describe('PluginTrashStore', () => {
       previousRemovedPreinstalled: [],
     });
     expect(skipped).toBeNull();
-    expect(existsSync(big)).toBe(false);
+    expect(existsSync(big)).toBe(true);
+    rmSync(big, { recursive: true, force: true });
 
     const a = makePluginFolder('a', 'a'.repeat(550));
     const b = makePluginFolder('b', 'b'.repeat(550));
@@ -320,5 +322,44 @@ describe('PluginTrashStore', () => {
       'live-3',
       'live-2',
     ]);
+  });
+
+  it('rejects archiveDirectory calls when sourceDir is outside pluginsDir or equals pluginsDir without modifying outside files', async () => {
+    const outsideDir = join(root, 'outside', 'external-plugin');
+    mkdirSync(outsideDir, { recursive: true });
+    writeFileSync(join(outsideDir, 'keep.txt'), 'preserve', 'utf8');
+
+    await expect(
+      store.archiveDirectory({
+        sourceDir: outsideDir,
+        pluginsDir,
+        folderName: 'external-plugin',
+        pluginId: 'external-plugin',
+        pluginName: 'External',
+        version: '1.0.0',
+        preinstalled: false,
+        reason: 'uninstall',
+        postDirHash: null,
+        previousEntry: null,
+        previousRemovedPreinstalled: [],
+      }),
+    ).rejects.toThrow(ValidationException);
+    expect(existsSync(join(outsideDir, 'keep.txt'))).toBe(true);
+
+    await expect(
+      store.archiveDirectory({
+        sourceDir: pluginsDir,
+        pluginsDir,
+        folderName: 'plugins',
+        pluginId: 'plugins',
+        pluginName: 'Plugins Root',
+        version: '1.0.0',
+        preinstalled: false,
+        reason: 'uninstall',
+        postDirHash: null,
+        previousEntry: null,
+        previousRemovedPreinstalled: [],
+      }),
+    ).rejects.toThrow(ValidationException);
   });
 });

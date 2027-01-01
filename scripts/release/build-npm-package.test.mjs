@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { PKGSTEWARD_DEFAULTS } from '../runtime/defaults-loader.mjs';
 import {
   DEFAULT_GITHUB_PACK_OUT_REL,
+  PERMISSIVE_OSI_LICENSES,
   RUNTIME_SCRIPTS,
   SUPPORTED_PUBLISH_REGISTRIES,
   TARGET_ENGINES,
   TARGET_OS,
   assembleNpmPackage,
+  buildBundledThirdPartyNotices,
   buildPublishedPackageManifest,
   extractTarball,
   mergeRuntimeDependencies,
@@ -72,6 +74,7 @@ test('mergeRuntimeDependencies merges API + Web dependencies, strips build-only 
     '@scarf/scarf',
     '@parcel/watcher',
     '@swc/core',
+    '@yarnpkg/lockfile',
     'next-intl',
   ]) {
     assert.throws(
@@ -377,11 +380,24 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
 
   writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'pkgsteward', version: '0.6.0-beta.1', private: true, license: 'MIT' }));
   writeFileSync(join(repo, 'apps', 'api', 'package.json'), JSON.stringify({ name: '@pkgsteward/api', dependencies: { semver: '^7.8.6' } }));
-  writeFileSync(join(repo, 'apps', 'web', 'package.json'), JSON.stringify({ name: '@pkgsteward/web', dependencies: { next: '16.5.1' } }));
+  writeFileSync(
+    join(repo, 'apps', 'web', 'package.json'),
+    JSON.stringify({
+      name: '@pkgsteward/web',
+      dependencies: {
+        next: '16.5.1',
+        'lucide-react': '^1.96.0',
+        'next-intl': '^4.17.5',
+      },
+    }),
+  );
   writeFileSync(join(repo, 'README.md'), '# PkgSteward\n\nSee [LICENSE](LICENSE).\n');
   writeFileSync(join(repo, 'LICENSE'), 'MIT\n');
   writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n');
-  writeFileSync(join(repo, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
+  writeFileSync(
+    join(repo, 'THIRD_PARTY_NOTICES.md'),
+    '# Notices\n| sharp | 0.35.6 | LGPL-3.0-or-later |\n| caniuse-lite | 1.0.30001835 | CC-BY-4.0 |\n',
+  );
   writeFileSync(join(repo, 'bin', 'pkgsteward.mjs'), '#!/usr/bin/env node\nconsole.log("ok");\n');
   writeFileSync(join(repo, 'bin', 'pstw.mjs'), '#!/usr/bin/env node\nconsole.log("pstw");\n');
   for (const relPath of RUNTIME_SCRIPTS) {
@@ -448,6 +464,12 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
   assert.equal(existsSync(join(outDir, 'plugins', '__tests__')), false);
   assert.doesNotMatch(readFileSync(join(outDir, 'api', 'dist', 'main.js'), 'utf8'), /sourceMappingURL/);
 
+  const packagedNotice = readFileSync(join(outDir, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+  assert.match(packagedNotice, /\blucide-react\b/);
+  assert.match(packagedNotice, /\bnext-intl\b/);
+  assert.match(packagedNotice, /LienThuan04\/PkgSteward\/blob\/main\/THIRD_PARTY_NOTICES\.md/);
+  assert.doesNotMatch(packagedNotice, /LGPL|CC-BY|AGPL|GPL|Copyleft/i);
+
   const verified = packAndVerifyTarball({
     outDir,
     keepArtifacts: false,
@@ -502,5 +524,74 @@ test('assembleNpmPackage + packAndVerifyTarball produces a clean unpacked tarbal
         process.env.PATH = prevPath;
       }
     }
+  }
+});
+
+test('buildBundledThirdPartyNotices resolves permissive licenses, strips author emails, and rejects copyleft or non-OSI packages', (t) => {
+  const repo = makeTempDir(t, 'pkgsteward-bundled-notices-');
+  mkdirSync(join(repo, 'apps', 'api', 'src', 'config'), { recursive: true });
+  mkdirSync(join(repo, 'apps', 'web', 'node_modules', 'next-intl'), { recursive: true });
+  mkdirSync(join(repo, 'apps', 'web', 'node_modules', 'lucide-react'), { recursive: true });
+  writeFileSync(
+    join(repo, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'),
+    readFileSync(join(realRepoRoot, 'apps', 'api', 'src', 'config', 'pkgsteward.defaults.json'), 'utf8'),
+  );
+  writeFileSync(
+    join(repo, 'package.json'),
+    JSON.stringify({ name: 'pkgsteward', repository: { type: 'git', url: 'git+https://github.com/Acme/App.git' } }),
+  );
+  writeFileSync(
+    join(repo, 'apps', 'web', 'node_modules', 'next-intl', 'package.json'),
+    JSON.stringify({
+      name: 'next-intl',
+      version: '4.17.5',
+      license: 'MIT',
+      author: 'Example Author <author@example.invalid>',
+      homepage: 'https://next-intl.dev',
+    }),
+  );
+  writeFileSync(
+    join(repo, 'apps', 'web', 'node_modules', 'lucide-react', 'package.json'),
+    JSON.stringify({
+      name: 'lucide-react',
+      version: '1.96.0',
+      license: 'ISC',
+    }),
+  );
+
+  assert.equal(PERMISSIVE_OSI_LICENSES.has('MIT'), true);
+  assert.equal(PERMISSIVE_OSI_LICENSES.has('LGPL-3.0-or-later'), false);
+
+  const md = buildBundledThirdPartyNotices({
+    rootDir: repo,
+    webManifest: {
+      dependencies: {
+        next: '16.5.3',
+        'next-intl': '^4.17.5',
+        'lucide-react': '^1.96.0',
+      },
+    },
+    repoUrls: resolveRepoGithubUrls(repo),
+  });
+  assert.match(md, /\| next-intl \| 4\.17\.5 \| MIT \| Example Author \| https:\/\/next-intl\.dev \|/);
+  assert.match(md, /\| lucide-react \| 1\.96\.0 \| ISC \| — \| https:\/\/www\.npmjs\.com\/package\/lucide-react \|/);
+  assert.doesNotMatch(md, /author@example\.invalid/);
+  assert.doesNotMatch(md, /\bnext\b \|/);
+  assert.doesNotMatch(md, /LGPL|CC-BY|AGPL|GPL|Copyleft/i);
+
+  for (const badLicense of ['LGPL-3.0-or-later', 'CC-BY-4.0']) {
+    writeFileSync(
+      join(repo, 'apps', 'web', 'node_modules', 'lucide-react', 'package.json'),
+      JSON.stringify({ name: 'lucide-react', version: '1.96.0', license: badLicense }),
+    );
+    assert.throws(
+      () =>
+        buildBundledThirdPartyNotices({
+          rootDir: repo,
+          webManifest: { dependencies: { 'lucide-react': '^1.96.0' } },
+          repoUrls: resolveRepoGithubUrls(repo),
+        }),
+      /non-permissive or unrecognized license/,
+    );
   }
 });

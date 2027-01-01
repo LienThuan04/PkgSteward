@@ -729,7 +729,11 @@ describe('PluginInstallerService', () => {
     });
     lstatMock.mockImplementation((p, ...rest) => {
       const key = normalizeKey(p);
-      if (key === 'c:/data/plugins' || key === 'c:/data/plugins/case-plugin') {
+      if (
+        key === 'c:/data/plugins' ||
+        key === 'c:/data/plugins/case-plugin' ||
+        key.startsWith('c:/data/plugins/.uninstall-backup-')
+      ) {
         return Promise.resolve({
           isSymbolicLink: () => false,
           isDirectory: () => true,
@@ -744,6 +748,9 @@ describe('PluginInstallerService', () => {
       }
       if (key === 'c:/data/plugins/case-plugin') {
         return Promise.resolve(lowerTargetReal);
+      }
+      if (key.startsWith('c:/data/plugins/.uninstall-backup-')) {
+        return Promise.resolve(String(p));
       }
       return actual.realpath(p, ...rest);
     });

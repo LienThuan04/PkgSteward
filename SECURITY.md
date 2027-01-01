@@ -69,3 +69,12 @@ Tagged releases (`v0.x.y-*`) publish signed provenance metadata, a software bill
    ```sh
    npm audit signatures
    ```
+
+## Automated package scanner notes
+
+PkgSteward publishes cleanly under the MIT License with `0` known Snyk vulnerabilities, npm SLSA v1.0 OIDC provenance, GitHub Build Provenance attestation, a release CycloneDX 1.5 SBOM, and `SHA256SUMS.txt` checksums. Automated static analysis and registry tools may still display expected informational capability or upstream notices:
+
+- **Expected local CLI & browser-workspace capabilities:** Static scanners flag filesystem reads/writes, environment-variable inspection, local process/package-manager execution (`npm`, `pnpm`, `yarn` invoked via argument arrays without shell interpolation), local loopback listeners (`127.0.0.1` only), and optional HTTPS endpoints (`registry.npmjs.org`, `registry.yarnpkg.com`, `api.github.com`). Outbound release update checks can be disabled anytime in Settings, during `pstw setup`, or by setting `PKGSTEWARD_NO_UPDATE_CHECK=1`.
+- **Tarball vs. monorepo dependency notices:** Inside the published npm package archive, `THIRD_PARTY_NOTICES.md` lists the permissive OSI-approved UI libraries compiled directly into the prebuilt web assets. Runtime dependencies declared in `package.json` are installed normally by your package manager under their own upstream licenses and `LICENSE` files; the full monorepo notice list lives in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+- **Upstream transitive framework notices:** Static analyzers also inspect upstream runtime dependencies (including optional platform image helpers, precomputed Unicode tables inside argument/object inspectors, or development-only code paths inside upstream web framework packages that are not executed in production CLI mode). Those dependencies follow upstream releases and are monitored via Dependabot alerts and `pnpm audit`.
+- **Browser bundle & serverless install probes:** Services that bundle browser libraries from a `"main"` export or run full serverless `npm install` probes inside resource-capped containers may not score a multi-platform local CLI binary package (`bin`-only entrypoint) reliably; inspect release provenance, CycloneDX SBOMs, and tarballs directly via `npm audit signatures` and `gh attestation verify`.

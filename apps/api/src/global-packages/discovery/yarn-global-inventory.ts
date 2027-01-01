@@ -1,4 +1,4 @@
-import * as classicLock from '@yarnpkg/lockfile';
+import { parseYarnClassicLockfile } from '@/common/utils/yarn-classic-lockfile.util';
 import { win32 } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { AppException } from '@/common/exceptions/app.exception';
@@ -52,10 +52,7 @@ import {
   runnerIdentity,
   sameRunnerIdentity,
 } from '@/core/toolchain/tool/runner-tool';
-import {
-  isProjectRecord,
-  yamlDepthWithinLimit,
-} from '@/common/utils/structured-data.util';
+import { isProjectRecord } from '@/common/utils/structured-data.util';
 import {
   PROJECT_LOCK_BYTES,
   PROJECT_LOCK_RECORDS,
@@ -132,27 +129,19 @@ function parseDependencyMap(value: unknown): Record<string, string> {
 }
 
 function parseYarnLockRecords(text: string): Record<string, unknown> {
-  if (Buffer.byteLength(text) > PROJECT_LOCK_BYTES)
-    return failed('LIMIT_EXCEEDED');
-  if (text.includes('<<<<<<<')) return failed();
   if (/^[ \t]*(?:__metadata|"__metadata"|'__metadata')\s*:/m.test(text))
     return failed();
-  if (!yamlDepthWithinLimit(text)) return failed();
-  const boundedText = `${text}\n# "\n`;
-  let parsed: unknown;
-  try {
-    parsed = classicLock.parse(boundedText);
-  } catch {
-    return failed();
+  const parsed = parseYarnClassicLockfile(text, {
+    maxBytes: PROJECT_LOCK_BYTES,
+    maxRecords: PROJECT_LOCK_RECORDS,
+  });
+  if (parsed.type === 'error') {
+    return failed(
+      parsed.reason === 'LIMIT_EXCEEDED'
+        ? 'LIMIT_EXCEEDED'
+        : 'INVENTORY_FAILED',
+    );
   }
-  if (
-    !isProjectRecord(parsed) ||
-    parsed.type !== 'success' ||
-    !isProjectRecord(parsed.object)
-  )
-    return failed();
-  if (Object.keys(parsed.object).length > PROJECT_LOCK_RECORDS)
-    return failed('LIMIT_EXCEEDED');
   return parsed.object;
 }
 

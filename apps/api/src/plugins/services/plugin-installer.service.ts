@@ -93,6 +93,7 @@ import {
 import {
   commitStagedPluginInstall,
   extractAndValidatePluginPackage,
+  removePluginDirectorySafely,
   resolveContainedPluginPath,
   sweepStalePreviewDirs,
   validateAndBuildPluginPreviewPackage,
@@ -673,9 +674,11 @@ export class PluginInstallerService implements OnModuleInit, OnModuleDestroy {
           );
         }
         if (!archived) {
-          await rm(backupDir, { recursive: true, force: true }).catch(
-            () => undefined,
-          );
+          await removePluginDirectorySafely(
+            pluginsReal,
+            backupDir,
+            this.platform,
+          ).catch(() => undefined);
         }
 
         await this.auditLog.append({
