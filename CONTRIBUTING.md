@@ -73,6 +73,7 @@ pnpm 11 only runs dependency build scripts listed in each app's `pnpm-workspace.
 | `pnpm test:plugins` | Run Node.js test suites for `apps/plugins/` |
 | `pnpm plugins:setup` / `pnpm plugin` | Sync default catalog plugins / invoke plugin harness CLI |
 | `pnpm version:check` / `pnpm version:sync` | Verify or synchronize workspace versions from root `package.json` SSOT |
+| `pnpm version:recommend` | Inspect commits since the latest release tag and recommend `HOLD`, `BLOCK`, or next version & npm dist-tag |
 | `pnpm check:tracked` | Verify all git-tracked files adhere to the clean public repository layout |
 | `pnpm pack:prepare` | Assemble clean publishable distribution into `dist/npm-package/` (requires prior `pnpm build`) |
 | `pnpm pack:verify` | Build `dist/npm-package/`, run `npm pack`, extract `.tgz`, and assert `0` leaked paths, secrets, or dev artifacts |
@@ -134,6 +135,37 @@ If you add, remove, or update a production dependency, run `pnpm install` in bot
 - Branch names: `feat/<short-description>`, `fix/...`, `docs/...`, `chore/...`.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) and keep commits modular (avoid mixing backend and frontend code in one commit).
 - Fork or branch from up-to-date `main`, run all checks above, and open a PR against `main` linking the corresponding issue (`Closes #<n>`). Do not push directly to `main`.
+
+## Versioning & Release Policy
+
+PkgSteward follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), [Conventional Commits 1.0.0](https://www.conventionalcommits.org/), and [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). Historical release tags through `v0.6.0-beta.5` remain immutable; this policy governs every release after `v0.6.0-beta.5`.
+
+### Lifecycle channels & npm distribution tags
+
+| Channel | Format | npm `dist-tag` | Scope & Stability Contract |
+|---|---|---|---|
+| `alpha` | `0.MINOR.0-alpha.N` | `alpha` | Early experimental iterations; APIs and defaults may change |
+| `beta` | `0.MINOR.0-beta.N` | `beta` *(mirrors `latest` only until `1.0.0` GA exists)* | Feature-complete cross-OS beta testing and stabilization |
+| `rc` | `X.Y.0-rc.N` | `rc` | Code freeze — critical/security fixes only; minimum 7-day soak with zero regressions before GA |
+| `stable` | `MAJOR.MINOR.PATCH` (`>= 1.0.0`) | `latest` | Production SemVer compatibility guarantees (`MAJOR` increments enter `rc` first) |
+
+### Release cadence & decision matrix (`HOLD` vs bump)
+
+Default cadence thresholds live in `apps/api/src/config/pkgsteward.defaults.json` (`releasePolicy`): **`3` queued user-facing fixes** per batch, **`7`-day** weekly release train (`>= 1` fix), and **`7`-day** RC soak window.
+
+| Commits Since Latest Tag | In `0.x` (`alpha` / `beta`) | In `rc` (code freeze) | In `>= 1.0.0` (`stable`) |
+|---|---|---|---|
+| Breaking change (`!` or `BREAKING CHANGE:`) | `0.(MINOR+1).0-<channel>.1` | **Blocked** (defer or revert) | `(MAJOR+1).0.0-rc.1` -> GA after soak |
+| New user-facing feature (`feat:`) | `0.(MINOR+1).0-<channel>.1` *(or counter bump with `--wave-complete`)* | **Blocked** (code freeze) | `MAJOR.(MINOR+1).0` |
+| Runtime high/critical security advisory (`CVE-` / `GHSA-` / `Security-Impact: high\|critical` on runtime `fix`/`perf`/`revert`) | **Expedited** `0.MINOR.0-<channel>.(N+1)` | **Expedited** `X.Y.0-rc.(N+1)` | **Expedited** `MAJOR.MINOR.(PATCH+1)` |
+| Routine user-facing fixes (`fix:`, `perf:`, `revert:`, incl. defense-in-depth hardening without an active CVE/GHSA) | **`HOLD`** until `>= 3` fixes or `>= 7` days -> `0.MINOR.0-<channel>.(N+1)` | `X.Y.0-rc.(N+1)` *(restarts soak)* | **`HOLD`** until `>= 3` fixes or `>= 7` days -> `MAJOR.MINOR.(PATCH+1)` |
+| Internal-only (`docs:`, `chore:`, `ci:`, `test:`, `style:`, `build:`, non-breaking `refactor:`, `deps-dev`) | **`HOLD`** *(never release solely for internal work)* | **`HOLD`** *(promote after soak)* | **`HOLD`** *(never release solely for internal work)* |
+
+### Release readiness workflow
+
+1. Inspect unreleased changes: `pnpm version:recommend` (add `-- --json` for automation, `-- --promote rc|stable` for channel promotions, or `-- --expedite-security` when explicitly expediting a fix).
+2. Honor **`HOLD`** (keep the current version on `main`) and **`BLOCK`** (resolve code-freeze violations before cutting).
+3. When **`RECOMMEND`** appears, obtain explicit maintainer approval of the target version and `dist-tag`, bump root `package.json`, run `pnpm version:sync`, add dated entries to `CHANGELOG.md`, run `pnpm build && pnpm pack:verify`, and publish from a signed GitHub Release tag.
 
 ## License
 

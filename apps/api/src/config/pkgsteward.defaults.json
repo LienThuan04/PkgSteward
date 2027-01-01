@@ -553,5 +553,25 @@
         ]
       }
     }
+  },
+  "releasePolicy": {
+    "batchFixThreshold": 3,
+    "releaseTrainDays": 7,
+    "rcSoakDays": 7,
+    "prereleaseChannels": ["alpha", "beta", "rc"],
+    "npmDistTags": {
+      "alpha": "alpha",
+      "beta": "beta",
+      "rc": "rc",
+      "stable": "latest"
+    },
+    "userFacingTypes": ["feat", "fix", "perf", "revert"],
+    "internalOnlyTypes": ["docs", "chore", "ci", "test", "style", "build", "refactor"],
+    "internalOnlyScopes": ["ci", "docs", "test", "tests", "deps-dev", "release", "changelog", "repo"],
+    "securityPatterns": [
+      "\\bCVE-\\d{4}-\\d{4,}\\b",
+      "\\bGHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}\\b"
+    ],
+    "expeditedSecurityImpactLevels": ["high", "critical"]
   }
 }
