@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 
+import { useAppBootActionsOptional } from "@/components/layout/app-boot-provider"
 import { useSettings } from "@/components/settings/settings-provider"
 import { fetchBrowserPluginAssetText } from "@/lib/api/settings/settings-browser"
 import {
@@ -20,7 +21,13 @@ function removePluginThemeStyleElement(): void {
 }
 
 export function PluginThemeSlot() {
-  const { snapshot } = useSettings()
+  const bootActions = useAppBootActionsOptional()
+  const bootActionsRef = useRef(bootActions)
+  useEffect(() => {
+    bootActionsRef.current = bootActions
+  }, [bootActions])
+
+  const { snapshot, loading } = useSettings()
   const activeTheme = useMemo(() => resolveActiveCssThemePlugin(snapshot), [snapshot])
 
   const pluginId = activeTheme?.pluginId ?? null
@@ -32,6 +39,12 @@ export function PluginThemeSlot() {
     key: "",
     count: 0,
   })
+
+  useEffect(() => {
+    if (!loading && (!pluginId || !assetPath)) {
+      bootActionsRef.current?.reportPluginThemeSettled()
+    }
+  }, [assetPath, loading, pluginId])
 
   useEffect(() => {
     if (retryTimerRef.current !== null) {
@@ -51,6 +64,7 @@ export function PluginThemeSlot() {
       typeof document !== "undefined" &&
       document.getElementById(PLUGIN_THEME_STYLE_ELEMENT_ID)
     ) {
+      bootActionsRef.current?.reportPluginThemeSettled()
       return
     }
 
@@ -68,6 +82,10 @@ export function PluginThemeSlot() {
             retryTimerRef.current = setTimeout(() => {
               setRetryState({ key: nextKey, count: attemptCount + 1 })
             }, 150 * (attemptCount + 1))
+            return
+          }
+          if (!cancelled) {
+            bootActionsRef.current?.reportPluginThemeSettled()
           }
           return
         }
@@ -78,6 +96,7 @@ export function PluginThemeSlot() {
         if (!styleText) {
           appliedKeyRef.current = null
           removePluginThemeStyleElement()
+          bootActionsRef.current?.reportPluginThemeSettled()
           return
         }
 
@@ -99,10 +118,14 @@ export function PluginThemeSlot() {
           document.head.appendChild(styleEl)
         }
         appliedKeyRef.current = nextKey
+        bootActionsRef.current?.reportPluginThemeSettled()
       } catch {
         if (!cancelled) {
           appliedKeyRef.current = null
           removePluginThemeStyleElement()
+          if (!controller.signal.aborted) {
+            bootActionsRef.current?.reportPluginThemeSettled()
+          }
         }
       }
     }

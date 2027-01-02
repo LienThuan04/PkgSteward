@@ -554,6 +554,15 @@
       }
     }
   },
+  "ui": {
+    "bootSplash": {
+      "minVisibleMs": 260,
+      "fadeOutMs": 220,
+      "mediaWaitMs": 2800,
+      "maxWaitMs": 4500,
+      "skipActionDelayMs": 1400
+    }
+  },
   "releasePolicy": {
     "batchFixThreshold": 3,
     "releaseTrainDays": 7,

@@ -14,6 +14,7 @@ import { useTheme } from "next-themes"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
+import { useAppBootStoreOptional } from "@/components/layout/app-boot-provider"
 import { IS_DEV_ENVIRONMENT } from "@/components/layout/nav-items"
 import {
   useSettingsActions,
@@ -79,6 +80,7 @@ export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
   const shortcuts = useSettingsShortcuts()
   const behavior = useSettingsBehavior()
   const layout = useSettingsLayout()
+  const bootStore = useAppBootStoreOptional()
   const { updatePreferences, refreshSettings } = useSettingsActions()
   const { settingsOpen, setSettingsOpen, openSettings, closeSettings, isModalDismissBlocked } =
     useSettingsModal()
@@ -102,6 +104,7 @@ export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
     shortcuts,
     behavior,
     layout,
+    bootStore,
     settingsOpen,
     helpOpen,
     pathname,
@@ -123,6 +126,7 @@ export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
       shortcuts,
       behavior,
       layout,
+      bootStore,
       settingsOpen,
       helpOpen,
       pathname,
@@ -176,6 +180,7 @@ export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
       if (event.defaultPrevented) return
 
       const snap = latestRef.current
+      if (snap.bootStore?.getSnapshot().visibility === "visible") return
       const hasOpenAlertDialog =
         typeof document !== "undefined" &&
         Boolean(document.querySelector('[data-slot="alert-dialog-content"]'))

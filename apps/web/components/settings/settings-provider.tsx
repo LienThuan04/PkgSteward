@@ -14,8 +14,10 @@ import { useTheme } from "next-themes"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
+import { useAppBootActionsOptional } from "@/components/layout/app-boot-provider"
 import { setUserLocale } from "@/i18n/locale"
 import { isLocale } from "@/i18n/config"
+import { resolveActiveCssThemePlugin } from "@/lib/settings/plugins/plugin-theme-slot"
 import { getBrowserSettings, updateBrowserPreferences } from "@/lib/api/settings/settings-browser"
 import { setAppearanceCookie } from "@/lib/settings/appearance/appearance-cookie"
 import {
@@ -184,6 +186,12 @@ export function SettingsProvider({
   const previewRafRef = useRef<number | null>(null)
   const pendingPreviewAppearanceRef = useRef<AppearanceSettings | null>(null)
   const modalBusyCountRef = useRef(0)
+  const bootActions = useAppBootActionsOptional()
+  const bootActionsRef = useRef(bootActions)
+
+  useEffect(() => {
+    bootActionsRef.current = bootActions
+  }, [bootActions])
 
   const hasOpenAlertDialog = useCallback(() => {
     return typeof document !== "undefined" && Boolean(document.querySelector('[data-slot="alert-dialog-content"]'))
@@ -335,9 +343,19 @@ export function SettingsProvider({
       .then((next) => {
         if (controller.signal.aborted) return
         coordinator.applyHydratedSnapshot(next)
+        bootActionsRef.current?.reportSettingsSettled({
+          hasActiveWallpaper: resolveActiveWallpaper(next).active,
+          hasActivePluginTheme: resolveActiveCssThemePlugin(next) !== null,
+        })
       })
       .catch(() => {
         // Khi API tắt hoặc offline, giữ giao diện sạch từ cookie.
+        if (!controller.signal.aborted) {
+          bootActionsRef.current?.reportSettingsSettled({
+            hasActiveWallpaper: false,
+            hasActivePluginTheme: false,
+          })
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)

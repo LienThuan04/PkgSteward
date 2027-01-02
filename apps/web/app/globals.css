@@ -1089,3 +1089,104 @@ html[data-readable-spacing="on"]
   letter-spacing: normal;
   word-spacing: normal;
 }
+
+/* Startup Boot Splash & Native Progress Bar */
+[data-slot="app-boot-splash"] {
+  opacity: 1;
+  transition: opacity var(--boot-splash-fade-ms, 220ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-slot="app-boot-splash"][data-state="fading"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+progress.app-boot-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  container-type: inline-size;
+  inline-size: 100%;
+  block-size: 0.375rem;
+  border-radius: 9999px;
+  background: var(--boot-progress-track, var(--secondary));
+  --boot-progress-fill: var(--foreground);
+  --boot-progress-indeterminate-size: 32%;
+  --boot-progress-indeterminate-duration: 1.4s;
+}
+
+progress.app-boot-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress.app-boot-progress::-webkit-progress-value {
+  background: var(--boot-progress-fill);
+  border-radius: 9999px;
+  transition: inline-size 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: var(--boot-progress-animation, revert-rule);
+}
+
+progress.app-boot-progress::-moz-progress-bar {
+  background: var(--boot-progress-fill);
+  border-radius: 9999px;
+  transition: inline-size 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: var(--boot-progress-animation, revert-rule);
+}
+
+progress.app-boot-progress:indeterminate {
+  --boot-progress-animation: app-boot-progress-indeterminate var(--boot-progress-indeterminate-duration) infinite linear;
+}
+
+progress.app-boot-progress:indeterminate:dir(rtl) {
+  --boot-progress-animation: app-boot-progress-indeterminate var(--boot-progress-indeterminate-duration) infinite linear reverse;
+}
+
+@keyframes app-boot-progress-indeterminate {
+  from,
+  to {
+    inline-size: var(--boot-progress-indeterminate-size);
+    margin-right: auto;
+  }
+  from {
+    translate: -100%;
+  }
+  to {
+    translate: 100cqi;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="app-boot-splash"] {
+    transition-duration: 0.01ms;
+  }
+  progress.app-boot-progress {
+    --boot-progress-indeterminate-duration: 8s;
+  }
+}
+
+html[data-motion="reduce"] [data-slot="app-boot-splash"] {
+  transition-duration: 0.01ms;
+}
+
+html[data-motion="reduce"] progress.app-boot-progress {
+  --boot-progress-indeterminate-duration: 8s;
+}
+
+html[data-motion="reduce"] progress.app-boot-progress:indeterminate::-webkit-progress-value {
+  animation-duration: 8s !important;
+  animation-iteration-count: infinite !important;
+}
+
+html[data-motion="reduce"] progress.app-boot-progress:indeterminate::-moz-progress-bar {
+  animation-duration: 8s !important;
+  animation-iteration-count: infinite !important;
+}
+
+@media (forced-colors: active) {
+  progress.app-boot-progress {
+    forced-color-adjust: none;
+    --boot-progress-track: Canvas;
+    --boot-progress-fill: CanvasText;
+    border: 1px solid CanvasText;
+  }
+}

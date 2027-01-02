@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
+import { useAppBootActionsOptional } from "@/components/layout/app-boot-provider"
 import { useSettingsWallpaperOptional } from "@/components/settings/settings-provider"
 import { getBrowserPluginSandboxDocument } from "@/lib/api/settings/settings-browser"
 import {
@@ -46,19 +47,29 @@ function BuiltinWallpaperCanvas({
   speed,
   paused,
   themeKey,
+  onFirstFrame,
 }: {
   preset: "aurora" | "particles" | "waves" | "matrix" | "mesh"
   speed: number
   paused: boolean
   themeKey: string
+  onFirstFrame?: () => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const onFirstFrameRef = useRef(onFirstFrame)
+
+  useEffect(() => {
+    onFirstFrameRef.current = onFirstFrame
+  }, [onFirstFrame])
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext("2d")
-    if (!ctx) return
+    if (!ctx) {
+      onFirstFrameRef.current?.()
+      return
+    }
 
     let width = window.innerWidth
     let height = window.innerHeight
@@ -225,6 +236,7 @@ function BuiltinWallpaperCanvas({
     }
 
     renderFrame(false)
+    onFirstFrameRef.current?.()
     if (paused) {
       return () => {
         window.removeEventListener("resize", resize)
@@ -256,11 +268,16 @@ function BuiltinWallpaperCanvas({
 const INACTIVE_WALLPAPER: ResolvedWallpaper = { active: false }
 
 export const WallpaperStage = memo(function WallpaperStage() {
+  const bootActions = useAppBootActionsOptional()
   const wallpaperCtx = useSettingsWallpaperOptional()
   const resolved = wallpaperCtx?.resolved ?? INACTIVE_WALLPAPER
   const themeKey = wallpaperCtx?.themeKey ?? "system:default"
   const reducedMotionSetting = wallpaperCtx?.reducedMotion ?? "system"
   const prefersReduced = usePrefersReducedMotion()
+
+  const notifyWallpaperReady = useCallback(() => {
+    bootActions?.reportWallpaperSettled()
+  }, [bootActions])
 
   const [hidden, setHidden] = useState(false)
   const [sandboxState, setSandboxState] = useState<{ pluginId: string; html: string } | null>(null)
@@ -384,19 +401,72 @@ export const WallpaperStage = memo(function WallpaperStage() {
   const sandboxPluginId = resolved.active && resolved.kind === "sandbox-html" ? resolved.sourcePluginId : null
 
   useEffect(() => {
+    if (!resolved.active) return
+    if (
+      (resolved.kind === "image" || resolved.kind === "video") &&
+      !resolved.mediaUrl
+    ) {
+      notifyWallpaperReady()
+      return
+    }
+    if (resolved.kind === "builtin-canvas" && !resolved.builtinPreset) {
+      notifyWallpaperReady()
+    }
+  }, [notifyWallpaperReady, resolved])
+
+  useEffect(() => {
+    if (!resolved.active || resolved.kind !== "image" || !resolved.mediaUrl) return
+    const img = imgRef.current
+    if (!img || !img.complete) return
+    let cancelled = false
+    if (img.naturalWidth > 0) {
+      sampledLuminanceRef.current = null
+      syncWallpaperTone()
+      const decodePromise =
+        typeof img.decode === "function"
+          ? img.decode().catch(() => undefined)
+          : Promise.resolve()
+      void decodePromise.finally(() => {
+        if (!cancelled) notifyWallpaperReady()
+      })
+    } else {
+      notifyWallpaperReady()
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [notifyWallpaperReady, resolved, syncWallpaperTone])
+
+  useEffect(() => {
+    if (!resolved.active || resolved.kind !== "video" || !resolved.mediaUrl) return
+    const video = videoRef.current
+    if (video && video.readyState >= 2) {
+      sampledLuminanceRef.current = null
+      syncWallpaperTone()
+      notifyWallpaperReady()
+    }
+  }, [notifyWallpaperReady, resolved, syncWallpaperTone])
+
+  useEffect(() => {
     if (!sandboxPluginId) return
     const controller = new AbortController()
     getBrowserPluginSandboxDocument(sandboxPluginId, controller.signal)
       .then((doc) => {
         if (!controller.signal.aborted) {
           setSandboxState({ pluginId: sandboxPluginId, html: doc.html })
+          if (!doc.html) {
+            notifyWallpaperReady()
+          }
         }
       })
       .catch(() => {
         // Keep stage non-blocking if sandbox document cannot load
+        if (!controller.signal.aborted) {
+          notifyWallpaperReady()
+        }
       })
     return () => controller.abort()
-  }, [sandboxPluginId])
+  }, [notifyWallpaperReady, sandboxPluginId])
 
   const reducedMotion =
     reducedMotionSetting === "reduce" ||
@@ -447,6 +517,7 @@ export const WallpaperStage = memo(function WallpaperStage() {
             speed={resolved.speed}
             paused={paused}
             themeKey={themeKey}
+            onFirstFrame={notifyWallpaperReady}
           />
         )}
 
@@ -456,10 +527,24 @@ export const WallpaperStage = memo(function WallpaperStage() {
             ref={imgRef}
             src={resolved.mediaUrl}
             alt=""
+            fetchPriority="high"
             referrerPolicy="no-referrer"
-            onLoad={() => {
+            onLoad={(event) => {
               sampledLuminanceRef.current = null
               syncWallpaperTone()
+              const target = event.currentTarget
+              const decodePromise =
+                typeof target.decode === "function"
+                  ? target.decode().catch(() => undefined)
+                  : Promise.resolve()
+              void decodePromise.finally(() => {
+                if (imgRef.current === target) {
+                  notifyWallpaperReady()
+                }
+              })
+            }}
+            onError={() => {
+              notifyWallpaperReady()
             }}
             className="h-full w-full object-cover"
           />
@@ -469,6 +554,7 @@ export const WallpaperStage = memo(function WallpaperStage() {
           <video
             ref={videoRef}
             src={resolved.mediaUrl}
+            preload="auto"
             autoPlay={!paused}
             loop
             muted
@@ -476,6 +562,13 @@ export const WallpaperStage = memo(function WallpaperStage() {
             onLoadedData={() => {
               sampledLuminanceRef.current = null
               syncWallpaperTone()
+              notifyWallpaperReady()
+            }}
+            onCanPlay={() => {
+              notifyWallpaperReady()
+            }}
+            onError={() => {
+              notifyWallpaperReady()
             }}
             className="h-full w-full object-cover"
           />
@@ -493,6 +586,10 @@ export const WallpaperStage = memo(function WallpaperStage() {
                 { type: "pkgsteward:applyUserProperties", properties: resolved.pluginConfig },
                 "*"
               )
+              notifyWallpaperReady()
+            }}
+            onError={() => {
+              notifyWallpaperReady()
             }}
             className="pointer-events-none h-full w-full border-0"
           />

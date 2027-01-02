@@ -14,6 +14,8 @@ import { getLocale, getTranslations } from "next-intl/server"
 import { NativeSessionStatus } from "@/components/features/npm-runner/native-session-status"
 import { NpmRunnerProvider } from "@/components/features/npm-runner/npm-runner-provider"
 import { SettingsWindowModal } from "@/components/features/settings/settings-window-modal"
+import { AppBootProvider, AppBootWorkspaceGate } from "@/components/layout/app-boot-provider"
+import { AppBootSplash } from "@/components/layout/app-boot-splash"
 import { AppShell } from "@/components/layout/app-shell"
 import { TopNav } from "@/components/layout/top-nav"
 import { PluginThemeSlot } from "@/components/settings/plugin-theme-slot"
@@ -104,32 +106,35 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <NextIntlClientProvider now={new Date()}>
           <ThemeProvider>
             <TooltipProvider>
-              <SettingsProvider initialAppearance={initialAppearance} initialLocale={locale}>
-                <UpdateStatusProvider>
-                  <PluginThemeSlot />
-                  <WallpaperStage />
-                  <NavigationContinuityProvider>
-                    <NpmRunnerProvider>
-                      <ShortcutsProvider>
-                        <a
-                          href="#main-content"
-                          className="sr-only z-50 rounded-md bg-background px-4 py-2 text-button text-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-ring"
-                        >
-                          {t("skipToContent")}
-                        </a>
-                        <div className="relative z-10 flex min-h-full flex-1 flex-col">
-                          <AppShell topNav={<TopNav />} dock={<NativeSessionStatus />}>
-                            {children}
-                          </AppShell>
-                        </div>
-                        <SettingsWindowModal />
-                        <UpdateRestartDialog />
-                      </ShortcutsProvider>
-                      <Toaster />
-                    </NpmRunnerProvider>
-                  </NavigationContinuityProvider>
-                </UpdateStatusProvider>
-              </SettingsProvider>
+              <AppBootProvider>
+                <SettingsProvider initialAppearance={initialAppearance} initialLocale={locale}>
+                  <UpdateStatusProvider>
+                    <PluginThemeSlot />
+                    <WallpaperStage />
+                    <AppBootSplash />
+                    <NavigationContinuityProvider>
+                      <NpmRunnerProvider>
+                        <ShortcutsProvider>
+                          <AppBootWorkspaceGate>
+                            <a
+                              href="#main-content"
+                              className="sr-only z-50 rounded-md bg-background px-4 py-2 text-button text-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-ring"
+                            >
+                              {t("skipToContent")}
+                            </a>
+                            <AppShell topNav={<TopNav />} dock={<NativeSessionStatus />}>
+                              {children}
+                            </AppShell>
+                          </AppBootWorkspaceGate>
+                          <SettingsWindowModal />
+                          <UpdateRestartDialog />
+                        </ShortcutsProvider>
+                        <Toaster />
+                      </NpmRunnerProvider>
+                    </NavigationContinuityProvider>
+                  </UpdateStatusProvider>
+                </SettingsProvider>
+              </AppBootProvider>
             </TooltipProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
