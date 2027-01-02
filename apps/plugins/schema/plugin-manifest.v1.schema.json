@@ -246,6 +246,61 @@
               }
             }
           }
+        },
+        "dashboardWidgets": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "metric"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 240
+              },
+              "metric": {
+                "type": "string",
+                "enum": [
+                  "scanned_projects",
+                  "detected_ecosystem_projects",
+                  "plugin_cleanup_rules",
+                  "orphan_node_modules",
+                  "active_plugins"
+                ]
+              },
+              "ecosystem": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$"
+              },
+              "href": {
+                "type": "string",
+                "enum": [
+                  "/",
+                  "/cleanup",
+                  "/disk-usage",
+                  "/files",
+                  "/global-packages",
+                  "/node-runtime",
+                  "/settings"
+                ]
+              },
+              "ctaLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
+            }
+          }
         }
       }
     },

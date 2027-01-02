@@ -4,10 +4,12 @@ import type { PathPlatform } from '@/common/utils/path.util';
 import type { ScanRoots } from '@/config/environment/scan-roots';
 import type {
   IOrphanNodeModules,
+  IPluginDetectedProject,
   IScanCacheDeps,
   IScanCacheEntry,
   IScanCacheKey,
   IScannedProject,
+  IScannedProjectEcosystem,
   IScanResult,
 } from '@/scanner/interfaces/scanner.types';
 
@@ -46,6 +48,24 @@ const validKey = (value: unknown): value is IScanCacheKey =>
   record(value) &&
   (value.roots === '*' || strings(value.roots)) &&
   count(value.maxDepth);
+const textList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every(text);
+const validEcosystem = (value: unknown): value is IScannedProjectEcosystem =>
+  record(value) &&
+  text(value.ecosystem) &&
+  text(value.label) &&
+  text(value.pluginId) &&
+  strings(value.matchedManifests) &&
+  value.matchedManifests.length > 0 &&
+  textList(value.envDirs);
+const validPluginProject = (value: unknown): value is IPluginDetectedProject =>
+  record(value) &&
+  text(value.path) &&
+  (value.name === null || text(value.name)) &&
+  isoDate(value.lastActivityAt) &&
+  Array.isArray(value.ecosystems) &&
+  value.ecosystems.length > 0 &&
+  value.ecosystems.every(validEcosystem);
 const validProject = (value: unknown): value is IScannedProject =>
   record(value) &&
   text(value.path) &&
@@ -55,6 +75,9 @@ const validProject = (value: unknown): value is IScannedProject =>
       ['pnpm', 'yarn', 'npm'].includes(value.packageManager))) &&
   typeof value.hasLockfile === 'boolean' &&
   isoDate(value.lastActivityAt) &&
+  (value.detectedEcosystems === undefined ||
+    (Array.isArray(value.detectedEcosystems) &&
+      value.detectedEcosystems.every(validEcosystem))) &&
   record(value.nodeModules) &&
   typeof value.nodeModules.exists === 'boolean' &&
   text(value.nodeModules.path) &&
@@ -81,7 +104,10 @@ const validResult = (value: unknown): value is IScanResult =>
   Array.isArray(value.projects) &&
   value.projects.every(validProject) &&
   Array.isArray(value.orphanNodeModules) &&
-  value.orphanNodeModules.every(validOrphan);
+  value.orphanNodeModules.every(validOrphan) &&
+  (value.pluginProjects === undefined ||
+    (Array.isArray(value.pluginProjects) &&
+      value.pluginProjects.every(validPluginProject)));
 const sameKey = (a: IScanCacheKey, b: IScanCacheKey) =>
   a.maxDepth === b.maxDepth &&
   JSON.stringify(a.roots) === JSON.stringify(b.roots);

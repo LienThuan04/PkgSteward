@@ -75,11 +75,15 @@ export const createDefaultPluginRegistryFs = (): IPluginRegistryFs => ({
   createReadStream: (filePath) => createReadStream(filePath),
 });
 
-const SCHEMA_READY_CAPABILITIES = new Set<string>([
-  'live-wallpaper',
+const ACTIVE_CAPABILITIES = new Set<string>([
   'theme-preset',
+  'live-wallpaper',
   'project-analyzer',
   'cleanup-rule',
+  'dashboard-widget',
+]);
+
+const SCHEMA_READY_CAPABILITIES = new Set<string>([
   'package-ecosystem',
   'runtime-inspector',
   'command-runner',
@@ -89,9 +93,11 @@ const EXTENSION_POINTS: readonly IPluginExtensionPoint[] =
   PLUGIN_CAPABILITIES.map((capability) => ({
     capability,
     apiVersion: PLUGIN_API_VERSION,
-    status: SCHEMA_READY_CAPABILITIES.has(capability)
-      ? 'schema-ready'
-      : 'planned',
+    status: ACTIVE_CAPABILITIES.has(capability)
+      ? 'active'
+      : SCHEMA_READY_CAPABILITIES.has(capability)
+        ? 'schema-ready'
+        : 'planned',
   }));
 
 const MIME_BY_EXT: Record<string, string> = {

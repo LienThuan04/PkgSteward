@@ -729,4 +729,39 @@ describe('walkScan', () => {
       f.fs.readdir.mock.calls.filter(([p]) => f.key(p) === f.key(f.root)),
     ).toHaveLength(1);
   });
+
+  it('collects pluginProjects when standalone ecosystem manifests exist alongside pluginDetectors', async () => {
+    const f = fixture();
+    const pyDir = f.dir(f.api.join(f.root, 'py-service'));
+    f.file(f.api.join(pyDir, 'pyproject.toml'), '[project]\nname = "svc"\n');
+    f.dir(f.api.join(pyDir, '.venv'));
+    f.deps.pluginDetectors = [
+      {
+        pluginId: 'python-kit',
+        pluginName: 'Python Kit',
+        ecosystem: 'python',
+        label: 'Python Project',
+        manifestFiles: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ];
+    const result = await f.run();
+    expect(result.projects).toEqual([]);
+    expect(result.pluginProjects).toEqual([
+      {
+        path: pyDir,
+        name: 'py-service',
+        lastActivityAt: new Date(1000).toISOString(),
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python Project',
+            pluginId: 'python-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+      },
+    ]);
+  });
 });

@@ -27,6 +27,7 @@ import type {
 } from '@/core/path-guard/interfaces/path-guard.types';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';
+import { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
 import { DRIVE_DETECTOR } from '@/platform/interfaces/drive-detector.interface';
 import type { IDriveDetector } from '@/platform/interfaces/drive-detector.interface';
 import type {
@@ -37,6 +38,7 @@ import type {
   IScanJob,
   IScanProjectMetadata,
   IScannedProject,
+  IScannedProjectEcosystem,
   IScanResult,
   IScanStart,
   IScanVerifyDriftedItem,
@@ -90,6 +92,26 @@ const isPlainManifestObject = (content: string): boolean => {
   }
 };
 
+const sameStringList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((item, idx) => item === b[idx]);
+
+const sameDetectedEcosystems = (
+  a: readonly IScannedProjectEcosystem[] = [],
+  b: readonly IScannedProjectEcosystem[] = [],
+): boolean =>
+  a.length === b.length &&
+  a.every((left, idx) => {
+    const right = b[idx];
+    return (
+      right !== undefined &&
+      left.ecosystem === right.ecosystem &&
+      left.label === right.label &&
+      left.pluginId === right.pluginId &&
+      sameStringList(left.matchedManifests, right.matchedManifests) &&
+      sameStringList(left.envDirs, right.envDirs)
+    );
+  });
+
 const sameProjectMetadata = (
   a: IScanProjectMetadata,
   b: IScanProjectMetadata,
@@ -100,7 +122,8 @@ const sameProjectMetadata = (
   a.hasLockfile === b.hasLockfile &&
   a.lastActivityAt === b.lastActivityAt &&
   a.nodeModules.exists === b.nodeModules.exists &&
-  a.nodeModules.path === b.nodeModules.path;
+  a.nodeModules.path === b.nodeModules.path &&
+  sameDetectedEcosystems(a.detectedEcosystems, b.detectedEcosystems);
 
 @Injectable()
 export class ScannerService implements OnModuleInit, OnModuleDestroy {
@@ -124,6 +147,7 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
     @Optional()
     @Inject(SCAN_FS)
     private readonly scanFs: IScanFs = createScanFs(),
+    @Optional() private readonly pluginCatalog?: PluginCatalogRegistry,
   ) {
     if (this.events) {
       this.unsubscribers.push(
@@ -307,11 +331,17 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
         if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
         entries = null;
       }
+      const { projectDetectors } = this.pluginCatalog
+        ? await this.pluginCatalog.getActiveContributions()
+        : { projectDetectors: [] };
       const { project } = entries
         ? await inspectScanDirectory(directory, entries, {
             platform: this.platform,
             fs: this.scanFs,
             signal: new AbortController().signal,
+            ...(projectDetectors.length > 0
+              ? { pluginDetectors: projectDetectors }
+              : {}),
           })
         : { project: null };
       const projects = [...latest.projects];
@@ -506,10 +536,16 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
 
       let metadata: IDirectoryMetadata;
       try {
+        const { projectDetectors } = this.pluginCatalog
+          ? await this.pluginCatalog.getActiveContributions()
+          : { projectDetectors: [] };
         metadata = await inspectScanDirectory(realDir, entries, {
           platform: this.platform,
           fs: boundedFs,
           signal: new AbortController().signal,
+          ...(projectDetectors.length > 0
+            ? { pluginDetectors: projectDetectors }
+            : {}),
         });
       } catch (error) {
         const code = errorCode(error);
@@ -853,10 +889,11 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
       return false;
     };
     let changed = false;
+    const api = pathApi(this.platform);
     const projects = this.latest.projects
       .filter((project) => {
         const manifest = toComparable(
-          pathApi(this.platform).join(project.path, 'package.json'),
+          api.join(project.path, 'package.json'),
           this.platform,
         );
         if (isDeleted(project.path) || deleted.has(manifest)) {
@@ -866,14 +903,32 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
         return true;
       })
       .map((project) => {
+        let updatedProject = project;
         if (project.nodeModules.exists && isDeleted(project.nodeModules.path)) {
           changed = true;
-          return {
-            ...project,
+          updatedProject = {
+            ...updatedProject,
             nodeModules: { ...project.nodeModules, exists: false },
           };
         }
-        return project;
+        if (project.detectedEcosystems?.length) {
+          let ecoChanged = false;
+          const detectedEcosystems = project.detectedEcosystems.map((eco) => {
+            const survivingEnvDirs = eco.envDirs.filter(
+              (envDir) => !isDeleted(api.join(project.path, envDir)),
+            );
+            if (survivingEnvDirs.length !== eco.envDirs.length) {
+              ecoChanged = true;
+              return { ...eco, envDirs: survivingEnvDirs };
+            }
+            return eco;
+          });
+          if (ecoChanged) {
+            changed = true;
+            updatedProject = { ...updatedProject, detectedEcosystems };
+          }
+        }
+        return updatedProject;
       });
     const orphanNodeModules = this.latest.orphanNodeModules.filter((orphan) => {
       if (isDeleted(orphan.path)) {
@@ -882,11 +937,62 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
       }
       return true;
     });
+    const pluginProjects = this.latest.pluginProjects?.flatMap(
+      (pluginProject) => {
+        if (isDeleted(pluginProject.path)) {
+          changed = true;
+          return [];
+        }
+        let projectChanged = false;
+        const ecosystems = pluginProject.ecosystems.flatMap((eco) => {
+          const survivingManifests = eco.matchedManifests.filter(
+            (manifestName) =>
+              !deleted.has(
+                toComparable(
+                  api.join(pluginProject.path, manifestName),
+                  this.platform,
+                ),
+              ),
+          );
+          if (survivingManifests.length === 0) {
+            projectChanged = true;
+            return [];
+          }
+          const survivingEnvDirs = eco.envDirs.filter(
+            (envDir) => !isDeleted(api.join(pluginProject.path, envDir)),
+          );
+          if (
+            survivingManifests.length !== eco.matchedManifests.length ||
+            survivingEnvDirs.length !== eco.envDirs.length
+          ) {
+            projectChanged = true;
+            return [
+              {
+                ...eco,
+                matchedManifests: survivingManifests,
+                envDirs: survivingEnvDirs,
+              },
+            ];
+          }
+          return [eco];
+        });
+        if (ecosystems.length === 0) {
+          changed = true;
+          return [];
+        }
+        if (projectChanged) {
+          changed = true;
+          return [{ ...pluginProject, ecosystems }];
+        }
+        return [pluginProject];
+      },
+    );
     if (!changed) return;
     const result: IStoredScanResult = {
       ...this.latest,
       projects,
       orphanNodeModules,
+      ...(pluginProjects !== undefined ? { pluginProjects } : {}),
     };
     this.latest = result;
     void this.cache
@@ -920,6 +1026,10 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
     // Chụp denylist một lần cho cả lần quét; lỗi → failed (fail closed).
     const isProtected = await this.pathGuard.createProtectedTreeMatcher();
     if (!this.isRunning(active)) return;
+    const { projectDetectors } = this.pluginCatalog
+      ? await this.pluginCatalog.getActiveContributions()
+      : { projectDetectors: [] };
+    if (!this.isRunning(active)) return;
     const snapshot = await this.walker(
       roots,
       active.key.maxDepth,
@@ -927,6 +1037,9 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
       {
         platform: this.platform,
         fs: this.scanFs,
+        ...(projectDetectors.length > 0
+          ? { pluginDetectors: projectDetectors }
+          : {}),
         isInsideProtectedTree: (directory) =>
           Promise.resolve(isProtected(directory)),
         onProgress: (progress) => {
@@ -987,6 +1100,9 @@ export class ScannerService implements OnModuleInit, OnModuleDestroy {
       skippedCount: snapshot.progress.skippedCount,
       projects: snapshot.projects,
       orphanNodeModules: snapshot.orphanNodeModules,
+      ...(snapshot.pluginProjects?.length
+        ? { pluginProjects: snapshot.pluginProjects }
+        : {}),
     };
     this.latest = structuredClone(result);
     void this.cache

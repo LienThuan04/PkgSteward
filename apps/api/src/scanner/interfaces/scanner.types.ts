@@ -1,5 +1,6 @@
 import type { Dirent, Stats } from 'node:fs';
 import type { PathPlatform } from '@/common/utils/path.util';
+import type { IActivePluginProjectDetector } from '@/core/plugins/plugin-catalog.types';
 
 export type ScanStatus =
   'running' | 'completed' | 'cancelled' | 'timed_out' | 'failed';
@@ -39,12 +40,28 @@ export interface IScanProgress {
   skippedCount: number;
 }
 
+export interface IScannedProjectEcosystem {
+  ecosystem: string;
+  label: string;
+  pluginId: string;
+  matchedManifests: string[];
+  envDirs: string[];
+}
+
+export interface IPluginDetectedProject {
+  path: string;
+  name: string | null;
+  lastActivityAt: string;
+  ecosystems: IScannedProjectEcosystem[];
+}
+
 export interface IScannedProject {
   path: string;
   name: string | null;
   packageManager: PackageManager | null;
   hasLockfile: boolean;
   lastActivityAt: string;
+  detectedEcosystems?: IScannedProjectEcosystem[];
   nodeModules: {
     exists: boolean;
     path: string;
@@ -82,6 +99,7 @@ export interface IScanResult extends IScanStart {
   skippedCount: number;
   projects: IScannedProject[];
   orphanNodeModules: IOrphanNodeModules[];
+  pluginProjects?: IPluginDetectedProject[];
 }
 
 // Scan metadata and schema-1 files contain no measured sizes. Older files omit
@@ -127,17 +145,20 @@ export interface IMetadataDeps {
   platform: PathPlatform;
   fs: IScanFs;
   signal: AbortSignal;
+  pluginDetectors?: readonly IActivePluginProjectDetector[];
 }
 
 export interface IDirectoryMetadata {
   project: IScanProjectMetadata | null;
   orphan: IScanOrphanMetadata | null;
+  pluginProject?: IPluginDetectedProject | null;
 }
 
 export interface IWalkSnapshot {
   roots: string[];
   projects: IScanProjectMetadata[];
   orphanNodeModules: IScanOrphanMetadata[];
+  pluginProjects?: IPluginDetectedProject[];
   progress: IScanProgress;
 }
 
@@ -147,6 +168,7 @@ export interface IWalkerDeps {
   isInsideProtectedTree(path: string): Promise<boolean>;
   onProgress(progress: IScanProgress): void;
   onSkipped(path: string, error: unknown): void;
+  pluginDetectors?: readonly IActivePluginProjectDetector[];
 }
 
 export type ScanWalker = (

@@ -60,6 +60,7 @@ export function targetRiskCodes(
   if (kind === 'build_cache' && facts.frameworkVerified !== true)
     codes.push('UNVERIFIED_CLEANUP_TARGET');
   if (kind === 'build_output') codes.push('BUILD_OUTPUT_DIRECTORY');
+  if (kind === 'plugin_cleanup') codes.push('PLUGIN_CLEANUP_RULE');
   if (
     activity.incomplete ||
     (!orphan && git?.state === 'unknown') ||
@@ -141,6 +142,23 @@ export async function readOrphanActivity(
 ): Promise<IOwnerActivity> {
   try {
     const stats = await deps.fs.lstat(orphanPath);
+    return {
+      hasLockfile: null,
+      lastActivityAt: new Date(stats.mtimeMs).toISOString(),
+      incomplete: false,
+    };
+  } catch {
+    return { ...INCOMPLETE_ACTIVITY };
+  }
+}
+
+/** Reads directory mtime as activity for standalone plugin projects lacking package.json. */
+export async function readPluginOwnerActivity(
+  projectPath: string,
+  deps: { fs: Pick<IScanFs, 'lstat'> },
+): Promise<IOwnerActivity> {
+  try {
+    const stats = await deps.fs.lstat(projectPath);
     return {
       hasLockfile: null,
       lastActivityAt: new Date(stats.mtimeMs).toISOString(),

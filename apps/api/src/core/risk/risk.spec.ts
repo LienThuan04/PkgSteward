@@ -35,6 +35,11 @@ const catalogEntries: [RiskCode, RiskLevel, string][] = [
     'Compiled build output folder (dist/build/out); verify it can be regenerated before deleting',
   ],
   [
+    'PLUGIN_CLEANUP_RULE',
+    'medium',
+    'Matched by an enabled plugin cleanup rule; moves to the Recycle Bin after review',
+  ],
+  [
     'UNVERIFIED_CLEANUP_TARGET',
     'medium',
     'Folder name matches a build cache, but the project does not use the matching tool',

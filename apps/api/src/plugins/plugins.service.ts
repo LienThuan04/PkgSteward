@@ -13,6 +13,10 @@ import type {
 import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type {
+  IActivePluginCleanupTarget,
+  IActivePluginContributions,
+  IActivePluginContributionsProvider,
+  IActivePluginProjectDetector,
   IBundledCatalogPlugin,
   IPluginManifest,
   IPluginsCatalog,
@@ -55,7 +59,7 @@ function extractSchemaDefaults(
 }
 
 @Injectable()
-export class PluginsService {
+export class PluginsService implements IActivePluginContributionsProvider {
   private readonly logger = new Logger(PluginsService.name);
 
   constructor(
@@ -83,6 +87,52 @@ export class PluginsService {
   async getBundledCatalog(): Promise<IBundledCatalogPlugin[]> {
     const catalog = await this.getPluginsCatalog();
     return catalog.bundledCatalog ?? [];
+  }
+
+  async getActiveContributions(): Promise<IActivePluginContributions> {
+    const pluginsSettings = await this.settingsStore.getPluginsSettings();
+    if (!pluginsSettings.enabled || !pluginsSettings.allowLocalPlugins) {
+      return { projectDetectors: [], cleanupTargets: [] };
+    }
+
+    const catalog = await this.pluginRegistry.discover(pluginsSettings);
+    const projectDetectors: IActivePluginProjectDetector[] = [];
+    const cleanupTargets: IActivePluginCleanupTarget[] = [];
+
+    for (const plugin of catalog.discovered) {
+      if (!plugin.enabled || !plugin.contributes) continue;
+      const perms = new Set(plugin.permissions ?? []);
+
+      if (
+        plugin.capabilities.includes('project-analyzer') &&
+        perms.has('filesystem-read') &&
+        plugin.contributes.projectDetectors
+      ) {
+        for (const detector of plugin.contributes.projectDetectors) {
+          projectDetectors.push({
+            ...detector,
+            pluginId: plugin.id,
+            pluginName: plugin.name,
+          });
+        }
+      }
+
+      if (
+        plugin.capabilities.includes('cleanup-rule') &&
+        perms.has('cleanup-targets') &&
+        plugin.contributes.cleanupTargets
+      ) {
+        for (const target of plugin.contributes.cleanupTargets) {
+          cleanupTargets.push({
+            ...target,
+            pluginId: plugin.id,
+            pluginName: plugin.name,
+          });
+        }
+      }
+    }
+
+    return { projectDetectors, cleanupTargets };
   }
 
   async previewPluginInstallFromUrl(

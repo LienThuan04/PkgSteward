@@ -9,6 +9,7 @@ import {
   processStates,
   readOrphanActivity,
   readOwnerActivity,
+  readPluginOwnerActivity,
   selectionConfirmText,
   targetRiskCodes,
   type ITargetRiskFacts,
@@ -36,6 +37,7 @@ const kinds: FileOpsKind[] = [
   'orphan_node_modules',
   'build_cache',
   'build_output',
+  'plugin_cleanup',
   'project',
   'project_content',
 ];
@@ -47,6 +49,7 @@ describe('targetRiskCodes', () => {
     ['orphan_node_modules', ['ORPHAN_NODE_MODULES']],
     ['build_cache', []],
     ['build_output', ['BUILD_OUTPUT_DIRECTORY']],
+    ['plugin_cleanup', ['PLUGIN_CLEANUP_RULE']],
     ['project', ['DELETE_WHOLE_PROJECT']],
     ['project_content', ['DELETE_PROJECT_CONTENT']],
   ])('adds only the inherent codes for %s', (kind, expected) => {
@@ -568,5 +571,26 @@ describe('processStates', () => {
       ['/App', 'running'],
       ['/app', 'none'],
     ]);
+  });
+
+  it('reads plugin owner activity from directory mtime without package.json and marks errors incomplete', async () => {
+    const lstatOk = jest.fn(() =>
+      Promise.resolve({ mtimeMs: Date.parse('2026-10-01T00:00:00.000Z') }),
+    );
+    await expect(
+      readPluginOwnerActivity('D:\\py-app', { fs: { lstat: lstatOk } }),
+    ).resolves.toEqual({
+      hasLockfile: null,
+      lastActivityAt: '2026-10-01T00:00:00.000Z',
+      incomplete: false,
+    });
+    const lstatErr = jest.fn(() => Promise.reject(new Error('missing')));
+    await expect(
+      readPluginOwnerActivity('D:\\py-app', { fs: { lstat: lstatErr } }),
+    ).resolves.toEqual({
+      hasLockfile: null,
+      lastActivityAt: null,
+      incomplete: true,
+    });
   });
 });

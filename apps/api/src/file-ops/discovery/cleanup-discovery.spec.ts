@@ -1,3 +1,4 @@
+import type { IActivePluginCleanupTarget } from '@/core/plugins/plugin-catalog.types';
 import { pathApi, type PathPlatform } from '@/common/utils/path.util';
 import {
   discoverCleanupCandidates,
@@ -38,10 +39,14 @@ const fixture = (platform: PathPlatform = 'win32') => {
   const stats = new Map<string, IFileOpsStat | Error>();
   const directories = new Map<string, IFileOpsDirent[] | Error>();
   const contents = new Map<string, string | Error>();
-  const scan: Pick<IStoredScanResult, 'projects' | 'orphanNodeModules'> = {
+  const scan: Pick<
+    IStoredScanResult,
+    'projects' | 'orphanNodeModules' | 'pluginProjects'
+  > = {
     projects: [],
     orphanNodeModules: [],
   };
+  let pluginCleanupTargets: IActivePluginCleanupTarget[] = [];
   const controller = new AbortController();
   const put = (p: string, value: IFileOpsStat | Error) =>
     stats.set(key(p), value);
@@ -89,6 +94,9 @@ const fixture = (platform: PathPlatform = 'win32') => {
   const trackedNames = jest
     .fn<Promise<GitTrackedResult>, [string, readonly string[], AbortSignal?]>()
     .mockResolvedValue({ state: 'ok', tracked: [] });
+  const setPluginCleanupTargets = (targets: IActivePluginCleanupTarget[]) => {
+    pluginCleanupTargets = targets;
+  };
   const run = (
     options: ICleanupDiscoveryOptions = {
       includeKinds: ['node_modules', 'build_cache', 'orphan_node_modules'],
@@ -99,6 +107,7 @@ const fixture = (platform: PathPlatform = 'win32') => {
       fs,
       git: { trackedNames },
       signal: controller.signal,
+      ...(pluginCleanupTargets.length > 0 ? { pluginCleanupTargets } : {}),
     });
   return {
     scan,
@@ -110,6 +119,7 @@ const fixture = (platform: PathPlatform = 'win32') => {
     orphan,
     fs,
     trackedNames,
+    setPluginCleanupTargets,
     run,
   };
 };
@@ -749,5 +759,132 @@ describe('discoverCleanupCandidates', () => {
       f.trackedNames.mockResolvedValueOnce(gitState);
       expect(await f.run({ includeKinds: ['build_output'] })).toEqual([]);
     }
+  });
+
+  it('discovers opt-in plugin_cleanup targets for matching Node and plugin projects while excluding defaults, symlinks, git-tracked, and nested projects', async () => {
+    const f = fixture();
+    f.project('D:\\node-py');
+    f.scan.projects[0].detectedEcosystems = [
+      {
+        ecosystem: 'python',
+        label: 'Python Project',
+        pluginId: 'py-kit',
+        matchedManifests: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ];
+    f.project('D:\\node-only');
+    f.project('D:\\node-py\\.ruff_cache\\nested-node');
+    f.scan.pluginProjects = [
+      {
+        path: 'D:\\py-app',
+        name: 'py-app',
+        lastActivityAt: '2026-10-01T00:00:00.000Z',
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python Project',
+            pluginId: 'py-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+      },
+    ];
+    f.entries('D:\\node-py', [
+      dirent('.venv'),
+      dirent('.ruff_cache'),
+      dirent('__pycache__'),
+      dirent('.tmp-plugin'),
+      dirent('node_modules'),
+    ]);
+    f.entries('D:\\node-only', [dirent('.venv'), dirent('.tmp-plugin')]);
+    f.entries('D:\\py-app', [
+      dirent('.VENV'),
+      dirent('__pycache__', 'link'),
+      dirent('tracked-cache'),
+      dirent('marker-cache'),
+    ]);
+    f.put('D:\\py-app\\marker-cache\\.git', stat('directory'));
+    f.trackedNames.mockImplementation((owner) => {
+      if (owner === 'D:\\node-py') {
+        return Promise.resolve({ state: 'ok', tracked: ['__pycache__'] });
+      }
+      if (owner === 'D:\\py-app') {
+        return Promise.resolve({ state: 'ok', tracked: ['tracked-cache'] });
+      }
+      return Promise.resolve({ state: 'not_repo' });
+    });
+    f.setPluginCleanupTargets([
+      {
+        pluginId: 'py-kit',
+        pluginName: 'Py Kit',
+        id: 'py-env',
+        label: 'Python Environments',
+        folderNames: [
+          '.venv',
+          '.ruff_cache',
+          '__pycache__',
+          'tracked-cache',
+          'marker-cache',
+          'node_modules',
+        ],
+        category: 'dependency_store',
+        ecosystems: ['python'],
+        requiresSignal: true,
+      },
+      {
+        pluginId: 'misc-kit',
+        pluginName: 'Misc Kit',
+        id: 'generic-tmp',
+        label: 'Plugin Temp',
+        folderNames: ['.tmp-plugin'],
+        category: 'cache',
+        requiresSignal: false,
+      },
+    ]);
+
+    // Default includeKinds never includes plugin_cleanup
+    const defaultResult = await f.run();
+    expect(defaultResult.some((c) => c.kind === 'plugin_cleanup')).toBe(false);
+
+    const optIn = await f.run({ includeKinds: ['plugin_cleanup'] });
+    expect(optIn).toEqual([
+      {
+        path: 'D:\\node-py\\.venv',
+        kind: 'plugin_cleanup',
+        ownerPath: 'D:\\node-py',
+        frameworkVerified: null,
+        trackedCheck: 'clean',
+      },
+      {
+        path: 'D:\\node-py\\.tmp-plugin',
+        kind: 'plugin_cleanup',
+        ownerPath: 'D:\\node-py',
+        frameworkVerified: null,
+        trackedCheck: 'clean',
+      },
+      {
+        path: 'D:\\node-only\\.tmp-plugin',
+        kind: 'plugin_cleanup',
+        ownerPath: 'D:\\node-only',
+        frameworkVerified: null,
+        trackedCheck: 'not_repo',
+      },
+      {
+        path: 'D:\\py-app\\.VENV',
+        kind: 'plugin_cleanup',
+        ownerPath: 'D:\\py-app',
+        frameworkVerified: null,
+        trackedCheck: 'clean',
+      },
+    ]);
+
+    // Respects projectPaths scope filter for standalone pluginProjects
+    const scoped = await f.run({
+      includeKinds: ['plugin_cleanup'],
+      projectPaths: ['D:\\py-app'],
+    });
+    expect(scoped.map((c) => c.path)).toEqual(['D:\\py-app\\.VENV']);
   });
 });

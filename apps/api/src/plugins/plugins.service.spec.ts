@@ -636,4 +636,130 @@ describe('PluginsService & PluginsModule', () => {
       f.catalogRegistry.unregister(f.pluginRegistry);
     }
   });
+
+  it('filters active plugin projectDetectors and cleanupTargets by global toggle, entry enablement, capabilities, and permissions', async () => {
+    const f = createFixture();
+    await f.settingsService.updatePluginsOverrides(() => ({
+      ...DEFAULT_PLUGINS_SETTINGS,
+      enabled: true,
+      allowLocalPlugins: true,
+      entries: {
+        'full-kit': { enabled: true, config: {} },
+        'no-perm-kit': { enabled: true, config: {} },
+        'disabled-kit': { enabled: false, config: {} },
+      },
+    }));
+
+    mkdirSync(join(f.appPaths.pluginsDir, 'full-kit'), { recursive: true });
+    writeFileSync(
+      join(f.appPaths.pluginsDir, 'full-kit', 'manifest.json'),
+      JSON.stringify({
+        id: 'full-kit',
+        name: 'Full Kit',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['project-analyzer', 'cleanup-rule'],
+        permissions: ['filesystem-read', 'cleanup-targets'],
+        contributes: {
+          projectDetectors: [
+            {
+              ecosystem: 'python',
+              label: 'Python Project',
+              manifestFiles: ['pyproject.toml'],
+              envDirs: ['.venv'],
+            },
+          ],
+          cleanupTargets: [
+            {
+              id: 'py-cache',
+              label: 'Pytest Cache',
+              folderNames: ['.pytest_cache'],
+              category: 'cache',
+              ecosystems: ['python'],
+            },
+          ],
+        },
+      }),
+    );
+
+    mkdirSync(join(f.appPaths.pluginsDir, 'no-perm-kit'), { recursive: true });
+    writeFileSync(
+      join(f.appPaths.pluginsDir, 'no-perm-kit', 'manifest.json'),
+      JSON.stringify({
+        id: 'no-perm-kit',
+        name: 'Missing Permission Kit',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['project-analyzer', 'cleanup-rule'],
+        permissions: [],
+        contributes: {
+          projectDetectors: [
+            {
+              ecosystem: 'rust',
+              label: 'Rust',
+              manifestFiles: ['Cargo.toml'],
+            },
+          ],
+          cleanupTargets: [
+            {
+              id: 'target-dir',
+              label: 'Rust Target',
+              folderNames: ['target'],
+              category: 'build_output',
+            },
+          ],
+        },
+      }),
+    );
+
+    mkdirSync(join(f.appPaths.pluginsDir, 'disabled-kit'), { recursive: true });
+    writeFileSync(
+      join(f.appPaths.pluginsDir, 'disabled-kit', 'manifest.json'),
+      JSON.stringify({
+        id: 'disabled-kit',
+        name: 'Disabled Kit',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['project-analyzer', 'cleanup-rule'],
+        permissions: ['filesystem-read', 'cleanup-targets'],
+        contributes: {
+          projectDetectors: [
+            { ecosystem: 'go', label: 'Go', manifestFiles: ['go.mod'] },
+          ],
+        },
+      }),
+    );
+
+    const active = await f.pluginsService.getActiveContributions();
+    expect(active.projectDetectors).toEqual([
+      {
+        pluginId: 'full-kit',
+        pluginName: 'Full Kit',
+        ecosystem: 'python',
+        label: 'Python Project',
+        manifestFiles: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ]);
+    expect(active.cleanupTargets).toEqual([
+      {
+        pluginId: 'full-kit',
+        pluginName: 'Full Kit',
+        id: 'py-cache',
+        label: 'Pytest Cache',
+        folderNames: ['.pytest_cache'],
+        category: 'cache',
+        ecosystems: ['python'],
+      },
+    ]);
+
+    await f.settingsService.updatePluginsOverrides((cur) => ({
+      ...cur,
+      allowLocalPlugins: false,
+    }));
+    await expect(f.pluginsService.getActiveContributions()).resolves.toEqual({
+      projectDetectors: [],
+      cleanupTargets: [],
+    });
+  });
 });
