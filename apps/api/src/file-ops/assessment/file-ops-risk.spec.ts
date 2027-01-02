@@ -575,7 +575,12 @@ describe('processStates', () => {
 
   it('reads plugin owner activity from directory mtime without package.json and marks errors incomplete', async () => {
     const lstatOk = jest.fn(() =>
-      Promise.resolve({ mtimeMs: Date.parse('2026-10-01T00:00:00.000Z') }),
+      Promise.resolve({
+        mtimeMs: Date.parse('2026-10-01T00:00:00.000Z'),
+        isDirectory: () => true,
+        isSymbolicLink: () => false,
+        isFile: () => false,
+      }),
     );
     await expect(
       readPluginOwnerActivity('D:\\py-app', { fs: { lstat: lstatOk } }),
