@@ -216,7 +216,8 @@ export function NativeSessionStatus() {
           ? tDisabled("clearingRecovery")
           : null
 
-  const isFloatingDock = layout?.navigationLayout === "topbar" && layout?.headerStyle === "floating-pill"
+  const isFloatingDock = layout?.headerStyle === "floating-pill"
+  const isBottomNav = layout?.navigationLayout === "bottombar"
 
   return (
     <aside
@@ -224,10 +225,14 @@ export function NativeSessionStatus() {
       data-slot="runner-dock"
       data-dock-floating={isFloatingDock ? "true" : "false"}
       className={cn(
-        "sticky z-40 border-border bg-card/95 text-card-foreground backdrop-blur",
-        isFloatingDock
-          ? "bottom-[var(--app-dock-float-bottom)] mx-auto mb-[var(--app-dock-float-bottom)] w-[calc(100%-var(--app-header-float-inset)*2)] max-w-content rounded-xl border shadow-modal"
-          : "bottom-0 border-t"
+        "pointer-events-auto z-40 border-border bg-card/95 text-card-foreground backdrop-blur supports-[backdrop-filter]:bg-card/80",
+        isBottomNav
+          ? isFloatingDock
+            ? "mx-auto mt-2 mb-0 w-[calc(100%-var(--app-header-float-inset)*2)] max-w-content rounded-xl border shadow-modal"
+            : "border-t"
+          : isFloatingDock
+            ? "sticky bottom-[var(--app-dock-float-bottom)] mx-auto mb-[var(--app-dock-float-bottom)] w-[calc(100%-var(--app-header-float-inset)*2)] max-w-content rounded-xl border shadow-modal"
+            : "sticky bottom-0 border-t"
       )}
     >
       <div className="mx-auto flex w-full max-w-content min-w-0 flex-col gap-[var(--app-dock-gap)] px-4 py-[var(--app-dock-pad-y)] sm:px-[var(--app-dock-pad-x)]">

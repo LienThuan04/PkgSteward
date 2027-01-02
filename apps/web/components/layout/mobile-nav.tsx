@@ -16,7 +16,13 @@ import {
 } from "@/components/ui/sheet"
 
 /** Menu điều hướng dạng drawer cho màn hình nhỏ hoặc hẹp. */
-export function MobileNav({ triggerClassName = "md:hidden" }: { triggerClassName?: string } = {}) {
+export function MobileNav({
+  triggerClassName = "md:hidden",
+  side = "left",
+}: {
+  triggerClassName?: string
+  side?: "left" | "right"
+} = {}) {
   const t = useTranslations("nav")
   const navigationTitle = t("mainNavigation")
   const [open, setOpen] = useState(false)
@@ -33,7 +39,7 @@ export function MobileNav({ triggerClassName = "md:hidden" }: { triggerClassName
           <MenuIcon />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left">
+      <SheetContent side={side} className="pb-[env(safe-area-inset-bottom)]">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2 pr-8 text-heading-lg font-bold text-primary">
             <Logo className="size-8 shrink-0" />

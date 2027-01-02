@@ -22,8 +22,10 @@ import { setUserLocale } from "@/i18n/locale"
 /** Đổi ngôn ngữ giao diện và đồng bộ cookie + settings.json. */
 export function LocaleSwitcher({
   tooltipSide = "bottom",
+  menuSide = "bottom",
 }: {
   tooltipSide?: "top" | "right" | "bottom" | "left"
+  menuSide?: "top" | "right" | "bottom" | "left"
 } = {}) {
   const t = useTranslations("locale")
   const locale = useLocale()
@@ -66,7 +68,7 @@ export function LocaleSwitcher({
           </DropdownMenuTrigger>
         </span>
       </ShortcutTooltip>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" side={menuSide}>
         <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={locale} onValueChange={handleChange}>
           {locales.map((code) => (

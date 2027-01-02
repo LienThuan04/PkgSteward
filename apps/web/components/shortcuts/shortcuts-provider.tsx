@@ -25,6 +25,7 @@ import {
 } from "@/components/settings/settings-provider"
 import { ShortcutsHelpDialog } from "@/components/shortcuts/shortcuts-help-dialog"
 import { localeLabels } from "@/i18n/config"
+import { isSidebarNavigationLayout } from "@/lib/settings/appearance/appearance-prefs"
 import { isEditableEventTarget } from "@/lib/shortcuts/shortcut-keys"
 import {
   matchShortcutEvent,
@@ -243,7 +244,7 @@ export function ShortcutsProvider({ children }: { children: React.ReactNode }) {
           break
         }
         case "view.toggleSidebar": {
-          if (snap.layout.navigationLayout === "sidebar") {
+          if (isSidebarNavigationLayout(snap.layout.navigationLayout)) {
             const nextCollapsed = !snap.layout.sidebarCollapsed
             void snap.updatePreferences({
               appearance: { sidebarCollapsed: nextCollapsed },

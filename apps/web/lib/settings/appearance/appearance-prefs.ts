@@ -60,7 +60,20 @@ export const REGION_DENSITY_MODES: readonly SettingsRegionDensity[] = [
 ]
 export const HEADER_STYLES: readonly SettingsHeaderStyle[] = ["standard", "floating-pill"]
 export const CONTENT_WIDTHS: readonly SettingsContentWidth[] = ["narrow", "standard", "wide", "full"]
-export const NAV_LAYOUTS: readonly SettingsNavigationLayout[] = ["topbar", "sidebar"]
+export const NAV_LAYOUTS: readonly SettingsNavigationLayout[] = [
+  "topbar",
+  "bottombar",
+  "sidebar",
+  "sidebar-right",
+]
+
+export function isSidebarNavigationLayout(layout: SettingsNavigationLayout): boolean {
+  return layout === "sidebar" || layout === "sidebar-right"
+}
+
+export function isHorizontalNavigationLayout(layout: SettingsNavigationLayout): boolean {
+  return layout === "topbar" || layout === "bottombar"
+}
 export const REDUCED_MOTION_MODES: readonly SettingsReducedMotion[] = ["system", "reduce", "normal"]
 export const REDUCE_TRANSPARENCY_MODES: readonly SettingsReduceTransparency[] = ["system", "reduce", "normal"]
 export const FOCUS_RING_STYLES: readonly SettingsFocusRingStyle[] = ["default", "enhanced"]
@@ -504,6 +517,7 @@ export function getHtmlAttributesForAppearance(prefs: AppearanceSettings): {
       "data-line-height": prefs.lineHeight,
       "data-radius": prefs.radius,
       "data-density": prefs.density,
+      "data-nav-layout": prefs.navigationLayout,
       "data-header-style": prefs.headerStyle,
       "data-header-density": resolveEffectiveRegionDensity(prefs.density, prefs.headerDensity),
       "data-dock-density": resolveEffectiveRegionDensity(prefs.density, prefs.dockDensity),
