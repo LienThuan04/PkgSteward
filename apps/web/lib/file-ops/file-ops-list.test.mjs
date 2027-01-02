@@ -311,3 +311,22 @@ test("computeCleanupMetrics tracks build_output breakdown alongside standard cle
   assert.equal(metrics.selected.recycleBytes, 60)
   assert.equal(metrics.selected.reclaimableBytes, 0)
 })
+
+test("cleanup list supports opt-in plugin_cleanup metrics and previews without auto-selection", () => {
+  assert.deepEqual(cleanupPreviewInput({ kinds: ["plugin_cleanup"], olderThanDays: "", minSizeMib: "" }), {
+    includeKinds: ["plugin_cleanup"],
+  })
+  const nodeTarget = target("D:\\TEST\\app\\node_modules", { defaultSelected: true })
+  const pluginTarget = target("D:\\TEST\\py-app\\.venv", {
+    kind: "plugin_cleanup",
+    method: "recycle",
+    defaultSelected: false,
+    size: size({ reclaimableBytes: 45 }),
+  })
+  assert.deepEqual([...initialReviewSelection(preview("cleanup", [nodeTarget, pluginTarget]))], [
+    "D:\\TEST\\app\\node_modules",
+  ])
+  const metrics = computeCleanupMetrics([nodeTarget, pluginTarget], new Set([pluginTarget.path]))
+  assert.deepEqual(metrics.byKind.plugin_cleanup, { count: 1, bytes: 45 })
+  assert.equal(metrics.selected.recycleBytes, 45)
+})

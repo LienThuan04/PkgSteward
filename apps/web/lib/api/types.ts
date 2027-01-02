@@ -29,12 +29,28 @@ export interface ScanJob extends ScanStart {
   finishedAt?: string
 }
 
+export interface ScannedProjectEcosystem {
+  ecosystem: string
+  label: string
+  pluginId: string
+  matchedManifests: string[]
+  envDirs: string[]
+}
+
+export interface PluginDetectedProject {
+  path: string
+  name: string | null
+  lastActivityAt: string
+  ecosystems: ScannedProjectEcosystem[]
+}
+
 export interface ScannedProject {
   path: string
   name: string | null
   packageManager: PackageManager | null
   hasLockfile: boolean
   lastActivityAt: string
+  detectedEcosystems?: ScannedProjectEcosystem[]
   nodeModules: {
     exists: boolean
     path: string
@@ -60,6 +76,7 @@ export interface ScanResult extends ScanStart {
   skippedCount: number
   projects: ScannedProject[]
   orphanNodeModules: OrphanNodeModules[]
+  pluginProjects?: PluginDetectedProject[]
 }
 
 export type ScanDriftStatus =
@@ -159,6 +176,7 @@ export type RiskCode =
   | "RISK_CHECK_INCOMPLETE"
   | "DELETE_PROJECT_CONTENT"
   | "BUILD_OUTPUT_DIRECTORY"
+  | "PLUGIN_CLEANUP_RULE"
 
 export interface RiskReason {
   code: RiskCode
@@ -177,12 +195,14 @@ export type FileOpsKind =
   | "orphan_node_modules"
   | "build_cache"
   | "build_output"
+  | "plugin_cleanup"
   | "project_content"
 export type CleanupKind =
   | "node_modules"
   | "orphan_node_modules"
   | "build_cache"
   | "build_output"
+  | "plugin_cleanup"
 
 export interface OpenInExplorerResult {
   opened: boolean

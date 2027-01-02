@@ -59,7 +59,20 @@ function ProjectLockfile({ project }: { project: ScannedProject }) {
 
 function ProjectManager({ project }: { project: ScannedProject }) {
   const t = useTranslations("projects")
-  return <Badge variant="secondary">{project.packageManager ?? t("manager.unknown")}</Badge>
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Badge variant="secondary">{project.packageManager ?? t("manager.unknown")}</Badge>
+      {project.detectedEcosystems?.map((eco) => (
+        <Badge
+          key={`${eco.pluginId}:${eco.ecosystem}`}
+          variant="outline"
+          title={`${eco.label}: ${eco.matchedManifests.join(", ")}`}
+        >
+          {eco.ecosystem}
+        </Badge>
+      ))}
+    </div>
+  )
 }
 
 function ProjectNodeModules({ project, maxBytes }: { project: ScannedProject; maxBytes: number }) {

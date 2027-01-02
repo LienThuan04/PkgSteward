@@ -70,6 +70,7 @@
       "orphan_node_modules": "Orphan node_modules",
       "build_cache": "Build cache",
       "build_output": "Build output",
+      "plugin_cleanup": "Plugin cleanup target",
       "project_content": "Project content",
       "running": "Running",
       "success": "Succeeded",
@@ -558,6 +559,12 @@
         "changed_type": "Replaced with link",
         "inaccessible": "Inaccessible"
       }
+    },
+    "pluginProjects": {
+      "title": "Plugin-detected projects ({formattedCount})",
+      "description": "Standalone workspace ecosystems detected by active project-analyzer plugins",
+      "manifestsLabel": "Manifests",
+      "envDirsLabel": "Environments"
     }
   },
   "projectDetail": {
@@ -987,6 +994,8 @@
       "sortAge": "Longest unused",
       "buildOutputToggleTitle": "Include build output folders (dist, build, out) — opt-in",
       "buildOutputToggleHint": "Off by default and excluded from built-in presets. Only git-untracked build output folders inside clean Git repos are scanned and always sent to system trash.",
+      "pluginCleanupToggleTitle": "Include plugin cleanup targets (opt-in)",
+      "pluginCleanupToggleHint": "Off by default and excluded from built-in presets. Scans folders declared by enabled cleanup-rule plugins, excludes Git-tracked or nested-project folders, and always moves items to system trash.",
       "prefilledNotice": "Scope pre-filled from the previous screen. Review the filters below and click Find and measure when ready."
     },
     "kinds": {
@@ -995,6 +1004,7 @@
       "orphan_node_modules": "node_modules without a project",
       "build_cache": "Cache folder",
       "build_output": "Build output (dist / build / out)",
+      "plugin_cleanup": "Plugin cleanup rule target",
       "project_content": "Project content"
     },
     "method": {
@@ -1018,7 +1028,8 @@
       "UNVERIFIED_CLEANUP_TARGET": "The folder name matches a build cache, but the project does not use the matching tool.",
       "RISK_CHECK_INCOMPLETE": "Git or running processes could not be fully checked.",
       "DELETE_PROJECT_CONTENT": "Deletes project source files or folders.",
-      "BUILD_OUTPUT_DIRECTORY": "Compiled build output folder (dist, build, or out). Sent to system trash and limited to clean Git repos."
+      "BUILD_OUTPUT_DIRECTORY": "Compiled build output folder (dist, build, or out). Sent to system trash and limited to clean Git repos.",
+      "PLUGIN_CLEANUP_RULE": "Matched by an enabled cleanup-rule plugin. Moves to system trash after review."
     },
     "actions": {
       "findAndMeasure": "Find and measure",
@@ -2833,6 +2844,7 @@
       "uninstallCta": "Uninstall",
       "uninstallAria": "Uninstall {name}",
       "extensionPointsTitle": "Supported Extension Points",
+      "activeBadge": "Active",
       "schemaReady": "Schema ready",
       "plannedBadge": "Planned",
       "securityTitle": "Local Plugin Discovery Policy",
@@ -2855,6 +2867,20 @@
       "contributesDetectors": "Detectors",
       "contributesCleanup": "Cleanup targets",
       "contributesRegistries": "Registries",
+      "contributesWidgets": "Dashboard widgets",
+      "dashboardWidgets": {
+        "sectionTitle": "Plugin Insights",
+        "sectionHint": "Declarative cards contributed by enabled dashboard-widget plugins",
+        "fromPlugin": "From plugin {plugin}",
+        "defaultCta": "Open view",
+        "metrics": {
+          "scanned_projects": "Scanned workspaces",
+          "detected_ecosystem_projects": "Ecosystem projects detected",
+          "plugin_cleanup_rules": "Active cleanup rules",
+          "orphan_node_modules": "Orphan node_modules",
+          "active_plugins": "Active plugins"
+        }
+      },
       "saveConfigCta": "Save plugin config",
       "invalidManifestsTitle": "Invalid plugin manifests safely ignored:",
       "sampleManifestTitle": "Sample pkgsteward.plugin.json for future extension authors",

@@ -8,7 +8,11 @@ import {
   resolvePluginEntryDisabledReasonKey,
 } from "./plugin-ui-state.ts"
 
-test("resolveExtensionPointBadge maps schema-ready and planned statuses accurately", () => {
+test("resolveExtensionPointBadge maps active, schema-ready, and planned statuses accurately", () => {
+  assert.deepEqual(resolveExtensionPointBadge("active"), {
+    labelKey: "activeBadge",
+    variant: "success",
+  })
   assert.deepEqual(resolveExtensionPointBadge("schema-ready"), {
     labelKey: "schemaReady",
     variant: "secondary",

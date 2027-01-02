@@ -370,10 +370,17 @@ export function PluginsTab({
                   return (
                     <div
                       key={ep.capability}
-                      className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2"
+                      className="flex min-w-0 flex-col items-start justify-between gap-2 rounded-md border border-border bg-background px-3 py-2.5"
                     >
-                      <span className="min-w-0 font-mono text-caption text-foreground [overflow-wrap:anywhere]">{ep.capability}</span>
-                      <Badge variant={badgeSpec.variant}>{t(badgeSpec.labelKey)}</Badge>
+                      <span
+                        title={ep.capability}
+                        className="w-full min-w-0 truncate font-mono text-caption text-foreground"
+                      >
+                        {ep.capability}
+                      </span>
+                      <Badge variant={badgeSpec.variant} className="shrink-0">
+                        {t(badgeSpec.labelKey)}
+                      </Badge>
                     </div>
                   )
                 })}
@@ -770,7 +777,8 @@ export function PluginsTab({
                     {plugin.contributes &&
                       ((plugin.contributes.projectDetectors?.length ?? 0) > 0 ||
                         (plugin.contributes.cleanupTargets?.length ?? 0) > 0 ||
-                        (plugin.contributes.registries?.length ?? 0) > 0) && (
+                        (plugin.contributes.registries?.length ?? 0) > 0 ||
+                        (plugin.contributes.dashboardWidgets?.length ?? 0) > 0) && (
                         <div className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/20 p-2.5 text-caption text-muted-foreground">
                           <span className="font-semibold text-foreground">
                             {t("contributesTitle")}
@@ -810,6 +818,17 @@ export function PluginsTab({
                                 </span>
                                 {plugin.contributes.registries
                                   .map((r) => `${r.label} (${r.defaultUrl})`)
+                                  .join("; ")}
+                              </div>
+                            )}
+                          {plugin.contributes.dashboardWidgets &&
+                            plugin.contributes.dashboardWidgets.length > 0 && (
+                              <div className="[overflow-wrap:anywhere]">
+                                <span className="font-medium text-foreground">
+                                  {t("contributesWidgets")}:{" "}
+                                </span>
+                                {plugin.contributes.dashboardWidgets
+                                  .map((w) => `${w.title} [${w.metric}]`)
                                   .join("; ")}
                               </div>
                             )}

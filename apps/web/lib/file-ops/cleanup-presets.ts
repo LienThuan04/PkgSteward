@@ -37,7 +37,13 @@ export const CUSTOM_PRESETS_STORAGE_KEY = "pkgsteward.cleanup.customPresets.v1"
 export const MAX_CUSTOM_PRESETS = 12
 export const MAX_PRESET_NAME_LENGTH = 48
 
-const VALID_KINDS: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache", "build_output"]
+const VALID_KINDS: readonly CleanupKind[] = [
+  "node_modules",
+  "orphan_node_modules",
+  "build_cache",
+  "build_output",
+  "plugin_cleanup",
+]
 
 export const BUILTIN_CLEANUP_PRESETS: readonly BuiltinCleanupPreset[] = [
   {
@@ -290,7 +296,7 @@ export function resolveInitialCleanupRouteState(
     : null
   const baseForm = matchedPreset?.form ?? BUILTIN_CLEANUP_PRESETS[0].form
   const form = normalizeCleanupForm({
-    kinds: baseForm.kinds.filter((kind) => kind !== "build_output"),
+    kinds: baseForm.kinds.filter((kind) => kind !== "build_output" && kind !== "plugin_cleanup"),
     olderThanDays: targetParam && !matchedPreset ? "" : baseForm.olderThanDays,
     minSizeMib: baseForm.minSizeMib,
     projectPaths: targetParam ? [targetParam] : baseForm.projectPaths,

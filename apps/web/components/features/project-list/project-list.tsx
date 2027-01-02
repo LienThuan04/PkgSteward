@@ -1,13 +1,17 @@
 "use client"
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"
-import { AlertTriangleIcon, FolderSearchIcon, RotateCcwIcon, SearchIcon, Settings2Icon, XIcon } from "lucide-react"
+import { AlertTriangleIcon, FolderSearchIcon, LayersIcon, RotateCcwIcon, SearchIcon, Settings2Icon, XIcon } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 
+import { PluginDashboardWidgets } from "@/components/features/plugins/plugin-dashboard-widgets"
 import { ProjectItems } from "@/components/features/project-list/project-items"
 import { ProjectListKpiStrip } from "@/components/features/project-list/project-list-kpi-strip"
 import { ScanControls } from "@/components/features/project-list/scan-controls"
+import { CopyPathButton } from "@/components/shared/copy-path-button"
 import { ListDiscoveryFilter } from "@/components/shared/list-discovery"
+import { OpenInExplorerButton } from "@/components/shared/open-in-explorer-button"
+import { Badge } from "@/components/ui/badge"
 import { ShortcutTooltip } from "@/components/shortcuts/shortcut-tooltip"
 import { useRegisterPageShortcuts } from "@/components/shortcuts/shortcuts-provider"
 import { ListPagination, useListPagination } from "@/components/shared/list-pagination"
@@ -73,7 +77,7 @@ const PROJECT_LIST_KEY = makeViewStateKey("projects")
 const PROJECT_QUICK_VIEW_KEY = makeViewStateKey("projects-quick-view")
 const projectQuickViewCodec = createEnumCodec<ProjectQuickView>(1, PROJECT_QUICK_VIEWS)
 
-export type ProjectSnapshot = Pick<ScanResult, "scanId" | "finishedAt" | "partial" | "skippedCount" | "projects">
+export type ProjectSnapshot = Pick<ScanResult, "scanId" | "finishedAt" | "partial" | "skippedCount" | "projects" | "pluginProjects">
   & { orphanCount: number }
 
 export type InitialProjects = { kind: "ready"; snapshot: ProjectSnapshot }
@@ -274,6 +278,44 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
     scrollTargetRef: listAnchorRef,
   })
   const counts = useMemo(() => countProjectFilters(snapshot?.projects ?? [], now), [snapshot?.projects, now])
+  const hasPluginProjects = (snapshot?.pluginProjects?.length ?? 0) > 0
+  const ecosystemSummary = useMemo(() => {
+    const ecosystemCounts: Record<string, number> = {}
+    let detectedEcosystemProjects = 0
+    if (snapshot) {
+      for (const proj of snapshot.projects) {
+        const list = proj.detectedEcosystems ?? []
+        if (list.length > 0) {
+          detectedEcosystemProjects += 1
+          const seen = new Set<string>()
+          for (const eco of list) {
+            const key = eco.ecosystem.toLowerCase()
+            if (!seen.has(key)) {
+              seen.add(key)
+              ecosystemCounts[key] = (ecosystemCounts[key] ?? 0) + 1
+            }
+          }
+        }
+      }
+      for (const pp of snapshot.pluginProjects ?? []) {
+        detectedEcosystemProjects += 1
+        const seen = new Set<string>()
+        for (const eco of pp.ecosystems) {
+          const key = eco.ecosystem.toLowerCase()
+          if (!seen.has(key)) {
+            seen.add(key)
+            ecosystemCounts[key] = (ecosystemCounts[key] ?? 0) + 1
+          }
+        }
+      }
+    }
+    return {
+      scannedProjects: (snapshot?.projects.length ?? 0) + (snapshot?.pluginProjects?.length ?? 0),
+      detectedEcosystemProjects,
+      ecosystemCounts,
+    }
+  }, [snapshot])
+
   const hasActiveFilters = filters.managers.length > 0
     || filters.nodeModules.length > 0
     || filters.activities.length > 0
@@ -322,6 +364,15 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
           skippedCount={snapshot.skippedCount}
           quickView={quickView}
           onSelectQuickView={setQuickView}
+        />
+      ) : null}
+
+      {snapshot ? (
+        <PluginDashboardWidgets
+          scannedProjects={ecosystemSummary.scannedProjects}
+          detectedEcosystemProjects={ecosystemSummary.detectedEcosystemProjects}
+          ecosystemCounts={ecosystemSummary.ecosystemCounts}
+          orphanNodeModules={snapshot.orphanCount}
         />
       ) : null}
 
@@ -406,7 +457,7 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
             </Button>
           ) : null}
         </ProjectEmpty>
-      ) : snapshot?.projects.length === 0 ? (
+      ) : snapshot?.projects.length === 0 && !hasPluginProjects ? (
         <ProjectEmpty title={t("noProjects.title")} description={t("noProjects.description")}>
           {settingsModal ? (
             <Button
@@ -421,7 +472,9 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
         </ProjectEmpty>
       ) : (
         <>
-          <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-card p-4">
+          {snapshot && snapshot.projects.length > 0 ? (
+            <>
+              <div className="flex min-w-0 flex-col gap-3 rounded-md border border-border bg-card p-4">
             {metrics ? (
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("quickViews.label")}>
                 <QuickViewChip active={quickView === "all"} onClick={() => setQuickView("all")}>
@@ -593,6 +646,80 @@ export function ProjectList({ initial, activeScan, referenceTime }: ProjectListP
               />
             </div>
           )}
+            </>
+          ) : null}
+
+          {hasPluginProjects ? (
+            <section className="min-w-0 space-y-3" aria-label={t("pluginProjects.title", { count: snapshot!.pluginProjects!.length, formattedCount: format.number(snapshot!.pluginProjects!.length) })}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <LayersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <h2 className="text-heading-sm text-foreground">
+                    {t("pluginProjects.title", {
+                      count: snapshot!.pluginProjects!.length,
+                      formattedCount: format.number(snapshot!.pluginProjects!.length),
+                    })}
+                  </h2>
+                </div>
+                <p className="text-caption text-muted-foreground">{t("pluginProjects.description")}</p>
+              </div>
+              <ul className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+                {snapshot!.pluginProjects!.map((pp) => {
+                  const displayName = pp.name ?? pp.path.split(/[\\/]/).filter(Boolean).pop() ?? pp.path
+                  const manifests = [...new Set(pp.ecosystems.flatMap((eco) => eco.matchedManifests))]
+                  const envDirs = [...new Set(pp.ecosystems.flatMap((eco) => eco.envDirs))]
+                  return (
+                    <li key={pp.path} className="min-w-0">
+                      <article className="flex min-w-0 flex-col justify-between gap-3 rounded-md border border-border bg-card p-4 text-card-foreground">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="min-w-0 font-semibold text-foreground [overflow-wrap:anywhere]">
+                              {displayName}
+                            </h3>
+                            <p className="min-w-0 font-mono text-caption text-muted-foreground [overflow-wrap:anywhere]">
+                              {pp.path}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <CopyPathButton path={pp.path} />
+                            <OpenInExplorerButton path={pp.path} />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {pp.ecosystems.map((eco) => (
+                            <Badge key={`${eco.pluginId}:${eco.ecosystem}`} variant="secondary">
+                              {eco.label} ({eco.ecosystem})
+                            </Badge>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-caption text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {manifests.length > 0 ? (
+                              <span>
+                                {t("pluginProjects.manifestsLabel")}:{" "}
+                                <span className="font-mono text-foreground">{manifests.join(", ")}</span>
+                              </span>
+                            ) : null}
+                            {envDirs.length > 0 ? (
+                              <span>
+                                {t("pluginProjects.envDirsLabel")}:{" "}
+                                <span className="font-mono text-foreground">{envDirs.join(", ")}</span>
+                              </span>
+                            ) : null}
+                          </div>
+                          <time dateTime={pp.lastActivityAt} className="shrink-0">
+                            {formatTimestamp(pp.lastActivityAt)}
+                          </time>
+                        </div>
+                      </article>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ) : null}
         </>
       )}
     </section>

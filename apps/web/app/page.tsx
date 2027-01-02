@@ -19,6 +19,7 @@ async function getInitialProjects(): Promise<InitialProjects> {
         skippedCount: result.skippedCount,
         projects: result.projects,
         orphanCount: result.orphanNodeModules.length,
+        pluginProjects: result.pluginProjects ?? [],
       },
     }
   } catch (error) {
