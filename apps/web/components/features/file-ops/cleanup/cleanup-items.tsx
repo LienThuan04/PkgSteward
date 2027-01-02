@@ -144,20 +144,28 @@ function TargetIdentity({ target, compact = false }: { target: FileOpsTarget; co
   )
 }
 
+function isStandalonePluginOwner(
+  target: Pick<FileOpsTarget, "kind" | "owner" | "hasLockfile">,
+): boolean {
+  return target.kind === "plugin_cleanup" && target.hasLockfile === null
+}
+
 function InspectLinks({
   targetPath,
   ownerPath,
   ownerLabel,
   returnTo,
+  allowProjectInspect = true,
 }: {
   targetPath?: string | null
   ownerPath: string | null
   ownerLabel: string
   returnTo: string
+  allowProjectInspect?: boolean
 }) {
   const t = useTranslations("fileOps")
   const actionPath = targetPath ?? ownerPath
-  if (!actionPath && !ownerPath) return null
+  if (!actionPath && (!ownerPath || !allowProjectInspect)) return null
   const inspectLabel = `${t("reviewTools.inspectProject")}: ${ownerLabel}`
   const filesLabel = `${t("reviewTools.openFiles")}: ${ownerLabel}`
   return (
@@ -171,7 +179,7 @@ function InspectLinks({
           <OpenInExplorerButton path={actionPath} />
         </>
       ) : null}
-      {ownerPath ? (
+      {ownerPath && allowProjectInspect ? (
         <>
           <Button asChild size="icon-sm" variant="ghost" title={inspectLabel}>
             <Link href={projectInspectHref(ownerPath, returnTo)} aria-label={inspectLabel}>
@@ -338,6 +346,7 @@ export function CleanupItems({
             : selectedCount > 0
               ? "indeterminate"
               : false
+          const allowGroupProjectInspect = !group.targets.every(isStandalonePluginOwner)
           const groupTitle = group.isOrphanGroup
             ? t("reviewTools.orphanGroup")
             : (group.ownerName ?? group.ownerPath ?? "")
@@ -368,7 +377,15 @@ export function CleanupItems({
                   <span className="text-body-sm font-semibold tabular-nums text-foreground">
                     <DiskSize bytes={group.totalReclaimableBytes} />
                   </span>
-                  {showInspectLinks ? <InspectLinks targetPath={group.ownerPath} ownerPath={group.ownerPath} ownerLabel={groupTitle} returnTo={returnTo} /> : null}
+                  {showInspectLinks ? (
+                    <InspectLinks
+                      targetPath={group.ownerPath}
+                      ownerPath={group.ownerPath}
+                      ownerLabel={groupTitle}
+                      returnTo={returnTo}
+                      allowProjectInspect={allowGroupProjectInspect}
+                    />
+                  ) : null}
                 </div>
               </div>
 
@@ -533,6 +550,7 @@ export function CleanupItems({
                           ownerPath={target.owner?.path ?? null}
                           ownerLabel={targetDisplayName(target)}
                           returnTo={returnTo}
+                          allowProjectInspect={!isStandalonePluginOwner(target)}
                         />
                       </div>
                     </TableCell>
@@ -587,6 +605,7 @@ export function CleanupItems({
                     ownerPath={target.owner?.path ?? null}
                     ownerLabel={targetDisplayName(target)}
                     returnTo={returnTo}
+                    allowProjectInspect={!isStandalonePluginOwner(target)}
                   />
                 ) : null}
               </div>

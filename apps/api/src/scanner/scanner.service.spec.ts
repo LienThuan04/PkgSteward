@@ -15,6 +15,7 @@ import {
 } from '@/common/exceptions/app.exception';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';
+import { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
 import type {
   PathChecker,
   PathCheckResult,
@@ -26,6 +27,7 @@ import { UnsupportedDriveDetector } from '@/platform/drives/unsupported-drive-de
 import { ScannerCache, makeScanCacheKey } from '@/scanner/cache/scanner-cache';
 import { parseScanRootPaths } from '@/config/environment/scan-roots';
 import { ScannerService } from '@/scanner/scanner.service';
+import { SCAN_FS } from '@/scanner/discovery/scan-fs';
 import { SCAN_WALKER, walkScan } from '@/scanner/discovery/scan-walker';
 import { DRIVE_DETECTOR } from '@/platform/interfaces/drive-detector.interface';
 import { DiskUsageService } from '@/disk-usage/disk-usage.service';
@@ -2570,5 +2572,206 @@ describe('ScannerService reader leases and domain events', () => {
       manifestPath,
       expect.any(AbortSignal),
     );
+  });
+
+  it('passes active projectDetectors from PluginCatalogRegistry into scans and returns pluginProjects', async () => {
+    const detectors = [
+      {
+        pluginId: 'py-kit',
+        pluginName: 'Py Kit',
+        ecosystem: 'python',
+        label: 'Python Project',
+        manifestFiles: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ];
+    const getActiveContributions = jest.fn(() =>
+      Promise.resolve({ projectDetectors: detectors, cleanupTargets: [] }),
+    );
+    const f = fixture();
+    const disk = {
+      peekCompletedSize: jest.fn(() => null),
+      start: jest.fn(),
+    };
+    const mod = await Test.createTestingModule({
+      providers: [
+        ScannerService,
+        { provide: ConfigService, useValue: f.config },
+        { provide: PathGuardService, useValue: f.guard },
+        { provide: DRIVE_DETECTOR, useValue: f.detector },
+        { provide: SCAN_WALKER, useValue: f.walker },
+        { provide: ScannerCache, useValue: f.cache },
+        { provide: DiskUsageService, useValue: disk },
+        { provide: MutationGateService, useValue: f.gate },
+        {
+          provide: PluginCatalogRegistry,
+          useValue: { getActiveContributions },
+        },
+      ],
+    }).compile();
+    const service = mod.get(ScannerService);
+    await mod.init();
+    service.startScan();
+    await tick();
+    expect(getActiveContributions).toHaveBeenCalledTimes(1);
+    expect(f.walks[0].deps.pluginDetectors).toEqual(detectors);
+
+    const val = snapshot();
+    val.pluginProjects = [
+      {
+        path: `${root}/py-svc`,
+        name: 'py-svc',
+        lastActivityAt: '2026-10-20T00:00:00.000Z',
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python Project',
+            pluginId: 'py-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+          {
+            ecosystem: 'go',
+            label: 'Go Module',
+            pluginId: 'go-kit',
+            matchedManifests: ['go.mod'],
+            envDirs: [],
+          },
+        ],
+      },
+    ];
+    f.walks[0].task.resolve(val);
+    await tick();
+    expect(service.getLatest().pluginProjects).toEqual(val.pluginProjects);
+    // Deleting an envDir prunes envDirs while preserving surviving ecosystems/manifests
+    service.applyDeletions([`${root}/py-svc/.venv`]);
+    expect(
+      service.getLatest().pluginProjects?.[0]?.ecosystems[0]?.envDirs,
+    ).toEqual([]);
+    // Deleting one ecosystem's manifest preserves another surviving ecosystem on the same folder
+    service.applyDeletions([`${root}/py-svc/pyproject.toml`]);
+    expect(service.getLatest().pluginProjects?.[0]?.ecosystems).toEqual([
+      {
+        ecosystem: 'go',
+        label: 'Go Module',
+        pluginId: 'go-kit',
+        matchedManifests: ['go.mod'],
+        envDirs: [],
+      },
+    ]);
+    service.applyDeletions([`${root}/py-svc`]);
+    expect(service.getLatest().pluginProjects).toEqual([]);
+    await mod.close();
+  });
+
+  it('marks refreshProjectWithStatus as updated and persists cache when only detectedEcosystems change', async () => {
+    const projectDir = `${root}/eco-refresh`;
+    const api = pathApi(toPathPlatform());
+    const manifestPath = api.join(projectDir, 'package.json');
+    const getActiveContributions = jest.fn(() =>
+      Promise.resolve({
+        projectDetectors: [
+          {
+            pluginId: 'py-kit',
+            pluginName: 'Py Kit',
+            ecosystem: 'python',
+            label: 'Python Project',
+            manifestFiles: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+        cleanupTargets: [],
+      }),
+    );
+    const f = fixture();
+    const disk = { peekCompletedSize: jest.fn(() => null), start: jest.fn() };
+    const scanFs: IScanFs = {
+      readdir: jest.fn(() =>
+        Promise.resolve([
+          {
+            name: 'package.json',
+            isFile: () => true,
+            isDirectory: () => false,
+            isSymbolicLink: () => false,
+          } as unknown as Dirent,
+          {
+            name: 'pyproject.toml',
+            isFile: () => true,
+            isDirectory: () => false,
+            isSymbolicLink: () => false,
+          } as unknown as Dirent,
+        ]),
+      ),
+      lstat: jest.fn((p: string) =>
+        Promise.resolve({
+          mtimeMs: Date.parse('2026-10-20T00:00:00.000Z'),
+          size: p === manifestPath ? 20 : 10,
+          isFile: () => true,
+          isDirectory: () => true,
+          isSymbolicLink: () => false,
+        } satisfies Awaited<ReturnType<IScanFs['lstat']>>),
+      ),
+      realpath: jest.fn((target) => Promise.resolve(target)),
+      readFile: jest.fn(() => Promise.resolve('{"name":"eco-refresh"}')),
+    };
+    const mod = await Test.createTestingModule({
+      providers: [
+        ScannerService,
+        { provide: ConfigService, useValue: f.config },
+        { provide: PathGuardService, useValue: f.guard },
+        { provide: DRIVE_DETECTOR, useValue: f.detector },
+        { provide: SCAN_WALKER, useValue: f.walker },
+        { provide: ScannerCache, useValue: f.cache },
+        { provide: DiskUsageService, useValue: disk },
+        { provide: MutationGateService, useValue: f.gate },
+        { provide: SCAN_FS, useValue: scanFs },
+        {
+          provide: PluginCatalogRegistry,
+          useValue: { getActiveContributions },
+        },
+      ],
+    }).compile();
+    const service = mod.get(ScannerService);
+    f.load.mockResolvedValue({
+      schemaVersion: 1,
+      key: makeScanCacheKey(
+        { kind: 'paths', paths: [root] },
+        0,
+        toPathPlatform(),
+      ),
+      result: {
+        scanId: '11111111-1111-4111-8111-111111111111',
+        status: 'completed',
+        partial: false,
+        roots: [root],
+        maxDepth: 0,
+        startedAt: '2026-10-20T00:00:00.000Z',
+        finishedAt: '2026-10-20T00:00:00.000Z',
+        skippedCount: 0,
+        projects: [
+          {
+            path: projectDir,
+            name: 'eco-refresh',
+            packageManager: null,
+            hasLockfile: false,
+            lastActivityAt: '2026-10-20T00:00:00.000Z',
+            nodeModules: {
+              exists: false,
+              path: api.join(projectDir, 'node_modules'),
+              sizeBytes: null,
+              sizeMeasuredAt: null,
+            },
+          },
+        ],
+        orphanNodeModules: [],
+      },
+    });
+    await mod.init();
+
+    const refreshed = await service.refreshProjectWithStatus(projectDir);
+    expect(refreshed.status).toBe('updated');
+    expect(service.getLatest().projects[0]?.detectedEcosystems).toHaveLength(1);
+    expect(f.save).toHaveBeenCalled();
+    await mod.close();
   });
 });

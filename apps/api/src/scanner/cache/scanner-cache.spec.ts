@@ -358,4 +358,42 @@ describe('scan cache', () => {
     await expect(f.cache.clear()).resolves.toBeUndefined();
     expect(f.warn).not.toHaveBeenCalled();
   });
+
+  it('round-trips detectedEcosystems and pluginProjects while remaining compatible with legacy schema-1 caches', async () => {
+    const f = fixture();
+    const rich = entry();
+    rich.result.projects[0].detectedEcosystems = [
+      {
+        ecosystem: 'python',
+        label: 'Python Project',
+        pluginId: 'python-kit',
+        matchedManifests: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ];
+    rich.result.pluginProjects = [
+      {
+        path: 'C:\\work\\py-api',
+        name: 'py-api',
+        lastActivityAt: '2026-10-20T00:00:00.000Z',
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python Project',
+            pluginId: 'python-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: [],
+          },
+        ],
+      },
+    ];
+    await f.cache.save(rich);
+    await expect(f.cache.load(rich.key)).resolves.toEqual(rich);
+
+    // Rejects malformed pluginProjects rather than loading corrupt entries
+    const broken = JSON.parse(JSON.stringify(rich)) as IScanCacheEntry;
+    Object.assign(broken.result, { pluginProjects: [{ bad: true }] });
+    f.files.set(f.cacheFilePath, JSON.stringify(broken));
+    await expect(f.cache.load(rich.key)).resolves.toBeNull();
+  });
 });

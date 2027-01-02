@@ -2,9 +2,11 @@ import { ApiProperty, ApiPropertyOptional } from '@/common/swagger';
 import { Type } from 'class-transformer';
 import type {
   IOrphanNodeModules,
+  IPluginDetectedProject,
   IRefreshProjectResult,
   IScanJob,
   IScannedProject,
+  IScannedProjectEcosystem,
   IScanProgress,
   IScanResult,
   IScanStart,
@@ -87,6 +89,23 @@ export class NodeModulesEntity implements NodeModules {
   sizeMeasuredAt!: string | null;
 }
 
+export class ScannedProjectEcosystemEntity implements IScannedProjectEcosystem {
+  @ApiProperty()
+  ecosystem!: string;
+
+  @ApiProperty()
+  label!: string;
+
+  @ApiProperty()
+  pluginId!: string;
+
+  @ApiProperty({ type: [String] })
+  matchedManifests!: string[];
+
+  @ApiProperty({ type: [String] })
+  envDirs!: string[];
+}
+
 export class ScannedProjectEntity implements IScannedProject {
   @ApiProperty()
   path!: string;
@@ -107,9 +126,28 @@ export class ScannedProjectEntity implements IScannedProject {
   @ApiProperty({ format: 'date-time' })
   lastActivityAt!: string;
 
+  @ApiPropertyOptional({ type: [ScannedProjectEcosystemEntity] })
+  @Type(() => ScannedProjectEcosystemEntity)
+  detectedEcosystems?: ScannedProjectEcosystemEntity[];
+
   @ApiProperty({ type: NodeModulesEntity })
   @Type(() => NodeModulesEntity)
   nodeModules!: NodeModulesEntity;
+}
+
+export class PluginDetectedProjectEntity implements IPluginDetectedProject {
+  @ApiProperty()
+  path!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  name!: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  lastActivityAt!: string;
+
+  @ApiProperty({ type: [ScannedProjectEcosystemEntity] })
+  @Type(() => ScannedProjectEcosystemEntity)
+  ecosystems!: ScannedProjectEcosystemEntity[];
 }
 
 export class OrphanNodeModulesEntity implements IOrphanNodeModules {
@@ -184,6 +222,10 @@ export class ScanResultEntity extends ScanStartEntity implements IScanResult {
   @ApiProperty({ type: [OrphanNodeModulesEntity] })
   @Type(() => OrphanNodeModulesEntity)
   orphanNodeModules!: OrphanNodeModulesEntity[];
+
+  @ApiPropertyOptional({ type: [PluginDetectedProjectEntity] })
+  @Type(() => PluginDetectedProjectEntity)
+  pluginProjects?: PluginDetectedProjectEntity[];
 }
 
 export class RefreshProjectResultEntity implements IRefreshProjectResult {

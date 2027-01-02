@@ -46,7 +46,11 @@ export interface IGitProbe {
 }
 
 export type CleanupKind =
-  'node_modules' | 'orphan_node_modules' | 'build_cache' | 'build_output';
+  | 'node_modules'
+  | 'orphan_node_modules'
+  | 'build_cache'
+  | 'build_output'
+  | 'plugin_cleanup';
 
 export type TargetFailureCode =
   | PathCheckFailureCode

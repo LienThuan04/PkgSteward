@@ -353,6 +353,7 @@ describe('FileOpsController contract', () => {
           'orphan_node_modules',
           'build_cache',
           'build_output',
+          'plugin_cleanup',
         ],
       },
       { olderThanDays: 0, minSizeBytes: 0 },

@@ -164,6 +164,61 @@ test('manifest validator enforces security guards, numeric bounds, options, and 
   assert.equal(normalized.id, 'pkg.python-bridge');
   assert.deepEqual(normalized.ecosystems, ['python']);
   assert.deepEqual(normalized.permissions, ['process-spawn', 'network-registry']);
+
+  const strictWithWidgets = validateStrictManifest({
+    id: 'widget-kit',
+    name: 'Widget Kit',
+    version: '1.0.0',
+    apiVersion: 1,
+    capabilities: ['dashboard-widget', 'project-analyzer'],
+    permissions: ['filesystem-read'],
+    contributes: {
+      projectDetectors: [
+        { ecosystem: 'python', label: 'Python', manifestFiles: ['pyproject.toml'], envDirs: ['.venv'] },
+      ],
+      dashboardWidgets: [
+        {
+          id: 'py-summary',
+          title: 'Python Projects',
+          metric: 'detected_ecosystem_projects',
+          ecosystem: 'python',
+          href: '/cleanup',
+          ctaLabel: 'Open cleanup',
+        },
+      ],
+    },
+  });
+  assert.equal(strictWithWidgets.contributes.dashboardWidgets[0].metric, 'detected_ecosystem_projects');
+
+  assert.throws(
+    () =>
+      validateStrictManifest({
+        id: 'bad-cleanup-dotgit',
+        name: 'Bad Cleanup',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['cleanup-rule'],
+        permissions: ['cleanup-targets'],
+        contributes: {
+          cleanupTargets: [{ id: 'g', label: 'Git', folderNames: ['.git'], category: 'cache' }],
+        },
+      }),
+    /protected|unsafe|folderNames/i,
+  );
+  assert.throws(
+    () =>
+      validateStrictManifest({
+        id: 'bad-widget-href',
+        name: 'Bad Widget',
+        version: '1.0.0',
+        apiVersion: 1,
+        capabilities: ['dashboard-widget'],
+        contributes: {
+          dashboardWidgets: [{ id: 'w1', title: 'Bad', metric: 'active_plugins', href: '//evil.test' }],
+        },
+      }),
+    /href/i,
+  );
 });
 
 test('tar-pack packs and extracts plugin packages cleanly and rejects symlinks', async () => {

@@ -8,6 +8,7 @@ import * as paths from '@/common/utils/path.util';
 import type { AuditLogService } from '@/core/audit-log/audit-log.service';
 import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import { DomainEventsService } from '@/core/events/domain-events.service';
+import type { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
 import type { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import type { PathGuardService } from '@/core/path-guard/path-guard.service';
 import type {
@@ -3278,5 +3279,207 @@ describe('FileOpsService summary and tree', () => {
       opened: true,
       target: 'recycle-bin',
     });
+  });
+});
+
+describe('FileOpsService opt-in plugin_cleanup flow', () => {
+  it('excludes plugin_cleanup on default cleanup and recycles standalone plugin_cleanup targets on opt-in', async () => {
+    const f = fixture();
+    const pyRoot = 'D:\\TEST-py-app';
+    const venvPath = 'D:\\TEST-py-app\\.venv';
+    const manifestPath = 'D:\\TEST-py-app\\pyproject.toml';
+    const rules = [
+      {
+        pluginId: 'py-kit',
+        pluginName: 'Py Kit',
+        id: 'py-venv',
+        label: 'Python Env',
+        folderNames: ['.venv'],
+        category: 'dependency_store' as const,
+        ecosystems: ['python'],
+        requiresSignal: true,
+      },
+    ];
+    const getActiveContributions = jest.fn(() =>
+      Promise.resolve({ projectDetectors: [], cleanupTargets: rules }),
+    );
+    const pluginCatalog = {
+      getActiveContributions,
+    } as unknown as PluginCatalogRegistry;
+
+    f.scan.pluginProjects = [
+      {
+        path: pyRoot,
+        name: 'TEST-py-app',
+        lastActivityAt: OLD,
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python',
+            pluginId: 'py-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+      },
+    ];
+
+    const serviceWithPlugins = new FileOpsService(
+      f.scanner as unknown as ScannerService,
+      f.gate as unknown as MutationGateService,
+      f.guard as unknown as PathGuardService,
+      f.fs,
+      f.diskFs,
+      f.git,
+      f.processes,
+      {} as AuditLogService,
+      f.recycle.mockResolvedValue({ status: 'recycled' })
+        ? { recycle: f.recycle }
+        : { recycle: f.recycle },
+      f.domainEvents,
+      {
+        platform: 'win32',
+        openDirectory: f.openDirectory,
+        openRecycleBin: jest.fn(),
+      },
+      pluginCatalog,
+    );
+
+    const flush = async () => {
+      await jest.advanceTimersByTimeAsync(0);
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    };
+
+    // Default cleanup never asks pluginCatalog or discovers plugin_cleanup
+    const defaultStart = serviceWithPlugins.startCleanupPreview({});
+    await flush();
+    expect(getActiveContributions).not.toHaveBeenCalled();
+    expect(
+      serviceWithPlugins.getPreview(defaultStart.previewId).targets,
+    ).toEqual([]);
+
+    // Opt-in plugin_cleanup queries active rules, previews as recycle, and executes via recycleBin
+    const pyService = new FileOpsService(
+      f.scanner as unknown as ScannerService,
+      f.gate as unknown as MutationGateService,
+      f.guard as unknown as PathGuardService,
+      f.fs,
+      f.diskFs,
+      f.git,
+      f.processes,
+      {
+        append: jest.fn(() => Promise.resolve()),
+      } as unknown as AuditLogService,
+      { recycle: f.recycle },
+      f.domainEvents,
+      {
+        platform: 'win32',
+        openDirectory: f.openDirectory,
+        openRecycleBin: jest.fn(),
+      },
+      pluginCatalog,
+    );
+    f.discover.mockResolvedValueOnce([
+      {
+        path: venvPath,
+        kind: 'plugin_cleanup',
+        ownerPath: pyRoot,
+        frameworkVerified: null,
+        trackedCheck: 'clean',
+      },
+    ]);
+    const assessedVenv = target(venvPath, {
+      kind: 'plugin_cleanup',
+      method: 'recycle',
+      owner: { path: pyRoot, name: 'TEST-py-app' },
+      hasLockfile: null,
+      defaultSelected: false,
+      risk: {
+        level: 'medium',
+        reasons: [
+          {
+            code: 'PLUGIN_CLEANUP_RULE',
+            level: 'medium',
+            message:
+              'Matched by an enabled plugin cleanup rule; moves to the Recycle Bin after review',
+          },
+        ],
+      },
+    });
+    f.assess
+      .mockResolvedValueOnce([assessedVenv])
+      .mockResolvedValueOnce([assessedVenv]);
+    f.guard.checkMany.mockResolvedValue([
+      {
+        allowed: true,
+        path: {
+          inputPath: venvPath,
+          resolvedPath: venvPath,
+          realPath: venvPath,
+          isSymbolicLink: false,
+        },
+      },
+    ]);
+    const dirStat: IFileOpsStat = {
+      dev: 7n,
+      ino: 9007199254740993n,
+      size: 0n,
+      isFile: () => false,
+      isDirectory: () => true,
+      isSymbolicLink: () => false,
+    };
+    const fileStat: IFileOpsStat = {
+      dev: 7n,
+      ino: 9007199254740994n,
+      size: 10n,
+      isFile: () => true,
+      isDirectory: () => false,
+      isSymbolicLink: () => false,
+    };
+    f.fileLstat.mockImplementation((p: string) => {
+      if (p === venvPath) return Promise.resolve(dirStat);
+      if (p === manifestPath) return Promise.resolve(fileStat);
+      return Promise.reject(
+        Object.assign(new Error('missing'), { code: 'ENOENT' }),
+      );
+    });
+    f.recycle.mockResolvedValue({ status: 'recycled' });
+
+    const optInStart = pyService.startCleanupPreview({
+      includeKinds: ['plugin_cleanup'],
+    });
+    await flush();
+    expect(getActiveContributions).toHaveBeenCalledTimes(1);
+    expect(f.discover).toHaveBeenCalledWith(
+      expect.objectContaining({ pluginProjects: f.scan.pluginProjects }),
+      expect.objectContaining({ includeKinds: ['plugin_cleanup'] }),
+      expect.objectContaining({ pluginCleanupTargets: rules }),
+    );
+    const preview = pyService.getPreview(optInStart.previewId);
+    expect(preview.targets).toHaveLength(1);
+    expect(preview.targets[0]).toMatchObject({
+      path: venvPath,
+      kind: 'plugin_cleanup',
+      method: 'recycle',
+      defaultSelected: false,
+    });
+
+    const execStart = await pyService.startExecute({
+      previewId: optInStart.previewId,
+      paths: [venvPath],
+      confirm: true,
+      acknowledgedRisks: ['PLUGIN_CLEANUP_RULE'],
+    });
+    await flush();
+    const op = pyService.getOperation(execStart.operationId);
+    expect(op.status).toBe('completed');
+    expect(op.results[0]).toMatchObject({
+      path: venvPath,
+      kind: 'plugin_cleanup',
+      method: 'recycle',
+      status: 'success',
+    });
+    expect(f.recycle).toHaveBeenCalledTimes(1);
+    expect(f.fs.remove).not.toHaveBeenCalled();
   });
 });

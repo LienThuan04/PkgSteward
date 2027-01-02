@@ -182,6 +182,19 @@ describe('PluginRegistryService', () => {
     expect(catalog.pluginsDir).toBe(pluginsDir);
     expect(catalog.discovered).toEqual([]);
     expect(catalog.invalid).toEqual([]);
+
+    const statusByCap = new Map(
+      catalog.extensionPoints.map((ep) => [ep.capability, ep.status]),
+    );
+    expect(statusByCap.get('theme-preset')).toBe('active');
+    expect(statusByCap.get('live-wallpaper')).toBe('active');
+    expect(statusByCap.get('project-analyzer')).toBe('active');
+    expect(statusByCap.get('cleanup-rule')).toBe('active');
+    expect(statusByCap.get('dashboard-widget')).toBe('active');
+    expect(statusByCap.get('package-ecosystem')).toBe('schema-ready');
+    expect(statusByCap.get('runtime-inspector')).toBe('schema-ready');
+    expect(statusByCap.get('command-runner')).toBe('schema-ready');
+    expect(statusByCap.get('desktop-bridge')).toBe('planned');
   });
 
   it('discovers valid plugin manifests and isolates invalid ones without failing', async () => {

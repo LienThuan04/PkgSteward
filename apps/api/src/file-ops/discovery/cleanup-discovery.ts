@@ -1,3 +1,4 @@
+import type { IActivePluginCleanupTarget } from '@/core/plugins/plugin-catalog.types';
 import {
   isSameOrInside,
   pathApi,
@@ -10,6 +11,7 @@ import {
   BUILD_OUTPUT_DIR_NAMES,
   matchBuildCacheName,
   matchBuildOutputName,
+  matchPluginCleanupFolder,
   type BuildCacheDirName,
 } from '@/file-ops/assessment/file-ops-targets';
 import type {
@@ -69,14 +71,19 @@ export interface ICleanupDiscoveryDeps {
   fs: IFileOpsFs;
   git: Pick<IGitProbe, 'trackedNames'>;
   signal: AbortSignal;
+  pluginCleanupTargets?: readonly IActivePluginCleanupTarget[];
 }
 
 export async function discoverCleanupCandidates(
-  scan: Pick<IStoredScanResult, 'projects' | 'orphanNodeModules'>,
+  scan: Pick<
+    IStoredScanResult,
+    'projects' | 'orphanNodeModules' | 'pluginProjects'
+  >,
   options: ICleanupDiscoveryOptions,
   deps: ICleanupDiscoveryDeps,
 ): Promise<ICleanupCandidate[]> {
   const { platform, fs, git, signal } = deps;
+  const pluginCleanupTargets = deps.pluginCleanupTargets ?? [];
   signal.throwIfAborted();
   const kinds = new Set(options.includeKinds);
   if (kinds.size === 0) return [];
@@ -85,6 +92,13 @@ export async function discoverCleanupCandidates(
     project,
     key: toComparable(project.path, platform),
   }));
+  const projectKeys = new Set(projects.map((entry) => entry.key));
+  const pluginProjects = (scan.pluginProjects ?? [])
+    .map((project) => ({
+      project,
+      key: toComparable(project.path, platform),
+    }))
+    .filter((entry) => !projectKeys.has(entry.key));
   const selectedKeys =
     options.projectPaths === undefined
       ? null
@@ -92,6 +106,26 @@ export async function discoverCleanupCandidates(
   const selectedProjects = projects.filter(
     ({ key }) => selectedKeys === null || selectedKeys.has(key),
   );
+  const selectedPluginProjects = pluginProjects.filter(
+    ({ key }) => selectedKeys === null || selectedKeys.has(key),
+  );
+  const hasNestedProjectIn = (
+    ownerPath: string,
+    ownerKey: string,
+    dirName: string,
+  ): boolean => {
+    const dirKey = toComparable(api.join(ownerPath, dirName), platform);
+    return (
+      projects.some(
+        (entry) =>
+          entry.key !== ownerKey && isSameOrInside(entry.key, dirKey, platform),
+      ) ||
+      pluginProjects.some(
+        (entry) =>
+          entry.key !== ownerKey && isSameOrInside(entry.key, dirKey, platform),
+      )
+    );
+  };
   const candidates: ICleanupCandidate[] = [];
   const isOrdinaryDirectory = async (p: string): Promise<boolean> => {
     try {
@@ -106,6 +140,8 @@ export async function discoverCleanupCandidates(
 
   const wantCaches = kinds.has('build_cache');
   const wantOutputs = kinds.has('build_output');
+  const wantPluginCleanup =
+    kinds.has('plugin_cleanup') && pluginCleanupTargets.length > 0;
 
   for (const { project, key: projKey } of selectedProjects) {
     signal.throwIfAborted();
@@ -121,7 +157,7 @@ export async function discoverCleanupCandidates(
         trackedCheck: null,
       });
     }
-    if (!wantCaches && !wantOutputs) continue;
+    if (!wantCaches && !wantOutputs && !wantPluginCleanup) continue;
     let entries: IFileOpsDirent[];
     try {
       entries = await fs.readdir(project.path);
@@ -143,13 +179,8 @@ export async function discoverCleanupCandidates(
             .map((entry) => ({ name: entry.name, cacheName: name })),
         )
       : [];
-    const hasNestedProject = (dirName: string): boolean => {
-      const dirKey = toComparable(api.join(project.path, dirName), platform);
-      return projects.some(
-        (entry) =>
-          entry.key !== projKey && isSameOrInside(entry.key, dirKey, platform),
-      );
-    };
+    const hasNestedProject = (dirName: string): boolean =>
+      hasNestedProjectIn(project.path, projKey, dirName);
     const orderedOutputs = wantOutputs
       ? BUILD_OUTPUT_DIR_NAMES.flatMap((name) =>
           dirEntries
@@ -161,9 +192,30 @@ export async function discoverCleanupCandidates(
             .map((entry) => ({ name: entry.name })),
         )
       : [];
+    const ownerEcosystems = [
+      'node',
+      ...(project.detectedEcosystems?.map((eco) => eco.ecosystem) ?? []),
+    ];
+    const orderedPluginCleanup = wantPluginCleanup
+      ? dirEntries
+          .filter(
+            (entry) =>
+              !hasNestedProject(entry.name) &&
+              matchPluginCleanupFolder(
+                entry.name,
+                ownerEcosystems,
+                pluginCleanupTargets,
+                platform,
+              ) !== null,
+          )
+          .map((entry) => ({ name: entry.name }))
+      : [];
     const trackedLookupNames = [
-      ...orderedCaches.map((entry) => entry.name),
-      ...orderedOutputs.map((entry) => entry.name),
+      ...new Set([
+        ...orderedCaches.map((entry) => entry.name),
+        ...orderedOutputs.map((entry) => entry.name),
+        ...orderedPluginCleanup.map((entry) => entry.name),
+      ]),
     ];
     if (trackedLookupNames.length === 0) continue;
     const tracked = await git.trackedNames(
@@ -236,6 +288,95 @@ export async function discoverCleanupCandidates(
           ownerPath: project.path,
           frameworkVerified: null,
           trackedCheck: 'clean',
+        });
+      }
+    }
+
+    if (orderedPluginCleanup.length > 0) {
+      for (const entry of orderedPluginCleanup) {
+        if (excludedKeys.has(toComparable(entry.name, platform))) continue;
+        const marker = await checkCacheGitMarker(
+          api.join(project.path, entry.name),
+          deps,
+        );
+        signal.throwIfAborted();
+        if (marker === 'present') continue;
+        candidates.push({
+          path: api.join(project.path, entry.name),
+          kind: 'plugin_cleanup',
+          ownerPath: project.path,
+          frameworkVerified: null,
+          trackedCheck:
+            marker === 'unknown'
+              ? 'unknown'
+              : tracked.state === 'ok'
+                ? 'clean'
+                : tracked.state,
+        });
+      }
+    }
+  }
+
+  if (wantPluginCleanup) {
+    for (const {
+      project: pluginProject,
+      key: pluginKey,
+    } of selectedPluginProjects) {
+      signal.throwIfAborted();
+      let entries: IFileOpsDirent[];
+      try {
+        entries = await fs.readdir(pluginProject.path);
+        signal.throwIfAborted();
+      } catch {
+        signal.throwIfAborted();
+        continue;
+      }
+      const pluginEcosystems = pluginProject.ecosystems.map(
+        (eco) => eco.ecosystem,
+      );
+      const matched = entries.filter(
+        (entry) =>
+          entry.isDirectory() &&
+          !entry.isSymbolicLink() &&
+          !hasNestedProjectIn(pluginProject.path, pluginKey, entry.name) &&
+          matchPluginCleanupFolder(
+            entry.name,
+            pluginEcosystems,
+            pluginCleanupTargets,
+            platform,
+          ) !== null,
+      );
+      if (matched.length === 0) continue;
+      const tracked = await git.trackedNames(
+        pluginProject.path,
+        matched.map((entry) => entry.name),
+        signal,
+      );
+      signal.throwIfAborted();
+      const excludedKeys = new Set(
+        tracked.state === 'ok'
+          ? tracked.tracked.map((name) => toComparable(name, platform))
+          : [],
+      );
+      for (const entry of matched) {
+        if (excludedKeys.has(toComparable(entry.name, platform))) continue;
+        const marker = await checkCacheGitMarker(
+          api.join(pluginProject.path, entry.name),
+          deps,
+        );
+        signal.throwIfAborted();
+        if (marker === 'present') continue;
+        candidates.push({
+          path: api.join(pluginProject.path, entry.name),
+          kind: 'plugin_cleanup',
+          ownerPath: pluginProject.path,
+          frameworkVerified: null,
+          trackedCheck:
+            marker === 'unknown'
+              ? 'unknown'
+              : tracked.state === 'ok'
+                ? 'clean'
+                : tracked.state,
         });
       }
     }

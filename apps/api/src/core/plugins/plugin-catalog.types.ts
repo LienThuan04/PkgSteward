@@ -67,6 +67,30 @@ export const PLUGIN_FIELD_FORMATS = [
 
 export type PluginFieldFormat = (typeof PLUGIN_FIELD_FORMATS)[number];
 
+export const PLUGIN_DASHBOARD_WIDGET_METRICS = [
+  'scanned_projects',
+  'detected_ecosystem_projects',
+  'plugin_cleanup_rules',
+  'orphan_node_modules',
+  'active_plugins',
+] as const;
+
+export type PluginDashboardWidgetMetric =
+  (typeof PLUGIN_DASHBOARD_WIDGET_METRICS)[number];
+
+export const PLUGIN_DASHBOARD_WIDGET_ROUTES = [
+  '/',
+  '/cleanup',
+  '/disk-usage',
+  '/files',
+  '/global-packages',
+  '/node-runtime',
+  '/settings',
+] as const;
+
+export type PluginDashboardWidgetRoute =
+  (typeof PLUGIN_DASHBOARD_WIDGET_ROUTES)[number];
+
 export type PluginEntryKind =
   | 'none'
   | 'builtin-wallpaper'
@@ -132,10 +156,40 @@ export interface IPluginRegistryContribution {
   settingKey?: string;
 }
 
+export interface IPluginDashboardWidgetContribution {
+  id: string;
+  title: string;
+  description?: string;
+  metric: PluginDashboardWidgetMetric;
+  ecosystem?: string;
+  href?: PluginDashboardWidgetRoute;
+  ctaLabel?: string;
+}
+
 export interface IPluginContributes {
   projectDetectors?: IPluginProjectDetectorContribution[];
   cleanupTargets?: IPluginCleanupTargetContribution[];
   registries?: IPluginRegistryContribution[];
+  dashboardWidgets?: IPluginDashboardWidgetContribution[];
+}
+
+export interface IActivePluginProjectDetector extends IPluginProjectDetectorContribution {
+  pluginId: string;
+  pluginName: string;
+}
+
+export interface IActivePluginCleanupTarget extends IPluginCleanupTargetContribution {
+  pluginId: string;
+  pluginName: string;
+}
+
+export interface IActivePluginContributions {
+  projectDetectors: IActivePluginProjectDetector[];
+  cleanupTargets: IActivePluginCleanupTarget[];
+}
+
+export interface IActivePluginContributionsProvider {
+  getActiveContributions(): Promise<IActivePluginContributions>;
 }
 
 export interface IPluginManifest {
@@ -214,7 +268,7 @@ export interface IInvalidPluginManifest {
 export interface IPluginExtensionPoint {
   capability: PluginCapability;
   apiVersion: typeof PLUGIN_API_VERSION;
-  status: 'planned' | 'schema-ready';
+  status: 'active' | 'planned' | 'schema-ready';
 }
 
 export interface IPluginsCatalog {

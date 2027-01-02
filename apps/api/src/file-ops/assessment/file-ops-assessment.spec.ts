@@ -1,3 +1,4 @@
+import type { IActivePluginCleanupTarget } from '@/core/plugins/plugin-catalog.types';
 import {
   pathApi,
   toComparable,
@@ -48,7 +49,10 @@ function fixture(platform: PathPlatform = 'win32') {
   const nodes = new Map<string, IFileOpsStat>();
   const put = (path: string, file = false) =>
     nodes.set(toComparable(path, platform), stat(file));
-  const scan: Pick<IStoredScanResult, 'projects' | 'orphanNodeModules'> = {
+  const scan: Pick<
+    IStoredScanResult,
+    'projects' | 'orphanNodeModules' | 'pluginProjects'
+  > = {
     projects: [
       {
         path: root,
@@ -925,5 +929,99 @@ describe('assessTargets', () => {
     expect(trackedTarget.risk.reasons.map(({ code }) => code)).toEqual([
       'DELETE_PROJECT_CONTENT',
     ]);
+  });
+
+  it('assesses standalone plugin_cleanup targets with recycle method, PLUGIN_CLEANUP_RULE medium risk, defaultSelected=false, and git fallback rejection', async () => {
+    const f = fixture('win32');
+    const pluginRoot = 'D:\\TEST-py-app';
+    f.scan.pluginProjects = [
+      {
+        path: pluginRoot,
+        name: 'TEST-py-app',
+        lastActivityAt: OLD,
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python',
+            pluginId: 'py-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+      },
+    ];
+    f.put(pluginRoot);
+    f.put('D:\\TEST-py-app\\pyproject.toml', true);
+    const venv = 'D:\\TEST-py-app\\.venv';
+    f.put(venv);
+    const rule: IActivePluginCleanupTarget = {
+      pluginId: 'py-kit',
+      pluginName: 'Py Kit',
+      id: 'py-venv',
+      label: 'Python Env',
+      folderNames: ['.venv'],
+      category: 'dependency_store',
+      ecosystems: ['python'],
+      requiresSignal: true,
+    };
+    f.deps.pluginCleanupTargets = [rule];
+    jest.spyOn(risk, 'readPluginOwnerActivity').mockResolvedValue({
+      hasLockfile: null,
+      lastActivityAt: OLD,
+      incomplete: false,
+    });
+
+    const [cleanTarget] = await f.run([venv]);
+    expect(cleanTarget).toMatchObject({
+      path: venv,
+      kind: 'plugin_cleanup',
+      method: 'recycle',
+      valid: true,
+      defaultSelected: false,
+      hasLockfile: null,
+      risk: {
+        level: 'medium',
+        reasons: [expect.objectContaining({ code: 'PLUGIN_CLEANUP_RULE' })],
+      },
+    });
+    expect(f.ownerActivity).not.toHaveBeenCalled();
+
+    // Standalone plugin target turned git-tracked since preview is rejected (invalid / PROJECT_CHANGED)
+    f.trackedNames.mockResolvedValueOnce({ state: 'ok', tracked: ['.venv'] });
+    const [trackedTarget] = await f.run([venv]);
+    expect(trackedTarget).toMatchObject({
+      valid: false,
+      failureCode: 'PROJECT_CHANGED',
+    });
+
+    // Polyglot monorepo: standalone pluginProject inside Node root keeps plugin_cleanup classification and assessment
+    const nestedPyRoot = f.api.join(f.root, 'services', 'py-api');
+    const nestedPyVenv = f.api.join(nestedPyRoot, '.venv');
+    f.scan.pluginProjects.push({
+      path: nestedPyRoot,
+      name: 'py-api',
+      lastActivityAt: OLD,
+      ecosystems: [
+        {
+          ecosystem: 'python',
+          label: 'Python',
+          pluginId: 'py-kit',
+          matchedManifests: ['pyproject.toml'],
+          envDirs: ['.venv'],
+        },
+      ],
+    });
+    f.put(nestedPyRoot);
+    f.put(f.api.join(nestedPyRoot, 'pyproject.toml'), true);
+    f.put(nestedPyVenv);
+    const [polyglotTarget] = await f.run([nestedPyVenv]);
+    expect(polyglotTarget).toMatchObject({
+      path: nestedPyVenv,
+      kind: 'plugin_cleanup',
+      method: 'recycle',
+      owner: { path: nestedPyRoot, name: 'py-api' },
+      valid: true,
+      defaultSelected: false,
+    });
   });
 });

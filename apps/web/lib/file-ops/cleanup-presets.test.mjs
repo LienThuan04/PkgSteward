@@ -31,7 +31,22 @@ test("4 built-in presets cover non-expert default and expert scopes with valid i
   })
   for (const preset of BUILTIN_CLEANUP_PRESETS) {
     assert.notEqual(cleanupPreviewInput(preset.form), null, `preset ${preset.id} must produce valid input`)
+    assert.equal(preset.form.kinds.includes("plugin_cleanup"), false, `preset ${preset.id} must keep plugin_cleanup opt-in`)
   }
+  assert.deepEqual(
+    normalizeCleanupForm({
+      kinds: ["node_modules", "plugin_cleanup", "plugin_cleanup"],
+      olderThanDays: " 7 ",
+      minSizeMib: "",
+      projectPaths: [],
+    }),
+    {
+      kinds: ["node_modules", "plugin_cleanup"],
+      olderThanDays: "7",
+      minSizeMib: "",
+      projectPaths: [],
+    },
+  )
 })
 
 test("matchBuiltinPreset ignores kind order and rejects custom criteria", () => {

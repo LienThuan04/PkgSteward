@@ -2,6 +2,8 @@ import { DEFAULT_PLUGINS_SETTINGS } from '@/config/settings/settings-schema';
 import { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
 import {
   PLUGIN_API_VERSION,
+  type IActivePluginContributions,
+  type IActivePluginContributionsProvider,
   type IPluginCatalogProvider,
   type IPluginsCatalog,
 } from '@/core/plugins/plugin-catalog.types';
@@ -70,5 +72,55 @@ describe('PluginCatalogRegistry', () => {
 
     registry.unregister(primary);
     expect(registry.hasProvider()).toBe(false);
+  });
+
+  it('returns empty active contributions by default and delegates when active contributions provider is registered', async () => {
+    const registry = new PluginCatalogRegistry();
+    await expect(registry.getActiveContributions()).resolves.toEqual({
+      projectDetectors: [],
+      cleanupTargets: [],
+    });
+
+    const sample: IActivePluginContributions = {
+      projectDetectors: [
+        {
+          pluginId: 'py-kit',
+          pluginName: 'Python Kit',
+          ecosystem: 'python',
+          label: 'Python',
+          manifestFiles: ['pyproject.toml'],
+        },
+      ],
+      cleanupTargets: [
+        {
+          pluginId: 'py-kit',
+          pluginName: 'Python Kit',
+          id: 'pytest-cache',
+          label: 'Pytest',
+          folderNames: ['.pytest_cache'],
+          category: 'cache',
+        },
+      ],
+    };
+    const primary: IActivePluginContributionsProvider = {
+      getActiveContributions: jest.fn(() => Promise.resolve(sample)),
+    };
+    const other: IActivePluginContributionsProvider = {
+      getActiveContributions: jest.fn(() =>
+        Promise.resolve({ projectDetectors: [], cleanupTargets: [] }),
+      ),
+    };
+
+    registry.registerActiveContributionsProvider(primary);
+    await expect(registry.getActiveContributions()).resolves.toEqual(sample);
+
+    registry.unregisterActiveContributionsProvider(other);
+    await expect(registry.getActiveContributions()).resolves.toEqual(sample);
+
+    registry.unregisterActiveContributionsProvider(primary);
+    await expect(registry.getActiveContributions()).resolves.toEqual({
+      projectDetectors: [],
+      cleanupTargets: [],
+    });
   });
 });

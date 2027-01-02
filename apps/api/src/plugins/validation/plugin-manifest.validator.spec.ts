@@ -372,4 +372,133 @@ describe('validatePluginManifest', () => {
       }),
     ).toThrow(/embedded credentials/);
   });
+
+  it('validates contributes.dashboardWidgets and rejects traversal or protected folder names in detectors/cleanupTargets', () => {
+    const valid = normalizeStandardPluginManifest('manifest.json', {
+      id: 'polyglot-overview',
+      name: 'Polyglot Overview',
+      version: '1.0.0',
+      capabilities: ['dashboard-widget', 'project-analyzer', 'cleanup-rule'],
+      permissions: ['filesystem-read', 'cleanup-targets'],
+      contributes: {
+        projectDetectors: [
+          {
+            ecosystem: 'python',
+            label: 'Python Project',
+            manifestFiles: ['pyproject.toml'],
+            lockfiles: ['uv.lock'],
+            envDirs: ['.venv'],
+          },
+        ],
+        cleanupTargets: [
+          {
+            id: 'pytest-cache',
+            label: 'Pytest Cache',
+            folderNames: ['.pytest_cache', '__pycache__'],
+            category: 'cache',
+            ecosystems: ['python'],
+          },
+        ],
+        dashboardWidgets: [
+          {
+            id: 'py-projects',
+            title: 'Python Workspaces',
+            description: 'Count of detected Python workspaces.',
+            metric: 'detected_ecosystem_projects',
+            ecosystem: 'python',
+            href: '/cleanup',
+            ctaLabel: 'Review cleanup',
+          },
+        ],
+      },
+    });
+    expect(valid.contributes?.dashboardWidgets?.[0]).toEqual({
+      id: 'py-projects',
+      title: 'Python Workspaces',
+      description: 'Count of detected Python workspaces.',
+      metric: 'detected_ecosystem_projects',
+      ecosystem: 'python',
+      href: '/cleanup',
+      ctaLabel: 'Review cleanup',
+    });
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-widget-metric',
+        name: 'Bad Metric',
+        version: '1.0.0',
+        capabilities: ['dashboard-widget'],
+        contributes: {
+          dashboardWidgets: [
+            { id: 'w1', title: 'Bad', metric: 'raw_shell_output' },
+          ],
+        },
+      }),
+    ).toThrow(/metric/i);
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-widget-href',
+        name: 'Bad Href',
+        version: '1.0.0',
+        capabilities: ['dashboard-widget'],
+        contributes: {
+          dashboardWidgets: [
+            {
+              id: 'w1',
+              title: 'External',
+              metric: 'active_plugins',
+              href: 'https://evil.example',
+            },
+          ],
+        },
+      }),
+    ).toThrow(/href/i);
+
+    for (const badFolder of [
+      '../secret',
+      'sub/cache',
+      '.git',
+      'node_modules',
+    ]) {
+      expect(() =>
+        normalizeStandardPluginManifest('manifest.json', {
+          id: 'bad-cleanup-dir',
+          name: 'Bad Cleanup',
+          version: '1.0.0',
+          capabilities: ['cleanup-rule'],
+          permissions: ['cleanup-targets'],
+          contributes: {
+            cleanupTargets: [
+              {
+                id: 'bad-rule',
+                label: 'Bad',
+                folderNames: [badFolder],
+                category: 'cache',
+              },
+            ],
+          },
+        }),
+      ).toThrow();
+    }
+
+    expect(() =>
+      normalizeStandardPluginManifest('manifest.json', {
+        id: 'bad-detector-path',
+        name: 'Bad Detector',
+        version: '1.0.0',
+        capabilities: ['project-analyzer'],
+        permissions: ['filesystem-read'],
+        contributes: {
+          projectDetectors: [
+            {
+              ecosystem: 'rust',
+              label: 'Rust',
+              manifestFiles: ['../Cargo.toml'],
+            },
+          ],
+        },
+      }),
+    ).toThrow();
+  });
 });

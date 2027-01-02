@@ -4,6 +4,8 @@ import {
   PLUGIN_API_VERSION,
   PLUGIN_CAPABILITIES,
   PLUGIN_CATEGORIES,
+  PLUGIN_DASHBOARD_WIDGET_METRICS,
+  PLUGIN_DASHBOARD_WIDGET_ROUTES,
   PLUGIN_FIELD_FORMATS,
   PLUGIN_ID_REGEX,
   PLUGIN_PERMISSIONS,
@@ -11,6 +13,7 @@ import {
 import type {
   IPluginCleanupTargetContribution,
   IPluginContributes,
+  IPluginDashboardWidgetContribution,
   IPluginEntryPoint,
   IPluginFieldOption,
   IPluginManifest,
@@ -19,6 +22,8 @@ import type {
   IPluginSettingFieldSchema,
   PluginCapability,
   PluginCategory,
+  PluginDashboardWidgetMetric,
+  PluginDashboardWidgetRoute,
   PluginEntryKind,
   PluginFieldFormat,
   PluginManifestFormat,
@@ -62,6 +67,17 @@ const CONTRIBUTES_KEYS = new Set([
   'projectDetectors',
   'cleanupTargets',
   'registries',
+  'dashboardWidgets',
+]);
+const PROTECTED_CLEANUP_FOLDER_NAMES = new Set([
+  '.git',
+  '.hg',
+  '.svn',
+  'src',
+  'app',
+  'apps',
+  'packages',
+  'node_modules',
 ]);
 const CLEANUP_TARGET_CATEGORIES = new Set([
   'dependency_store',
@@ -514,6 +530,36 @@ const parseStringIdList = (
   return out;
 };
 
+const parseSafeSegmentList = (
+  raw: unknown,
+  fieldName: string,
+  maxItems: number,
+  maxLength: number,
+  forbiddenLower?: ReadonlySet<string>,
+): string[] | undefined => {
+  const list = parseStringIdList(raw, fieldName, null, maxItems, maxLength);
+  if (!list) return undefined;
+  for (const seg of list) {
+    if (
+      seg.includes('/') ||
+      seg.includes('\\') ||
+      seg.includes('\0') ||
+      seg === '.' ||
+      seg === '..'
+    ) {
+      throw new Error(
+        `Unsafe path segment "${seg}" in "${fieldName}": single folder/file name only`,
+      );
+    }
+    if (forbiddenLower?.has(seg.toLowerCase())) {
+      throw new Error(
+        `Protected folder name "${seg}" is not allowed in "${fieldName}"`,
+      );
+    }
+  }
+  return list;
+};
+
 const parseContributes = (raw: unknown): IPluginContributes | undefined => {
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) {
@@ -554,27 +600,24 @@ const parseContributes = (raw: unknown): IPluginContributes | undefined => {
         }
         const label = optionalText(det.label, `${scope}.label`, 80);
         if (!label) throw new Error(`"${scope}.label" is required`);
-        const manifestFiles = parseStringIdList(
+        const manifestFiles = parseSafeSegmentList(
           det.manifestFiles,
           `${scope}.manifestFiles`,
-          null,
           12,
           64,
         );
         if (!manifestFiles || manifestFiles.length === 0) {
           throw new Error(`"${scope}.manifestFiles" must be non-empty`);
         }
-        const lockfiles = parseStringIdList(
+        const lockfiles = parseSafeSegmentList(
           det.lockfiles,
           `${scope}.lockfiles`,
-          null,
           12,
           64,
         );
-        const envDirs = parseStringIdList(
+        const envDirs = parseSafeSegmentList(
           det.envDirs,
           `${scope}.envDirs`,
-          null,
           12,
           64,
         );
@@ -616,12 +659,12 @@ const parseContributes = (raw: unknown): IPluginContributes | undefined => {
         }
         const label = optionalText(item.label, `${scope}.label`, 80);
         if (!label) throw new Error(`"${scope}.label" is required`);
-        const folderNames = parseStringIdList(
+        const folderNames = parseSafeSegmentList(
           item.folderNames,
           `${scope}.folderNames`,
-          null,
           12,
           64,
+          PROTECTED_CLEANUP_FOLDER_NAMES,
         );
         if (!folderNames || folderNames.length === 0) {
           throw new Error(`"${scope}.folderNames" must be non-empty`);
@@ -713,6 +756,90 @@ const parseContributes = (raw: unknown): IPluginContributes | undefined => {
           ecosystem: item.ecosystem,
           defaultUrl,
           ...(settingKey ? { settingKey } : {}),
+        };
+      },
+    );
+  }
+
+  if (raw.dashboardWidgets !== undefined) {
+    if (
+      !Array.isArray(raw.dashboardWidgets) ||
+      raw.dashboardWidgets.length > 6
+    ) {
+      throw new Error(
+        '"contributes.dashboardWidgets" must be an array of <= 6 items',
+      );
+    }
+    out.dashboardWidgets = raw.dashboardWidgets.map(
+      (item, idx): IPluginDashboardWidgetContribution => {
+        const scope = `contributes.dashboardWidgets[${idx}]`;
+        if (!isRecord(item)) throw new Error(`"${scope}" must be an object`);
+        assertSafeKeys(
+          item,
+          new Set([
+            'id',
+            'title',
+            'description',
+            'metric',
+            'ecosystem',
+            'href',
+            'ctaLabel',
+          ]),
+          scope,
+        );
+        if (typeof item.id !== 'string' || !PLUGIN_ID_REGEX.test(item.id)) {
+          throw new Error(`"${scope}.id" is invalid`);
+        }
+        const title = optionalText(item.title, `${scope}.title`, 80);
+        if (!title) throw new Error(`"${scope}.title" is required`);
+        const description = optionalText(
+          item.description,
+          `${scope}.description`,
+          240,
+        );
+        if (
+          typeof item.metric !== 'string' ||
+          !PLUGIN_DASHBOARD_WIDGET_METRICS.includes(
+            item.metric as PluginDashboardWidgetMetric,
+          )
+        ) {
+          throw new Error(
+            `"${scope}.metric" must be one of: ${PLUGIN_DASHBOARD_WIDGET_METRICS.join(', ')}`,
+          );
+        }
+        let ecosystem: string | undefined;
+        if (item.ecosystem !== undefined) {
+          if (
+            typeof item.ecosystem !== 'string' ||
+            !ECOSYSTEM_ID_REGEX.test(item.ecosystem)
+          ) {
+            throw new Error(`"${scope}.ecosystem" is invalid`);
+          }
+          ecosystem = item.ecosystem;
+        }
+        let href: PluginDashboardWidgetRoute | undefined;
+        if (item.href !== undefined) {
+          if (
+            typeof item.href !== 'string' ||
+            !PLUGIN_DASHBOARD_WIDGET_ROUTES.includes(
+              item.href as PluginDashboardWidgetRoute,
+            )
+          ) {
+            throw new Error(
+              `"${scope}.href" must be an allowed internal route: ${PLUGIN_DASHBOARD_WIDGET_ROUTES.join(', ')}`,
+            );
+          }
+          href = item.href as PluginDashboardWidgetRoute;
+        }
+        const ctaLabel = optionalText(item.ctaLabel, `${scope}.ctaLabel`, 40);
+        return {
+          id: item.id,
+          title,
+          ...(description ? { description } : {}),
+          metric: item.metric as PluginDashboardWidgetMetric,
+          ...(ecosystem ? { ecosystem } : {}),
+          ...(href ? { href } : {}),
+          ...(ctaLabel ? { ctaLabel } : {}),
         };
       },
     );

@@ -81,6 +81,9 @@ export class PluginsModule
 
   async onModuleInit(): Promise<void> {
     this.catalogRegistry.register(this.pluginRegistry);
+    this.catalogRegistry.registerActiveContributionsProvider(
+      this.pluginsService,
+    );
     this.unsubscribePluginsReset = this.events.on(
       'settings.plugins-reset',
       ({ plugins }) => this.pluginInstaller.ensurePreinstalled(plugins),
@@ -91,6 +94,9 @@ export class PluginsModule
   onModuleDestroy(): void {
     this.unsubscribePluginsReset?.();
     this.unsubscribePluginsReset = null;
+    this.catalogRegistry.unregisterActiveContributionsProvider(
+      this.pluginsService,
+    );
     this.catalogRegistry.unregister(this.pluginRegistry);
   }
 }

@@ -34,6 +34,7 @@ export const walkScan: ScanWalker = (roots, maxDepth, signal, deps) =>
     const visitedDirKeys = new Set<string>();
     const projectKeys = new Set<string>();
     const orphanKeys = new Set<string>();
+    const pluginProjectKeys = new Set<string>();
     const queue: (IQueuedDirectory | undefined)[] = roots.map((root) => ({
       path: api.resolve(root),
       depth: 0,
@@ -52,10 +53,12 @@ export const walkScan: ScanWalker = (roots, maxDepth, signal, deps) =>
       snapshot.roots.length = 0;
       snapshot.projects.length = 0;
       snapshot.orphanNodeModules.length = 0;
+      if (snapshot.pluginProjects) snapshot.pluginProjects.length = 0;
       rootKeys.clear();
       visitedDirKeys.clear();
       projectKeys.clear();
       orphanKeys.clear();
+      pluginProjectKeys.clear();
       work.abort();
     };
     const complete = () => {
@@ -158,9 +161,12 @@ export const walkScan: ScanWalker = (roots, maxDepth, signal, deps) =>
           platform,
           fs,
           signal: work.signal,
+          ...(deps.pluginDetectors?.length
+            ? { pluginDetectors: deps.pluginDetectors }
+            : {}),
         });
         if (stopped) return;
-        const { project, orphan } = metadata;
+        const { project, orphan, pluginProject } = metadata;
         if (project) {
           const key = toComparable(project.path, platform);
           if (!projectKeys.has(key)) {
@@ -174,6 +180,14 @@ export const walkScan: ScanWalker = (roots, maxDepth, signal, deps) =>
           if (!orphanKeys.has(key)) {
             orphanKeys.add(key);
             snapshot.orphanNodeModules.push(orphan);
+          }
+        }
+        if (pluginProject) {
+          const key = toComparable(pluginProject.path, platform);
+          if (!pluginProjectKeys.has(key)) {
+            pluginProjectKeys.add(key);
+            snapshot.pluginProjects ??= [];
+            snapshot.pluginProjects.push(pluginProject);
           }
         }
       } catch (error) {

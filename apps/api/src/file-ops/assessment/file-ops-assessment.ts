@@ -1,3 +1,4 @@
+import type { IActivePluginCleanupTarget } from '@/core/plugins/plugin-catalog.types';
 import {
   pathApi,
   toComparable,
@@ -15,6 +16,7 @@ import {
   processStates,
   readOrphanActivity,
   readOwnerActivity,
+  readPluginOwnerActivity,
   type IOwnerActivity,
   type ProcessState,
 } from '@/file-ops/assessment/file-ops-risk';
@@ -49,11 +51,15 @@ export interface IAssessDeps {
   selfPid: number;
   now: Date;
   signal: AbortSignal;
+  pluginCleanupTargets?: readonly IActivePluginCleanupTarget[];
 }
 
 export async function assessTargets(
   inputPaths: readonly string[],
-  scan: Pick<IStoredScanResult, 'projects' | 'orphanNodeModules'>,
+  scan: Pick<
+    IStoredScanResult,
+    'projects' | 'orphanNodeModules' | 'pluginProjects'
+  >,
   deps: IAssessDeps,
   cleanupFacts?: ReadonlyMap<
     string,
@@ -69,8 +75,12 @@ export async function assessTargets(
   const targets = await classifyTargets(inputPaths, checks, scan, {
     platform,
     fs: fs.files,
+    ...(deps.pluginCleanupTargets
+      ? { pluginCleanupTargets: deps.pluginCleanupTargets }
+      : {}),
   });
   signal.throwIfAborted();
+  const nodeProjectKeys = new Set(scan.projects.map((p) => key(p.path)));
   const valid = targets.filter((target) => target.valid);
   type CacheFacts = Pick<
     ICleanupCandidate,
@@ -78,7 +88,10 @@ export async function assessTargets(
   >;
   const cacheFacts = new Map<string, CacheFacts>();
   const caches = valid.filter(
-    (target) => target.kind === 'build_cache' || target.kind === 'build_output',
+    (target) =>
+      target.kind === 'build_cache' ||
+      target.kind === 'build_output' ||
+      target.kind === 'plugin_cleanup',
   );
 
   if (cleanupFacts !== undefined) {
@@ -120,8 +133,20 @@ export async function assessTargets(
       const unknownMarkers = new Set<string>();
       for (const target of group) {
         if (trackedKeys.has(key(target.path))) {
-          target.kind = 'project_content';
-          target.method = methodForKind('project_content');
+          if (
+            target.kind === 'plugin_cleanup' &&
+            !nodeProjectKeys.has(key(ownerPath))
+          ) {
+            target.valid = false;
+            target.kind = null;
+            target.method = null;
+            target.failureCode = 'PROJECT_CHANGED';
+            target.nestedProjects = [];
+            target.identity = null;
+          } else {
+            target.kind = 'project_content';
+            target.method = methodForKind('project_content');
+          }
           continue;
         }
         const marker = await checkCacheGitMarker(target.path, {
@@ -131,8 +156,20 @@ export async function assessTargets(
         });
         signal.throwIfAborted();
         if (marker === 'present') {
-          target.kind = 'project_content';
-          target.method = methodForKind('project_content');
+          if (
+            target.kind === 'plugin_cleanup' &&
+            !nodeProjectKeys.has(key(ownerPath))
+          ) {
+            target.valid = false;
+            target.kind = null;
+            target.method = null;
+            target.failureCode = 'PROJECT_CHANGED';
+            target.nestedProjects = [];
+            target.identity = null;
+          } else {
+            target.kind = 'project_content';
+            target.method = methodForKind('project_content');
+          }
         } else if (marker === 'unknown') {
           unknownMarkers.add(key(target.path));
         }
@@ -142,6 +179,9 @@ export async function assessTargets(
       );
       const remainingOutputs = group.filter(
         (target) => target.kind === 'build_output',
+      );
+      const remainingPluginCleanup = group.filter(
+        (target) => target.kind === 'plugin_cleanup',
       );
       if (remainingCaches.length > 0) {
         const names = remainingCaches
@@ -177,6 +217,16 @@ export async function assessTargets(
           frameworkVerified: null,
         });
       }
+      for (const target of remainingPluginCleanup) {
+        cacheFacts.set(key(target.path), {
+          trackedCheck: unknownMarkers.has(key(target.path))
+            ? 'unknown'
+            : tracked.state === 'ok'
+              ? 'clean'
+              : tracked.state,
+          frameworkVerified: null,
+        });
+      }
     }
   }
 
@@ -184,7 +234,8 @@ export async function assessTargets(
   const activities = new Map<string, IOwnerActivity>();
   const owners = new Map<string, string>();
   const roots = new Map<string, string>();
-  for (const target of valid) {
+  const stillValid = valid.filter((target) => target.valid);
+  for (const target of stillValid) {
     signal.throwIfAborted();
     let activity: IOwnerActivity;
     let root: string;
@@ -200,11 +251,13 @@ export async function assessTargets(
       if (cached !== undefined) {
         activity = cached;
       } else {
-        activity = await readOwnerActivity(root, {
-          platform,
-          fs: fs.scan,
-          signal,
-        });
+        activity = nodeProjectKeys.has(ownerKey)
+          ? await readOwnerActivity(root, {
+              platform,
+              fs: fs.scan,
+              signal,
+            })
+          : await readPluginOwnerActivity(root, { fs: fs.scan });
         signal.throwIfAborted();
         ownerActivities.set(ownerKey, activity);
       }
@@ -243,7 +296,7 @@ export async function assessTargets(
   signal.throwIfAborted();
   // Invalid-only batches must not trigger a machine-wide process capture.
   let matched = new Map<string, ProcessState>();
-  if (valid.length > 0) {
+  if (stillValid.length > 0) {
     const snapshot = await deps.processes.capture();
     signal.throwIfAborted();
     matched = processStates(
@@ -268,7 +321,9 @@ export async function assessTargets(
     const orphan = target.kind === 'orphan_node_modules';
     const root = orphan ? api.dirname(target.path) : target.owner!.path;
     const cache =
-      target.kind === 'build_cache' || target.kind === 'build_output'
+      target.kind === 'build_cache' ||
+      target.kind === 'build_output' ||
+      target.kind === 'plugin_cleanup'
         ? cacheFacts.get(key(target.path))
         : undefined;
     const risk = assessTargetRisk(

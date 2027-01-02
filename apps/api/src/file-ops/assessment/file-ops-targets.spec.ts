@@ -1,5 +1,6 @@
 import { PKGSTEWARD_DEFAULTS } from '@/config/pkgsteward-defaults';
 import { pathApi, type PathPlatform } from '@/common/utils/path.util';
+import type { IActivePluginCleanupTarget } from '@/core/plugins/plugin-catalog.types';
 import type {
   IGuardedPath,
   PathCheckFailureCode,
@@ -11,6 +12,7 @@ import {
   classifyTargets,
   matchBuildCacheName,
   matchBuildOutputName,
+  matchPluginCleanupFolder,
   methodForKind,
 } from '@/file-ops/assessment/file-ops-targets';
 import { FRAMEWORK_MARKERS } from '@/file-ops/discovery/cleanup-discovery';
@@ -55,10 +57,14 @@ const fixture = (platform: PathPlatform = 'win32') => {
   const key = (p: string) =>
     platform === 'win32' ? api.resolve(p).toLowerCase() : api.resolve(p);
   const nodes = new Map<string, IFileOpsStat | Error>();
-  const scan: Pick<IStoredScanResult, 'projects' | 'orphanNodeModules'> = {
+  const scan: Pick<
+    IStoredScanResult,
+    'projects' | 'orphanNodeModules' | 'pluginProjects'
+  > = {
     projects: [],
     orphanNodeModules: [],
   };
+  let pluginCleanupTargets: IActivePluginCleanupTarget[] = [];
   const put = (p: string, value: IFileOpsStat | Error = stat()) =>
     nodes.set(key(p), value);
   const project = (
@@ -99,8 +105,23 @@ const fixture = (platform: PathPlatform = 'win32') => {
   const run = (
     paths: readonly string[],
     checks = paths.map((p) => allowed(p)),
-  ) => classifyTargets(paths, checks, scan, { platform, fs: { lstat } });
-  return { scan, put, project, orphan, lstat, run };
+  ) =>
+    classifyTargets(paths, checks, scan, {
+      platform,
+      fs: { lstat },
+      ...(pluginCleanupTargets.length > 0 ? { pluginCleanupTargets } : {}),
+    });
+  return {
+    scan,
+    put,
+    project,
+    orphan,
+    lstat,
+    run,
+    setPluginCleanupTargets: (targets: IActivePluginCleanupTarget[]) => {
+      pluginCleanupTargets = targets;
+    },
+  };
 };
 
 describe('file-ops target policy', () => {
@@ -129,6 +150,7 @@ describe('file-ops target policy', () => {
     ['orphan_node_modules', 'permanent'],
     ['build_cache', 'permanent'],
     ['build_output', 'recycle'],
+    ['plugin_cleanup', 'recycle'],
   ])('%s uses %s', (kind, method) => {
     expect(methodForKind(kind)).toBe(method);
   });
@@ -762,5 +784,152 @@ describe('classifyTargets', () => {
       } as unknown as PathCheckResult[]),
     ).rejects.toBeInstanceOf(TypeError);
     expect(f.lstat).not.toHaveBeenCalled();
+  });
+
+  it('matches and classifies opt-in plugin_cleanup folders on Node and standalone plugin projects with safety guards', async () => {
+    const pyRule: IActivePluginCleanupTarget = {
+      pluginId: 'py-kit',
+      pluginName: 'Py Kit',
+      id: 'py-venv',
+      label: 'Python Virtualenv',
+      folderNames: ['.venv', 'node_modules', '.next', 'dist', '.git'],
+      category: 'dependency_store',
+      ecosystems: ['python'],
+      requiresSignal: true,
+    };
+    expect(
+      matchPluginCleanupFolder('.venv', ['python'], [pyRule], 'posix'),
+    ).toBe(pyRule);
+    expect(
+      matchPluginCleanupFolder('.VENV', ['python'], [pyRule], 'win32'),
+    ).toBe(pyRule);
+    expect(
+      matchPluginCleanupFolder('.VENV', ['python'], [pyRule], 'posix'),
+    ).toBeNull();
+    expect(
+      matchPluginCleanupFolder('.venv', ['node'], [pyRule], 'win32'),
+    ).toBeNull();
+    // Reserved built-in names are never shadowed by plugin rules
+    expect(
+      matchPluginCleanupFolder('node_modules', ['python'], [pyRule], 'win32'),
+    ).toBeNull();
+    expect(
+      matchPluginCleanupFolder('.next', ['python'], [pyRule], 'win32'),
+    ).toBeNull();
+    expect(
+      matchPluginCleanupFolder('dist', ['python'], [pyRule], 'win32'),
+    ).toBeNull();
+    expect(
+      matchPluginCleanupFolder('.git', ['python'], [pyRule], 'win32'),
+    ).toBeNull();
+
+    const f = fixture('win32');
+    f.setPluginCleanupTargets([pyRule]);
+    const nodePy = f.project('D:\\node-py');
+    nodePy.detectedEcosystems = [
+      {
+        ecosystem: 'python',
+        label: 'Python',
+        pluginId: 'py-kit',
+        matchedManifests: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ];
+    f.put('D:\\node-py\\.venv');
+    f.scan.pluginProjects = [
+      {
+        path: 'D:\\py-app',
+        name: 'py-app',
+        lastActivityAt: '2026-10-01T00:00:00.000Z',
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python',
+            pluginId: 'py-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+      },
+    ];
+    f.put('D:\\py-app');
+    f.put('D:\\py-app\\pyproject.toml', stat('file'));
+    f.put('D:\\py-app\\.venv');
+    f.put('D:\\py-app\\src');
+
+    const results = await f.run([
+      'D:\\node-py\\.venv',
+      'D:\\py-app\\.venv',
+      'D:\\py-app\\src',
+    ]);
+    expect(
+      results.map((r) => [r.path, r.kind, r.method, r.valid, r.failureCode]),
+    ).toEqual([
+      ['D:\\node-py\\.venv', 'plugin_cleanup', 'recycle', true, null],
+      ['D:\\py-app\\.venv', 'plugin_cleanup', 'recycle', true, null],
+      ['D:\\py-app\\src', null, null, false, 'OUTSIDE_SCANNED_PROJECT'],
+    ]);
+
+    // Missing standalone manifest rejects with PROJECT_CHANGED
+    f.put('D:\\py-app\\pyproject.toml', errno('ENOENT'));
+    const [changed] = await f.run(['D:\\py-app\\.venv']);
+    expect(changed).toMatchObject({
+      valid: false,
+      failureCode: 'PROJECT_CHANGED',
+    });
+
+    // Polyglot monorepo: standalone pluginProject nested inside a Node root keeps plugin_cleanup priority
+    const mono = fixture('win32');
+    mono.setPluginCleanupTargets([pyRule]);
+    mono.project('D:\\mono');
+    mono.scan.pluginProjects = [
+      {
+        path: 'D:\\mono\\services\\py-api',
+        name: 'py-api',
+        lastActivityAt: '2026-10-01T00:00:00.000Z',
+        ecosystems: [
+          {
+            ecosystem: 'python',
+            label: 'Python',
+            pluginId: 'py-kit',
+            matchedManifests: ['pyproject.toml'],
+            envDirs: ['.venv'],
+          },
+        ],
+      },
+    ];
+    mono.put('D:\\mono\\services\\py-api');
+    mono.put('D:\\mono\\services\\py-api\\pyproject.toml', stat('file'));
+    mono.put('D:\\mono\\services\\py-api\\.venv');
+    mono.put('D:\\mono\\services\\py-api\\src');
+
+    const monoResults = await mono.run([
+      'D:\\mono\\services\\py-api\\.venv',
+      'D:\\mono\\services\\py-api\\src',
+    ]);
+    expect(
+      monoResults.map((r) => [
+        r.path,
+        r.kind,
+        r.method,
+        r.owner?.path,
+        r.valid,
+      ]),
+    ).toEqual([
+      [
+        'D:\\mono\\services\\py-api\\.venv',
+        'plugin_cleanup',
+        'recycle',
+        'D:\\mono\\services\\py-api',
+        true,
+      ],
+      [
+        'D:\\mono\\services\\py-api\\src',
+        'project_content',
+        'recycle',
+        'D:\\mono',
+        true,
+      ],
+    ]);
   });
 });

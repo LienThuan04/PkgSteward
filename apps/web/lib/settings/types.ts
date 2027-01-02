@@ -271,10 +271,37 @@ export interface PluginRegistryContribution {
   settingKey?: string
 }
 
+export type PluginDashboardWidgetMetric =
+  | "scanned_projects"
+  | "detected_ecosystem_projects"
+  | "plugin_cleanup_rules"
+  | "orphan_node_modules"
+  | "active_plugins"
+
+export type PluginDashboardWidgetRoute =
+  | "/"
+  | "/cleanup"
+  | "/disk-usage"
+  | "/files"
+  | "/global-packages"
+  | "/node-runtime"
+  | "/settings"
+
+export interface PluginDashboardWidgetContribution {
+  id: string
+  title: string
+  description?: string
+  metric: PluginDashboardWidgetMetric
+  ecosystem?: string
+  href?: PluginDashboardWidgetRoute
+  ctaLabel?: string
+}
+
 export interface PluginContributes {
   projectDetectors?: PluginProjectDetectorContribution[]
   cleanupTargets?: PluginCleanupTargetContribution[]
   registries?: PluginRegistryContribution[]
+  dashboardWidgets?: PluginDashboardWidgetContribution[]
 }
 
 export interface DiscoveredPlugin {
@@ -333,7 +360,7 @@ export interface InvalidPluginManifest {
 export interface PluginExtensionPoint {
   capability: PluginCapability
   apiVersion: 1
-  status: "planned" | "schema-ready"
+  status: "active" | "planned" | "schema-ready"
 }
 
 export interface PluginsCatalog {

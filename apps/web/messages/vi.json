@@ -70,6 +70,7 @@
       "orphan_node_modules": "node_modules không có dự án",
       "build_cache": "Bộ nhớ đệm build",
       "build_output": "Thư mục xuất bản build",
+      "plugin_cleanup": "Mục dọn dẹp từ plugin",
       "project_content": "Nội dung dự án",
       "running": "Đang chạy",
       "success": "Thành công",
@@ -558,6 +559,12 @@
         "changed_type": "Đã bị thay bằng liên kết",
         "inaccessible": "Không đọc được"
       }
+    },
+    "pluginProjects": {
+      "title": "Dự án phát hiện qua plugin ({formattedCount})",
+      "description": "Các hệ sinh thái độc lập được phát hiện bởi plugin nhận diện dự án đang bật",
+      "manifestsLabel": "Tệp cấu hình",
+      "envDirsLabel": "Môi trường"
     }
   },
   "projectDetail": {
@@ -987,6 +994,8 @@
       "sortAge": "Lâu không dùng nhất",
       "buildOutputToggleTitle": "Bao gồm thư mục sản phẩm build (dist, build, out) — tuỳ chọn bật tay",
       "buildOutputToggleHint": "Mặc định luôn tắt và không nằm trong mẫu gợi ý có sẵn. Chỉ quét các thư mục chưa bị Git theo dõi trong repo Git sạch và luôn chuyển vào Thùng rác.",
+      "pluginCleanupToggleTitle": "Bao gồm mục dọn dẹp từ plugin — tuỳ chọn bật tay",
+      "pluginCleanupToggleHint": "Mặc định luôn tắt và không nằm trong mẫu gợi ý có sẵn. Chỉ quét thư mục do plugin cleanup-rule đang bật khai báo, bỏ qua mục đang theo dõi Git hoặc chứa dự án lồng nhau, và luôn chuyển vào Thùng rác.",
       "prefilledNotice": "Đã điền sẵn phạm vi từ màn hình trước. Hãy kiểm tra bộ lọc bên dưới rồi bấm Tìm và đo khi sẵn sàng."
     },
     "kinds": {
@@ -995,6 +1004,7 @@
       "orphan_node_modules": "node_modules không có dự án",
       "build_cache": "Thư mục cache",
       "build_output": "Thư mục build (dist / build / out)",
+      "plugin_cleanup": "Mục dọn dẹp từ plugin",
       "project_content": "Nội dung dự án"
     },
     "method": {
@@ -1018,7 +1028,8 @@
       "UNVERIFIED_CLEANUP_TARGET": "Tên thư mục giống cache build nhưng dự án không dùng công cụ tương ứng.",
       "RISK_CHECK_INCOMPLETE": "Chưa kiểm tra được đầy đủ Git hoặc tiến trình đang chạy.",
       "DELETE_PROJECT_CONTENT": "Xoá file hoặc thư mục mã nguồn của dự án.",
-      "BUILD_OUTPUT_DIRECTORY": "Thư mục sản phẩm build (dist, build hoặc out). Chuyển vào Thùng rác và chỉ xuất hiện với repo Git sạch."
+      "BUILD_OUTPUT_DIRECTORY": "Thư mục sản phẩm build (dist, build hoặc out). Chuyển vào Thùng rác và chỉ xuất hiện với repo Git sạch.",
+      "PLUGIN_CLEANUP_RULE": "Khớp với quy tắc từ plugin cleanup-rule đang bật. Chuyển vào Thùng rác sau khi xem lại."
     },
     "actions": {
       "findAndMeasure": "Tìm và đo",
@@ -2833,6 +2844,7 @@
       "uninstallCta": "Gỡ cài đặt",
       "uninstallAria": "Gỡ cài đặt {name}",
       "extensionPointsTitle": "Các điểm mở rộng hỗ trợ",
+      "activeBadge": "Đang hoạt động",
       "schemaReady": "Schema sẵn sàng",
       "plannedBadge": "Sắp hỗ trợ",
       "securityTitle": "Chính sách khám phá & Thư mục Plugin",
@@ -2855,6 +2867,20 @@
       "contributesDetectors": "Nhận diện dự án",
       "contributesCleanup": "Thư mục dọn dẹp",
       "contributesRegistries": "Registry gói",
+      "contributesWidgets": "Widget bảng điều khiển",
+      "dashboardWidgets": {
+        "sectionTitle": "Thẻ tổng quan từ plugin",
+        "sectionHint": "Thẻ khai báo an toàn do các plugin dashboard-widget đang bật cung cấp",
+        "fromPlugin": "Từ plugin {plugin}",
+        "defaultCta": "Mở mục liên quan",
+        "metrics": {
+          "scanned_projects": "Dự án đã quét",
+          "detected_ecosystem_projects": "Dự án hệ sinh thái mở rộng",
+          "plugin_cleanup_rules": "Quy tắc dọn dẹp đang bật",
+          "orphan_node_modules": "node_modules mồ côi",
+          "active_plugins": "Plugin đang hoạt động"
+        }
+      },
       "saveConfigCta": "Lưu cấu hình plugin",
       "invalidManifestsTitle": "Manifest không hợp lệ bị bỏ qua an toàn:",
       "sampleManifestTitle": "Mẫu tệp pkgsteward.plugin.json cho nhà phát triển",

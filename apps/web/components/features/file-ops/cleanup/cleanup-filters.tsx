@@ -278,6 +278,31 @@ export function CleanupFilters({
                 </span>
               </span>
             </Label>
+            <Label
+              htmlFor={`${baseId}-plugin_cleanup`}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-md border px-3.5 py-2.5 text-body-sm transition-colors",
+                form.kinds.includes("plugin_cleanup")
+                  ? "border-warning/60 bg-warning-soft text-foreground"
+                  : "border-border bg-background/60 text-muted-foreground",
+              )}
+            >
+              <Checkbox
+                id={`${baseId}-plugin_cleanup`}
+                className="mt-0.5"
+                checked={form.kinds.includes("plugin_cleanup")}
+                disabled={disabled}
+                onCheckedChange={() => toggleKind("plugin_cleanup")}
+              />
+              <span className="min-w-0 space-y-0.5">
+                <span className="block font-medium text-foreground">
+                  {t("filters.pluginCleanupToggleTitle")}
+                </span>
+                <span className="block text-caption text-muted-foreground">
+                  {t("filters.pluginCleanupToggleHint")}
+                </span>
+              </span>
+            </Label>
           </fieldset>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">

@@ -44,6 +44,7 @@ const KINDS: readonly FileOpsKind[] = [
   'orphan_node_modules',
   'build_cache',
   'build_output',
+  'plugin_cleanup',
   'project_content',
 ];
 const METHODS: readonly FileOpsMethod[] = ['permanent', 'recycle'];

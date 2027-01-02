@@ -21,6 +21,8 @@ import { AuditLogService } from '@/core/audit-log/audit-log.service';
 import type { IAuditRecord } from '@/core/audit-log/interfaces/audit-log.types';
 import { MutationGateService } from '@/core/mutation-gate/mutation-gate.service';
 import { DomainEventsService } from '@/core/events/domain-events.service';
+import { PluginCatalogRegistry } from '@/core/plugins/plugin-catalog.registry';
+import type { IActivePluginCleanupTarget } from '@/core/plugins/plugin-catalog.types';
 import { PathGuardService } from '@/core/path-guard/path-guard.service';
 import type { PathChecker } from '@/core/path-guard/interfaces/path-guard.types';
 import { validateConfirmation } from '@/core/risk/confirmation';
@@ -104,6 +106,7 @@ interface IExecuteTarget {
   kind: FileOpsKind;
   method: FileOpsMethod;
   owner: IFileOpsTarget['owner'];
+  ownerManifestFiles?: readonly string[];
   identity: ITargetIdentity;
   measurement: ITargetMeasurement;
   risk: IRisk;
@@ -135,6 +138,7 @@ export class FileOpsService implements OnModuleDestroy {
     @Optional()
     @Inject(EXPLORER_LAUNCHER)
     private readonly explorerLauncher: IExplorerLauncher = createExplorerLauncher(),
+    @Optional() private readonly pluginCatalog?: PluginCatalogRegistry,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -552,14 +556,22 @@ export class FileOpsService implements OnModuleDestroy {
     const deps = this.assessDeps(now, record.controller.signal);
     let assessed: IAssessedTarget[];
     if (request.source === 'cleanup') {
+      const includeKinds = request.input.includeKinds ?? [
+        'node_modules',
+        'orphan_node_modules',
+        'build_cache',
+      ];
+      let pluginCleanupTargets:
+        readonly IActivePluginCleanupTarget[] | undefined;
+      if (includeKinds.includes('plugin_cleanup') && this.pluginCatalog) {
+        const active = await this.pluginCatalog.getActiveContributions();
+        if (!this.isRunning(record)) return;
+        pluginCleanupTargets = active.cleanupTargets;
+      }
       const candidates = await discoverCleanupCandidates(
         scan,
         {
-          includeKinds: request.input.includeKinds ?? [
-            'node_modules',
-            'orphan_node_modules',
-            'build_cache',
-          ],
+          includeKinds,
           projectPaths: request.input.projectPaths,
         },
         {
@@ -567,13 +579,14 @@ export class FileOpsService implements OnModuleDestroy {
           fs: this.fs.files,
           git: this.git,
           signal: deps.signal,
+          ...(pluginCleanupTargets ? { pluginCleanupTargets } : {}),
         },
       );
       if (!this.isRunning(record)) return;
       assessed = await assessTargets(
         candidates.map(({ path }) => path),
         scan,
-        deps,
+        this.assessDeps(now, record.controller.signal, pluginCleanupTargets),
         new Map(
           candidates.map((candidate) => [
             candidate.path,
@@ -735,7 +748,11 @@ export class FileOpsService implements OnModuleDestroy {
     record.controller.abort();
   }
 
-  private assessDeps(now: Date, signal: AbortSignal): IAssessDeps {
+  private assessDeps(
+    now: Date,
+    signal: AbortSignal,
+    pluginCleanupTargets?: readonly IActivePluginCleanupTarget[],
+  ): IAssessDeps {
     return {
       platform: this.platform,
       fs: this.fs,
@@ -745,6 +762,7 @@ export class FileOpsService implements OnModuleDestroy {
       selfPid: process.pid,
       now,
       signal,
+      ...(pluginCleanupTargets ? { pluginCleanupTargets } : {}),
     };
   }
 
@@ -782,13 +800,34 @@ export class FileOpsService implements OnModuleDestroy {
         'SCAN_CHANGED',
       );
     }
+    let pluginCleanupTargets: readonly IActivePluginCleanupTarget[] | undefined;
+    if (
+      selected.some((target) => target.kind === 'plugin_cleanup') &&
+      this.pluginCatalog
+    ) {
+      pluginCleanupTargets = (await this.pluginCatalog.getActiveContributions())
+        .cleanupTargets;
+    }
     const assessed = await assessTargets(
       selected.map(({ path }) => path),
       toScanMetadata(latest),
-      this.assessDeps(new Date(), new AbortController().signal),
+      this.assessDeps(
+        new Date(),
+        new AbortController().signal,
+        pluginCleanupTargets,
+      ),
     );
     const byInputPath = new Map(
       assessed.map((target) => [target.inputPath, target]),
+    );
+    const nodeProjectKeys = new Set(
+      latest.projects.map((p) => toComparable(p.path, this.platform)),
+    );
+    const pluginManifestsByOwner = new Map(
+      (latest.pluginProjects ?? []).map((pp) => [
+        toComparable(pp.path, this.platform),
+        [...new Set(pp.ecosystems.flatMap((eco) => eco.matchedManifests))],
+      ]),
     );
     const targets: IExecuteTarget[] = [];
     const changedPaths: string[] = [];
@@ -804,11 +843,22 @@ export class FileOpsService implements OnModuleDestroy {
         current.method === method &&
         isSameIdentity(current.identity, identity)
       ) {
+        const ownerKey = current.owner
+          ? toComparable(current.owner.path, this.platform)
+          : null;
+        const ownerManifestFiles =
+          ownerKey === null
+            ? undefined
+            : !nodeProjectKeys.has(ownerKey) &&
+                pluginManifestsByOwner.has(ownerKey)
+              ? pluginManifestsByOwner.get(ownerKey)!
+              : ['package.json'];
         targets.push({
           path,
           kind: kind!,
           method: method!,
           owner: current.owner,
+          ...(ownerManifestFiles ? { ownerManifestFiles } : {}),
           identity,
           measurement: facts.measurements.get(path)!,
           risk: current.risk,
@@ -975,13 +1025,21 @@ export class FileOpsService implements OnModuleDestroy {
           return isMissing(error) ? null : 'TARGET_CHANGED';
         }
       }
-      const manifest = api.join(target.owner!.path, 'package.json');
-      // D12: manifest do chính operation này xoá thì dùng kết quả preflight.
-      if (removed.some((path) => key(path) === key(manifest))) return null;
-      const manifestStats = await this.fs.files.lstat(manifest);
-      return manifestStats.isFile() && !manifestStats.isSymbolicLink()
-        ? null
-        : 'TARGET_CHANGED';
+      const manifests = target.ownerManifestFiles ?? ['package.json'];
+      if (manifests.length === 0) return 'TARGET_CHANGED';
+      for (const manifestFile of manifests) {
+        const manifest = api.join(target.owner!.path, manifestFile);
+        // D12: manifest do chính operation này xoá thì dùng kết quả preflight.
+        if (removed.some((path) => key(path) === key(manifest))) return null;
+        try {
+          const manifestStats = await this.fs.files.lstat(manifest);
+          if (manifestStats.isSymbolicLink()) return 'TARGET_CHANGED';
+          if (manifestStats.isFile()) return null;
+        } catch (error) {
+          if (!isMissing(error)) return 'TARGET_CHANGED';
+        }
+      }
+      return 'TARGET_CHANGED';
     } catch {
       return 'TARGET_CHANGED';
     }
@@ -1075,7 +1133,8 @@ const isCleanupKind = (kind: IFileOpsTarget['kind']): kind is CleanupKind =>
   kind === 'node_modules' ||
   kind === 'orphan_node_modules' ||
   kind === 'build_cache' ||
-  kind === 'build_output';
+  kind === 'build_output' ||
+  kind === 'plugin_cleanup';
 
 // Scanner API copies may include cached disk sizes. Classification uses only scan metadata.
 function toScanMetadata(scan: IScanResult): IStoredScanResult {
@@ -1094,5 +1153,8 @@ function toScanMetadata(scan: IScanResult): IStoredScanResult {
       sizeBytes: null,
       sizeMeasuredAt: null,
     })),
+    ...(scan.pluginProjects !== undefined
+      ? { pluginProjects: structuredClone(scan.pluginProjects) }
+      : {}),
   };
 }

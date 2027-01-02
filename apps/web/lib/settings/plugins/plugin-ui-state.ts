@@ -6,8 +6,8 @@ import type {
 } from "../types.ts"
 
 export interface ExtensionPointBadgeSpec {
-  labelKey: "schemaReady" | "plannedBadge"
-  variant: "secondary" | "outline"
+  labelKey: "activeBadge" | "schemaReady" | "plannedBadge"
+  variant: "success" | "secondary" | "outline"
 }
 
 export type PluginEntryDisabledReasonKey =
@@ -31,6 +31,9 @@ export interface PluginCliSnippets {
 export function resolveExtensionPointBadge(
   status: PluginExtensionPoint["status"],
 ): ExtensionPointBadgeSpec {
+  if (status === "active") {
+    return { labelKey: "activeBadge", variant: "success" }
+  }
   return status === "schema-ready"
     ? { labelKey: "schemaReady", variant: "secondary" }
     : { labelKey: "plannedBadge", variant: "outline" }

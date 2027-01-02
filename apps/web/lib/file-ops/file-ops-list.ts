@@ -195,6 +195,7 @@ export function computeCleanupMetrics(
     orphan_node_modules: { count: 0, bytes: 0 },
     build_cache: { count: 0, bytes: 0 },
     build_output: { count: 0, bytes: 0 },
+    plugin_cleanup: { count: 0, bytes: 0 },
   }
   const byRisk: Record<RiskLevel, number> = { low: 0, medium: 0, high: 0 }
   let eligibleCount = 0
@@ -218,7 +219,8 @@ export function computeCleanupMetrics(
         target.kind === "node_modules" ||
         target.kind === "orphan_node_modules" ||
         target.kind === "build_cache" ||
-        target.kind === "build_output"
+        target.kind === "build_output" ||
+        target.kind === "plugin_cleanup"
       ) {
         byKind[target.kind].count += 1
         byKind[target.kind].bytes += bytes

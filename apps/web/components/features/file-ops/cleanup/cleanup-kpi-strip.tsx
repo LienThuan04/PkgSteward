@@ -11,7 +11,7 @@ import type { CleanupMetrics } from "@/lib/file-ops/file-ops-list"
 import { getTrashLabelKey } from "@/lib/ui/platform/platform-ui"
 import { cn } from "@/lib/utils"
 
-const KIND_ORDER: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache", "build_output"]
+const KIND_ORDER: readonly CleanupKind[] = ["node_modules", "orphan_node_modules", "build_cache", "build_output", "plugin_cleanup"]
 
 export function CleanupKpiStrip({
   metrics,

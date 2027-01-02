@@ -72,6 +72,32 @@ export const PLUGIN_FIELD_FORMATS = Object.freeze([
 ]);
 
 const CLEANUP_CATEGORIES = new Set(['dependency_store', 'cache', 'build_output']);
+const DASHBOARD_WIDGET_METRICS = new Set([
+  'scanned_projects',
+  'detected_ecosystem_projects',
+  'plugin_cleanup_rules',
+  'orphan_node_modules',
+  'active_plugins',
+]);
+const DASHBOARD_WIDGET_ROUTES = new Set([
+  '/',
+  '/cleanup',
+  '/disk-usage',
+  '/files',
+  '/global-packages',
+  '/node-runtime',
+  '/settings',
+]);
+const PROTECTED_CLEANUP_FOLDER_NAMES = new Set([
+  '.git',
+  '.hg',
+  '.svn',
+  'src',
+  'app',
+  'apps',
+  'packages',
+  'node_modules',
+]);
 const MANIFEST_KEYS = new Set([
   '$schema',
   'id',
@@ -104,7 +130,12 @@ const FIELD_KEYS = new Set([
   'options',
   'format',
 ]);
-const CONTRIBUTES_KEYS = new Set(['projectDetectors', 'cleanupTargets', 'registries']);
+const CONTRIBUTES_KEYS = new Set([
+  'projectDetectors',
+  'cleanupTargets',
+  'registries',
+  'dashboardWidgets',
+]);
 
 const isRecord = (value) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -374,6 +405,26 @@ function parseStringIdList(raw, fieldName, regex, maxItems, maxLength) {
   return out;
 }
 
+function parseSafeSegmentList(raw, fieldName, maxItems, maxLength, forbiddenLower) {
+  const list = parseStringIdList(raw, fieldName, null, maxItems, maxLength);
+  if (!list) return undefined;
+  for (const seg of list) {
+    if (
+      seg.includes('/') ||
+      seg.includes('\\') ||
+      seg.includes('\0') ||
+      seg === '.' ||
+      seg === '..'
+    ) {
+      throw new Error(`Unsafe path segment "${seg}" in "${fieldName}": single folder/file name only`);
+    }
+    if (forbiddenLower && forbiddenLower.has(seg.toLowerCase())) {
+      throw new Error(`Protected folder name "${seg}" is not allowed in "${fieldName}"`);
+    }
+  }
+  return list;
+}
+
 function parseContributes(raw) {
   if (raw === undefined) return undefined;
   if (!isRecord(raw)) {
@@ -399,12 +450,12 @@ function parseContributes(raw) {
       }
       const label = optionalText(det.label, `${scope}.label`, 80);
       if (!label) throw new Error(`"${scope}.label" is required`);
-      const manifestFiles = parseStringIdList(det.manifestFiles, `${scope}.manifestFiles`, null, 12, 64);
+      const manifestFiles = parseSafeSegmentList(det.manifestFiles, `${scope}.manifestFiles`, 12, 64);
       if (!manifestFiles || manifestFiles.length === 0) {
         throw new Error(`"${scope}.manifestFiles" must be non-empty`);
       }
-      const lockfiles = parseStringIdList(det.lockfiles, `${scope}.lockfiles`, null, 12, 64);
-      const envDirs = parseStringIdList(det.envDirs, `${scope}.envDirs`, null, 12, 64);
+      const lockfiles = parseSafeSegmentList(det.lockfiles, `${scope}.lockfiles`, 12, 64);
+      const envDirs = parseSafeSegmentList(det.envDirs, `${scope}.envDirs`, 12, 64);
       return {
         ecosystem: det.ecosystem,
         label,
@@ -432,7 +483,13 @@ function parseContributes(raw) {
       }
       const label = optionalText(item.label, `${scope}.label`, 80);
       if (!label) throw new Error(`"${scope}.label" is required`);
-      const folderNames = parseStringIdList(item.folderNames, `${scope}.folderNames`, null, 12, 64);
+      const folderNames = parseSafeSegmentList(
+        item.folderNames,
+        `${scope}.folderNames`,
+        12,
+        64,
+        PROTECTED_CLEANUP_FOLDER_NAMES,
+      );
       if (!folderNames || folderNames.length === 0) {
         throw new Error(`"${scope}.folderNames" must be non-empty`);
       }
@@ -491,6 +548,54 @@ function parseContributes(raw) {
         ecosystem: item.ecosystem,
         defaultUrl,
         ...(settingKey ? { settingKey } : {}),
+      };
+    });
+  }
+
+  if (raw.dashboardWidgets !== undefined) {
+    if (!Array.isArray(raw.dashboardWidgets) || raw.dashboardWidgets.length > 6) {
+      throw new Error('"contributes.dashboardWidgets" must be an array of <= 6 items');
+    }
+    out.dashboardWidgets = raw.dashboardWidgets.map((item, idx) => {
+      const scope = `contributes.dashboardWidgets[${idx}]`;
+      if (!isRecord(item)) throw new Error(`"${scope}" must be an object`);
+      assertSafeKeys(
+        item,
+        new Set(['id', 'title', 'description', 'metric', 'ecosystem', 'href', 'ctaLabel']),
+        scope,
+      );
+      if (typeof item.id !== 'string' || !PLUGIN_ID_REGEX.test(item.id)) {
+        throw new Error(`"${scope}.id" is invalid`);
+      }
+      const title = optionalText(item.title, `${scope}.title`, 80);
+      if (!title) throw new Error(`"${scope}.title" is required`);
+      const description = optionalText(item.description, `${scope}.description`, 240);
+      if (typeof item.metric !== 'string' || !DASHBOARD_WIDGET_METRICS.has(item.metric)) {
+        throw new Error(`"${scope}.metric" must be an allowed dashboard widget metric`);
+      }
+      let ecosystem;
+      if (item.ecosystem !== undefined) {
+        if (typeof item.ecosystem !== 'string' || !ECOSYSTEM_ID_REGEX.test(item.ecosystem)) {
+          throw new Error(`"${scope}.ecosystem" is invalid`);
+        }
+        ecosystem = item.ecosystem;
+      }
+      let href;
+      if (item.href !== undefined) {
+        if (typeof item.href !== 'string' || !DASHBOARD_WIDGET_ROUTES.has(item.href)) {
+          throw new Error(`"${scope}.href" must be an allowed internal workspace route`);
+        }
+        href = item.href;
+      }
+      const ctaLabel = optionalText(item.ctaLabel, `${scope}.ctaLabel`, 40);
+      return {
+        id: item.id,
+        title,
+        ...(description ? { description } : {}),
+        metric: item.metric,
+        ...(ecosystem ? { ecosystem } : {}),
+        ...(href ? { href } : {}),
+        ...(ctaLabel ? { ctaLabel } : {}),
       };
     });
   }

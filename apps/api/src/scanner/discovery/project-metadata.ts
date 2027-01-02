@@ -2,9 +2,11 @@ import type { Dirent } from 'node:fs';
 import * as semver from 'semver';
 import { InternalServerException } from '@/common/exceptions/app.exception';
 import { pathApi } from '@/common/utils/path.util';
+import type { IActivePluginProjectDetector } from '@/core/plugins/plugin-catalog.types';
 import type {
   IDirectoryMetadata,
   IMetadataDeps,
+  IScannedProjectEcosystem,
   PackageManager,
 } from '@/scanner/interfaces/scanner.types';
 
@@ -27,7 +29,7 @@ function parsePinnedManager(raw: unknown): PackageManager | null {
 export async function inspectScanDirectory(
   directory: string,
   entries: readonly Dirent[],
-  { platform, fs, signal }: IMetadataDeps,
+  { platform, fs, signal, pluginDetectors }: IMetadataDeps,
 ): Promise<IDirectoryMetadata> {
   const api = pathApi(platform);
   const findEntry = (name: string) =>
@@ -53,6 +55,70 @@ export async function inspectScanDirectory(
     const stats = await lstat(file, optional);
     return stats?.isFile() && !stats.isSymbolicLink() ? stats : null;
   };
+  const regularDirStat = async (dirPath: string) => {
+    const stats = await lstat(dirPath, true);
+    return stats?.isDirectory() && !stats.isSymbolicLink() ? stats : null;
+  };
+
+  async function detectPluginEcosystems(
+    detectors: readonly IActivePluginProjectDetector[] | undefined,
+  ): Promise<{
+    ecosystems: IScannedProjectEcosystem[];
+    latestActivityMs: number;
+  }> {
+    if (!detectors || detectors.length === 0) {
+      return { ecosystems: [], latestActivityMs: 0 };
+    }
+    const ecosystems: IScannedProjectEcosystem[] = [];
+    let latestActivityMs = 0;
+
+    for (const detector of detectors) {
+      signal.throwIfAborted();
+      const matchedManifests: string[] = [];
+      let matched = false;
+      for (const manifestName of detector.manifestFiles) {
+        const entry = findEntry(manifestName);
+        if (!entry?.isFile() || entry.isSymbolicLink()) continue;
+        const stats = await regularStat(api.join(directory, entry.name), true);
+        if (!stats) continue;
+        matched = true;
+        if (!matchedManifests.includes(entry.name)) {
+          matchedManifests.push(entry.name);
+        }
+        latestActivityMs = Math.max(latestActivityMs, stats.mtimeMs);
+      }
+      if (!matched) continue;
+
+      for (const lockName of detector.lockfiles ?? []) {
+        const entry = findEntry(lockName);
+        if (!entry?.isFile() || entry.isSymbolicLink()) continue;
+        const stats = await regularStat(api.join(directory, entry.name), true);
+        if (stats) latestActivityMs = Math.max(latestActivityMs, stats.mtimeMs);
+      }
+
+      const envDirs: string[] = [];
+      for (const envName of detector.envDirs ?? []) {
+        const entry = findEntry(envName);
+        if (!entry?.isDirectory() || entry.isSymbolicLink()) continue;
+        const stats = await regularDirStat(api.join(directory, entry.name));
+        if (!stats) continue;
+        if (!envDirs.includes(entry.name)) {
+          envDirs.push(entry.name);
+        }
+        latestActivityMs = Math.max(latestActivityMs, stats.mtimeMs);
+      }
+
+      ecosystems.push({
+        ecosystem: detector.ecosystem,
+        label: detector.label,
+        pluginId: detector.pluginId,
+        matchedManifests,
+        envDirs,
+      });
+    }
+
+    return { ecosystems, latestActivityMs };
+  }
 
   signal.throwIfAborted();
   const packageEntry = findEntry('package.json');
@@ -96,21 +162,33 @@ export async function inspectScanDirectory(
   const modulesExist =
     !!modulesStats?.isDirectory() && !modulesStats.isSymbolicLink();
 
+  const detected = await detectPluginEcosystems(pluginDetectors);
+
   if (!packageStats) {
+    const orphan =
+      !packageEntry && modulesExist
+        ? {
+            path: modulesPath,
+            sizeBytes: null,
+            mtime: new Date(modulesStats!.mtimeMs).toISOString(),
+          }
+        : null;
+    if (detected.ecosystems.length === 0) {
+      return { project: null, orphan };
+    }
     return {
       project: null,
-      orphan:
-        !packageEntry && modulesExist
-          ? {
-              path: modulesPath,
-              sizeBytes: null,
-              mtime: new Date(modulesStats!.mtimeMs).toISOString(),
-            }
-          : null,
+      orphan,
+      pluginProject: {
+        path: directory,
+        name: api.basename(directory) || null,
+        lastActivityAt: new Date(detected.latestActivityMs).toISOString(),
+        ecosystems: detected.ecosystems,
+      },
     };
   }
 
-  let activity = packageStats.mtimeMs;
+  let activity = Math.max(packageStats.mtimeMs, detected.latestActivityMs);
   let lockManager: PackageManager | null = null;
   let hasLockfile = false;
   for (const [filename, manager] of LOCKFILES) {
@@ -142,6 +220,9 @@ export async function inspectScanDirectory(
       packageManager: pinnedManager ?? lockManager,
       hasLockfile,
       lastActivityAt: new Date(activity).toISOString(),
+      ...(detected.ecosystems.length > 0
+        ? { detectedEcosystems: detected.ecosystems }
+        : {}),
       nodeModules: { exists: modulesExist, path: modulesPath, sizeBytes: null },
     },
     orphan: null,

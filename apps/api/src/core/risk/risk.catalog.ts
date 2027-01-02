@@ -41,6 +41,11 @@ export const RISK_CATALOG: Readonly<
     message:
       'Compiled build output folder (dist/build/out); verify it can be regenerated before deleting',
   }),
+  PLUGIN_CLEANUP_RULE: Object.freeze({
+    level: 'medium',
+    message:
+      'Matched by an enabled plugin cleanup rule; moves to the Recycle Bin after review',
+  }),
   UNVERIFIED_CLEANUP_TARGET: Object.freeze({
     level: 'medium',
     message:

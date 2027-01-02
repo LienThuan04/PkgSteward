@@ -351,4 +351,74 @@ describe('inspectScanDirectory', () => {
       });
     },
   );
+
+  it('populates detectedEcosystems on polyglot Node projects and pluginProject on standalone ecosystem projects while ignoring symlinks', async () => {
+    const detectors = [
+      {
+        pluginId: 'python-kit',
+        pluginName: 'Python Kit',
+        ecosystem: 'python',
+        label: 'Python Project',
+        manifestFiles: ['pyproject.toml', 'requirements.txt'],
+        lockfiles: ['uv.lock', 'poetry.lock'],
+        envDirs: ['.venv', 'venv'],
+      },
+    ];
+
+    const polyglot = fixture('{"name":"polyglot-app"}');
+    polyglot.stats.set('pyproject.toml', stat('file', 5000));
+    polyglot.stats.set('uv.lock', stat('file', 6000));
+    polyglot.stats.set('.venv', stat('directory', 4000));
+    const polyResult = await inspectScanDirectory(
+      directory,
+      [
+        entry('package.json'),
+        entry('pyproject.toml'),
+        entry('uv.lock'),
+        entry('.venv', 'directory'),
+      ],
+      { ...polyglot.deps, pluginDetectors: detectors },
+    );
+    expect(polyResult.project?.detectedEcosystems).toEqual([
+      {
+        ecosystem: 'python',
+        label: 'Python Project',
+        pluginId: 'python-kit',
+        matchedManifests: ['pyproject.toml'],
+        envDirs: ['.venv'],
+      },
+    ]);
+    expect(polyResult.project?.lastActivityAt).toBe(
+      new Date(6000).toISOString(),
+    );
+    expect(polyResult.pluginProject).toBeUndefined();
+
+    // Standalone ecosystem project without package.json (symlinked .venv ignored)
+    const standalone = fixture();
+    standalone.stats.delete('package.json');
+    standalone.stats.delete('node_modules');
+    standalone.stats.set('pyproject.toml', stat('file', 8500));
+    standalone.stats.set('.venv', stat('link', 9999));
+    const standaloneResult = await inspectScanDirectory(
+      directory,
+      [entry('pyproject.toml'), entry('.venv', 'link')],
+      { ...standalone.deps, pluginDetectors: detectors },
+    );
+    expect(standaloneResult.project).toBeNull();
+    expect(standaloneResult.orphan).toBeNull();
+    expect(standaloneResult.pluginProject).toEqual({
+      path: directory,
+      name: 'app',
+      lastActivityAt: new Date(8500).toISOString(),
+      ecosystems: [
+        {
+          ecosystem: 'python',
+          label: 'Python Project',
+          pluginId: 'python-kit',
+          matchedManifests: ['pyproject.toml'],
+          envDirs: [],
+        },
+      ],
+    });
+  });
 });

@@ -111,3 +111,25 @@ test("cleanup discovery and results support build_output kind filter", () => {
     results,
   )
 })
+
+test("cleanup discovery and results support opt-in plugin_cleanup kind filter", () => {
+  const pluginTarget = {
+    path: "TEST/py-app/.venv",
+    owner: { name: "py-app", path: "TEST/py-app" },
+    kind: "plugin_cleanup",
+    valid: true,
+    hasLockfile: null,
+    risk: { level: "medium" },
+    size: { reclaimableBytes: 128 },
+    lastActivityAt: null,
+  }
+  assert.deepEqual(
+    selectCleanupTargets([pluginTarget], { ...CLEANUP_DISCOVERY, kinds: ["plugin_cleanup"] }, "en"),
+    [pluginTarget],
+  )
+  const results = [{ path: "TEST/py-app/.venv", status: "success", kind: "plugin_cleanup" }]
+  assert.deepEqual(
+    selectResults(results, { ...RESULT_DISCOVERY, kinds: ["plugin_cleanup"] }, "en"),
+    results,
+  )
+})
