@@ -595,6 +595,39 @@ describe('SettingsService', () => {
     });
   });
 
+  it('round-trips Wave 1B headerStyle, pill radius, and region density overrides and resets cleanly via previewReset', async () => {
+    const f = createFixture();
+    const updated = await f.service.updatePreferences({
+      appearance: {
+        radius: 'pill',
+        headerStyle: 'floating-pill',
+        headerDensity: 'compact',
+        dockDensity: 'spacious',
+      },
+    });
+
+    expect(updated.document.appearance).toMatchObject({
+      radius: 'pill',
+      headerStyle: 'floating-pill',
+      headerDensity: 'compact',
+      dockDensity: 'spacious',
+    });
+
+    const resetPreview = await f.service.previewReset('appearance');
+    expect(resetPreview.changes.length).toBeGreaterThanOrEqual(4);
+    const afterReset = await f.service.executePreviewedAction('reset', {
+      previewId: resetPreview.previewId,
+      confirm: true,
+    });
+
+    expect(afterReset.document.appearance).toMatchObject({
+      radius: 'default',
+      headerStyle: 'standard',
+      headerDensity: 'inherit',
+      dockDensity: 'inherit',
+    });
+  });
+
   it('surfaces startup/runtime corrupt settings backup path and clears it after writing clean settings', async () => {
     const fHealthy = createFixture();
     const healthySnap = await fHealthy.service.getSnapshot();

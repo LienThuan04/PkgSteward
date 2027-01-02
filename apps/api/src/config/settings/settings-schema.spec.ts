@@ -22,6 +22,9 @@ describe('settings.schema', () => {
     });
     expect(doc.appearance.themePreset).toBe('default');
     expect(doc.appearance.navigationLayout).toBe('topbar');
+    expect(doc.appearance.headerStyle).toBe('standard');
+    expect(doc.appearance.headerDensity).toBe('inherit');
+    expect(doc.appearance.dockDensity).toBe('inherit');
     expect(doc.appearance.reduceTransparency).toBe('system');
     expect(doc.appearance.focusRingStyle).toBe('default');
     expect(doc.appearance.underlineLinks).toBe(false);
@@ -452,6 +455,50 @@ describe('settings.schema', () => {
         appearance: { focusRingStyle: 'neon' },
       }),
     ).toThrow(/appearance\.focusRingStyle/);
+
+    const withWave1bLayout = parseStructuredSettingsOverrides({
+      schemaVersion: 1,
+      appearance: {
+        radius: 'pill',
+        headerStyle: 'floating-pill',
+        headerDensity: 'compact',
+        dockDensity: 'spacious',
+      },
+    });
+    expect(withWave1bLayout.appearance).toEqual({
+      radius: 'pill',
+      headerStyle: 'floating-pill',
+      headerDensity: 'compact',
+      dockDensity: 'spacious',
+    });
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { radius: 'capsule-bad' },
+      }),
+    ).toThrow(/appearance\.radius/);
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { headerStyle: 'floating-bad' },
+      }),
+    ).toThrow(/appearance\.headerStyle/);
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { headerDensity: 'ultra' },
+      }),
+    ).toThrow(/appearance\.headerDensity/);
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { dockDensity: 'ultra' },
+      }),
+    ).toThrow(/appearance\.dockDensity/);
 
     for (const boolKey of [
       'highContrastBorders',
