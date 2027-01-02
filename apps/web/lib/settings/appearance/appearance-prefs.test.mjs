@@ -10,6 +10,7 @@ import {
   getHtmlAttributesForAppearance,
   normalizeOptionalHexColor,
   parseAppearanceCookie,
+  resolveEffectiveRegionDensity,
   sanitizeAppearance,
   serializeAppearanceCookie,
   SURFACE_STYLE_PRESETS,
@@ -17,6 +18,9 @@ import {
 } from "./appearance-prefs.ts"
 
 test("DEFAULT_APPEARANCE disables global breadcrumb strip and sets auto text readability on solid surface", () => {
+  assert.equal(DEFAULT_APPEARANCE.headerStyle, "standard")
+  assert.equal(DEFAULT_APPEARANCE.headerDensity, "inherit")
+  assert.equal(DEFAULT_APPEARANCE.dockDensity, "inherit")
   assert.equal(DEFAULT_APPEARANCE.reduceTransparency, "system")
   assert.equal(DEFAULT_APPEARANCE.focusRingStyle, "default")
   assert.equal(DEFAULT_APPEARANCE.underlineLinks, false)
@@ -49,6 +53,9 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
       fontScale: 110,
       navigationLayout: "sidebar",
       radius: "sharp",
+      headerStyle: "floating-pill",
+      headerDensity: "compact",
+      dockDensity: "spacious",
       reducedMotion: "reduce",
       reduceTransparency: "reduce",
       highContrastBorders: true,
@@ -82,6 +89,9 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
   assert.equal(sanitized.fontScale, 110)
   assert.equal(sanitized.navigationLayout, "sidebar")
   assert.equal(sanitized.radius, "sharp")
+  assert.equal(sanitized.headerStyle, "floating-pill")
+  assert.equal(sanitized.headerDensity, "compact")
+  assert.equal(sanitized.dockDensity, "spacious")
   assert.equal(sanitized.reducedMotion, "reduce")
   assert.equal(sanitized.reduceTransparency, "reduce")
   assert.equal(sanitized.highContrastBorders, true)
@@ -110,6 +120,10 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
     {
       themePreset: "evil\" onerror=1",
       fontScale: 999,
+      radius: "capsule-bad",
+      headerStyle: "pill-bad",
+      headerDensity: "dense-bad",
+      dockDensity: "loose-bad",
       reduceTransparency: "opaque",
       focusRingStyle: "rainbow",
       underlineLinks: "yes",
@@ -132,6 +146,10 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
   )
   assert.equal(invalid.themePreset, "emerald")
   assert.equal(invalid.fontScale, DEFAULT_APPEARANCE.fontScale)
+  assert.equal(invalid.radius, "default")
+  assert.equal(invalid.headerStyle, "standard")
+  assert.equal(invalid.headerDensity, "inherit")
+  assert.equal(invalid.dockDensity, "inherit")
   assert.equal(invalid.reduceTransparency, "system")
   assert.equal(invalid.focusRingStyle, "default")
   assert.equal(invalid.underlineLinks, false)
@@ -165,12 +183,24 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
   )
   assert.equal(partialGlass.textShadowBlurPx, TEXT_SHADOW_PRESETS.strong.textShadowBlurPx)
   assert.equal(partialGlass.textShadowOpacity, TEXT_SHADOW_PRESETS.strong.textShadowOpacity)
+
+  const pillPrefs = sanitizeAppearance({ radius: "pill" })
+  assert.equal(pillPrefs.radius, "pill")
+
+  assert.equal(resolveEffectiveRegionDensity("compact", "inherit"), "compact")
+  assert.equal(resolveEffectiveRegionDensity("spacious", "inherit"), "spacious")
+  assert.equal(resolveEffectiveRegionDensity("compact", "spacious"), "spacious")
+  assert.equal(resolveEffectiveRegionDensity("spacious", "comfortable"), "comfortable")
 })
 
 test("parseAppearanceCookie round-trips cleanly and falls back safely on malformed JSON", () => {
   const custom = sanitizeAppearance({
     themePreset: "violet",
+    radius: "pill",
     density: "compact",
+    headerStyle: "floating-pill",
+    headerDensity: "spacious",
+    dockDensity: "comfortable",
     sidebarCollapsed: true,
     surfaceStyle: "liquid-glass",
     surfaceOpacity: 70,
@@ -200,6 +230,9 @@ test("getHtmlAttributesForAppearance produces expected attributes, root font-siz
     lineHeight: "relaxed",
     radius: "none",
     density: "spacious",
+    headerStyle: "floating-pill",
+    headerDensity: "compact",
+    dockDensity: "inherit",
     contentWidth: "wide",
     reducedMotion: "reduce",
     reduceTransparency: "reduce",
@@ -232,6 +265,9 @@ test("getHtmlAttributesForAppearance produces expected attributes, root font-siz
     "data-line-height": "relaxed",
     "data-radius": "none",
     "data-density": "spacious",
+    "data-header-style": "floating-pill",
+    "data-header-density": "compact",
+    "data-dock-density": "spacious",
     "data-width": "wide",
     "data-motion": "reduce",
     "data-reduce-transparency": "reduce",
@@ -325,7 +361,7 @@ test("applyAppearanceToDocument diffs attributes, root fontSize, and CSS vars ac
   })
 
   applyAppearanceToDocument(mockDoc, initial)
-  assert.equal(attrWrites, 22)
+  assert.equal(attrWrites, 25)
   assert.equal(fontSizeWrites, 1)
   assert.equal(cssVarWrites.length, 11)
 
@@ -347,4 +383,19 @@ test("applyAppearanceToDocument diffs attributes, root fontSize, and CSS vars ac
   assert.equal(attrWrites, 0)
   assert.equal(fontSizeWrites, 0)
   assert.deepEqual(cssVarWrites, [["--app-text-custom-color", "#f97316"]])
+
+  // Changing global density while headerDensity is pinned updates data-density and data-dock-density only
+  applyAppearanceToDocument(
+    mockDoc,
+    sanitizeAppearance({ ...initial, headerDensity: "comfortable" })
+  )
+  attrWrites = 0
+  applyAppearanceToDocument(
+    mockDoc,
+    sanitizeAppearance({ ...initial, headerDensity: "comfortable", density: "compact" })
+  )
+  assert.equal(attrWrites, 2)
+  assert.equal(attrs.get("data-density"), "compact")
+  assert.equal(attrs.get("data-header-density"), "comfortable")
+  assert.equal(attrs.get("data-dock-density"), "compact")
 })

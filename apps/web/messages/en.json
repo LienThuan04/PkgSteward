@@ -1385,6 +1385,10 @@
       "container": {
         "title": "Content width",
         "description": "Content is at most 1280px wide, with 16px side gutters on mobile and 24px from 640px up."
+      },
+      "floatingNav": {
+        "title": "Floating pill navigation",
+        "description": "Detached floating header variant with a centered pill track and WCAG AA high-contrast active highlight."
       }
     },
     "actions": {
@@ -2389,6 +2393,8 @@
       "previewWarningBadge": "Sample warning",
       "previewSecondaryCta": "Secondary action",
       "previewPrimaryCta": "Primary action",
+      "previewHeaderActive": "Projects",
+      "previewHeaderSecondary": "Disk usage",
       "themeSectionTitle": "Color Mode & Presets",
       "themeSectionDescription": "Every color preset is verified against WCAG 2.1 AA contrast rules in both Light and Dark modes.",
       "presetLabel": "Color preset",
@@ -2418,13 +2424,20 @@
         "relaxed": "Relaxed (1.7×)"
       },
       "layoutSectionTitle": "Layout, Shape & Density",
-      "layoutSectionDescription": "Switch between the classic Topbar and a collapsible desktop-style Sidebar.",
+      "layoutSectionDescription": "Customize header bar style, corner shape, layout density, and content width across the header, main workspace, and bottom command status bar.",
       "navigationLayoutLabel": "Navigation shell",
       "navLayouts": {
         "topbar": "Top Navigation (Topbar)",
         "topbarDesc": "Compact horizontal bar along the top edge.",
         "sidebar": "Left Sidebar (Desktop style)",
         "sidebarDesc": "Collapsible vertical sidebar optimized for widescreen displays."
+      },
+      "headerStyleLabel": "Header style",
+      "headerStyles": {
+        "standard": "Standard bar",
+        "standardDesc": "Full-width edge-to-edge top bar with an underline active indicator.",
+        "floating-pill": "Floating pill",
+        "floating-pillDesc": "Detached rounded pill bar with a centered pill navigation track and circular utility controls."
       },
       "sidebarCollapsedLabel": "Collapse sidebar by default",
       "sidebarCollapsedDesc": "Display icon-only rail in desktop sidebar mode.",
@@ -2434,9 +2447,11 @@
         "sharp": "Subtle (6px)",
         "compact": "Compact (10px)",
         "default": "Standard (16px)",
-        "rounded": "Rounded (22px)"
+        "rounded": "Rounded (22px)",
+        "pill": "Pill"
       },
       "densityLabel": "Layout density",
+      "densityHint": "Synchronizes spacing across the header, workspace cards, tables, controls, and the bottom command status bar.",
       "densities": {
         "compact": "Compact",
         "comfortable": "Comfortable",
@@ -2448,6 +2463,13 @@
         "standard": "Standard (1280px)",
         "wide": "Wide (1536px)",
         "full": "Full width"
+      },
+      "regionOverridesTitle": "Per-region density overrides",
+      "regionOverridesDesc": "Override density independently for the header or the bottom command status bar without changing main workspace spacing.",
+      "headerDensityLabel": "Header density",
+      "dockDensityLabel": "Bottom status bar density",
+      "regionDensities": {
+        "inherit": "Match global"
       },
       "wallpaperTitle": "Live Wallpaper Studio",
       "wallpaperDescription": "Built-in animated shaders and custom image/video engine provided as a removable pre-installed plugin.",

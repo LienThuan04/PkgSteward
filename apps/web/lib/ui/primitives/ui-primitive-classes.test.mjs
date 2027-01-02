@@ -17,11 +17,15 @@ function readWebSource(relativePath) {
 // TEST cases for UI primitive class helpers and layout/navigation contracts; không phải yêu cầu nghiệp vụ.
 test("SelectTrigger resolves size directly in JS without data-[size=*] specificity trap and truncates SelectValue cleanly", () => {
   const defaultTokens = selectTriggerBaseClasses("default").split(/\s+/)
-  assert.equal(defaultTokens.includes("h-11"), true)
+  assert.equal(defaultTokens.includes("h-(--app-select-h)"), true)
   assert.equal(defaultTokens.some((token) => token.startsWith("data-[size=")), false)
   assert.equal(defaultTokens.includes("*:data-[slot=select-value]:min-w-0"), true)
   assert.equal(defaultTokens.includes("*:data-[slot=select-value]:truncate"), true)
   assert.equal(defaultTokens.includes("*:data-[slot=select-value]:flex"), false)
+
+  const autoHeightOverridden = cn(selectTriggerBaseClasses("default"), "h-auto").split(/\s+/)
+  assert.equal(autoHeightOverridden.includes("h-auto"), true)
+  assert.equal(autoHeightOverridden.includes("h-(--app-select-h)"), false)
 
   const smTokens = selectTriggerBaseClasses("sm").split(/\s+/)
   assert.equal(smTokens.includes("h-9"), true)

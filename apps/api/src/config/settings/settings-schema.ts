@@ -94,11 +94,23 @@ export const RADIUS_MODES = [
   'compact',
   'default',
   'rounded',
+  'pill',
 ] as const;
 export type SettingsRadius = (typeof RADIUS_MODES)[number];
 
 export const DENSITY_MODES = ['compact', 'comfortable', 'spacious'] as const;
 export type SettingsDensity = (typeof DENSITY_MODES)[number];
+
+export const REGION_DENSITY_MODES = [
+  'inherit',
+  'compact',
+  'comfortable',
+  'spacious',
+] as const;
+export type SettingsRegionDensity = (typeof REGION_DENSITY_MODES)[number];
+
+export const HEADER_STYLES = ['standard', 'floating-pill'] as const;
+export type SettingsHeaderStyle = (typeof HEADER_STYLES)[number];
 
 export const CONTENT_WIDTH_MODES = [
   'narrow',
@@ -201,6 +213,9 @@ export interface IAppearanceSettings {
   lineHeight: SettingsLineHeight;
   radius: SettingsRadius;
   density: SettingsDensity;
+  headerStyle: SettingsHeaderStyle;
+  headerDensity: SettingsRegionDensity;
+  dockDensity: SettingsRegionDensity;
   contentWidth: SettingsContentWidth;
   navigationLayout: SettingsNavigationLayout;
   sidebarCollapsed: boolean;
@@ -313,6 +328,9 @@ export const DEFAULT_APPEARANCE_SETTINGS: Readonly<IAppearanceSettings> =
     lineHeight: 'normal',
     radius: 'default',
     density: 'comfortable',
+    headerStyle: 'standard',
+    headerDensity: 'inherit',
+    dockDensity: 'inherit',
     contentWidth: 'standard',
     navigationLayout: 'topbar',
     sidebarCollapsed: false,
@@ -437,6 +455,9 @@ const APPEARANCE_KEYS = new Set([
   'lineHeight',
   'radius',
   'density',
+  'headerStyle',
+  'headerDensity',
+  'dockDensity',
   'contentWidth',
   'navigationLayout',
   'sidebarCollapsed',
@@ -865,6 +886,30 @@ const parseAppearanceSection = (
           value,
           DENSITY_MODES,
           'appearance.density',
+          filePath,
+        );
+        break;
+      case 'headerStyle':
+        out.headerStyle = assertEnum(
+          value,
+          HEADER_STYLES,
+          'appearance.headerStyle',
+          filePath,
+        );
+        break;
+      case 'headerDensity':
+        out.headerDensity = assertEnum(
+          value,
+          REGION_DENSITY_MODES,
+          'appearance.headerDensity',
+          filePath,
+        );
+        break;
+      case 'dockDensity':
+        out.dockDensity = assertEnum(
+          value,
+          REGION_DENSITY_MODES,
+          'appearance.dockDensity',
           filePath,
         );
         break;

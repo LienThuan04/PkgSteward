@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
 import { useSettings } from "@/components/settings/settings-provider"
+import { Logo } from "@/components/layout/logo"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -39,10 +40,13 @@ import {
   CONTENT_WIDTHS,
   DENSITY_MODES,
   FONT_SCALES,
+  HEADER_STYLES,
   LINE_HEIGHTS,
   MONO_FONTS,
   NAV_LAYOUTS,
   RADIUS_MODES,
+  REGION_DENSITY_MODES,
+  resolveEffectiveRegionDensity,
   THEME_MODES,
   THEME_PRESET_IDS,
 } from "@/lib/settings/appearance/appearance-prefs"
@@ -67,10 +71,12 @@ import type {
   SettingsDensity,
   SettingsFontFamily,
   SettingsFontScale,
+  SettingsHeaderStyle,
   SettingsLineHeight,
   SettingsMonoFontFamily,
   SettingsNavigationLayout,
   SettingsRadius,
+  SettingsRegionDensity,
   SettingsThemeMode,
   SettingsThemePreset,
 } from "@/lib/settings/types"
@@ -313,6 +319,53 @@ export function AppearanceTab() {
           <CardDescription>{t("previewDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {appearance.navigationLayout === "topbar" && (
+            <div
+              data-surface-exempt="true"
+              className={cn(
+                "flex items-center justify-between gap-2 border border-border bg-background/95 px-3 py-1.5 text-caption",
+                appearance.headerStyle === "floating-pill"
+                  ? "rounded-full shadow-modal"
+                  : "rounded-md"
+              )}
+            >
+              <span className="flex items-center gap-1.5 font-semibold text-foreground">
+                <Logo className="size-4 shrink-0" />
+              </span>
+              <span
+                className={cn(
+                  "flex items-center gap-1.5",
+                  appearance.headerStyle === "floating-pill"
+                    ? "rounded-full border border-border/80 bg-muted/70 p-0.5"
+                    : "gap-3"
+                )}
+              >
+                <span
+                  className={cn(
+                    "font-semibold",
+                    appearance.headerStyle === "floating-pill"
+                      ? "rounded-full bg-primary px-2 py-0.5 text-primary-foreground"
+                      : "border-b-2 border-primary pb-0.5 text-foreground"
+                  )}
+                >
+                  {t("previewHeaderActive")}
+                </span>
+                <span
+                  className={cn(
+                    "text-muted-foreground",
+                    appearance.headerStyle === "floating-pill" && "px-1.5 py-0.5"
+                  )}
+                >
+                  {t("previewHeaderSecondary")}
+                </span>
+              </span>
+              <span className="flex items-center gap-1" aria-hidden>
+                <span className="size-4 rounded-full border border-border bg-muted" />
+                <span className="size-4 rounded-full border border-border bg-muted" />
+              </span>
+            </div>
+          )}
+
           <div
             data-slot="text-preview-stage"
             className="flex flex-col gap-3 rounded-md border border-border bg-gradient-to-br from-primary/20 via-accent/35 to-success-soft/40 p-4"
@@ -729,6 +782,140 @@ export function AppearanceTab() {
             </div>
           </div>
 
+          {appearance.navigationLayout === "topbar" && (
+            <div className="flex flex-col gap-2">
+              <Label>{t("headerStyleLabel")}</Label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {HEADER_STYLES.map((style) => {
+                  const selected = appearance.headerStyle === style
+                  const isFloating = style === "floating-pill"
+                  return (
+                    <button
+                      key={style}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        patchAppearance({
+                          headerStyle: style as SettingsHeaderStyle,
+                        })
+                      }
+                      className={cn(
+                        "flex flex-col gap-3 rounded-md border p-3.5 text-left transition-colors focus-ring",
+                        selected
+                          ? "border-primary bg-primary/5 ring-1 ring-primary"
+                          : "border-border bg-background hover:bg-muted/50"
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-body-sm font-semibold text-foreground">
+                          {t(`headerStyles.${style}`)}
+                        </span>
+                        {selected && <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden />}
+                      </div>
+
+                      <div
+                        aria-hidden
+                        data-surface-exempt="true"
+                        className="rounded-sm border border-border bg-muted/40 p-2"
+                      >
+                        <div
+                          className={cn(
+                            "flex items-center justify-between gap-2 border border-border bg-background px-2 py-1.5",
+                            isFloating ? "rounded-full" : "rounded-xs"
+                          )}
+                        >
+                          <Logo className="size-3.5 shrink-0" />
+                          <span
+                            className={cn(
+                              "flex items-center gap-1",
+                              isFloating && "rounded-full bg-muted p-0.5"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "h-2 w-6",
+                                isFloating ? "rounded-full bg-primary" : "border-b-2 border-primary"
+                              )}
+                            />
+                            <span className="h-2 w-5 rounded-full bg-muted-foreground/30" />
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <span className="size-2.5 rounded-full bg-muted" />
+                            <span className="size-2.5 rounded-full bg-muted" />
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className="text-caption text-muted-foreground">
+                        {t(`headerStyles.${style}Desc`)}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <Label>{t("radiusLabel")}</Label>
+            <ToggleGroup
+              type="single"
+              value={appearance.radius}
+              onValueChange={(val) => {
+                if (val && RADIUS_MODES.includes(val as SettingsRadius)) {
+                  patchAppearance({ radius: val as SettingsRadius })
+                }
+              }}
+            >
+              {RADIUS_MODES.map((rad) => (
+                <ToggleGroupItem key={rad} value={rad}>
+                  {t(`radii.${rad}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-0.5">
+              <Label>{t("densityLabel")}</Label>
+              <span className="text-caption text-muted-foreground">{t("densityHint")}</span>
+            </div>
+            <ToggleGroup
+              type="single"
+              value={appearance.density}
+              onValueChange={(val) => {
+                if (val && DENSITY_MODES.includes(val as SettingsDensity)) {
+                  patchAppearance({ density: val as SettingsDensity })
+                }
+              }}
+            >
+              {DENSITY_MODES.map((den) => (
+                <ToggleGroupItem key={den} value={den}>
+                  {t(`densities.${den}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label>{t("contentWidthLabel")}</Label>
+            <ToggleGroup
+              type="single"
+              value={appearance.contentWidth}
+              onValueChange={(val) => {
+                if (val && CONTENT_WIDTHS.includes(val as SettingsContentWidth)) {
+                  patchAppearance({ contentWidth: val as SettingsContentWidth })
+                }
+              }}
+            >
+              {CONTENT_WIDTHS.map((width) => (
+                <ToggleGroupItem key={width} value={width}>
+                  {t(`widths.${width}`)}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+
           {behavior.advancedMode && appearance.navigationLayout === "sidebar" && (
             <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background p-3 select-none">
               <Checkbox
@@ -747,64 +934,68 @@ export function AppearanceTab() {
           )}
 
           {behavior.advancedMode && (
-            <>
-              <div className="flex flex-col gap-2">
-                <Label>{t("radiusLabel")}</Label>
-                <ToggleGroup
-                  type="single"
-                  value={appearance.radius}
-                  onValueChange={(val) => {
-                    if (val && RADIUS_MODES.includes(val as SettingsRadius)) {
-                      patchAppearance({ radius: val as SettingsRadius })
-                    }
-                  }}
-                >
-                  {RADIUS_MODES.map((rad) => (
-                    <ToggleGroupItem key={rad} value={rad}>
-                      {t(`radii.${rad}`)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
+            <div className="flex flex-col gap-4 rounded-md border border-border bg-background p-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-body-sm font-semibold text-foreground">
+                  {t("regionOverridesTitle")}
+                </span>
+                <span className="text-caption text-muted-foreground">
+                  {t("regionOverridesDesc")}
+                </span>
               </div>
 
               <div className="flex flex-col gap-2">
-                <Label>{t("densityLabel")}</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label>{t("headerDensityLabel")}</Label>
+                  {appearance.headerDensity === "inherit" && (
+                    <Badge variant="outline">
+                      {t(`densities.${resolveEffectiveRegionDensity(appearance.density, appearance.headerDensity)}`)}
+                    </Badge>
+                  )}
+                </div>
                 <ToggleGroup
                   type="single"
-                  value={appearance.density}
+                  value={appearance.headerDensity}
                   onValueChange={(val) => {
-                    if (val && DENSITY_MODES.includes(val as SettingsDensity)) {
-                      patchAppearance({ density: val as SettingsDensity })
+                    if (val && REGION_DENSITY_MODES.includes(val as SettingsRegionDensity)) {
+                      patchAppearance({ headerDensity: val as SettingsRegionDensity })
                     }
                   }}
                 >
-                  {DENSITY_MODES.map((den) => (
+                  {REGION_DENSITY_MODES.map((den) => (
                     <ToggleGroupItem key={den} value={den}>
-                      {t(`densities.${den}`)}
+                      {den === "inherit" ? t("regionDensities.inherit") : t(`densities.${den}`)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               </div>
 
               <div className="flex flex-col gap-2">
-                <Label>{t("contentWidthLabel")}</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label>{t("dockDensityLabel")}</Label>
+                  {appearance.dockDensity === "inherit" && (
+                    <Badge variant="outline">
+                      {t(`densities.${resolveEffectiveRegionDensity(appearance.density, appearance.dockDensity)}`)}
+                    </Badge>
+                  )}
+                </div>
                 <ToggleGroup
                   type="single"
-                  value={appearance.contentWidth}
+                  value={appearance.dockDensity}
                   onValueChange={(val) => {
-                    if (val && CONTENT_WIDTHS.includes(val as SettingsContentWidth)) {
-                      patchAppearance({ contentWidth: val as SettingsContentWidth })
+                    if (val && REGION_DENSITY_MODES.includes(val as SettingsRegionDensity)) {
+                      patchAppearance({ dockDensity: val as SettingsRegionDensity })
                     }
                   }}
                 >
-                  {CONTENT_WIDTHS.map((width) => (
-                    <ToggleGroupItem key={width} value={width}>
-                      {t(`widths.${width}`)}
+                  {REGION_DENSITY_MODES.map((den) => (
+                    <ToggleGroupItem key={den} value={den}>
+                      {den === "inherit" ? t("regionDensities.inherit") : t(`densities.${den}`)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
               </div>
-            </>
+            </div>
           )}
         </CardContent>
       </Card>

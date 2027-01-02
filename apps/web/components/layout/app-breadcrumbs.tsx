@@ -13,7 +13,7 @@ import { buildBreadcrumbItems } from "@/lib/ui/navigation/breadcrumbs"
  * Renders optional contextual navigation breadcrumbs below the primary app chrome when enabled in Accessibility settings.
  */
 export function AppBreadcrumbs() {
-  const { showBreadcrumbs } = useSettingsLayout()
+  const { showBreadcrumbs, navigationLayout, headerStyle } = useSettingsLayout()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const t = useTranslations("nav")
@@ -23,10 +23,14 @@ export function AppBreadcrumbs() {
   }
 
   const items = buildBreadcrumbItems(pathname, { path: searchParams.get("path") })
+  const isFloatingTopbar = navigationLayout === "topbar" && headerStyle === "floating-pill"
 
   return (
-    <div className="border-b border-border bg-background">
-      <Container className="py-2">
+    <div
+      data-slot="app-breadcrumbs"
+      className={isFloatingTopbar ? "bg-transparent pt-2" : "border-b border-border bg-background"}
+    >
+      <Container className="py-[calc(var(--app-density-pad)*0.35)]">
         <nav aria-label={t("breadcrumbsLabel")}>
           <ol className="flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">
             {items.map((item, idx) => {

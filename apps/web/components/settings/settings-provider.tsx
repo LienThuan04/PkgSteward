@@ -55,6 +55,7 @@ import type {
   AppearanceSettings,
   BehaviorSettings,
   PreferencesPatch,
+  SettingsHeaderStyle,
   SettingsNavigationLayout,
   SettingsReducedMotion,
   SettingsSnapshot,
@@ -89,6 +90,7 @@ export interface SettingsModalValue {
 
 export interface SettingsLayoutValue {
   navigationLayout: SettingsNavigationLayout
+  headerStyle: SettingsHeaderStyle
   sidebarCollapsed: boolean
   showBreadcrumbs: boolean
 }
@@ -166,6 +168,7 @@ export function SettingsProvider({
   const [shortcuts, setShortcuts] = useState<ShortcutsSettings>(initialState.shortcuts)
   const [layout, setLayout] = useState<SettingsLayoutValue>(() => ({
     navigationLayout: initialState.appearance.navigationLayout,
+    headerStyle: initialState.appearance.headerStyle,
     sidebarCollapsed: initialState.appearance.sidebarCollapsed,
     showBreadcrumbs: initialState.appearance.showBreadcrumbs,
   }))
@@ -258,11 +261,13 @@ export function SettingsProvider({
           setShortcuts((prev) => (shortcutsEquals(prev, next.shortcuts) ? prev : next.shortcuts))
           setLayout((prev) =>
             prev.navigationLayout === next.appearance.navigationLayout &&
+            prev.headerStyle === next.appearance.headerStyle &&
             prev.sidebarCollapsed === next.appearance.sidebarCollapsed &&
             prev.showBreadcrumbs === next.appearance.showBreadcrumbs
               ? prev
               : {
                   navigationLayout: next.appearance.navigationLayout,
+                  headerStyle: next.appearance.headerStyle,
                   sidebarCollapsed: next.appearance.sidebarCollapsed,
                   showBreadcrumbs: next.appearance.showBreadcrumbs,
                 }

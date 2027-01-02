@@ -24,7 +24,7 @@ const buttonVariants = cva(
       },
       size: {
         default:
-          "h-10 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
+          "h-(--app-btn-h) px-(--app-btn-px) has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
         sm: "h-8 gap-1 px-3 text-button-sm has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 px-5 has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
         icon: "size-10 rounded-full",
@@ -32,6 +32,12 @@ const buttonVariants = cva(
         "icon-lg": "size-12 rounded-full",
       },
     },
+    compoundVariants: [
+      {
+        variant: "link",
+        className: "h-auto px-0",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",

@@ -5,7 +5,7 @@ const SELECT_TRIGGER_SHARED_CLASSES =
   "flex w-fit items-center justify-between gap-1.5 rounded-md border border-input bg-background px-[15px] py-2 text-body-md whitespace-nowrap text-foreground transition-colors focus-ring-input disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-placeholder:text-muted-foreground *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 const SELECT_TRIGGER_SIZE_CLASSES: Record<SelectTriggerSize, string> = {
-  default: "h-11",
+  default: "h-(--app-select-h)",
   sm: "h-9",
 }
 

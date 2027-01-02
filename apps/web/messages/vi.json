@@ -1385,6 +1385,10 @@
       "container": {
         "title": "Bề rộng nội dung",
         "description": "Nội dung rộng tối đa 1280px, lề hai bên 16px trên mobile và 24px từ 640px trở lên."
+      },
+      "floatingNav": {
+        "title": "Thanh điều hướng viên thuốc",
+        "description": "Biến thể thanh nổi tách khỏi mép trên với cụm điều hướng viên thuốc ở giữa và màu nhấn đạt WCAG AA."
       }
     },
     "actions": {
@@ -2389,6 +2393,8 @@
       "previewWarningBadge": "Cảnh báo mẫu",
       "previewSecondaryCta": "Thao tác phụ",
       "previewPrimaryCta": "Thao tác chính",
+      "previewHeaderActive": "Dự án",
+      "previewHeaderSecondary": "Dung lượng",
       "themeSectionTitle": "Chế độ & Bảng màu",
       "themeSectionDescription": "Tất cả bảng màu được kiểm tra tự động đạt chuẩn tương phản WCAG 2.1 AA ở cả Sáng và Tối.",
       "presetLabel": "Bảng màu",
@@ -2418,13 +2424,20 @@
         "relaxed": "Thoáng (1.7×)"
       },
       "layoutSectionTitle": "Bố cục, Hình khối & Mật độ",
-      "layoutSectionDescription": "Chuyển linh hoạt giữa thanh điều hướng trên cao hoặc thanh bên thu gọn theo phong cách ứng dụng Desktop.",
+      "layoutSectionDescription": "Tuỳ chỉnh kiểu thanh tiêu đề, độ bo góc, mật độ và bề rộng đồng bộ cho thanh trên, nội dung và thanh trạng thái bên dưới.",
       "navigationLayoutLabel": "Kiểu thanh điều hướng",
       "navLayouts": {
         "topbar": "Thanh trên (Topbar)",
         "topbarDesc": "Menu ngang gọn gàng trên cùng, quen thuộc với trình duyệt web.",
         "sidebar": "Thanh bên (Sidebar Desktop)",
         "sidebarDesc": "Menu dọc bên trái có thể thu gọn thành dải biểu tượng, tối ưu màn hình rộng."
+      },
+      "headerStyleLabel": "Kiểu thanh tiêu đề",
+      "headerStyles": {
+        "standard": "Thanh chuẩn",
+        "standardDesc": "Thanh ngang tràn viền trên cùng với gạch nhấn dưới mục đang mở.",
+        "floating-pill": "Thanh nổi viên thuốc",
+        "floating-pillDesc": "Thanh bo tròn tách nhẹ khỏi mép trên, cụm điều hướng viên thuốc ở giữa và nút tiện ích tròn."
       },
       "sidebarCollapsedLabel": "Thu gọn thanh bên mặc định",
       "sidebarCollapsedDesc": "Chỉ hiện biểu tượng trên thanh bên để mở rộng không gian làm việc.",
@@ -2434,9 +2447,11 @@
         "sharp": "Sắc (6px)",
         "compact": "Vừa (10px)",
         "default": "Chuẩn (16px)",
-        "rounded": "Tròn (22px)"
+        "rounded": "Tròn (22px)",
+        "pill": "Viên thuốc (Pill)"
       },
       "densityLabel": "Mật độ bố cục",
+      "densityHint": "Đồng bộ khoảng cách cho thanh tiêu đề, thẻ nội dung, bảng dữ liệu và thanh trạng thái lệnh bên dưới.",
       "densities": {
         "compact": "Gọn",
         "comfortable": "Vừa",
@@ -2448,6 +2463,13 @@
         "standard": "Chuẩn (1280px)",
         "wide": "Rộng (1536px)",
         "full": "Toàn màn hình"
+      },
+      "regionOverridesTitle": "Tinh chỉnh mật độ từng vùng",
+      "regionOverridesDesc": "Ghi đè riêng mật độ cho thanh tiêu đề hoặc thanh trạng thái lệnh bên dưới mà không đổi vùng nội dung chính.",
+      "headerDensityLabel": "Mật độ thanh tiêu đề",
+      "dockDensityLabel": "Mật độ thanh trạng thái bên dưới",
+      "regionDensities": {
+        "inherit": "Theo mật độ chung"
       },
       "wallpaperTitle": "Hình nền động (Live Wallpaper Studio)",
       "wallpaperDescription": "Hiệu ứng nền động tích hợp sẵn và hỗ trợ ảnh/video tuỳ chọn dưới dạng plugin mặc định có thể gỡ cài đặt.",
