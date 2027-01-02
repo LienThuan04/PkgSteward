@@ -22,6 +22,11 @@ describe('settings.schema', () => {
     });
     expect(doc.appearance.themePreset).toBe('default');
     expect(doc.appearance.navigationLayout).toBe('topbar');
+    expect(doc.appearance.reduceTransparency).toBe('system');
+    expect(doc.appearance.focusRingStyle).toBe('default');
+    expect(doc.appearance.underlineLinks).toBe(false);
+    expect(doc.appearance.largeTargets).toBe(false);
+    expect(doc.appearance.readableSpacing).toBe(false);
     expect(doc.appearance.showBreadcrumbs).toBe(false);
     expect(doc.appearance.surfaceStyle).toBe('solid');
     expect(doc.appearance.surfaceOpacity).toBe(100);
@@ -409,6 +414,59 @@ describe('settings.schema', () => {
         appearance: { textReadabilityMode: 'invalid-mode' },
       }),
     ).toThrow(/appearance\.textReadabilityMode/);
+
+    const withAccessibility = parseStructuredSettingsOverrides({
+      schemaVersion: 1,
+      appearance: {
+        reducedMotion: 'reduce',
+        reduceTransparency: 'reduce',
+        highContrastBorders: true,
+        focusRingStyle: 'enhanced',
+        underlineLinks: true,
+        largeTargets: true,
+        readableSpacing: true,
+        showBreadcrumbs: true,
+      },
+    });
+    expect(withAccessibility.appearance).toEqual({
+      reducedMotion: 'reduce',
+      reduceTransparency: 'reduce',
+      highContrastBorders: true,
+      focusRingStyle: 'enhanced',
+      underlineLinks: true,
+      largeTargets: true,
+      readableSpacing: true,
+      showBreadcrumbs: true,
+    });
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { reduceTransparency: 'invalid-mode' },
+      }),
+    ).toThrow(/appearance\.reduceTransparency/);
+
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { focusRingStyle: 'neon' },
+      }),
+    ).toThrow(/appearance\.focusRingStyle/);
+
+    for (const boolKey of [
+      'highContrastBorders',
+      'underlineLinks',
+      'largeTargets',
+      'readableSpacing',
+      'showBreadcrumbs',
+    ]) {
+      expect(() =>
+        parseStructuredSettingsOverrides({
+          schemaVersion: 1,
+          appearance: { [boolKey]: 'yes' },
+        }),
+      ).toThrow(new RegExp(`appearance\\.${boolKey}`));
+    }
 
     expect(() =>
       parseStructuredSettingsOverrides({

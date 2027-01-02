@@ -550,6 +550,51 @@ describe('SettingsService', () => {
     });
   });
 
+  it('round-trips accessibility preferences via updatePreferences and resets cleanly via previewReset', async () => {
+    const f = createFixture();
+    const updated = await f.service.updatePreferences({
+      appearance: {
+        reducedMotion: 'reduce',
+        reduceTransparency: 'reduce',
+        highContrastBorders: true,
+        focusRingStyle: 'enhanced',
+        underlineLinks: true,
+        largeTargets: true,
+        readableSpacing: true,
+        showBreadcrumbs: true,
+      },
+    });
+
+    expect(updated.document.appearance).toMatchObject({
+      reducedMotion: 'reduce',
+      reduceTransparency: 'reduce',
+      highContrastBorders: true,
+      focusRingStyle: 'enhanced',
+      underlineLinks: true,
+      largeTargets: true,
+      readableSpacing: true,
+      showBreadcrumbs: true,
+    });
+
+    const resetPreview = await f.service.previewReset('appearance');
+    expect(resetPreview.changes.length).toBeGreaterThanOrEqual(8);
+    const afterReset = await f.service.executePreviewedAction('reset', {
+      previewId: resetPreview.previewId,
+      confirm: true,
+    });
+
+    expect(afterReset.document.appearance).toMatchObject({
+      reducedMotion: 'system',
+      reduceTransparency: 'system',
+      highContrastBorders: false,
+      focusRingStyle: 'default',
+      underlineLinks: false,
+      largeTargets: false,
+      readableSpacing: false,
+      showBreadcrumbs: false,
+    });
+  });
+
   it('surfaces startup/runtime corrupt settings backup path and clears it after writing clean settings', async () => {
     const fHealthy = createFixture();
     const healthySnap = await fHealthy.service.getSnapshot();

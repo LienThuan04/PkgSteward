@@ -1,5 +1,6 @@
 export type SettingsCategoryId =
   | "appearance"
+  | "accessibility"
   | "behavior"
   | "shortcuts"
   | "runtime"
@@ -24,6 +25,29 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategoryDefinition[] = [
   {
     id: "appearance",
     keywords: ["theme", "font", "wallpaper", "liquid glass", "giao diện", "chủ đề", "hình nền"],
+  },
+  {
+    id: "accessibility",
+    keywords: [
+      "accessibility",
+      "a11y",
+      "contrast",
+      "motion",
+      "transparency",
+      "focus",
+      "underline",
+      "target",
+      "spacing",
+      "breadcrumbs",
+      "trợ năng",
+      "tương phản",
+      "chuyển động",
+      "trong suốt",
+      "gạch chân",
+      "vùng bấm",
+      "đường dẫn",
+      "dễ đọc",
+    ],
   },
   {
     id: "shortcuts",
@@ -58,6 +82,8 @@ const CATEGORY_MAP = new Map<SettingsCategoryId, SettingsCategoryDefinition>(
 
 const CATEGORY_ALIASES: Readonly<Record<string, SettingsCategoryId>> = {
   general: "behavior",
+  a11y: "accessibility",
+  "tro-nang": "accessibility",
   projects: "runtime",
   updates: "server",
   about: "server",

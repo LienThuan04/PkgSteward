@@ -274,5 +274,9 @@ test("Chrome glass rules scope away from <header>/<aside> nested inside <main> (
 
   assert.equal(headerMatches.length, 1, "Expected wallpaper fallback header rule to include :not(main *)")
   assert.equal(asideMatches.length, 1, "Expected wallpaper fallback aside rule to include :not(main *)")
-  assert.equal(combinedMatches.length, 3, "Expected all 3 Liquid Glass chrome rules to include :not(main *)")
+  assert.equal(
+    combinedMatches.length,
+    4,
+    "Expected all 3 Liquid Glass chrome rules plus explicit reduce-transparency override to include :not(main *)",
+  )
 })

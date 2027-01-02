@@ -1,9 +1,11 @@
 "use client"
 
+import { Suspense } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
 
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher"
+import { AppBreadcrumbs } from "@/components/layout/app-breadcrumbs"
 import { BrandWordmark, Logo } from "@/components/layout/logo"
 import { MobileNav } from "@/components/layout/mobile-nav"
 import { SettingsNavButton } from "@/components/layout/settings-nav-button"
@@ -30,6 +32,9 @@ export function AppShell({
       <>
         {topNav}
         <main id="main-content" className="flex flex-1 flex-col">
+          <Suspense fallback={null}>
+            <AppBreadcrumbs />
+          </Suspense>
           {children}
         </main>
         {dock}
@@ -45,6 +50,7 @@ export function AppShell({
           <MobileNav />
           <Link
             href="/"
+            data-underline-exempt="true"
             className="flex min-w-0 items-center gap-1.5 rounded-sm text-heading-lg font-bold focus-ring sm:gap-2"
           >
             <Logo className="size-7 shrink-0" />
@@ -58,6 +64,9 @@ export function AppShell({
           </div>
         </header>
         <main id="main-content" className="flex flex-1 flex-col">
+          <Suspense fallback={null}>
+            <AppBreadcrumbs />
+          </Suspense>
           {children}
         </main>
         {dock}

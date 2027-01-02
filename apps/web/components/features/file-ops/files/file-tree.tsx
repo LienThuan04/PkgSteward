@@ -49,7 +49,7 @@ function TreeRow({ entry, ...tree }: FileTreeProps & { entry: FileTreeEntry }) {
             onClick={() => tree.tree.toggleExpanded(entry.path)}>
             {open ? <ChevronDownIcon aria-hidden="true" /> : <ChevronRightIcon aria-hidden="true" />}
           </Button>
-        ) : <span aria-hidden="true" className="size-8 shrink-0" />}
+        ) : <span aria-hidden="true" data-slot="file-tree-spacer" className="size-8 shrink-0" />}
         <Checkbox id={checkboxId} disabled={!entry.selectable}
           checked={state === "indeterminate" ? "indeterminate" : state === "checked"}
           onCheckedChange={() => tree.onToggle(entry)} />

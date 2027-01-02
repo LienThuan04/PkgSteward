@@ -20,6 +20,7 @@ export async function TopNav() {
         <MobileNav triggerClassName="lg:hidden" />
         <Link
           href="/"
+          data-underline-exempt="true"
           className="flex min-w-0 items-center gap-1.5 rounded-sm text-heading-lg font-bold focus-ring sm:gap-2 lg:shrink-0"
         >
           <Logo className="size-7 shrink-0 sm:size-8" />

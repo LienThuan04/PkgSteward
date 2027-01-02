@@ -17,6 +17,11 @@ import {
 } from "./appearance-prefs.ts"
 
 test("DEFAULT_APPEARANCE disables global breadcrumb strip and sets auto text readability on solid surface", () => {
+  assert.equal(DEFAULT_APPEARANCE.reduceTransparency, "system")
+  assert.equal(DEFAULT_APPEARANCE.focusRingStyle, "default")
+  assert.equal(DEFAULT_APPEARANCE.underlineLinks, false)
+  assert.equal(DEFAULT_APPEARANCE.largeTargets, false)
+  assert.equal(DEFAULT_APPEARANCE.readableSpacing, false)
   assert.equal(DEFAULT_APPEARANCE.showBreadcrumbs, false)
   assert.equal(DEFAULT_APPEARANCE.surfaceStyle, "solid")
   assert.equal(DEFAULT_APPEARANCE.surfaceOpacity, 100)
@@ -44,7 +49,14 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
       fontScale: 110,
       navigationLayout: "sidebar",
       radius: "sharp",
+      reducedMotion: "reduce",
+      reduceTransparency: "reduce",
       highContrastBorders: true,
+      focusRingStyle: "enhanced",
+      underlineLinks: true,
+      largeTargets: true,
+      readableSpacing: true,
+      showBreadcrumbs: true,
       surfaceStyle: "liquid-glass",
       surfaceOpacity: 64,
       surfaceBlurPx: 26,
@@ -70,7 +82,14 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
   assert.equal(sanitized.fontScale, 110)
   assert.equal(sanitized.navigationLayout, "sidebar")
   assert.equal(sanitized.radius, "sharp")
+  assert.equal(sanitized.reducedMotion, "reduce")
+  assert.equal(sanitized.reduceTransparency, "reduce")
   assert.equal(sanitized.highContrastBorders, true)
+  assert.equal(sanitized.focusRingStyle, "enhanced")
+  assert.equal(sanitized.underlineLinks, true)
+  assert.equal(sanitized.largeTargets, true)
+  assert.equal(sanitized.readableSpacing, true)
+  assert.equal(sanitized.showBreadcrumbs, true)
   assert.equal(sanitized.surfaceStyle, "liquid-glass")
   assert.equal(sanitized.surfaceOpacity, 64)
   assert.equal(sanitized.surfaceBlurPx, 26)
@@ -91,6 +110,11 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
     {
       themePreset: "evil\" onerror=1",
       fontScale: 999,
+      reduceTransparency: "opaque",
+      focusRingStyle: "rainbow",
+      underlineLinks: "yes",
+      largeTargets: 1,
+      readableSpacing: "wide",
       surfaceStyle: "glass-bad",
       surfaceOpacity: 10,
       surfaceBlurPx: 99,
@@ -108,6 +132,11 @@ test("sanitizeAppearance rejects unknown/XSS values and preserves valid enum and
   )
   assert.equal(invalid.themePreset, "emerald")
   assert.equal(invalid.fontScale, DEFAULT_APPEARANCE.fontScale)
+  assert.equal(invalid.reduceTransparency, "system")
+  assert.equal(invalid.focusRingStyle, "default")
+  assert.equal(invalid.underlineLinks, false)
+  assert.equal(invalid.largeTargets, false)
+  assert.equal(invalid.readableSpacing, false)
   assert.equal(invalid.surfaceStyle, "solid")
   assert.equal(invalid.surfaceOpacity, 100)
   assert.equal(invalid.surfaceBlurPx, 0)
@@ -173,7 +202,12 @@ test("getHtmlAttributesForAppearance produces expected attributes, root font-siz
     density: "spacious",
     contentWidth: "wide",
     reducedMotion: "reduce",
+    reduceTransparency: "reduce",
     highContrastBorders: true,
+    focusRingStyle: "enhanced",
+    underlineLinks: true,
+    largeTargets: true,
+    readableSpacing: true,
     surfaceStyle: "liquid-glass",
     surfaceOpacity: 68,
     surfaceBlurPx: 24,
@@ -200,7 +234,12 @@ test("getHtmlAttributesForAppearance produces expected attributes, root font-siz
     "data-density": "spacious",
     "data-width": "wide",
     "data-motion": "reduce",
+    "data-reduce-transparency": "reduce",
     "data-contrast": "high",
+    "data-focus-ring": "enhanced",
+    "data-underline-links": "on",
+    "data-target-size": "large",
+    "data-readable-spacing": "on",
     "data-surface-style": "liquid-glass",
     "data-surface-specular": "on",
     "data-text-readability": "custom",
@@ -286,7 +325,7 @@ test("applyAppearanceToDocument diffs attributes, root fontSize, and CSS vars ac
   })
 
   applyAppearanceToDocument(mockDoc, initial)
-  assert.equal(attrWrites, 17)
+  assert.equal(attrWrites, 22)
   assert.equal(fontSizeWrites, 1)
   assert.equal(cssVarWrites.length, 11)
 
