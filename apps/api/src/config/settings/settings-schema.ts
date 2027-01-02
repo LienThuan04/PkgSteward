@@ -114,6 +114,17 @@ export type SettingsNavigationLayout = (typeof NAVIGATION_LAYOUTS)[number];
 export const REDUCED_MOTION_MODES = ['system', 'reduce', 'normal'] as const;
 export type SettingsReducedMotion = (typeof REDUCED_MOTION_MODES)[number];
 
+export const REDUCE_TRANSPARENCY_MODES = [
+  'system',
+  'reduce',
+  'normal',
+] as const;
+export type SettingsReduceTransparency =
+  (typeof REDUCE_TRANSPARENCY_MODES)[number];
+
+export const FOCUS_RING_STYLES = ['default', 'enhanced'] as const;
+export type SettingsFocusRingStyle = (typeof FOCUS_RING_STYLES)[number];
+
 export const SURFACE_STYLES = [
   'solid',
   'frosted',
@@ -194,7 +205,12 @@ export interface IAppearanceSettings {
   navigationLayout: SettingsNavigationLayout;
   sidebarCollapsed: boolean;
   reducedMotion: SettingsReducedMotion;
+  reduceTransparency: SettingsReduceTransparency;
   highContrastBorders: boolean;
+  focusRingStyle: SettingsFocusRingStyle;
+  underlineLinks: boolean;
+  largeTargets: boolean;
+  readableSpacing: boolean;
   showBreadcrumbs: boolean;
   surfaceStyle: SettingsSurfaceStyle;
   surfaceOpacity: number;
@@ -301,7 +317,12 @@ export const DEFAULT_APPEARANCE_SETTINGS: Readonly<IAppearanceSettings> =
     navigationLayout: 'topbar',
     sidebarCollapsed: false,
     reducedMotion: 'system',
+    reduceTransparency: 'system',
     highContrastBorders: false,
+    focusRingStyle: 'default',
+    underlineLinks: false,
+    largeTargets: false,
+    readableSpacing: false,
     showBreadcrumbs: false,
     surfaceStyle: 'solid',
     surfaceOpacity: 100,
@@ -420,7 +441,12 @@ const APPEARANCE_KEYS = new Set([
   'navigationLayout',
   'sidebarCollapsed',
   'reducedMotion',
+  'reduceTransparency',
   'highContrastBorders',
+  'focusRingStyle',
+  'underlineLinks',
+  'largeTargets',
+  'readableSpacing',
   'showBreadcrumbs',
   'surfaceStyle',
   'surfaceOpacity',
@@ -873,10 +899,47 @@ const parseAppearanceSection = (
           filePath,
         );
         break;
+      case 'reduceTransparency':
+        out.reduceTransparency = assertEnum(
+          value,
+          REDUCE_TRANSPARENCY_MODES,
+          'appearance.reduceTransparency',
+          filePath,
+        );
+        break;
       case 'highContrastBorders':
         out.highContrastBorders = assertBoolean(
           value,
           'appearance.highContrastBorders',
+          filePath,
+        );
+        break;
+      case 'focusRingStyle':
+        out.focusRingStyle = assertEnum(
+          value,
+          FOCUS_RING_STYLES,
+          'appearance.focusRingStyle',
+          filePath,
+        );
+        break;
+      case 'underlineLinks':
+        out.underlineLinks = assertBoolean(
+          value,
+          'appearance.underlineLinks',
+          filePath,
+        );
+        break;
+      case 'largeTargets':
+        out.largeTargets = assertBoolean(
+          value,
+          'appearance.largeTargets',
+          filePath,
+        );
+        break;
+      case 'readableSpacing':
+        out.readableSpacing = assertBoolean(
+          value,
+          'appearance.readableSpacing',
           filePath,
         );
         break;
