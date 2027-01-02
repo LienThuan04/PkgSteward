@@ -198,6 +198,24 @@ describe('pkgsteward-defaults', () => {
     expect(
       Object.keys(PKGSTEWARD_DEFAULTS.shortcuts.reservedCombos).length,
     ).toBeGreaterThanOrEqual(40);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.ui)).toBe(true);
+    expect(Object.isFrozen(PKGSTEWARD_DEFAULTS.ui.bootSplash)).toBe(true);
+    expect(PKGSTEWARD_DEFAULTS.ui.bootSplash).toEqual({
+      minVisibleMs: 260,
+      fadeOutMs: 220,
+      mediaWaitMs: 2800,
+      maxWaitMs: 4500,
+      skipActionDelayMs: 1400,
+    });
+    expect(PKGSTEWARD_DEFAULTS.ui.bootSplash.minVisibleMs).toBeLessThan(
+      PKGSTEWARD_DEFAULTS.ui.bootSplash.skipActionDelayMs,
+    );
+    expect(PKGSTEWARD_DEFAULTS.ui.bootSplash.skipActionDelayMs).toBeLessThan(
+      PKGSTEWARD_DEFAULTS.ui.bootSplash.mediaWaitMs,
+    );
+    expect(PKGSTEWARD_DEFAULTS.ui.bootSplash.mediaWaitMs).toBeLessThan(
+      PKGSTEWARD_DEFAULTS.ui.bootSplash.maxWaitMs,
+    );
   });
 
   it('recognizes configured loopback hostnames and bare IPv6 loopback', () => {
