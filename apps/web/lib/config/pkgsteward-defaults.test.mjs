@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { DEFAULT_API_BASE_URL, PKGSTEWARD_DEFAULTS, resolveRegistryDisplayHost } from "./pkgsteward-defaults.ts"
+import { BOOT_SPLASH_DEFAULTS } from "../ui/boot/boot-readiness.ts"
 import { DEFAULT_FRONTEND_HOST, DEFAULT_FRONTEND_PORT, MAX_PORT_PROBE_ATTEMPTS } from "./server-address.mjs"
 import { MAX_SHORTCUT_COMBO_LENGTH, getReservedShortcutReason, normalizeShortcutCombo } from "../shortcuts/shortcut-keys.ts"
 import { SHORTCUT_DEFINITIONS, DEFAULT_SHORTCUTS_SETTINGS } from "../shortcuts/shortcut-registry.ts"
@@ -68,4 +69,5 @@ test("frontend SSOT constants match apps/api/src/config/pkgsteward.defaults.json
   assert.equal(resolveRegistryDisplayHost(), "registry.npmjs.org")
   assert.equal(resolveRegistryDisplayHost("https://npm.mirror.local:4873/"), "npm.mirror.local:4873")
   assert.equal(resolveRegistryDisplayHost("not a url"), "registry.npmjs.org")
+  assert.deepEqual(BOOT_SPLASH_DEFAULTS, rawDefaults.ui.bootSplash)
 })

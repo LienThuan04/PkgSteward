@@ -3283,5 +3283,17 @@
       "title": "Reset all Shortcuts to defaults?",
       "description": "This re-enables global Shortcuts and removes every custom override or unbound command."
     }
+  },
+  "boot": {
+    "progressLabel": "PkgSteward startup progress",
+    "loadingPage": "Loading page content…",
+    "phases": {
+      "hydrating": "Initializing workspace…",
+      "loadingSettings": "Loading settings & appearance…",
+      "preparingVisuals": "Preparing wallpaper & theme…",
+      "ready": "Ready"
+    },
+    "slowHint": "Startup is taking longer than usual — you can continue now.",
+    "skipCta": "Continue now"
   }
 }

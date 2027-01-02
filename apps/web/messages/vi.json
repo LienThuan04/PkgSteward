@@ -3283,5 +3283,17 @@
       "title": "Khôi phục toàn bộ Shortcuts về mặc định?",
       "description": "Thao tác này sẽ bật lại Shortcuts hệ thống và xóa mọi tổ hợp bạn đã tùy chỉnh hoặc gỡ bỏ."
     }
+  },
+  "boot": {
+    "progressLabel": "Tiến trình khởi động PkgSteward",
+    "loadingPage": "Đang tải nội dung trang…",
+    "phases": {
+      "hydrating": "Đang khởi tạo không gian làm việc…",
+      "loadingSettings": "Đang tải cấu hình & giao diện…",
+      "preparingVisuals": "Đang chuẩn bị hình nền & chủ đề…",
+      "ready": "Sẵn sàng"
+    },
+    "slowHint": "Quá trình khởi tạo đang mất thêm chút thời gian — bạn có thể vào ngay.",
+    "skipCta": "Vào ngay"
   }
 }

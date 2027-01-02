@@ -31,7 +31,7 @@ export function AppShell({
     return (
       <>
         {topNav}
-        <main id="main-content" className="flex flex-1 flex-col">
+        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
           <Suspense fallback={null}>
             <AppBreadcrumbs />
           </Suspense>
@@ -63,7 +63,7 @@ export function AppShell({
             <SettingsNavButton />
           </div>
         </header>
-        <main id="main-content" className="flex flex-1 flex-col">
+        <main id="main-content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
           <Suspense fallback={null}>
             <AppBreadcrumbs />
           </Suspense>
