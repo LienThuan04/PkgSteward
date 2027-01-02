@@ -499,6 +499,36 @@ describe('settings.schema', () => {
         appearance: { dockDensity: 'ultra' },
       }),
     ).toThrow(/appearance\.dockDensity/);
+    expect(
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: {
+          navigationLayout: 'bottombar',
+          headerStyle: 'floating-pill',
+        },
+      }).appearance,
+    ).toEqual({
+      navigationLayout: 'bottombar',
+      headerStyle: 'floating-pill',
+    });
+    expect(
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: {
+          navigationLayout: 'sidebar-right',
+          sidebarCollapsed: true,
+        },
+      }).appearance,
+    ).toEqual({
+      navigationLayout: 'sidebar-right',
+      sidebarCollapsed: true,
+    });
+    expect(() =>
+      parseStructuredSettingsOverrides({
+        schemaVersion: 1,
+        appearance: { navigationLayout: 'leftbar' },
+      }),
+    ).toThrow(/appearance\.navigationLayout/);
 
     for (const boolKey of [
       'highContrastBorders',

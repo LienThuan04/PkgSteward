@@ -4,7 +4,9 @@ import {
   CheckIcon,
   MonitorIcon,
   MoonIcon,
+  PanelBottomIcon,
   PanelLeftIcon,
+  PanelRightIcon,
   PanelTopIcon,
   RotateCcwIcon,
   SparklesIcon,
@@ -41,6 +43,7 @@ import {
   DENSITY_MODES,
   FONT_SCALES,
   HEADER_STYLES,
+  isSidebarNavigationLayout,
   LINE_HEIGHTS,
   MONO_FONTS,
   NAV_LAYOUTS,
@@ -87,6 +90,13 @@ import { TextReadabilityCard } from "./appearance/text-readability-card"
 import { WallpaperTuningForm, type WallpaperTuningPayload } from "./appearance/wallpaper-tuning-form"
 
 const EMPTY_WP_CONFIG: Record<string, PrimitiveConfigValue> = {}
+
+const NAV_LAYOUT_ICONS = {
+  topbar: PanelTopIcon,
+  bottombar: PanelBottomIcon,
+  sidebar: PanelLeftIcon,
+  "sidebar-right": PanelRightIcon,
+} as const
 
 export function AppearanceTab() {
   const t = useTranslations("settings.appearance")
@@ -310,6 +320,93 @@ export function AppearanceTab() {
     [updatePreferences]
   )
 
+  const previewIsSidebar = isSidebarNavigationLayout(appearance.navigationLayout)
+  const previewIsBottom = appearance.navigationLayout === "bottombar"
+  const previewIsRightSidebar = appearance.navigationLayout === "sidebar-right"
+  const previewIsFloatingPill = appearance.headerStyle === "floating-pill"
+
+  const previewNavChrome = previewIsSidebar ? (
+    <div
+      data-surface-exempt="true"
+      className={cn(
+        "flex shrink-0 flex-row items-center justify-between gap-2 border border-border bg-background/95 p-2.5 text-caption sm:w-44 sm:flex-col sm:items-stretch",
+        previewIsFloatingPill ? "rounded-xl shadow-modal" : "rounded-md"
+      )}
+    >
+      <span className="flex items-center gap-1.5 font-semibold text-foreground">
+        <Logo className="size-4 shrink-0" />
+        <span className="hidden truncate sm:inline">{t("previewNavBrand")}</span>
+      </span>
+      <span
+        className={cn(
+          "flex flex-row items-center gap-1 sm:flex-col sm:items-stretch",
+          previewIsFloatingPill && "rounded-xl border border-border/80 bg-muted/70 p-1"
+        )}
+      >
+        <span
+          className={cn(
+            "px-2 py-0.5 font-semibold",
+            previewIsFloatingPill
+              ? "rounded-full bg-primary text-primary-foreground"
+              : "rounded-sm bg-muted text-foreground"
+          )}
+        >
+          {t("previewHeaderActive")}
+        </span>
+        <span className="px-2 py-0.5 text-muted-foreground">
+          {t("previewHeaderSecondary")}
+        </span>
+      </span>
+      <span className="flex items-center justify-end gap-1 sm:justify-between" aria-hidden>
+        <span className="size-3.5 rounded-full border border-border bg-muted" />
+        <span className="size-3.5 rounded-full border border-border bg-muted" />
+      </span>
+    </div>
+  ) : (
+    <div
+      data-surface-exempt="true"
+      className={cn(
+        "flex items-center justify-between gap-2 border border-border bg-background/95 px-3 py-1.5 text-caption",
+        previewIsFloatingPill ? "rounded-full shadow-modal" : "rounded-md"
+      )}
+    >
+      <span className="flex items-center gap-1.5 font-semibold text-foreground">
+        <Logo className="size-4 shrink-0" />
+      </span>
+      <span
+        className={cn(
+          "flex items-center gap-1.5",
+          previewIsFloatingPill ? "rounded-full border border-border/80 bg-muted/70 p-0.5" : "gap-3"
+        )}
+      >
+        <span
+          className={cn(
+            "font-semibold",
+            previewIsFloatingPill
+              ? "rounded-full bg-primary px-2 py-0.5 text-primary-foreground"
+              : previewIsBottom
+                ? "border-t-2 border-primary pt-0.5 text-foreground"
+                : "border-b-2 border-primary pb-0.5 text-foreground"
+          )}
+        >
+          {t("previewHeaderActive")}
+        </span>
+        <span
+          className={cn(
+            "text-muted-foreground",
+            previewIsFloatingPill && "px-1.5 py-0.5"
+          )}
+        >
+          {t("previewHeaderSecondary")}
+        </span>
+      </span>
+      <span className="flex items-center gap-1" aria-hidden>
+        <span className="size-4 rounded-full border border-border bg-muted" />
+        <span className="size-4 rounded-full border border-border bg-muted" />
+      </span>
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-6">
       {/* Live preview card */}
@@ -319,86 +416,52 @@ export function AppearanceTab() {
           <CardDescription>{t("previewDescription")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {appearance.navigationLayout === "topbar" && (
-            <div
-              data-surface-exempt="true"
-              className={cn(
-                "flex items-center justify-between gap-2 border border-border bg-background/95 px-3 py-1.5 text-caption",
-                appearance.headerStyle === "floating-pill"
-                  ? "rounded-full shadow-modal"
-                  : "rounded-md"
-              )}
-            >
-              <span className="flex items-center gap-1.5 font-semibold text-foreground">
-                <Logo className="size-4 shrink-0" />
-              </span>
-              <span
-                className={cn(
-                  "flex items-center gap-1.5",
-                  appearance.headerStyle === "floating-pill"
-                    ? "rounded-full border border-border/80 bg-muted/70 p-0.5"
-                    : "gap-3"
-                )}
-              >
-                <span
-                  className={cn(
-                    "font-semibold",
-                    appearance.headerStyle === "floating-pill"
-                      ? "rounded-full bg-primary px-2 py-0.5 text-primary-foreground"
-                      : "border-b-2 border-primary pb-0.5 text-foreground"
-                  )}
-                >
-                  {t("previewHeaderActive")}
-                </span>
-                <span
-                  className={cn(
-                    "text-muted-foreground",
-                    appearance.headerStyle === "floating-pill" && "px-1.5 py-0.5"
-                  )}
-                >
-                  {t("previewHeaderSecondary")}
-                </span>
-              </span>
-              <span className="flex items-center gap-1" aria-hidden>
-                <span className="size-4 rounded-full border border-border bg-muted" />
-                <span className="size-4 rounded-full border border-border bg-muted" />
-              </span>
-            </div>
-          )}
+          {!previewIsSidebar && !previewIsBottom && previewNavChrome}
 
           <div
-            data-slot="text-preview-stage"
-            className="flex flex-col gap-3 rounded-md border border-border bg-gradient-to-br from-primary/20 via-accent/35 to-success-soft/40 p-4"
+            className={cn(
+              "flex min-w-0 flex-col gap-3",
+              previewIsSidebar && "sm:flex-row sm:items-stretch"
+            )}
           >
-            <div className="flex flex-col gap-0.5">
-              <h3 className="text-heading-md text-foreground">{t("previewFloatingTitle")}</h3>
-              <p className="text-caption text-muted-foreground">{t("previewFloatingDesc")}</p>
-            </div>
-
+            {previewIsSidebar && !previewIsRightSidebar && previewNavChrome}
             <div
-              data-slot="glass-preview-panel"
-              className="rounded-md border border-border bg-card p-4 text-card-foreground"
+              data-slot="text-preview-stage"
+              className="flex flex-1 flex-col gap-3 rounded-md border border-border bg-gradient-to-br from-primary/20 via-accent/35 to-success-soft/40 p-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-col gap-1">
-                  <h4 className="text-heading-md">{t("previewProjectTitle")}</h4>
-                  <code className="font-mono text-caption text-muted-foreground">
-                    projects/my-app
-                  </code>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="success">{t("previewCleanBadge")}</Badge>
-                  <Badge variant="warning">{t("previewWarningBadge")}</Badge>
-                  <Button type="button" size="sm" variant="secondary">
-                    {t("previewSecondaryCta")}
-                  </Button>
-                  <Button type="button" size="sm">
-                    {t("previewPrimaryCta")}
-                  </Button>
+              <div className="flex flex-col gap-0.5">
+                <h3 className="text-heading-md text-foreground">{t("previewFloatingTitle")}</h3>
+                <p className="text-caption text-muted-foreground">{t("previewFloatingDesc")}</p>
+              </div>
+
+              <div
+                data-slot="glass-preview-panel"
+                className="rounded-md border border-border bg-card p-4 text-card-foreground"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-col gap-1">
+                    <h4 className="text-heading-md">{t("previewProjectTitle")}</h4>
+                    <code className="font-mono text-caption text-muted-foreground">
+                      projects/my-app
+                    </code>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="success">{t("previewCleanBadge")}</Badge>
+                    <Badge variant="warning">{t("previewWarningBadge")}</Badge>
+                    <Button type="button" size="sm" variant="secondary">
+                      {t("previewSecondaryCta")}
+                    </Button>
+                    <Button type="button" size="sm">
+                      {t("previewPrimaryCta")}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
+            {previewIsSidebar && previewIsRightSidebar && previewNavChrome}
           </div>
+
+          {!previewIsSidebar && previewIsBottom && previewNavChrome}
         </CardContent>
       </Card>
 
@@ -746,7 +809,7 @@ export function AppearanceTab() {
             <div className="grid gap-3 sm:grid-cols-2">
               {NAV_LAYOUTS.map((layout) => {
                 const selected = appearance.navigationLayout === layout
-                const Icon = layout === "topbar" ? PanelTopIcon : PanelLeftIcon
+                const Icon = NAV_LAYOUT_ICONS[layout]
                 return (
                   <button
                     key={layout}
@@ -782,79 +845,128 @@ export function AppearanceTab() {
             </div>
           </div>
 
-          {appearance.navigationLayout === "topbar" && (
-            <div className="flex flex-col gap-2">
-              <Label>{t("headerStyleLabel")}</Label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {HEADER_STYLES.map((style) => {
-                  const selected = appearance.headerStyle === style
-                  const isFloating = style === "floating-pill"
-                  return (
-                    <button
-                      key={style}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() =>
-                        patchAppearance({
-                          headerStyle: style as SettingsHeaderStyle,
-                        })
-                      }
-                      className={cn(
-                        "flex flex-col gap-3 rounded-md border p-3.5 text-left transition-colors focus-ring",
-                        selected
-                          ? "border-primary bg-primary/5 ring-1 ring-primary"
-                          : "border-border bg-background hover:bg-muted/50"
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-body-sm font-semibold text-foreground">
-                          {t(`headerStyles.${style}`)}
-                        </span>
-                        {selected && <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden />}
-                      </div>
+          <div className="flex flex-col gap-2">
+            <Label>{t("headerStyleLabel")}</Label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {HEADER_STYLES.map((style) => {
+                const selected = appearance.headerStyle === style
+                const isFloating = style === "floating-pill"
+                const isSidebarSelected = isSidebarNavigationLayout(appearance.navigationLayout)
+                const isRightSelected = appearance.navigationLayout === "sidebar-right"
+                const isHorizontalBottom = appearance.navigationLayout === "bottombar"
+                return (
+                  <button
+                    key={style}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() =>
+                      patchAppearance({
+                        headerStyle: style as SettingsHeaderStyle,
+                      })
+                    }
+                    className={cn(
+                      "flex flex-col gap-3 rounded-md border p-3.5 text-left transition-colors focus-ring",
+                      selected
+                        ? "border-primary bg-primary/5 ring-1 ring-primary"
+                        : "border-border bg-background hover:bg-muted/50"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-body-sm font-semibold text-foreground">
+                        {t(`headerStyles.${style}`)}
+                      </span>
+                      {selected && <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden />}
+                    </div>
 
-                      <div
-                        aria-hidden
-                        data-surface-exempt="true"
-                        className="rounded-sm border border-border bg-muted/40 p-2"
-                      >
+                    <div
+                      aria-hidden
+                      data-surface-exempt="true"
+                      className="rounded-sm border border-border bg-muted/40 p-2"
+                    >
+                      {isSidebarSelected ? (
                         <div
                           className={cn(
-                            "flex items-center justify-between gap-2 border border-border bg-background px-2 py-1.5",
-                            isFloating ? "rounded-full" : "rounded-xs"
+                            "flex h-12 items-stretch gap-2",
+                            isRightSelected && "flex-row-reverse"
                           )}
                         >
-                          <Logo className="size-3.5 shrink-0" />
-                          <span
+                          <div
                             className={cn(
-                              "flex items-center gap-1",
-                              isFloating && "rounded-full bg-muted p-0.5"
+                              "flex w-16 shrink-0 flex-col justify-between border border-border bg-background p-1.5",
+                              isFloating ? "rounded-xl" : "rounded-sm"
                             )}
                           >
                             <span
                               className={cn(
-                                "h-2 w-6",
-                                isFloating ? "rounded-full bg-primary" : "border-b-2 border-primary"
+                                "flex flex-col gap-1",
+                                isFloating && "rounded-xl bg-muted p-0.5"
                               )}
-                            />
-                            <span className="h-2 w-5 rounded-full bg-muted-foreground/30" />
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <span className="size-2.5 rounded-full bg-muted" />
-                            <span className="size-2.5 rounded-full bg-muted" />
-                          </span>
+                            >
+                              <span
+                                className={cn(
+                                  "h-2 w-full",
+                                  isFloating ? "rounded-full bg-primary" : "rounded-sm bg-primary/80"
+                                )}
+                              />
+                              <span className="h-1.5 w-3/4 rounded-full bg-muted-foreground/30" />
+                            </span>
+                            <span className="flex items-center justify-end gap-1">
+                              <span className="size-2 rounded-full bg-muted" />
+                              <span className="size-2 rounded-full bg-muted" />
+                            </span>
+                          </div>
+                          <div className="flex-1 rounded-sm border border-dashed border-border/60 bg-background/50" />
                         </div>
-                      </div>
+                      ) : (
+                        <div className="flex h-12 flex-col justify-between gap-1.5">
+                          {isHorizontalBottom && (
+                            <div className="flex-1 rounded-sm border border-dashed border-border/60 bg-background/50" />
+                          )}
+                          <div
+                            className={cn(
+                              "flex items-center justify-between gap-2 border border-border bg-background px-2 py-1.5",
+                              isFloating ? "rounded-full" : "rounded-sm"
+                            )}
+                          >
+                            <Logo className="size-3.5 shrink-0" />
+                            <span
+                              className={cn(
+                                "flex items-center gap-1",
+                                isFloating && "rounded-full bg-muted p-0.5"
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "h-2 w-6",
+                                  isFloating
+                                    ? "rounded-full bg-primary"
+                                    : isHorizontalBottom
+                                      ? "border-t-2 border-primary"
+                                      : "border-b-2 border-primary"
+                                )}
+                              />
+                              <span className="h-2 w-5 rounded-full bg-muted-foreground/30" />
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <span className="size-2.5 rounded-full bg-muted" />
+                              <span className="size-2.5 rounded-full bg-muted" />
+                            </span>
+                          </div>
+                          {!isHorizontalBottom && (
+                            <div className="flex-1 rounded-sm border border-dashed border-border/60 bg-background/50" />
+                          )}
+                        </div>
+                      )}
+                    </div>
 
-                      <span className="text-caption text-muted-foreground">
-                        {t(`headerStyles.${style}Desc`)}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                    <span className="text-caption text-muted-foreground">
+                      {t(`headerStyles.${style}Desc`)}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
-          )}
+          </div>
 
           <div className="flex flex-col gap-2">
             <Label>{t("radiusLabel")}</Label>
@@ -916,7 +1028,7 @@ export function AppearanceTab() {
             </ToggleGroup>
           </div>
 
-          {behavior.advancedMode && appearance.navigationLayout === "sidebar" && (
+          {behavior.advancedMode && isSidebarNavigationLayout(appearance.navigationLayout) && (
             <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background p-3 select-none">
               <Checkbox
                 checked={appearance.sidebarCollapsed}

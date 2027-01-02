@@ -8,6 +8,9 @@ import {
   DEFAULT_APPEARANCE,
   DEFAULT_BEHAVIOR,
   getHtmlAttributesForAppearance,
+  isHorizontalNavigationLayout,
+  isSidebarNavigationLayout,
+  NAV_LAYOUTS,
   normalizeOptionalHexColor,
   parseAppearanceCookie,
   resolveEffectiveRegionDensity,
@@ -230,6 +233,7 @@ test("getHtmlAttributesForAppearance produces expected attributes, root font-siz
     lineHeight: "relaxed",
     radius: "none",
     density: "spacious",
+    navigationLayout: "sidebar-right",
     headerStyle: "floating-pill",
     headerDensity: "compact",
     dockDensity: "inherit",
@@ -265,6 +269,7 @@ test("getHtmlAttributesForAppearance produces expected attributes, root font-siz
     "data-line-height": "relaxed",
     "data-radius": "none",
     "data-density": "spacious",
+    "data-nav-layout": "sidebar-right",
     "data-header-style": "floating-pill",
     "data-header-density": "compact",
     "data-dock-density": "spacious",
@@ -361,7 +366,8 @@ test("applyAppearanceToDocument diffs attributes, root fontSize, and CSS vars ac
   })
 
   applyAppearanceToDocument(mockDoc, initial)
-  assert.equal(attrWrites, 25)
+  assert.equal(attrWrites, 26)
+  assert.equal(attrs.get("data-nav-layout"), "topbar")
   assert.equal(fontSizeWrites, 1)
   assert.equal(cssVarWrites.length, 11)
 
@@ -398,4 +404,32 @@ test("applyAppearanceToDocument diffs attributes, root fontSize, and CSS vars ac
   assert.equal(attrs.get("data-density"), "compact")
   assert.equal(attrs.get("data-header-density"), "comfortable")
   assert.equal(attrs.get("data-dock-density"), "compact")
+})
+
+test("NAV_LAYOUTS and edge helper predicates support all 4 edges with floating-pill cookie round-trip", () => {
+  assert.deepEqual([...NAV_LAYOUTS], ["topbar", "bottombar", "sidebar", "sidebar-right"])
+
+  assert.equal(isHorizontalNavigationLayout("topbar"), true)
+  assert.equal(isHorizontalNavigationLayout("bottombar"), true)
+  assert.equal(isHorizontalNavigationLayout("sidebar"), false)
+  assert.equal(isHorizontalNavigationLayout("sidebar-right"), false)
+
+  assert.equal(isSidebarNavigationLayout("sidebar"), true)
+  assert.equal(isSidebarNavigationLayout("sidebar-right"), true)
+  assert.equal(isSidebarNavigationLayout("topbar"), false)
+  assert.equal(isSidebarNavigationLayout("bottombar"), false)
+
+  for (const layout of NAV_LAYOUTS) {
+    const candidate = sanitizeAppearance({
+      ...DEFAULT_APPEARANCE,
+      navigationLayout: layout,
+      headerStyle: "floating-pill",
+    })
+    assert.equal(candidate.navigationLayout, layout)
+    assert.equal(candidate.headerStyle, "floating-pill")
+    const roundTripped = parseAppearanceCookie(serializeAppearanceCookie(candidate))
+    assert.equal(roundTripped.navigationLayout, layout)
+    assert.equal(roundTripped.headerStyle, "floating-pill")
+    assert.equal(getHtmlAttributesForAppearance(candidate).attributes["data-nav-layout"], layout)
+  }
 })

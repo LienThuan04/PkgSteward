@@ -363,6 +363,7 @@
     "brand": "PkgSteward",
     "skipToContent": "Bỏ qua tới nội dung",
     "mainNavigation": "Điều hướng chính",
+    "bottomNavigation": "Thanh điều hướng dưới",
     "openMenu": "Mở menu",
     "breadcrumbsLabel": "Đường dẫn trang",
     "projectDetail": "Chi tiết dự án",
@@ -1388,7 +1389,7 @@
       },
       "floatingNav": {
         "title": "Thanh điều hướng viên thuốc",
-        "description": "Biến thể thanh nổi tách khỏi mép trên với cụm điều hướng viên thuốc ở giữa và màu nhấn đạt WCAG AA."
+        "description": "Biến thể thanh nổi tách mép với khay điều hướng viên thuốc cho cả thanh trên, thanh dưới và thanh bên, đạt tương phản WCAG AA."
       }
     },
     "actions": {
@@ -2424,20 +2425,25 @@
         "relaxed": "Thoáng (1.7×)"
       },
       "layoutSectionTitle": "Bố cục, Hình khối & Mật độ",
-      "layoutSectionDescription": "Tuỳ chỉnh kiểu thanh tiêu đề, độ bo góc, mật độ và bề rộng đồng bộ cho thanh trên, nội dung và thanh trạng thái bên dưới.",
-      "navigationLayoutLabel": "Kiểu thanh điều hướng",
+      "layoutSectionDescription": "Tuỳ chỉnh vị trí thanh điều hướng, kiểu thanh, độ bo góc, mật độ và bề rộng đồng bộ cho thanh điều hướng, nội dung và thanh trạng thái bên dưới.",
+      "navigationLayoutLabel": "Vị trí thanh điều hướng",
+      "previewNavBrand": "Không gian làm việc",
       "navLayouts": {
         "topbar": "Thanh trên (Topbar)",
-        "topbarDesc": "Menu ngang gọn gàng trên cùng, quen thuộc với trình duyệt web.",
-        "sidebar": "Thanh bên (Sidebar Desktop)",
-        "sidebarDesc": "Menu dọc bên trái có thể thu gọn thành dải biểu tượng, tối ưu màn hình rộng."
+        "topbarDesc": "Thanh điều hướng ngang đặt ở cạnh trên màn hình.",
+        "bottombar": "Thanh dưới (Bottombar)",
+        "bottombarDesc": "Thanh điều hướng ngang đặt gọn ở cạnh dưới màn hình.",
+        "sidebar": "Thanh bên trái",
+        "sidebarDesc": "Thanh điều hướng dọc bên trái có thể thu gọn thành dải biểu tượng.",
+        "sidebar-right": "Thanh bên phải",
+        "sidebar-rightDesc": "Thanh điều hướng dọc bên phải có thể thu gọn thành dải biểu tượng."
       },
-      "headerStyleLabel": "Kiểu thanh tiêu đề",
+      "headerStyleLabel": "Kiểu thanh điều hướng",
       "headerStyles": {
         "standard": "Thanh chuẩn",
-        "standardDesc": "Thanh ngang tràn viền trên cùng với gạch nhấn dưới mục đang mở.",
+        "standardDesc": "Thanh gắn liền mép màn hình với vạch nhấn rõ ràng cho mục đang mở ở mọi vị trí.",
         "floating-pill": "Thanh nổi viên thuốc",
-        "floating-pillDesc": "Thanh bo tròn tách nhẹ khỏi mép trên, cụm điều hướng viên thuốc ở giữa và nút tiện ích tròn."
+        "floating-pillDesc": "Thanh bo tròn tách nhẹ khỏi mép màn hình kèm khay điều hướng viên thuốc và nút tiện ích tròn."
       },
       "sidebarCollapsedLabel": "Thu gọn thanh bên mặc định",
       "sidebarCollapsedDesc": "Chỉ hiện biểu tượng trên thanh bên để mở rộng không gian làm việc.",

@@ -33,8 +33,10 @@ const MODE_ICONS = {
 /** Chọn chế độ Sáng / Tối / Theo hệ thống và đồng bộ về settings.json. */
 export function ModeToggle({
   tooltipSide = "bottom",
+  menuSide = "bottom",
 }: {
   tooltipSide?: "top" | "right" | "bottom" | "left"
+  menuSide?: "top" | "right" | "bottom" | "left"
 } = {}) {
   const t = useTranslations("theme")
   const { theme, setTheme } = useTheme()
@@ -67,7 +69,7 @@ export function ModeToggle({
           </DropdownMenuTrigger>
         </span>
       </ShortcutTooltip>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" side={menuSide}>
         <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={theme} onValueChange={handleChange}>
           {themeModes.map((mode) => {

@@ -363,6 +363,7 @@
     "brand": "PkgSteward",
     "skipToContent": "Skip to content",
     "mainNavigation": "Main navigation",
+    "bottomNavigation": "Bottom navigation bar",
     "openMenu": "Open menu",
     "breadcrumbsLabel": "Breadcrumb",
     "projectDetail": "Project detail",
@@ -1388,7 +1389,7 @@
       },
       "floatingNav": {
         "title": "Floating pill navigation",
-        "description": "Detached floating header variant with a centered pill track and WCAG AA high-contrast active highlight."
+        "description": "Detached floating bar variant with a pill navigation track across top, bottom, and side bars, meeting WCAG AA contrast."
       }
     },
     "actions": {
@@ -2424,20 +2425,25 @@
         "relaxed": "Relaxed (1.7×)"
       },
       "layoutSectionTitle": "Layout, Shape & Density",
-      "layoutSectionDescription": "Customize header bar style, corner shape, layout density, and content width across the header, main workspace, and bottom command status bar.",
+      "layoutSectionDescription": "Customize navigation placement, bar style, corner shape, layout density, and content width across the navigation bar, main workspace, and bottom command status bar.",
       "navigationLayoutLabel": "Navigation shell",
+      "previewNavBrand": "Workspace",
       "navLayouts": {
-        "topbar": "Top Navigation (Topbar)",
-        "topbarDesc": "Compact horizontal bar along the top edge.",
-        "sidebar": "Left Sidebar (Desktop style)",
-        "sidebarDesc": "Collapsible vertical sidebar optimized for widescreen displays."
+        "topbar": "Top Bar",
+        "topbarDesc": "Horizontal navigation anchored along the top edge.",
+        "bottombar": "Bottom Bar",
+        "bottombarDesc": "Horizontal navigation anchored along the bottom edge.",
+        "sidebar": "Left Sidebar",
+        "sidebarDesc": "Collapsible vertical rail docked on the left edge.",
+        "sidebar-right": "Right Sidebar",
+        "sidebar-rightDesc": "Collapsible vertical rail docked on the right edge."
       },
-      "headerStyleLabel": "Header style",
+      "headerStyleLabel": "Bar style",
       "headerStyles": {
         "standard": "Standard bar",
-        "standardDesc": "Full-width edge-to-edge top bar with an underline active indicator.",
+        "standardDesc": "Edge-docked full bar with a crisp active indicator across top, bottom, or side rails.",
         "floating-pill": "Floating pill",
-        "floating-pillDesc": "Detached rounded pill bar with a centered pill navigation track and circular utility controls."
+        "floating-pillDesc": "Detached capsule bar separated from viewport edges with a pill track and circular controls."
       },
       "sidebarCollapsedLabel": "Collapse sidebar by default",
       "sidebarCollapsedDesc": "Display icon-only rail in desktop sidebar mode.",

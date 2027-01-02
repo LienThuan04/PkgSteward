@@ -628,6 +628,45 @@ describe('SettingsService', () => {
     });
   });
 
+  it('persists 4-edge navigationLayout (bottombar and sidebar-right) with floating-pill headerStyle and resets to topbar', async () => {
+    const f = createFixture();
+    const bottomSnap = await f.service.updatePreferences({
+      appearance: {
+        navigationLayout: 'bottombar',
+        headerStyle: 'floating-pill',
+      },
+    });
+    expect(bottomSnap.document.appearance).toMatchObject({
+      navigationLayout: 'bottombar',
+      headerStyle: 'floating-pill',
+    });
+
+    const rightSnap = await f.service.updatePreferences({
+      appearance: {
+        navigationLayout: 'sidebar-right',
+        headerStyle: 'floating-pill',
+        sidebarCollapsed: true,
+      },
+    });
+    expect(rightSnap.document.appearance).toMatchObject({
+      navigationLayout: 'sidebar-right',
+      headerStyle: 'floating-pill',
+      sidebarCollapsed: true,
+    });
+
+    const resetPreview = await f.service.previewReset('appearance');
+    expect(resetPreview.changes.length).toBeGreaterThanOrEqual(3);
+    const afterReset = await f.service.executePreviewedAction('reset', {
+      previewId: resetPreview.previewId,
+      confirm: true,
+    });
+    expect(afterReset.document.appearance).toMatchObject({
+      navigationLayout: 'topbar',
+      headerStyle: 'standard',
+      sidebarCollapsed: false,
+    });
+  });
+
   it('surfaces startup/runtime corrupt settings backup path and clears it after writing clean settings', async () => {
     const fHealthy = createFixture();
     const healthySnap = await fHealthy.service.getSnapshot();

@@ -349,7 +349,15 @@ test("SETTINGS_SEARCH_SECTIONS has unique valid IDs and matches data-settings-se
     ),
   )
 
-  for (const layoutQuery of ["floating pill", "vien thuoc", "dock"]) {
+  for (const layoutQuery of [
+    "floating pill",
+    "vien thuoc",
+    "dock",
+    "bottombar",
+    "sidebar-right",
+    "thanh duoi",
+    "thanh ben phai",
+  ]) {
     const layoutHit = searchSettings({ query: layoutQuery, sections })
     assert.ok(
       layoutHit.items.some(

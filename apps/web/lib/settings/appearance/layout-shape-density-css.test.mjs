@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs"
 
 const GLOBALS_CSS = readFileSync(new URL("../../../app/globals.css", import.meta.url), "utf8")
 const TOP_NAV_SRC = readFileSync(new URL("../../../components/layout/top-nav.tsx", import.meta.url), "utf8")
+const SIDEBAR_NAV_SRC = readFileSync(new URL("../../../components/layout/sidebar-nav.tsx", import.meta.url), "utf8")
+const APP_SHELL_SRC = readFileSync(new URL("../../../components/layout/app-shell.tsx", import.meta.url), "utf8")
+const MOBILE_NAV_SRC = readFileSync(new URL("../../../components/layout/mobile-nav.tsx", import.meta.url), "utf8")
 const NAV_LINKS_SRC = readFileSync(new URL("../../../components/layout/nav-links.tsx", import.meta.url), "utf8")
 const DOCK_SRC = readFileSync(
   new URL("../../../components/features/npm-runner/native-session-status.tsx", import.meta.url),
@@ -76,17 +79,34 @@ test("globals.css defines per-region density variables, token-based control sizi
     "--app-table-cell-py",
     '[data-slot="card"][data-size="sm"]',
     'header[data-slot="app-header"][data-header-style="floating-pill"]',
+    'aside[data-slot="app-sidebar"]',
+    'aside[data-slot="app-sidebar"][data-header-style="floating-pill"]',
     'aside[data-slot="runner-dock"][data-dock-floating="true"]',
+    'html[data-nav-layout="topbar"]',
+    'html[data-nav-layout="bottombar"]',
+    'scroll-padding-top:',
+    'scroll-padding-bottom:',
     '[data-slot="floating-nav-track"]',
     '[data-slot="floating-nav-track"] a:is([aria-current="page"], [aria-current="true"])',
     '[data-slot="floating-nav-track"] a:is([aria-current="page"], [aria-current="true"]):not(:focus-visible)',
     'html:not([data-reduce-transparency="reduce"])[data-surface-specular="on"]',
+    'html[data-reduce-transparency="reduce"] header[data-slot="app-header"][data-header-style="standard"]:not([data-surface-exempt]):not([data-slot="dialog-content"] *)',
     'html[data-reduce-transparency="reduce"] header[data-slot="app-header"][data-header-style="floating-pill"]:not([data-surface-exempt]):not([data-slot="dialog-content"] *)',
+    'html[data-reduce-transparency="reduce"] aside[data-slot="app-sidebar"][data-header-style="standard"]:not([data-surface-exempt]):not([data-slot="dialog-content"] *)',
+    'html[data-reduce-transparency="reduce"] aside[data-slot="app-sidebar"][data-header-style="floating-pill"]:not([data-surface-exempt]):not([data-slot="dialog-content"] *)',
     'html[data-reduce-transparency="reduce"] aside[data-slot="runner-dock"][data-dock-floating]:not([data-surface-exempt]):not([data-slot="dialog-content"] *)',
     'html[data-target-size="large"] header[data-slot="app-header"][data-header-style="floating-pill"] > div',
+    'html[data-target-size="large"] aside[data-slot="app-sidebar"]',
+    'html[data-target-size="large"] aside[data-slot="app-sidebar"] :where(a[href], [data-slot="button"])',
   ]) {
     assert.ok(GLOBALS_CSS.includes(required), `Missing required CSS selector/token: ${required}`)
   }
+
+  assert.doesNotMatch(
+    GLOBALS_CSS,
+    /--app-header-h\b/,
+    "Scroll padding must reference real --app-header-height / --app-header-pill-height tokens",
+  )
 
   assert.doesNotMatch(
     GLOBALS_CSS,
@@ -117,25 +137,49 @@ test("globals.css defines per-region density variables, token-based control sizi
   )
 })
 
-test("TopNav, NavLinks, Breadcrumbs, and NativeSessionStatus implement Floating Pill and synchronized Dock layout", () => {
+test("TopNav, SidebarNav, AppShell, MobileNav, NavLinks, Breadcrumbs, and NativeSessionStatus implement 4-edge Floating Pill and synchronized Dock layout", () => {
   assert.match(TOP_NAV_SRC, /headerStyle\s*===\s*"floating-pill"/)
+  assert.match(TOP_NAV_SRC, /edge\s*=\s*"top"/)
+  assert.match(TOP_NAV_SRC, /data-nav-edge=\{edge\}/)
   assert.match(TOP_NAV_SRC, /data-slot="floating-nav-track"/)
   assert.match(TOP_NAV_SRC, /data-slot="floating-nav-track"[\s\S]*?\bp-1\.5\b/)
   assert.match(TOP_NAV_SRC, /\bms-auto\b/)
-  assert.match(TOP_NAV_SRC, /<NavLinks navStyle="pill" \/>/)
-  assert.match(TOP_NAV_SRC, /<NavLinks navStyle="underline" \/>/)
+  assert.match(TOP_NAV_SRC, /<NavLinks\b[^>]*navStyle="pill"/)
+  assert.match(TOP_NAV_SRC, /<NavLinks\b[^>]*navStyle=\{standardNavStyle\}/)
   assert.match(TOP_NAV_SRC, /<Logo\b/)
   assert.match(TOP_NAV_SRC, /<BrandWordmark\b/)
   assert.match(TOP_NAV_SRC, /\btext-heading-lg\b/)
   assert.match(TOP_NAV_SRC, /rounded-full/)
 
-  assert.match(NAV_LINKS_SRC, /navStyle:\s*\{[\s\S]*underline:[\s\S]*pill:/)
+  assert.match(SIDEBAR_NAV_SRC, /side\s*=\s*"left"/)
+  assert.match(SIDEBAR_NAV_SRC, /data-slot="app-sidebar"/)
+  assert.match(SIDEBAR_NAV_SRC, /data-sidebar-side=\{side\}/)
+  assert.match(SIDEBAR_NAV_SRC, /data-header-style=/)
+  assert.match(SIDEBAR_NAV_SRC, /data-slot="floating-nav-track"/)
+  assert.match(SIDEBAR_NAV_SRC, /navStyle="pill"/)
+  assert.match(SIDEBAR_NAV_SRC, /PanelRightCloseIcon/)
+  assert.match(SIDEBAR_NAV_SRC, /PanelRightOpenIcon/)
+
+  assert.match(APP_SHELL_SRC, /isSidebarNavigationLayout/)
+  assert.match(APP_SHELL_SRC, /navigationLayout === "bottombar"/)
+  assert.match(APP_SHELL_SRC, /navigationLayout === "sidebar-right"/)
+  assert.match(APP_SHELL_SRC, /data-slot="bottom-chrome-stack"/)
+  assert.match(APP_SHELL_SRC, /<TopNav edge="bottom" \/>/)
+  assert.match(APP_SHELL_SRC, /<SidebarNav side="left" \/>/)
+  assert.match(APP_SHELL_SRC, /<SidebarNav side="right" \/>/)
+
+  assert.match(MOBILE_NAV_SRC, /side\s*=\s*"left"/)
+  assert.match(MOBILE_NAV_SRC, /<SheetContent side=\{side\}/)
+
+  assert.match(NAV_LINKS_SRC, /navStyle:\s*\{[\s\S]*underline:[\s\S]*overline:[\s\S]*pill:/)
   assert.match(NAV_LINKS_SRC, /data-slot="nav-link"/)
   assert.match(NAV_LINKS_SRC, /data-active:bg-primary data-active:text-primary-foreground/)
 
   assert.match(BREADCRUMBS_SRC, /headerStyle === "floating-pill"/)
 
   assert.match(DOCK_SRC, /data-slot="runner-dock"/)
+  assert.match(DOCK_SRC, /layout\?\.headerStyle === "floating-pill"/)
+  assert.match(DOCK_SRC, /layout\?\.navigationLayout === "bottombar"/)
   assert.match(DOCK_SRC, /data-dock-floating=\{isFloatingDock \? "true" : "false"\}/)
   assert.match(DOCK_SRC, /max-w-content/)
   assert.match(DOCK_SRC, /--app-dock-pad-y/)
@@ -143,15 +187,19 @@ test("TopNav, NavLinks, Breadcrumbs, and NativeSessionStatus implement Floating 
   assert.match(DOCK_SRC, /--app-dock-gap/)
 })
 
-test("AppearanceTab exposes headerStyle, radius (with pill), density, and contentWidth in Basic mode while gating per-region overrides in Advanced mode", () => {
+test("AppearanceTab exposes headerStyle universally across all 4 navigation edges in Basic mode while gating sidebar collapse & per-region overrides in Advanced mode", () => {
   const layoutCardStart = APPEARANCE_TAB_SRC.indexOf('data-settings-section="appearance.layout"')
   assert.notEqual(layoutCardStart, -1)
   const layoutSection = APPEARANCE_TAB_SRC.slice(layoutCardStart)
 
-  const advSidebarIdx = layoutSection.indexOf('{behavior.advancedMode && appearance.navigationLayout === "sidebar"')
+  const advSidebarIdx = layoutSection.indexOf('{behavior.advancedMode && isSidebarNavigationLayout(appearance.navigationLayout)')
   assert.notEqual(advSidebarIdx, -1)
   const basicPart = layoutSection.slice(0, advSidebarIdx)
   const advPart = layoutSection.slice(advSidebarIdx)
+
+  assert.equal(basicPart.includes('appearance.navigationLayout === "topbar"'), false)
+  assert.ok(APPEARANCE_TAB_SRC.includes("PanelBottomIcon"))
+  assert.ok(APPEARANCE_TAB_SRC.includes("PanelRightIcon"))
 
   for (const field of [
     "navigationLayout",

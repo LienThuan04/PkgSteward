@@ -50,6 +50,7 @@ const navLinkVariants = cva(
       },
       navStyle: {
         underline: "",
+        overline: "",
         pill: "",
       },
     },
@@ -62,9 +63,21 @@ const navLinkVariants = cva(
       },
       {
         orientation: "horizontal",
+        navStyle: "overline",
+        className:
+          "relative h-full rounded-sm data-active:text-foreground after:absolute after:inset-x-0 after:top-0 after:h-[3px] after:rounded-full after:bg-primary after:opacity-0 data-active:after:opacity-100",
+      },
+      {
+        orientation: "horizontal",
         navStyle: "pill",
         className:
           "min-h-9 rounded-full px-[var(--app-header-pill-pad-x)] py-1.5 hover:bg-background/70 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground",
+      },
+      {
+        orientation: "vertical",
+        navStyle: "pill",
+        className:
+          "rounded-full hover:bg-background/70 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground",
       },
     ],
     defaultVariants: {
@@ -80,11 +93,13 @@ export function NavLinks({
   collapsed = false,
   showIcons = false,
   showShortcutTooltips = true,
+  tooltipSide,
   onNavigate,
 }: VariantProps<typeof navLinkVariants> & {
   collapsed?: boolean
   showIcons?: boolean
   showShortcutTooltips?: boolean
+  tooltipSide?: "top" | "right" | "bottom" | "left"
   /** Gọi khi bấm 1 link — VD: đóng menu mobile. */
   onNavigate?: () => void
 }) {
@@ -93,6 +108,7 @@ export function NavLinks({
   const behavior = useSettingsBehaviorOptional()
   const showDesignSystem =
     IS_DEV_ENVIRONMENT && (behavior ? behavior.showDesignSystemInNav : false)
+  const resolvedTooltipSide = tooltipSide ?? (orientation === "horizontal" ? "bottom" : "right")
 
   const visibleItems = navItems.filter((item) => item.href !== "/design-system" || showDesignSystem)
 
@@ -120,11 +136,13 @@ export function NavLinks({
             aria-label={collapsed ? label : undefined}
             data-slot="nav-link"
             data-orientation={orientation ?? "horizontal"}
+            data-collapsed={collapsed && orientation === "vertical" ? "true" : undefined}
             data-active={current ? "" : undefined}
             onClick={onNavigate}
             className={cn(
               navLinkVariants({ orientation, navStyle }),
-              collapsed && orientation === "vertical" && "justify-center px-0"
+              collapsed && orientation === "vertical" && "justify-center px-0",
+              collapsed && orientation === "vertical" && navStyle === "pill" && "size-10 mx-auto"
             )}
           >
             {(showIcons || collapsed) && <Icon className="size-4 shrink-0" aria-hidden />}
@@ -138,16 +156,16 @@ export function NavLinks({
               <ShortcutTooltip
                 label={label}
                 shortcutId={shortcutId}
-                side="right"
+                side={resolvedTooltipSide}
                 delayDuration={150}
               >
-                <div className="w-full">{link}</div>
+                <div className="flex w-full justify-center">{link}</div>
               </ShortcutTooltip>
             ) : showShortcutTooltips ? (
               <ShortcutTooltip
                 label={label}
                 shortcutId={shortcutId}
-                side={orientation === "horizontal" ? "bottom" : "right"}
+                side={resolvedTooltipSide}
                 onlyWhenBound
                 delayDuration={350}
               >
