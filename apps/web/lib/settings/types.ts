@@ -11,6 +11,8 @@ export type SettingsDensity = "compact" | "comfortable" | "spacious"
 export type SettingsContentWidth = "narrow" | "standard" | "wide" | "full"
 export type SettingsNavigationLayout = "topbar" | "sidebar"
 export type SettingsReducedMotion = "system" | "reduce" | "normal"
+export type SettingsReduceTransparency = "system" | "reduce" | "normal"
+export type SettingsFocusRingStyle = "default" | "enhanced"
 export type SettingsSurfaceStyle = "solid" | "frosted" | "liquid-glass" | "crystal"
 export type SettingsTextReadabilityMode = "auto" | "off" | "custom"
 export type SettingsTextColorMode = "theme" | "auto-wallpaper" | "light" | "dark" | "custom"
@@ -78,7 +80,12 @@ export interface AppearanceSettings {
   navigationLayout: SettingsNavigationLayout
   sidebarCollapsed: boolean
   reducedMotion: SettingsReducedMotion
+  reduceTransparency: SettingsReduceTransparency
   highContrastBorders: boolean
+  focusRingStyle: SettingsFocusRingStyle
+  underlineLinks: boolean
+  largeTargets: boolean
+  readableSpacing: boolean
   showBreadcrumbs: boolean
   surfaceStyle: SettingsSurfaceStyle
   surfaceOpacity: number

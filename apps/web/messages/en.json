@@ -364,6 +364,9 @@
     "skipToContent": "Skip to content",
     "mainNavigation": "Main navigation",
     "openMenu": "Open menu",
+    "breadcrumbsLabel": "Breadcrumb",
+    "projectDetail": "Project detail",
+    "fileManager": "File manager",
     "projects": "Projects",
     "diskUsage": "Disk usage",
     "cleanup": "Cleanup",
@@ -2132,6 +2135,7 @@
     "apiUnavailableHint": "Local settings service is currently unavailable to load or save this section. Make sure PkgSteward is running and click Reload.",
     "tabs": {
       "appearance": "Appearance",
+      "accessibility": "Accessibility",
       "behavior": "General",
       "shortcuts": "Shortcuts",
       "runtime": "Projects & Scan",
@@ -2139,6 +2143,73 @@
       "endpoints": "Network & Sources",
       "plugins": "Plugins",
       "backup": "Backup & Reset"
+    },
+    "accessibility": {
+      "presetsTitle": "Quick accessibility presets",
+      "presetsDescription": "Apply balanced combinations for comfortable reading, lower visual stimulation, or keyboard-first navigation in one click.",
+      "customActiveBadge": "Custom",
+      "resetCta": "Reset accessibility",
+      "previewTitle": "Live accessibility preview",
+      "previewSampleText": "Preview link clarity, typography rhythm, focus rings, and target sizing:",
+      "previewSampleLink": "Sample inline link",
+      "previewSecondaryBtn": "Secondary action",
+      "previewPrimaryBtn": "Primary action",
+      "presets": {
+        "default": {
+          "title": "Default",
+          "description": "Follows standard OS preferences for motion, transparency, and spacing."
+        },
+        "easy-reading": {
+          "title": "Easy reading",
+          "description": "Sets 110% text scale, relaxed line height, underlined links, crisp borders, and solid surfaces."
+        },
+        "low-stimulation": {
+          "title": "Low stimulation",
+          "description": "Minimizes motion, disables translucent glass effects, and strengthens focus and border cues."
+        },
+        "keyboard-first": {
+          "title": "Keyboard first",
+          "description": "Enables high-visibility focus rings, 44 px hit targets, underlined links, and breadcrumbs."
+        }
+      },
+      "visionTitle": "Display, Contrast & Readability",
+      "visionDescription": "Improve surface separation, link recognizability, and comfortable reading rhythm.",
+      "reduceTransparencyLabel": "Transparency & surface blur",
+      "reduceTransparencyDesc": "Replace frosted glass layers with solid surfaces for crisp contrast over wallpapers.",
+      "transparencyModes": {
+        "system": "Match OS",
+        "reduce": "Reduce transparency (Solid)",
+        "normal": "Normal"
+      },
+      "highContrastBordersLabel": "High-contrast borders & muted text",
+      "highContrastBordersDesc": "Strengthen card and input borders and boost secondary text legibility.",
+      "underlineLinksLabel": "Always underline links",
+      "underlineLinksDesc": "Show clear underlines on navigation and inline links instead of relying on color alone.",
+      "readableSpacingLabel": "Relaxed letter & line spacing",
+      "readableSpacingDesc": "Add breathing room between letters, words, and prose lines while keeping monospace code aligned.",
+      "motionAndFocusTitle": "Motion, Focus & Target Size",
+      "motionAndFocusDescription": "Control screen animations, keyboard focus visibility, and minimum pointer target sizes.",
+      "reducedMotionLabel": "Motion preference",
+      "motions": {
+        "system": "Match OS",
+        "reduce": "Reduce motion",
+        "normal": "Normal"
+      },
+      "focusRingStyleLabel": "Keyboard focus indicator",
+      "focusRingStyleDesc": "Use a thicker, higher-offset focus outline when navigating with Tab / Shift+Tab.",
+      "focusRingStyles": {
+        "default": "Standard",
+        "enhanced": "Enhanced (High visibility)"
+      },
+      "largeTargetsLabel": "Minimum 44 px touch & click targets",
+      "largeTargetsDesc": "Expand interactive buttons, tabs, selects, and nav links for easier pointer accuracy.",
+      "navigationTitle": "Orientation & Keyboard Shortcuts",
+      "navigationDescription": "Show route breadcrumbs and quickly manage keyboard navigation shortcuts.",
+      "showBreadcrumbsLabel": "Show breadcrumb navigation",
+      "showBreadcrumbsDesc": "Display a hierarchical trail above main content to return quickly to parent views.",
+      "shortcutsCalloutTitle": "Keyboard shortcuts",
+      "shortcutsCalloutDesc": "Review and customize keybindings designed for keyboard-driven workflows.",
+      "openShortcutsCta": "Open Shortcuts"
     },
     "search": {
       "label": "Search settings",
@@ -2378,16 +2449,6 @@
         "wide": "Wide (1536px)",
         "full": "Full width"
       },
-      "accessibilityTitle": "Accessibility & Contrast",
-      "accessibilityDescription": "Tune motion and border emphasis for readability.",
-      "reducedMotionLabel": "Motion preference",
-      "motions": {
-        "system": "Match OS",
-        "reduce": "Reduce motion",
-        "normal": "Normal"
-      },
-      "highContrastBordersLabel": "High-contrast borders",
-      "highContrastBordersDesc": "Strengthen card and input borders for clearer visual separation.",
       "wallpaperTitle": "Live Wallpaper Studio",
       "wallpaperDescription": "Built-in animated shaders and custom image/video engine provided as a removable pre-installed plugin.",
       "wallpaperOffBadge": "Off",

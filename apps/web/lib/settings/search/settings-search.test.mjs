@@ -38,6 +38,21 @@ function makeSampleSections() {
       description: "Chọn hình nền tích hợp hoặc tải lên video/ảnh riêng",
       categoryLabel: "Giao diện",
     },
+    "accessibility.presets": {
+      title: "Mẫu trợ năng nhanh",
+      description: "Áp dụng nhanh bộ thiết lập dễ đọc hoặc tối ưu bàn phím",
+      categoryLabel: "Trợ năng",
+    },
+    "accessibility.vision": {
+      title: "Hiển thị, Tương phản & Dễ đọc",
+      description: "Giảm trong suốt, tăng tương phản viền, gạch chân liên kết",
+      categoryLabel: "Trợ năng",
+    },
+    "accessibility.navigation": {
+      title: "Định hướng & Phím tắt",
+      description: "Hiển thị đường dẫn vị trí trang (Breadcrumbs)",
+      categoryLabel: "Trợ năng",
+    },
     "behavior.general": {
       title: "Ngôn ngữ & Thời gian",
       description: "Chọn ngôn ngữ hiển thị và cách định dạng thời gian trong toàn ứng dụng",
@@ -283,9 +298,28 @@ test("SETTINGS_SEARCH_SECTIONS has unique valid IDs and matches data-settings-se
   const expectedSorted = [...seenIds].sort()
   const actualSorted = [...foundIds].sort()
   assert.deepEqual(actualSorted, expectedSorted)
-  assert.equal(expectedSorted.length, 32)
+  assert.equal(expectedSorted.length, 35)
 
   const sections = makeSampleSections()
+  const a11yHit = searchSettings({ query: "tro nang tuong phan", sections })
+  assert.ok(
+    a11yHit.items.some(
+      (item) =>
+        item.kind === "section" &&
+        item.categoryId === "accessibility" &&
+        item.advancedOnly === false,
+    ),
+  )
+
+  const breadcrumbsHit = searchSettings({ query: "breadcrumbs duong dan", sections })
+  assert.ok(
+    breadcrumbsHit.items.some(
+      (item) =>
+        item.kind === "section" &&
+        item.sectionId === "accessibility.navigation" &&
+        item.advancedOnly === false,
+    ),
+  )
   const recoveryHit = searchSettings({ query: "recovery khoi phuc", sections })
   assert.ok(
     recoveryHit.items.some(

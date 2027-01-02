@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  AccessibilityIcon,
   ArchiveRestoreIcon,
   FolderSearchIcon,
   GlobeIcon,
@@ -21,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 
+import { AccessibilityTab } from "@/components/features/settings/tabs/accessibility-tab"
 import { AppearanceTab } from "@/components/features/settings/tabs/appearance-tab"
 import { BackupTab } from "@/components/features/settings/tabs/backup-tab"
 import { BehaviorTab } from "@/components/features/settings/tabs/behavior-tab"
@@ -113,6 +115,7 @@ const CATEGORY_ICONS: Readonly<
 > = {
   behavior: SlidersHorizontalIcon,
   appearance: PaletteIcon,
+  accessibility: AccessibilityIcon,
   shortcuts: KeyboardIcon,
   runtime: FolderSearchIcon,
   plugins: PuzzleIcon,
@@ -635,6 +638,18 @@ export function SettingsWorkspace({
     switch (resolvedTab) {
       case "appearance":
         return <AppearanceTab />
+      case "accessibility":
+        return (
+          <AccessibilityTab
+            onOpenShortcuts={() => {
+              clearSearch()
+              setPendingJump(null)
+              setShortcutSearchJump(null)
+              clearRequestedTab()
+              setManualTab("shortcuts")
+            }}
+          />
+        )
       case "behavior":
         return <BehaviorTab />
       case "shortcuts":

@@ -4,6 +4,7 @@ import type {
   BehaviorSettings,
   SettingsContentWidth,
   SettingsDensity,
+  SettingsFocusRingStyle,
   SettingsFontFamily,
   SettingsFontScale,
   SettingsLineHeight,
@@ -11,6 +12,7 @@ import type {
   SettingsNavigationLayout,
   SettingsRadius,
   SettingsReducedMotion,
+  SettingsReduceTransparency,
   SettingsSurfaceStyle,
   SettingsTextColorMode,
   SettingsTextEffectScope,
@@ -51,6 +53,8 @@ export const DENSITY_MODES: readonly SettingsDensity[] = ["compact", "comfortabl
 export const CONTENT_WIDTHS: readonly SettingsContentWidth[] = ["narrow", "standard", "wide", "full"]
 export const NAV_LAYOUTS: readonly SettingsNavigationLayout[] = ["topbar", "sidebar"]
 export const REDUCED_MOTION_MODES: readonly SettingsReducedMotion[] = ["system", "reduce", "normal"]
+export const REDUCE_TRANSPARENCY_MODES: readonly SettingsReduceTransparency[] = ["system", "reduce", "normal"]
+export const FOCUS_RING_STYLES: readonly SettingsFocusRingStyle[] = ["default", "enhanced"]
 export const SURFACE_STYLES: readonly SettingsSurfaceStyle[] = [
   "solid",
   "frosted",
@@ -172,7 +176,12 @@ export const DEFAULT_APPEARANCE: Readonly<AppearanceSettings> = {
   navigationLayout: "topbar",
   sidebarCollapsed: false,
   reducedMotion: "system",
+  reduceTransparency: "system",
   highContrastBorders: false,
+  focusRingStyle: "default",
+  underlineLinks: false,
+  largeTargets: false,
+  readableSpacing: false,
   showBreadcrumbs: false,
   surfaceStyle: "solid",
   surfaceOpacity: 100,
@@ -242,10 +251,26 @@ export function sanitizeAppearance(
     sidebarCollapsed:
       typeof input.sidebarCollapsed === "boolean" ? input.sidebarCollapsed : DEFAULT_APPEARANCE.sidebarCollapsed,
     reducedMotion: pickEnum(input.reducedMotion, REDUCED_MOTION_MODES, DEFAULT_APPEARANCE.reducedMotion),
+    reduceTransparency: pickEnum(
+      input.reduceTransparency,
+      REDUCE_TRANSPARENCY_MODES,
+      DEFAULT_APPEARANCE.reduceTransparency
+    ),
     highContrastBorders:
       typeof input.highContrastBorders === "boolean"
         ? input.highContrastBorders
         : DEFAULT_APPEARANCE.highContrastBorders,
+    focusRingStyle: pickEnum(input.focusRingStyle, FOCUS_RING_STYLES, DEFAULT_APPEARANCE.focusRingStyle),
+    underlineLinks:
+      typeof input.underlineLinks === "boolean"
+        ? input.underlineLinks
+        : DEFAULT_APPEARANCE.underlineLinks,
+    largeTargets:
+      typeof input.largeTargets === "boolean" ? input.largeTargets : DEFAULT_APPEARANCE.largeTargets,
+    readableSpacing:
+      typeof input.readableSpacing === "boolean"
+        ? input.readableSpacing
+        : DEFAULT_APPEARANCE.readableSpacing,
     showBreadcrumbs:
       typeof input.showBreadcrumbs === "boolean" ? input.showBreadcrumbs : DEFAULT_APPEARANCE.showBreadcrumbs,
     surfaceStyle,
@@ -327,7 +352,12 @@ export function serializeAppearanceCookie(prefs: AppearanceSettings): string {
     navigationLayout: prefs.navigationLayout,
     sidebarCollapsed: prefs.sidebarCollapsed,
     reducedMotion: prefs.reducedMotion,
+    reduceTransparency: prefs.reduceTransparency,
     highContrastBorders: prefs.highContrastBorders,
+    focusRingStyle: prefs.focusRingStyle,
+    underlineLinks: prefs.underlineLinks,
+    largeTargets: prefs.largeTargets,
+    readableSpacing: prefs.readableSpacing,
     showBreadcrumbs: prefs.showBreadcrumbs,
     surfaceStyle: prefs.surfaceStyle,
     surfaceOpacity: prefs.surfaceOpacity,
@@ -447,7 +477,12 @@ export function getHtmlAttributesForAppearance(prefs: AppearanceSettings): {
       "data-density": prefs.density,
       "data-width": prefs.contentWidth,
       "data-motion": prefs.reducedMotion,
+      "data-reduce-transparency": prefs.reduceTransparency,
       "data-contrast": prefs.highContrastBorders ? "high" : "normal",
+      "data-focus-ring": prefs.focusRingStyle,
+      "data-underline-links": prefs.underlineLinks ? "on" : "off",
+      "data-target-size": prefs.largeTargets ? "large" : "normal",
+      "data-readable-spacing": prefs.readableSpacing ? "on" : "off",
       "data-surface-style": prefs.surfaceStyle,
       "data-surface-specular":
         prefs.surfaceStyle !== "solid" && prefs.surfaceSpecularBorder ? "on" : "off",

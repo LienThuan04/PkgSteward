@@ -364,6 +364,9 @@
     "skipToContent": "Bỏ qua tới nội dung",
     "mainNavigation": "Điều hướng chính",
     "openMenu": "Mở menu",
+    "breadcrumbsLabel": "Đường dẫn trang",
+    "projectDetail": "Chi tiết dự án",
+    "fileManager": "Quản lý file",
     "projects": "Dự án",
     "diskUsage": "Dung lượng",
     "cleanup": "Dọn dẹp",
@@ -2132,6 +2135,7 @@
     "apiUnavailableHint": "Hiện chưa kết nối được dịch vụ cục bộ để đọc/ghi mục cài đặt này. Hãy bật PkgSteward rồi bấm Tải lại.",
     "tabs": {
       "appearance": "Giao diện",
+      "accessibility": "Trợ năng",
       "behavior": "Chung",
       "shortcuts": "Shortcuts",
       "runtime": "Dự án & Quét",
@@ -2139,6 +2143,73 @@
       "endpoints": "Mạng & Nguồn gói",
       "plugins": "Tiện ích",
       "backup": "Sao lưu & Khôi phục"
+    },
+    "accessibility": {
+      "presetsTitle": "Mẫu trợ năng nhanh",
+      "presetsDescription": "Áp dụng nhanh bộ thiết lập dễ đọc, giảm kích thích thị giác hoặc tối ưu bàn phím chỉ với một lần bấm.",
+      "customActiveBadge": "Tùy chỉnh",
+      "resetCta": "Đặt lại trợ năng",
+      "previewTitle": "Xem trước trực tiếp",
+      "previewSampleText": "Kiểm tra nhanh độ rõ chữ, giãn cách dòng và liên kết:",
+      "previewSampleLink": "Liên kết mẫu trong nội dung",
+      "previewSecondaryBtn": "Nút phụ",
+      "previewPrimaryBtn": "Thao tác chính",
+      "presets": {
+        "default": {
+          "title": "Mặc định",
+          "description": "Tuân theo thiết lập hiển thị và chuyển động của hệ điều hành."
+        },
+        "easy-reading": {
+          "title": "Dễ đọc",
+          "description": "Tăng cỡ chữ 110%, giãn dòng thoáng, gạch chân liên kết, viền rõ và nền đặc."
+        },
+        "low-stimulation": {
+          "title": "Giảm kích thích",
+          "description": "Giảm tối đa chuyển động, tắt độ trong suốt kính mờ và làm rõ khung focus."
+        },
+        "keyboard-first": {
+          "title": "Ưu tiên bàn phím",
+          "description": "Nhấn mạnh viền focus, mở rộng vùng bấm 44 px, gạch chân liên kết và bật breadcrumbs."
+        }
+      },
+      "visionTitle": "Hiển thị, Tương phản & Dễ đọc",
+      "visionDescription": "Cải thiện độ tách lớp bề mặt, nhận diện liên kết và nhịp đọc văn bản.",
+      "reduceTransparencyLabel": "Độ trong suốt & hiệu ứng mờ",
+      "reduceTransparencyDesc": "Chuyển bề mặt kính mờ sang nền đặc để giữ chữ rõ ràng trên mọi hình nền.",
+      "transparencyModes": {
+        "system": "Theo hệ điều hành",
+        "reduce": "Giảm trong suốt (Nền đặc)",
+        "normal": "Bình thường"
+      },
+      "highContrastBordersLabel": "Tăng tương phản viền & chữ phụ",
+      "highContrastBordersDesc": "Làm đậm viền thẻ, ô nhập liệu và tăng độ rõ cho chú thích phụ.",
+      "underlineLinksLabel": "Luôn gạch chân liên kết",
+      "underlineLinksDesc": "Hiển thị đường gạch chân rõ ràng trên các liên kết điều hướng và văn bản thay vì chỉ dựa vào màu chữ.",
+      "readableSpacingLabel": "Giãn cách chữ và dòng dễ đọc",
+      "readableSpacingDesc": "Tăng nhẹ khoảng cách chữ, từ và dòng trong nội dung văn bản (giữ nguyên căn chỉnh mã lệnh).",
+      "motionAndFocusTitle": "Chuyển động, Focus & Vùng thao tác",
+      "motionAndFocusDescription": "Kiểm soát chuyển động màn hình, khung focus bàn phím và kích thước vùng bấm.",
+      "reducedMotionLabel": "Hiệu ứng chuyển động",
+      "motions": {
+        "system": "Theo hệ điều hành",
+        "reduce": "Giảm tối đa chuyển động",
+        "normal": "Bình thường"
+      },
+      "focusRingStyleLabel": "Khung Focus bàn phím",
+      "focusRingStyleDesc": "Tăng độ dày và khoảng tách viền khi điều hướng bằng Tab/Shift+Tab.",
+      "focusRingStyles": {
+        "default": "Chuẩn",
+        "enhanced": "Nhấn mạnh rõ (Độ tương phản cao)"
+      },
+      "largeTargetsLabel": "Tăng kích thước vùng bấm tối thiểu (44 px)",
+      "largeTargetsDesc": "Mở rộng chiều cao tối thiểu của nút, tab, ô chọn và liên kết điều hướng để bấm chính xác hơn.",
+      "navigationTitle": "Định hướng & Phím tắt",
+      "navigationDescription": "Hiển thị dải đường dẫn vị trí trang và truy cập nhanh bảng phím tắt bàn phím.",
+      "showBreadcrumbsLabel": "Hiển thị đường dẫn vị trí trang (Breadcrumbs)",
+      "showBreadcrumbsDesc": "Hiện thanh phân cấp trang ở đầu nội dung chính để dễ quay lại dự án hoặc mục cha.",
+      "shortcutsCalloutTitle": "Tùy chỉnh phím tắt điều hướng",
+      "shortcutsCalloutDesc": "Xem toàn bộ phím tắt và gán tổ hợp phím phù hợp cho thao tác chỉ dùng bàn phím.",
+      "openShortcutsCta": "Mở mục Shortcuts"
     },
     "search": {
       "label": "Tìm trong cài đặt",
@@ -2378,16 +2449,6 @@
         "wide": "Rộng (1536px)",
         "full": "Toàn màn hình"
       },
-      "accessibilityTitle": "Trợ năng & Tương phản",
-      "accessibilityDescription": "Điều chỉnh chuyển động và độ rõ viền theo nhu cầu sử dụng.",
-      "reducedMotionLabel": "Hiệu ứng chuyển động",
-      "motions": {
-        "system": "Theo hệ điều hành",
-        "reduce": "Giảm tối đa chuyển động",
-        "normal": "Bình thường"
-      },
-      "highContrastBordersLabel": "Tăng cường độ rõ đường viền",
-      "highContrastBordersDesc": "Làm đậm nét viền các thẻ và ô nhập liệu để dễ phân tách hơn.",
       "wallpaperTitle": "Hình nền động (Live Wallpaper Studio)",
       "wallpaperDescription": "Hiệu ứng nền động tích hợp sẵn và hỗ trợ ảnh/video tuỳ chọn dưới dạng plugin mặc định có thể gỡ cài đặt.",
       "wallpaperOffBadge": "Đang tắt",

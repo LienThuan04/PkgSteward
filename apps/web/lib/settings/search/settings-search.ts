@@ -10,7 +10,10 @@ export type SettingsSearchSectionId =
   | "appearance.wallpaper"
   | "appearance.typography"
   | "appearance.layout"
-  | "appearance.accessibility"
+  | "accessibility.presets"
+  | "accessibility.vision"
+  | "accessibility.motionAndFocus"
+  | "accessibility.navigation"
   | "behavior.general"
   | "behavior.workflow"
   | "behavior.pagination"
@@ -271,19 +274,71 @@ export const SETTINGS_SEARCH_SECTIONS: readonly SettingsSearchSectionDefinition[
     ],
   },
   {
-    id: "appearance.accessibility",
-    categoryId: "appearance",
-    advancedOnly: true,
+    id: "accessibility.presets",
+    categoryId: "accessibility",
     keywords: [
       "accessibility",
+      "a11y",
+      "preset",
+      "easy reading",
+      "low stimulation",
+      "keyboard",
+      "reset",
+      "trợ năng",
+      "mẫu nhanh",
+      "dễ đọc",
+      "giảm kích thích",
+    ],
+  },
+  {
+    id: "accessibility.vision",
+    categoryId: "accessibility",
+    keywords: [
+      "contrast",
+      "high contrast",
+      "reduce transparency",
+      "glass",
+      "underline links",
+      "links",
+      "readable spacing",
+      "font scale",
+      "line height",
+      "tương phản",
+      "giảm trong suốt",
+      "gạch chân liên kết",
+      "giãn cách chữ",
+      "cỡ chữ",
+    ],
+  },
+  {
+    id: "accessibility.motionAndFocus",
+    categoryId: "accessibility",
+    keywords: [
       "reduced motion",
       "motion",
       "animation",
-      "high contrast",
-      "a11y",
-      "trợ năng",
-      "giảm chuyển động",
-      "tương phản cao",
+      "focus",
+      "focus ring",
+      "target size",
+      "hit area",
+      "44px",
+      "chuyển động",
+      "viền focus",
+      "vùng bấm",
+    ],
+  },
+  {
+    id: "accessibility.navigation",
+    categoryId: "accessibility",
+    keywords: [
+      "breadcrumbs",
+      "breadcrumb",
+      "trail",
+      "navigation",
+      "shortcuts",
+      "đường dẫn",
+      "điều hướng",
+      "phím tắt",
     ],
   },
   {

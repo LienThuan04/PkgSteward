@@ -46,6 +46,7 @@ export function SidebarNav() {
               <TooltipTrigger asChild>
                 <Link
                   href="/"
+                  data-underline-exempt="true"
                   aria-label={t("brand")}
                   className="flex size-10 items-center justify-center rounded-md text-primary transition-colors hover:bg-muted focus-ring"
                 >
@@ -77,6 +78,7 @@ export function SidebarNav() {
           <>
             <Link
               href="/"
+              data-underline-exempt="true"
               className="flex min-w-0 items-center gap-2 rounded-sm text-heading-lg font-bold focus-ring"
             >
               <Logo className="size-7 shrink-0" />

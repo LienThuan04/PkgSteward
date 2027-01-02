@@ -88,6 +88,7 @@ export interface SettingsModalValue {
 export interface SettingsLayoutValue {
   navigationLayout: SettingsNavigationLayout
   sidebarCollapsed: boolean
+  showBreadcrumbs: boolean
 }
 
 export interface SettingsWallpaperValue {
@@ -164,6 +165,7 @@ export function SettingsProvider({
   const [layout, setLayout] = useState<SettingsLayoutValue>(() => ({
     navigationLayout: initialState.appearance.navigationLayout,
     sidebarCollapsed: initialState.appearance.sidebarCollapsed,
+    showBreadcrumbs: initialState.appearance.showBreadcrumbs,
   }))
   const [wallpaper, setWallpaper] = useState<SettingsWallpaperValue>(() => ({
     resolved: { active: false },
@@ -248,11 +250,13 @@ export function SettingsProvider({
           setShortcuts((prev) => (shortcutsEquals(prev, next.shortcuts) ? prev : next.shortcuts))
           setLayout((prev) =>
             prev.navigationLayout === next.appearance.navigationLayout &&
-            prev.sidebarCollapsed === next.appearance.sidebarCollapsed
+            prev.sidebarCollapsed === next.appearance.sidebarCollapsed &&
+            prev.showBreadcrumbs === next.appearance.showBreadcrumbs
               ? prev
               : {
                   navigationLayout: next.appearance.navigationLayout,
                   sidebarCollapsed: next.appearance.sidebarCollapsed,
+                  showBreadcrumbs: next.appearance.showBreadcrumbs,
                 }
           )
           const nextResolvedWallpaper = resolveActiveWallpaper(next.snapshot)

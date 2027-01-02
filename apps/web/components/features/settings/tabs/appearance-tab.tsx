@@ -43,7 +43,6 @@ import {
   MONO_FONTS,
   NAV_LAYOUTS,
   RADIUS_MODES,
-  REDUCED_MOTION_MODES,
   THEME_MODES,
   THEME_PRESET_IDS,
 } from "@/lib/settings/appearance/appearance-prefs"
@@ -72,7 +71,6 @@ import type {
   SettingsMonoFontFamily,
   SettingsNavigationLayout,
   SettingsRadius,
-  SettingsReducedMotion,
   SettingsThemeMode,
   SettingsThemePreset,
 } from "@/lib/settings/types"
@@ -810,51 +808,6 @@ export function AppearanceTab() {
           )}
         </CardContent>
       </Card>
-
-      {/* Accessibility (Advanced) */}
-      {behavior.advancedMode && (
-        <Card data-settings-section="appearance.accessibility">
-          <CardHeader>
-            <CardTitle>{t("accessibilityTitle")}</CardTitle>
-            <CardDescription>{t("accessibilityDescription")}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label>{t("reducedMotionLabel")}</Label>
-              <ToggleGroup
-                type="single"
-                value={appearance.reducedMotion}
-                onValueChange={(val) => {
-                  if (val && REDUCED_MOTION_MODES.includes(val as SettingsReducedMotion)) {
-                    patchAppearance({ reducedMotion: val as SettingsReducedMotion })
-                  }
-                }}
-              >
-                {REDUCED_MOTION_MODES.map((motion) => (
-                  <ToggleGroupItem key={motion} value={motion}>
-                    {t(`motions.${motion}`)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-
-            <label className="flex cursor-pointer items-center gap-3 rounded-md border border-border bg-background p-3 select-none">
-              <Checkbox
-                checked={appearance.highContrastBorders}
-                onCheckedChange={(val) => patchAppearance({ highContrastBorders: val === true })}
-              />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-body-sm font-medium text-foreground">
-                  {t("highContrastBordersLabel")}
-                </span>
-                <span className="text-caption text-muted-foreground">
-                  {t("highContrastBordersDesc")}
-                </span>
-              </div>
-            </label>
-          </CardContent>
-        </Card>
-      )}
     </div>
   )
 }

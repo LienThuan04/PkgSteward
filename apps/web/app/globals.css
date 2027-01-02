@@ -163,8 +163,9 @@ html[data-line-height="relaxed"] {
 
 html[data-contrast="high"],
 html.dark[data-contrast="high"] {
-  --border: color-mix(in srgb, var(--foreground) 32%, transparent);
-  --input: color-mix(in srgb, var(--foreground) 55%, transparent);
+  --border: color-mix(in srgb, var(--foreground) 38%, transparent);
+  --input: color-mix(in srgb, var(--foreground) 60%, transparent);
+  --muted-foreground: color-mix(in oklab, var(--foreground) 84%, var(--muted-foreground));
 }
 
 html[data-motion="reduce"] *,
@@ -177,7 +178,7 @@ html[data-motion="reduce"] *::after {
 }
 
 /* Fallback translucency when live wallpaper runs alongside Solid surface mode (in oklab prevents neutral magenta shift) */
-html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surface-style="liquid-glass"]):not([data-surface-style="crystal"])
+html[data-wallpaper="active"]:where(:not([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"]))
   :is(
     [data-slot="card"],
     [data-slot="list-pagination"],
@@ -195,7 +196,7 @@ html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surf
   background-clip: padding-box;
 }
 
-html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surface-style="liquid-glass"]):not([data-surface-style="crystal"])
+html[data-wallpaper="active"]:where(:not([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"]))
   :where([data-slot="card"], .bg-card, [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])
   :is(
     [data-slot="card"],
@@ -211,7 +212,7 @@ html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surf
   backface-visibility: visible;
 }
 
-html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surface-style="liquid-glass"]):not([data-surface-style="crystal"])
+html[data-wallpaper="active"]:where(:not([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"]))
   :is(
     [data-slot="input"],
     [data-slot="select-trigger"],
@@ -221,8 +222,8 @@ html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surf
   background-color: color-mix(in oklab, var(--background) 82%, transparent);
 }
 
-html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surface-style="liquid-glass"]):not([data-surface-style="crystal"]) header:not([data-slot="dialog-content"] *):not(main *),
-html[data-wallpaper="active"]:not([data-surface-style="frosted"]):not([data-surface-style="liquid-glass"]):not([data-surface-style="crystal"]) aside:not([data-slot="dialog-content"] *):not(main *) {
+html[data-wallpaper="active"]:where(:not([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])) header:not([data-slot="dialog-content"] *):not(main *),
+html[data-wallpaper="active"]:where(:not([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])) aside:not([data-slot="dialog-content"] *):not(main *) {
   background-color: color-mix(in oklab, var(--background) var(--wallpaper-surface-opacity, 86%), transparent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
@@ -371,7 +372,7 @@ html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [da
   background-color: color-mix(in oklab, var(--background) calc(var(--app-glass-input-opacity, 78%) * 0.62), transparent);
 }
 
-html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+html:not([data-reduce-transparency="reduce"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
   :is(
     :is(button, a).bg-card:not([data-surface-exempt]),
     :where(main, [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])
@@ -523,7 +524,7 @@ html[data-surface-specular="on"]:not([data-contrast="high"]):is([data-surface-st
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
     :is(
       [data-slot="card"],
       [data-slot="list-pagination"],
@@ -542,11 +543,11 @@ html[data-surface-specular="on"]:not([data-contrast="high"]):is([data-surface-st
     transform: none;
     backface-visibility: visible;
   }
-  html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
     :is(div, section, pre, ul, dl, article, form, p).bg-muted:not([data-surface-exempt]) {
     background-color: var(--muted);
   }
-  html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
     :is(
       [data-slot="input"],
       [data-slot="select-trigger"],
@@ -556,17 +557,27 @@ html[data-surface-specular="on"]:not([data-contrast="high"]):is([data-surface-st
     ):not([data-surface-exempt]) {
     background-color: var(--background);
   }
-  html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
+    :is(
+      :is(button, a).bg-card:not([data-surface-exempt]),
+      :where(main, [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])
+        :is(button, a).bg-background:is(.border, .border-x, .border-t, .border-b):not([data-surface-exempt]):where(:not([data-slot="checkbox"]):not([data-slot="button"]):not([data-slot="select-trigger"])),
+      [data-slot="button"][data-variant="outline"]:not([data-surface-exempt]),
+      [data-slot="select-trigger"]:not([data-surface-exempt])
+    ):not(:disabled):not([data-disabled]):hover {
+    background-color: var(--muted);
+  }
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
     [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"]:is([data-state="active"], [data-active]:not([data-active="false"])):not([data-surface-exempt]) {
     background-color: var(--background);
   }
-  html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
     :is(header, aside):not([data-slot="dialog-content"] *):not(main *) {
     background-color: var(--background);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  html:is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"])
+  html:not([data-reduce-transparency="normal"]):is([data-surface-style="frosted"], [data-surface-style="liquid-glass"], [data-surface-style="crystal"], [data-wallpaper="active"])
     :is(
       [data-slot="dialog-content"],
       [data-slot="alert-dialog-content"],
@@ -873,4 +884,208 @@ html[data-motion="reduce"] [data-settings-section][data-search-highlight="true"]
   animation: none;
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* Explicit Reduce Transparency user override across glass modes and wallpaper fallback surfaces */
+html[data-reduce-transparency="reduce"]:is(
+  [data-surface-style="frosted"],
+  [data-surface-style="liquid-glass"],
+  [data-surface-style="crystal"],
+  [data-wallpaper="active"]
+)
+  :is(
+    [data-slot="card"],
+    [data-slot="list-pagination"],
+    [data-slot="glass-preview-panel"],
+    .bg-card:not(span):not([data-surface-exempt]),
+    :where(main, [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])
+      :is(div, section, article, dl, details, form, pre, p, label, button, a).bg-background:is(.border, .border-x, .border-t, .border-b):not([data-surface-exempt]):where(:not([data-slot="checkbox"]):not([data-slot="button"]):not([data-slot="select-trigger"])),
+    .border-dashed.rounded-md:not([data-surface-exempt]),
+    .bg-card\/95,
+    .bg-background\/95
+  ) {
+  background-color: var(--card);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transform: none;
+  backface-visibility: visible;
+}
+
+html[data-reduce-transparency="reduce"]:is(
+  [data-surface-style="frosted"],
+  [data-surface-style="liquid-glass"],
+  [data-surface-style="crystal"],
+  [data-wallpaper="active"]
+)
+  :is(div, section, pre, ul, dl, article, form, p).bg-muted:not([data-surface-exempt]) {
+  background-color: var(--muted);
+}
+
+html[data-reduce-transparency="reduce"]:is(
+  [data-surface-style="frosted"],
+  [data-surface-style="liquid-glass"],
+  [data-surface-style="crystal"],
+  [data-wallpaper="active"]
+)
+  :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-slot="button"][data-variant="outline"],
+    [data-slot="empty-icon"][data-variant="icon"],
+    :is(select, textarea).bg-background
+  ):not([data-surface-exempt]) {
+  background-color: var(--background);
+}
+
+html[data-reduce-transparency="reduce"]:is(
+  [data-surface-style="frosted"],
+  [data-surface-style="liquid-glass"],
+  [data-surface-style="crystal"],
+  [data-wallpaper="active"]
+)
+  [data-slot="tabs-list"][data-variant="default"] [data-slot="tabs-trigger"]:is([data-state="active"], [data-active]:not([data-active="false"])):not([data-surface-exempt]) {
+  background-color: var(--background);
+}
+
+html[data-reduce-transparency="reduce"]:is(
+  [data-surface-style="frosted"],
+  [data-surface-style="liquid-glass"],
+  [data-surface-style="crystal"],
+  [data-wallpaper="active"]
+)
+  :is(header, aside):not([data-slot="dialog-content"] *):not(main *) {
+  background-color: var(--background);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-reduce-transparency="reduce"]:is(
+  [data-surface-style="frosted"],
+  [data-surface-style="liquid-glass"],
+  [data-surface-style="crystal"],
+  [data-wallpaper="active"]
+)
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"],
+    [data-slot="sheet-content"]
+  ) {
+  background-color: var(--popover);
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  clip-path: none;
+}
+
+/* Enhanced keyboard focus visibility */
+html[data-focus-ring="enhanced"] :where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex="-1"]),
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="checkbox"],
+  [role="switch"]
+):focus-visible {
+  outline: 3px solid var(--ring) !important;
+  outline-offset: 3px !important;
+  box-shadow:
+    0 0 0 2px var(--focus-inner),
+    0 0 0 5px var(--ring) !important;
+}
+
+@media (forced-colors: active) {
+  html[data-focus-ring="enhanced"] :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]:not([tabindex="-1"]),
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    [role="checkbox"],
+    [role="switch"]
+  ):focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 3px !important;
+  }
+}
+
+/* Always underline navigation/content links while exempting buttons and brand logo links */
+html[data-underline-links="on"] a[href]:not([data-slot="button"]):not([data-underline-exempt="true"]) {
+  text-decoration-line: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: max(1.5px, 0.08em);
+}
+
+/* Expanded minimum hit target (44px) for pointer & motor accessibility */
+html[data-target-size="large"] :where(
+  [data-slot="button"],
+  [data-slot="toggle"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [data-slot="select-trigger"],
+  [data-slot="toggle-group-item"],
+  nav a[href]
+) {
+  min-block-size: 2.75rem;
+}
+
+html[data-target-size="large"] [data-slot="tabs-list"] {
+  block-size: auto;
+  min-block-size: 2.75rem;
+}
+
+html[data-target-size="large"] [data-slot="file-tree-spacer"] {
+  min-inline-size: 2.75rem;
+}
+
+html[data-target-size="large"] [data-slot="button"]:is([data-size="icon"], [data-size="icon-sm"], [data-size="icon-lg"]) {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+}
+
+html[data-target-size="large"] [data-slot="checkbox"] {
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+}
+
+html[data-target-size="large"] [data-slot="checkbox"]::after {
+  inset: -0.625rem;
+}
+
+/* Dyslexia-friendly & relaxed prose spacing while preserving monospace alignment */
+html[data-readable-spacing="on"] {
+  --app-line-height: 1.7;
+}
+
+html[data-readable-spacing="on"]
+  :where(main, [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])
+  :where(p, li, dd, dt, label) {
+  letter-spacing: 0.04em;
+  word-spacing: 0.14em;
+  line-height: max(var(--app-line-height, 1.7), 1.65);
+}
+
+html[data-readable-spacing="on"]
+  :where(main, [data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"])
+  :where(code, pre, kbd, .font-mono) {
+  letter-spacing: normal;
+  word-spacing: normal;
 }

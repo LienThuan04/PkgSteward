@@ -75,9 +75,21 @@ export function useSettingsSearchSections(): ResolvedSettingsSection[] {
         title: t("appearance.layoutSectionTitle"),
         description: t("appearance.layoutSectionDescription"),
       },
-      "appearance.accessibility": {
-        title: t("appearance.accessibilityTitle"),
-        description: t("appearance.accessibilityDescription"),
+      "accessibility.presets": {
+        title: t("accessibility.presetsTitle"),
+        description: t("accessibility.presetsDescription"),
+      },
+      "accessibility.vision": {
+        title: t("accessibility.visionTitle"),
+        description: t("accessibility.visionDescription"),
+      },
+      "accessibility.motionAndFocus": {
+        title: t("accessibility.motionAndFocusTitle"),
+        description: t("accessibility.motionAndFocusDescription"),
+      },
+      "accessibility.navigation": {
+        title: t("accessibility.navigationTitle"),
+        description: t("accessibility.navigationDescription"),
       },
       "behavior.general": {
         title: t("behavior.generalTitle"),
