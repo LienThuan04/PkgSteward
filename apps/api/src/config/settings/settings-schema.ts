@@ -120,7 +120,12 @@ export const CONTENT_WIDTH_MODES = [
 ] as const;
 export type SettingsContentWidth = (typeof CONTENT_WIDTH_MODES)[number];
 
-export const NAVIGATION_LAYOUTS = ['topbar', 'sidebar'] as const;
+export const NAVIGATION_LAYOUTS = [
+  'topbar',
+  'bottombar',
+  'sidebar',
+  'sidebar-right',
+] as const;
 export type SettingsNavigationLayout = (typeof NAVIGATION_LAYOUTS)[number];
 
 export const REDUCED_MOTION_MODES = ['system', 'reduce', 'normal'] as const;
