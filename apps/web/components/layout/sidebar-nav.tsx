@@ -37,7 +37,7 @@ export function SidebarNav() {
       <div
         className={cn(
           "flex items-center border-b border-border",
-          collapsed ? "flex-col gap-2 px-2 py-3" : "h-16 justify-between px-3"
+          collapsed ? "flex-col gap-2 px-2 py-3" : "h-[var(--app-header-height)] justify-between px-3"
         )}
       >
         {collapsed ? (

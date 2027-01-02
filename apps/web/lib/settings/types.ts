@@ -6,8 +6,10 @@ export type SettingsFontFamily = "inter" | "be-vietnam-pro" | "plus-jakarta-sans
 export type SettingsMonoFontFamily = "geist-mono" | "jetbrains-mono" | "fira-code" | "system"
 export type SettingsFontScale = 85 | 90 | 95 | 100 | 105 | 110 | 115 | 120
 export type SettingsLineHeight = "tight" | "normal" | "relaxed"
-export type SettingsRadius = "none" | "sharp" | "compact" | "default" | "rounded"
+export type SettingsRadius = "none" | "sharp" | "compact" | "default" | "rounded" | "pill"
 export type SettingsDensity = "compact" | "comfortable" | "spacious"
+export type SettingsHeaderStyle = "standard" | "floating-pill"
+export type SettingsRegionDensity = "inherit" | SettingsDensity
 export type SettingsContentWidth = "narrow" | "standard" | "wide" | "full"
 export type SettingsNavigationLayout = "topbar" | "sidebar"
 export type SettingsReducedMotion = "system" | "reduce" | "normal"
@@ -76,6 +78,9 @@ export interface AppearanceSettings {
   lineHeight: SettingsLineHeight
   radius: SettingsRadius
   density: SettingsDensity
+  headerStyle: SettingsHeaderStyle
+  headerDensity: SettingsRegionDensity
+  dockDensity: SettingsRegionDensity
   contentWidth: SettingsContentWidth
   navigationLayout: SettingsNavigationLayout
   sidebarCollapsed: boolean

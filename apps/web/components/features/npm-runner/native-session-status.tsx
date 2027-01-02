@@ -6,6 +6,7 @@ import { useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 
 import { useRunnerDock } from "@/components/features/npm-runner/npm-runner-provider"
+import { useSettingsLayoutOptional } from "@/components/settings/settings-provider"
 import { DisabledTooltip } from "@/components/shared/disabled-tooltip"
 import {
   AlertDialog,
@@ -23,6 +24,7 @@ import type { NativeConsoleMeta, RunCommandResult, RunRecoveryHold } from "@/lib
 import { runnerDisplay } from "@/lib/npm-runner/runner-display"
 import { isRunActive } from "@/lib/npm-runner/runner-policy"
 import { appendReturnContext } from "@/lib/ui/navigation/navigation-targets"
+import { cn } from "@/lib/utils"
 import type messages from "@/messages/vi.json"
 
 function formatCommandResult(
@@ -159,6 +161,7 @@ export function NativeSessionStatus() {
   const tDisabled = useTranslations("disabledReasons")
   const format = useFormatter()
   const dock = useRunnerDock()
+  const layout = useSettingsLayoutOptional()
   const { hydrated, currentUrl, entryId } = useNavigationContinuity()
   const { state } = dock
   const job = state.job
@@ -213,12 +216,21 @@ export function NativeSessionStatus() {
           ? tDisabled("clearingRecovery")
           : null
 
+  const isFloatingDock = layout?.navigationLayout === "topbar" && layout?.headerStyle === "floating-pill"
+
   return (
     <aside
       aria-label={t("native.dockTitle")}
-      className="sticky bottom-0 z-40 border-t border-border bg-card/95 text-card-foreground backdrop-blur"
+      data-slot="runner-dock"
+      data-dock-floating={isFloatingDock ? "true" : "false"}
+      className={cn(
+        "sticky z-40 border-border bg-card/95 text-card-foreground backdrop-blur",
+        isFloatingDock
+          ? "bottom-[var(--app-dock-float-bottom)] mx-auto mb-[var(--app-dock-float-bottom)] w-[calc(100%-var(--app-header-float-inset)*2)] max-w-content rounded-xl border shadow-modal"
+          : "bottom-0 border-t"
+      )}
     >
-      <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-3 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex w-full max-w-content min-w-0 flex-col gap-[var(--app-dock-gap)] px-4 py-[var(--app-dock-pad-y)] sm:px-[var(--app-dock-pad-x)]">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <TerminalIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

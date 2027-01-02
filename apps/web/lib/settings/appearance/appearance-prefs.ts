@@ -7,12 +7,14 @@ import type {
   SettingsFocusRingStyle,
   SettingsFontFamily,
   SettingsFontScale,
+  SettingsHeaderStyle,
   SettingsLineHeight,
   SettingsMonoFontFamily,
   SettingsNavigationLayout,
   SettingsRadius,
   SettingsReducedMotion,
   SettingsReduceTransparency,
+  SettingsRegionDensity,
   SettingsSurfaceStyle,
   SettingsTextColorMode,
   SettingsTextEffectScope,
@@ -48,8 +50,15 @@ export const MONO_FONTS: readonly SettingsMonoFontFamily[] = [
 ]
 export const FONT_SCALES: readonly SettingsFontScale[] = [85, 90, 95, 100, 105, 110, 115, 120]
 export const LINE_HEIGHTS: readonly SettingsLineHeight[] = ["tight", "normal", "relaxed"]
-export const RADIUS_MODES: readonly SettingsRadius[] = ["none", "sharp", "compact", "default", "rounded"]
+export const RADIUS_MODES: readonly SettingsRadius[] = ["none", "sharp", "compact", "default", "rounded", "pill"]
 export const DENSITY_MODES: readonly SettingsDensity[] = ["compact", "comfortable", "spacious"]
+export const REGION_DENSITY_MODES: readonly SettingsRegionDensity[] = [
+  "inherit",
+  "compact",
+  "comfortable",
+  "spacious",
+]
+export const HEADER_STYLES: readonly SettingsHeaderStyle[] = ["standard", "floating-pill"]
 export const CONTENT_WIDTHS: readonly SettingsContentWidth[] = ["narrow", "standard", "wide", "full"]
 export const NAV_LAYOUTS: readonly SettingsNavigationLayout[] = ["topbar", "sidebar"]
 export const REDUCED_MOTION_MODES: readonly SettingsReducedMotion[] = ["system", "reduce", "normal"]
@@ -172,6 +181,9 @@ export const DEFAULT_APPEARANCE: Readonly<AppearanceSettings> = {
   lineHeight: "normal",
   radius: "default",
   density: "comfortable",
+  headerStyle: "standard",
+  headerDensity: "inherit",
+  dockDensity: "inherit",
   contentWidth: "standard",
   navigationLayout: "topbar",
   sidebarCollapsed: false,
@@ -222,6 +234,13 @@ export function normalizeOptionalHexColor(value: unknown): string | null {
   return HEX_COLOR_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null
 }
 
+export function resolveEffectiveRegionDensity(
+  globalDensity: SettingsDensity,
+  regionDensity: SettingsRegionDensity
+): SettingsDensity {
+  return regionDensity === "inherit" ? globalDensity : regionDensity
+}
+
 export function sanitizeAppearance(
   raw: Partial<AppearanceSettings> | Record<string, unknown> | null | undefined,
   fallbackPreset?: string | null
@@ -246,6 +265,13 @@ export function sanitizeAppearance(
     lineHeight: pickEnum(input.lineHeight, LINE_HEIGHTS, DEFAULT_APPEARANCE.lineHeight),
     radius: pickEnum(input.radius, RADIUS_MODES, DEFAULT_APPEARANCE.radius),
     density: pickEnum(input.density, DENSITY_MODES, DEFAULT_APPEARANCE.density),
+    headerStyle: pickEnum(input.headerStyle, HEADER_STYLES, DEFAULT_APPEARANCE.headerStyle),
+    headerDensity: pickEnum(
+      input.headerDensity,
+      REGION_DENSITY_MODES,
+      DEFAULT_APPEARANCE.headerDensity
+    ),
+    dockDensity: pickEnum(input.dockDensity, REGION_DENSITY_MODES, DEFAULT_APPEARANCE.dockDensity),
     contentWidth: pickEnum(input.contentWidth, CONTENT_WIDTHS, DEFAULT_APPEARANCE.contentWidth),
     navigationLayout: pickEnum(input.navigationLayout, NAV_LAYOUTS, DEFAULT_APPEARANCE.navigationLayout),
     sidebarCollapsed:
@@ -348,6 +374,9 @@ export function serializeAppearanceCookie(prefs: AppearanceSettings): string {
     lineHeight: prefs.lineHeight,
     radius: prefs.radius,
     density: prefs.density,
+    headerStyle: prefs.headerStyle,
+    headerDensity: prefs.headerDensity,
+    dockDensity: prefs.dockDensity,
     contentWidth: prefs.contentWidth,
     navigationLayout: prefs.navigationLayout,
     sidebarCollapsed: prefs.sidebarCollapsed,
@@ -475,6 +504,9 @@ export function getHtmlAttributesForAppearance(prefs: AppearanceSettings): {
       "data-line-height": prefs.lineHeight,
       "data-radius": prefs.radius,
       "data-density": prefs.density,
+      "data-header-style": prefs.headerStyle,
+      "data-header-density": resolveEffectiveRegionDensity(prefs.density, prefs.headerDensity),
+      "data-dock-density": resolveEffectiveRegionDensity(prefs.density, prefs.dockDensity),
       "data-width": prefs.contentWidth,
       "data-motion": prefs.reducedMotion,
       "data-reduce-transparency": prefs.reduceTransparency,

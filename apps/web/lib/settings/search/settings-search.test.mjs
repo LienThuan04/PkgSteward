@@ -348,4 +348,17 @@ test("SETTINGS_SEARCH_SECTIONS has unique valid IDs and matches data-settings-se
         item.advancedOnly === true,
     ),
   )
+
+  for (const layoutQuery of ["floating pill", "vien thuoc", "dock"]) {
+    const layoutHit = searchSettings({ query: layoutQuery, sections })
+    assert.ok(
+      layoutHit.items.some(
+        (item) =>
+          item.kind === "section" &&
+          item.sectionId === "appearance.layout" &&
+          item.advancedOnly === false,
+      ),
+      `Expected query "${layoutQuery}" to match Basic-mode appearance.layout`,
+    )
+  }
 })

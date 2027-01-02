@@ -38,25 +38,45 @@ const NAV_SHORTCUT_IDS: Readonly<Record<NavIconKey, ShortcutId>> = {
   designSystem: "nav.designSystem",
 }
 
-// Mục đang chọn có gạch chân đỏ (topbar) hoặc nền nổi (sidebar/mobile).
+// Mục đang chọn có gạch chân đỏ (topbar chuẩn), viên thuốc nổi (topbar floating-pill) hoặc nền nổi (sidebar/mobile).
 const navLinkVariants = cva(
-  "text-button text-muted-foreground transition-colors focus-ring hover:text-foreground data-active:text-foreground",
+  "text-button text-muted-foreground transition-colors focus-ring hover:text-foreground",
   {
     variants: {
       orientation: {
-        horizontal:
-          "relative inline-flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary after:opacity-0 data-active:after:opacity-100",
-        vertical: "flex h-11 w-full items-center gap-2.5 rounded-md px-3 hover:bg-muted data-active:bg-muted",
+        horizontal: "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap",
+        vertical:
+          "flex h-11 w-full items-center gap-2.5 rounded-md px-3 hover:bg-muted data-active:bg-muted data-active:text-foreground",
+      },
+      navStyle: {
+        underline: "",
+        pill: "",
       },
     },
+    compoundVariants: [
+      {
+        orientation: "horizontal",
+        navStyle: "underline",
+        className:
+          "relative h-full rounded-sm data-active:text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary after:opacity-0 data-active:after:opacity-100",
+      },
+      {
+        orientation: "horizontal",
+        navStyle: "pill",
+        className:
+          "min-h-9 rounded-full px-[var(--app-header-pill-pad-x)] py-1.5 hover:bg-background/70 data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground",
+      },
+    ],
     defaultVariants: {
       orientation: "horizontal",
+      navStyle: "underline",
     },
   }
 )
 
 export function NavLinks({
   orientation = "horizontal",
+  navStyle = "underline",
   collapsed = false,
   showIcons = false,
   showShortcutTooltips = true,
@@ -80,7 +100,11 @@ export function NavLinks({
     <ul
       className={cn(
         "flex",
-        orientation === "vertical" ? "flex-col gap-1" : "h-full gap-4 xl:gap-5"
+        orientation === "vertical"
+          ? "flex-col gap-1"
+          : navStyle === "pill"
+            ? "items-center gap-[var(--app-header-pill-nav-gap)]"
+            : "h-full gap-[var(--app-header-nav-gap)]"
       )}
     >
       {visibleItems.map((item) => {
@@ -94,10 +118,12 @@ export function NavLinks({
             href={item.href}
             aria-current={current}
             aria-label={collapsed ? label : undefined}
+            data-slot="nav-link"
+            data-orientation={orientation ?? "horizontal"}
             data-active={current ? "" : undefined}
             onClick={onNavigate}
             className={cn(
-              navLinkVariants({ orientation }),
+              navLinkVariants({ orientation, navStyle }),
               collapsed && orientation === "vertical" && "justify-center px-0"
             )}
           >
